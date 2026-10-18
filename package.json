@@ -1,0 +1,64 @@
+{
+  "name": "shipment-system",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "npm run dev --prefix server",
+    "dev:server:tsx": "npx tsx server/src/index.ts",
+    "dev:all": "concurrently \"npm run dev\" \"npm run dev:server\"",
+    "build": "tsc -b && vite build",
+    "build:server": "npm run build --prefix server",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:backup": "bash scripts/backup-db.sh",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "db:studio": "prisma studio",
+    "test:server": "npm run test --prefix server",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium",
+    "inspect:workbooks": "npm run inspect:workbooks --prefix server",
+    "sample:import:gate": "tsx scripts/sample-import-gate.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "deepmerge-ts": "^8.0.0"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@tanstack/query-sync-storage-persister": "^5.102.8",
+    "@tanstack/react-query": "^5.102.8",
+    "@tanstack/react-query-persist-client": "^5.102.8",
+    "idb": "^8.0.3",
+    "lucide-react": "^1.35.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@prisma/client": "^6.5.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.1.0",
+    "argon2": "^0.41.1",
+    "concurrently": "^9.1.2",
+    "oxlint": "^1.79.0",
+    "prisma": "^6.5.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.19.3",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.2",
+    "vite-plugin-pwa": "^1.3.0"
+  }
+}

@@ -1,0 +1,154 @@
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { requirePermission } from '../middleware/auth.js'
+import { archivedWhenInactive, assertArchiveRight } from '../utils/recordRights.js'
+import { parsePagination, parseSearch } from '../utils/pagination.js'
+import { serialize } from '../utils/serialize.js'
+import * as customerService from '../services/master/customerService.js'
+import { canViewFinancialSensitive } from '../auth/resolvePermissions.js'
+import { MAX_ADDRESS, MAX_NOTE, MAX_REFERENCE, emptyToNull, emptyToUndefined, zMoney, zName, zOptionalPhone, zOptionalText, zPhone, zRatePerKg, zText, zValidDateString, zWholeNumber } from '../utils/inputRules.js'
+
+const emptyToUndef = (v: unknown) => (v === '' || v === null ? undefined : v)
+
+const createCustomerSchema = z.object({
+  name: zName(),
+  phone: zPhone(),
+  address: zOptionalText(MAX_ADDRESS, 'The address'),
+  areaId: z.preprocess(emptyToUndef, z.string().uuid().optional()),
+  paymentTerms: z.enum(['PREPAID', 'CREDIT', 'SPECIAL_AGREEMENT']).optional(),
+  goodsPaymentArrangement: z.enum(['FULL_PAYMENT', 'DEPOSIT_PARTIAL', 'CREDIT_DEBT']).optional(),
+  airShippingRatePerKg: z.preprocess(emptyToUndefined, zRatePerKg().optional()),
+  seaShippingRatePerKg: z.preprocess(emptyToUndefined, zRatePerKg().optional()),
+  notes: zOptionalText(MAX_NOTE, 'The notes'),
+  paymentRule: z.enum(['PAY_BEFORE_RELEASE', 'PAY_ON_DELIVERY', 'PAY_LATER', 'PARTIAL_ALLOWED']).optional(),
+  creditLimit: z.preprocess(emptyToUndef, zMoney({ allowZero: true }).optional()),
+  paymentDueDays: z.preprocess(emptyToUndef, zWholeNumber({ max: 365, label: 'The payment due days' }).optional()),
+  /** Admin only: a number to use for the customer code, e.g. 200. */
+  codeNumber: z.preprocess(emptyToUndef, z.coerce.number().int().min(1).max(99999).optional()),
+  clientMutationId: z.string().max(128).optional(),
+})
+
+const updateCustomerSchema = createCustomerSchema.omit({ codeNumber: true }).partial().extend({
+  status: z.enum(['ACTIVE', 'INACTIVE', 'ON_HOLD', 'BLOCKED']).optional(),
+  statusReason: z.string().max(500).nullable().optional(),
+  creditLimit: z.preprocess(emptyToNull, zMoney({ allowZero: true }).nullable().optional()),
+  paymentDueDays: zWholeNumber({ max: 365, label: 'The payment due days' }).nullable().optional(),
+  airShippingRatePerKg: z.preprocess(emptyToNull, zRatePerKg().nullable().optional()),
+  seaShippingRatePerKg: z.preprocess(emptyToNull, zRatePerKg().nullable().optional()),
+  defaultCurrencyId: z.string().uuid().optional().nullable(),
+})
+
+function stripFinancialDetail<T extends Record<string, unknown>>(detail: T): T {
+  const summary = detail.summary as Record<string, unknown> | undefined
+  return {
+    ...detail,
+    account: null,
+    accountSummaries: [],
+    balancesByCurrency: [],
+    ledgerEntries: [],
+    collections: [],
+    summary: summary
+      ? {
+          ...summary,
+          balancesByCurrency: [],
+          shippingDueByCurrency: [],
+          collectedByCurrency: [],
+        }
+      : {
+          activeShipments: 0,
+          totalWeightKg: '0.000',
+          shippingDueByCurrency: [],
+          collectedByCurrency: [],
+          balancesByCurrency: [],
+        },
+  } as T
+}
+
+export async function customerRoutes(app: FastifyInstance) {
+  app.get('/code-preview', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async () => {
+    return serialize({ preview: await customerService.previewCustomerCode(app.prisma) })
+  })
+
+  app.get('/code-check', { preHandler: [app.authenticate, requirePermission('customers:write')] }, async (request) => {
+    const { number } = z.object({ number: z.coerce.number().int().min(1).max(99999) }).parse(request.query)
+    return serialize(await customerService.checkCustomerCodeNumber(app.prisma, number))
+  })
+
+  app.get('/duplicate-check', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
+    const query = request.query as { phone?: string; name?: string; excludeId?: string }
+    return serialize(await customerService.findCustomerDuplicates(app.prisma, query))
+  })
+
+  app.get('/', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
+    const pagination = parsePagination(request)
+    const query = request.query as Record<string, string | undefined>
+    const result = await customerService.listCustomers(app.prisma, {
+      ...pagination,
+      search: parseSearch(request),
+      status: query.status,
+      areaId: query.areaId,
+      activeOnly: query.activeOnly === 'true',
+      balanceFilter: query.balanceFilter === 'outstanding' || query.balanceFilter === 'clear'
+        ? query.balanceFilter
+        : undefined,
+    })
+    if (!canViewFinancialSensitive(request.authUser!.permissions)) {
+      result.data = result.data.map((c) => ({ ...c, balance: '' }))
+      if (result.summary) {
+        result.summary = {
+          ...result.summary,
+          outstandingCustomerCount: 0,
+          outstandingByCurrency: [],
+        }
+      }
+    }
+    return serialize(result)
+  })
+
+  app.get('/:id/delete-eligibility', { preHandler: [app.authenticate, requirePermission('customers:write'), requirePermission('records:delete')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    return serialize(await customerService.getCustomerDeleteEligibility(app.prisma, id))
+  })
+
+  app.get('/:id', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const detail = await customerService.getCustomerDetail(app.prisma, id)
+    if (!canViewFinancialSensitive(request.authUser!.permissions)) {
+      return serialize(stripFinancialDetail(detail as Record<string, unknown>))
+    }
+    return serialize(detail)
+  })
+
+  app.post('/', { preHandler: [app.authenticate, requirePermission('customers:write')] }, async (request) => {
+    const body = createCustomerSchema.parse(request.body)
+    const customer = await customerService.createCustomer(app.prisma, {
+      ...body,
+      canManageRules: request.authUser!.permissions.includes('customers:override'),
+      canChooseCode: request.authUser!.role === 'ADMIN',
+      userId: request.authUser!.id,
+      clientMutationId: body.clientMutationId,
+    })
+    return serialize(customer)
+  })
+
+  app.patch('/:id', { preHandler: [app.authenticate, requirePermission('customers:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = updateCustomerSchema.parse(request.body)
+    if (body.status !== undefined) {
+      const current = await app.prisma.customer.findFirst({ where: { id }, select: { status: true } })
+      assertArchiveRight(request, { before: current?.status, after: body.status, isArchived: archivedWhenInactive })
+    }
+    const customer = await customerService.updateCustomer(app.prisma, id, {
+      ...body,
+      canManageRules: request.authUser!.permissions.includes('customers:override'),
+      userId: request.authUser!.id,
+    })
+    return serialize(customer)
+  })
+
+  app.delete('/:id', { preHandler: [app.authenticate, requirePermission('customers:write'), requirePermission('records:delete')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    await customerService.deleteCustomerSafe(app.prisma, id, request.authUser!.id)
+    return serialize({ ok: true })
+  })
+}

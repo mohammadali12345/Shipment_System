@@ -1,0 +1,298 @@
+/* ==========================================================================
+   SHIP ERP — Design tokens
+   Premium logistics / finance workspace: dark navy foundation, sophisticated
+   neutral workspace, controlled accent families, layered surfaces.
+   ========================================================================== */
+
+:root {
+  /* ---------------------------------------------------------------- Navy */
+  --navy-900: #070d1f;
+  --navy-800: #0b132b;
+  --navy-700: #111c38;
+  --navy-600: #1a2745;
+  --navy-500: #24334f;
+  --navy-400: #33456a;
+
+  /* -------------------------------------------------------------- Sidebar */
+  --color-sidebar-bg: var(--navy-800);
+  --color-sidebar-bg-gradient: linear-gradient(
+    180deg,
+    #0d1732 0%,
+    var(--navy-800) 42%,
+    #080f24 100%
+  );
+  --color-sidebar-active-bg: rgba(56, 189, 248, 0.11);
+  --color-sidebar-active-bg-strong: linear-gradient(
+    90deg,
+    rgba(56, 189, 248, 0.18) 0%,
+    rgba(56, 189, 248, 0.04) 100%
+  );
+  --color-sidebar-active-border: #38bdf8;
+  --color-sidebar-divider: rgba(148, 163, 184, 0.14);
+  --color-sidebar-footer-bg: rgba(255, 255, 255, 0.04);
+  --color-sidebar-hover: rgba(255, 255, 255, 0.055);
+  --color-sidebar-icon: #7f93b4;
+  --color-sidebar-icon-active: #7dd3fc;
+  --color-sidebar-section: #8296b3;
+
+  /* ---------------------------------------------------------- Brand / link */
+  --color-brand-primary: #3b5bdb;
+  --color-brand-primary-hover: #2f4bc4;
+  --color-brand-accent: #38bdf8;
+  --color-brand-link: #2563eb;
+  --color-brand-link-hover: #1d4ed8;
+
+  /* Primary action buttons and the text on coloured chips (overridden in theme-dark.css) */
+  --color-action: var(--navy-800);
+  --color-on-action: var(--color-text-inverse);
+  --action-from: var(--navy-600);
+  --action-to: var(--navy-800);
+  --action-hover-from: var(--navy-500);
+  --action-hover-to: var(--navy-700);
+  --action-border: var(--navy-700);
+  --color-on-brand: #ffffff;
+  --color-on-danger: #ffffff;
+
+  /* ------------------------------------------------------------- Surfaces */
+  /* Level 0 = workspace, 1 = card, 2 = raised, inset = recessed panel */
+  --color-page-bg: #eceff6;
+  --color-page-wash: radial-gradient(
+      1200px 520px at 12% -8%,
+      rgba(59, 91, 219, 0.07),
+      transparent 62%
+    ),
+    radial-gradient(900px 420px at 92% 4%, rgba(8, 145, 178, 0.06), transparent 60%);
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-muted: #f1f4f9;
+  --color-surface-inset: #f5f7fb;
+  --color-surface-sunken: #eaeef6;
+  --color-surface-hover: #f7f9fc;
+  --color-surface-selected: #eef4ff;
+  --color-surface-header: linear-gradient(180deg, #fbfcfe 0%, #f3f6fb 100%);
+  --color-surface-glass: rgba(255, 255, 255, 0.82);
+
+  /* ----------------------------------------------------------------- Text */
+  --color-text-primary: #0d1628;
+  --color-text-secondary: #4a5a72;
+  --color-text-muted: #5a6b86;
+  --color-text-faint: #66768f;
+  --color-text-inverse: #f6f9ff;
+  --color-text-sidebar: #9cadc7;
+
+  /* -------------------------------------------------------------- Borders */
+  --color-border: #e3e8f1;
+  --color-border-soft: #edf1f7;
+  --color-border-strong: #cdd6e4;
+  --color-border-accent: rgba(59, 91, 219, 0.32);
+  --color-focus-ring: rgba(59, 91, 219, 0.35);
+
+  /* ===================================================== Accent families
+     Each family: fg (icon/text), bg (soft tint), border, solid, glow.
+     ops        → customers, receiving, shipments
+     transport  → air/sea loads, arrival
+     delivery   → drivers, deliveries
+     finance    → accounts, ledger, expenses, settlements, profit
+     system     → sync, settings, meta
+     ===================================================================== */
+  --accent-ops-fg: #4338ca;
+  --accent-ops-bg: #eef0fe;
+  --accent-ops-bg-strong: #e0e4fd;
+  --accent-ops-border: #c7cdfa;
+  --accent-ops-solid: #4f46e5;
+  --accent-ops-glow: rgba(79, 70, 229, 0.18);
+
+  --accent-transport-fg: #0e7490;
+  --accent-transport-bg: #e6f6fb;
+  --accent-transport-bg-strong: #d2eef7;
+  --accent-transport-border: #b0e0ef;
+  --accent-transport-solid: #0891b2;
+  --accent-transport-glow: rgba(8, 145, 178, 0.18);
+
+  --accent-delivery-fg: #6d28d9;
+  --accent-delivery-bg: #f3effe;
+  --accent-delivery-bg-strong: #e9e1fd;
+  --accent-delivery-border: #d8ccfb;
+  --accent-delivery-solid: #7c3aed;
+  --accent-delivery-glow: rgba(124, 58, 237, 0.16);
+
+  --accent-finance-fg: #036c53;
+  --accent-finance-bg: #e6f6f1;
+  --accent-finance-bg-strong: #d3efe7;
+  --accent-finance-border: #a9e0d1;
+  --accent-finance-solid: #047857;
+  --accent-finance-glow: rgba(4, 120, 87, 0.16);
+
+  --accent-system-fg: #475569;
+  --accent-system-bg: #eef1f6;
+  --accent-system-bg-strong: #e3e8f1;
+  --accent-system-border: #d4dbe6;
+  --accent-system-solid: #64748b;
+  --accent-system-glow: rgba(71, 85, 105, 0.14);
+
+  /* ------------------------------------------------------ Semantic status */
+  --color-success-bg: #e8f8f0;
+  --color-success-bg-strong: #d4f2e4;
+  --color-success-text: #04724d;
+  --color-success-border: #a5e3c8;
+  --color-success-dot: #10b981;
+  --color-success: #059669;
+
+  --color-info-bg: #eaf2ff;
+  --color-info-bg-strong: #d9e8ff;
+  --color-info-text: #1d4ed8;
+  --color-info-border: #bad3fb;
+  --color-info-dot: #3b82f6;
+
+  --color-warning-bg: #fff8e6;
+  --color-warning-bg-strong: #fdefcd;
+  --color-warning-text: #9a5b06;
+  --color-warning-border: #fadfa4;
+  --color-warning-dot: #f59e0b;
+
+  --color-partial-bg: #fff3e9;
+  --color-partial-text: #b44708;
+  --color-partial-border: #fcd2b0;
+  --color-partial-dot: #f97316;
+
+  --color-danger-bg: #fdeeee;
+  --color-danger-bg-strong: #fbdcdc;
+  --color-danger-text: #b3261e;
+  --color-danger-border: #f6c2bf;
+  --color-danger: #d92d20;
+  --color-danger-hover: #b42318;
+  --color-danger-dot: #ef4444;
+
+  --color-neutral-bg: #eff2f7;
+  --color-neutral-text: #475569;
+  --color-neutral-border: #dde3ec;
+  --color-neutral-dot: #94a3b8;
+
+  /* --------------------------------------------------- Financial polarity */
+  --color-positive: #04724d;
+  --color-positive-bg: #e8f8f0;
+  --color-negative: #b3261e;
+  --color-negative-bg: #fdeeee;
+  --color-currency-chip-bg: #eef1f6;
+  --color-currency-chip-text: #56657d;
+
+  /* KPI icon backgrounds (legacy aliases) */
+  --color-kpi-blue-bg: var(--accent-ops-bg);
+  --color-kpi-green-bg: var(--accent-finance-bg);
+  --color-kpi-yellow-bg: var(--color-warning-bg);
+
+  /* ----------------------------------------------------------- Typography */
+  --type-display: 1.875rem;
+  --type-page-title: 1.5rem;
+  --type-section-title: 0.9375rem;
+  --type-card-title: 0.875rem;
+  --type-body: 0.875rem;
+  --type-table: 0.8125rem;
+  --type-label: 0.75rem;
+  --type-meta: 0.6875rem;
+  --type-kpi: 1.75rem;
+  --type-kpi-lg: 2rem;
+  --leading-tight: 1.25;
+  --leading-snug: 1.375;
+  --leading-normal: 1.5;
+  --type-tracking-label: 0.04em;
+  --type-tracking-meta: 0.08em;
+  --type-tracking-tight: -0.02em;
+
+  /* --------------------------------------------------------------- Radius */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-pill: 9999px;
+
+  /* -------------------------------------------------------------- Shadows */
+  --shadow-xs: 0 1px 2px rgba(13, 22, 40, 0.05);
+  --shadow-sm: 0 1px 2px rgba(13, 22, 40, 0.04), 0 2px 6px -2px rgba(13, 22, 40, 0.06);
+  --shadow-card: 0 1px 1px rgba(13, 22, 40, 0.035), 0 3px 10px -4px rgba(13, 22, 40, 0.07);
+  --shadow-card-hover: 0 2px 4px -1px rgba(13, 22, 40, 0.06),
+    0 14px 28px -10px rgba(13, 22, 40, 0.16);
+  --shadow-md: 0 4px 14px rgba(13, 22, 40, 0.09);
+  --shadow-lg: 0 12px 32px -8px rgba(13, 22, 40, 0.16);
+  --shadow-dropdown: 0 10px 30px -6px rgba(13, 22, 40, 0.18), 0 2px 6px rgba(13, 22, 40, 0.06);
+  --shadow-drawer: -12px 0 40px -12px rgba(13, 22, 40, 0.24);
+  --shadow-modal: 0 24px 56px -16px rgba(13, 22, 40, 0.3), 0 4px 12px rgba(13, 22, 40, 0.08);
+  --shadow-inset: inset 0 1px 2px rgba(13, 22, 40, 0.045);
+  --shadow-header: 0 1px 0 var(--color-border), 0 6px 18px -14px rgba(13, 22, 40, 0.28);
+  --shadow-sticky: 4px 0 12px -8px rgba(13, 22, 40, 0.28);
+  --shadow-focus: 0 0 0 3px var(--color-focus-ring);
+  --shadow-dark: 0 10px 30px -12px rgba(7, 13, 31, 0.55);
+
+  /* Derived surfaces (overridden in theme-dark.css) */
+  --surface-sheen-top: rgba(255, 255, 255, 0.9);
+  --surface-sheen-bottom: rgba(248, 250, 253, 0.9);
+  --color-scroll-fade: rgba(255, 255, 255, 0.95);
+  --color-skeleton-mid: #e6ebf4;
+  --metric-accent-glow-default: rgba(59, 91, 219, 0.1);
+
+  /* --------------------------------------------------------------- Motion */
+  --motion-micro: 90ms;
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-normal: 220ms;
+  --motion-slow: 320ms;
+  --motion-page: 220ms;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-hover: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-press: cubic-bezier(0.4, 0, 0.6, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-drawer: cubic-bezier(0.22, 1, 0.28, 1);
+  --ease-modal: cubic-bezier(0.18, 0.92, 0.28, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+
+  /* --------------------------------------------------------------- Layout */
+  --sidebar-width: 264px;
+  --sidebar-collapsed-width: 76px;
+  --header-height: 72px;
+  --drawer-width: 520px;
+  --drawer-width-wide: 640px;
+  --page-padding: 1.25rem;
+  --content-max-width: 1600px;
+  --table-row-height: 48px;
+
+  /* ------------------------------------------------------------- Controls */
+  --control-height-sm: 32px;
+  --control-height: 38px;
+  --control-height-lg: 42px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --page-padding: 0.875rem;
+    --drawer-width: 100%;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root {
+    --page-padding: 1.125rem;
+    --drawer-width: min(92vw, 520px);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --page-padding: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-micro: 0ms;
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-normal: 0ms;
+    --motion-slow: 0ms;
+    --motion-page: 0ms;
+  }
+}

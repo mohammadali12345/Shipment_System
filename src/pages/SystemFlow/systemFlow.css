@@ -1,0 +1,588 @@
+/* System Flow — canvas animations (respects prefers-reduced-motion) */
+
+.sf-page {
+  --sf-transition: var(--motion-base) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: calc(100vh - var(--header-height, 4.5rem) - 2rem);
+}
+
+.sf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.sf-view-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-soft);
+  background: var(--color-surface-sunken);
+  box-shadow: var(--shadow-inset);
+}
+
+.sf-view-tab {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.75rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--sf-transition),
+    color var(--sf-transition),
+    box-shadow var(--sf-transition);
+}
+
+.sf-view-tab:hover {
+  color: var(--color-text-primary);
+}
+
+.sf-view-tab[aria-pressed='true'] {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-xs), 0 0 0 1px var(--color-border);
+}
+
+.sf-view-tab:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.sf-player-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sf-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 0.75rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.sf-canvas-shell {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  /* Layered depth: accent washes over a fine engineering dot grid */
+  background:
+    radial-gradient(ellipse at 18% -4%, rgba(79, 70, 229, 0.07), transparent 52%),
+    radial-gradient(ellipse at 92% 84%, rgba(8, 145, 178, 0.07), transparent 48%),
+    radial-gradient(circle, rgba(13, 22, 40, 0.055) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #fdfefe 0%, var(--color-surface-inset) 100%);
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  overflow: auto;
+  min-height: 420px;
+}
+
+.sf-canvas-inner {
+  position: relative;
+  width: max(100%, 1280px);
+  height: 720px;
+}
+
+.sf-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------------------------------------------- Department accent families */
+[data-dept='customer'] {
+  --sf-dept: var(--accent-ops-solid);
+  --sf-dept-soft: rgba(79, 70, 229, 0.07);
+}
+[data-dept='turkey'] {
+  --sf-dept: var(--accent-ops-solid);
+  --sf-dept-soft: rgba(79, 70, 229, 0.06);
+}
+[data-dept='transport'] {
+  --sf-dept: var(--accent-transport-solid);
+  --sf-dept-soft: rgba(8, 145, 178, 0.07);
+}
+[data-dept='lebanon'] {
+  --sf-dept: var(--accent-transport-solid);
+  --sf-dept-soft: rgba(8, 145, 178, 0.06);
+}
+[data-dept='delivery'] {
+  --sf-dept: var(--accent-delivery-solid);
+  --sf-dept-soft: rgba(124, 58, 237, 0.07);
+}
+[data-dept='finance'] {
+  --sf-dept: var(--accent-finance-solid);
+  --sf-dept-soft: rgba(4, 120, 87, 0.07);
+}
+[data-dept='config'] {
+  --sf-dept: var(--accent-system-solid);
+  --sf-dept-soft: rgba(100, 116, 139, 0.06);
+}
+
+.sf-zone {
+  fill: var(--sf-dept-soft, rgba(241, 245, 249, 0.55));
+  stroke: var(--color-border);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+  rx: 14;
+  transition: opacity var(--sf-transition), fill var(--sf-transition);
+}
+
+.sf-zone-rail {
+  fill: var(--sf-dept, var(--color-border-strong));
+  opacity: 0.5;
+  rx: 2;
+  pointer-events: none;
+  transition: opacity var(--sf-transition);
+}
+
+.is-dim .sf-zone-rail {
+  opacity: 0.18;
+}
+
+.sf-zone-label {
+  fill: var(--sf-dept, var(--color-text-muted));
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.sf-zone.is-dim {
+  opacity: 0.35;
+}
+
+.sf-edge {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  transition:
+    stroke var(--sf-transition),
+    stroke-opacity var(--sf-transition),
+    opacity var(--sf-transition);
+}
+
+.sf-edge.is-branch {
+  stroke-dasharray: 5 4;
+}
+
+.sf-edge.is-finance {
+  stroke: #64748b;
+}
+
+.sf-edge.is-secondary {
+  stroke: #94a3b8;
+  stroke-dasharray: 3 5;
+  stroke-width: 1.25;
+}
+
+.sf-edge.is-related,
+.sf-edge.is-active {
+  stroke: var(--accent-transport-solid);
+  stroke-opacity: 1;
+  stroke-width: 2;
+}
+
+.sf-edge.is-completed {
+  stroke: #94a3b8;
+  stroke-opacity: 0.85;
+}
+
+.sf-edge.is-dim {
+  opacity: 0.2;
+}
+
+.sf-edge-flow {
+  stroke-dasharray: 6 10;
+  animation: sf-edge-dash 1.1s linear infinite;
+}
+
+.sf-edge-label {
+  fill: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.sf-particle {
+  fill: var(--accent-transport-solid);
+  opacity: 0.95;
+  filter: drop-shadow(0 0 4px var(--accent-transport-glow));
+}
+
+.sf-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--sf-transition);
+}
+
+/* Soft ground shadow behind every node gives the canvas real depth */
+.sf-node-shadow {
+  fill: rgba(13, 22, 40, 0.1);
+  rx: 11;
+  transform: translate(0, 2.5px);
+  filter: blur(3px);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity var(--sf-transition), transform var(--sf-transition);
+}
+
+.sf-node-body {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 1.25;
+  rx: 11;
+  transition:
+    fill var(--sf-transition),
+    stroke var(--sf-transition),
+    stroke-width var(--sf-transition);
+}
+
+.sf-node-accent {
+  fill: var(--sf-dept, var(--accent-ops-solid));
+  rx: 2;
+  opacity: 0.85;
+  pointer-events: none;
+  transition: opacity var(--sf-transition), width var(--sf-transition);
+}
+
+.sf-node.is-secondary .sf-node-body {
+  fill: var(--color-surface-inset);
+}
+
+.sf-node.is-secondary .sf-node-accent {
+  opacity: 0.4;
+}
+
+.sf-node:hover .sf-node-body,
+.sf-node:focus-visible .sf-node-body {
+  stroke: var(--sf-dept, var(--color-brand-primary));
+}
+
+.sf-node:hover .sf-node-shadow,
+.sf-node:focus-visible .sf-node-shadow {
+  opacity: 0.8;
+  transform: translate(0, 4.5px);
+}
+
+.sf-node:hover .sf-node-accent {
+  opacity: 1;
+}
+
+.sf-node.is-selected .sf-node-body {
+  fill: var(--color-surface);
+  stroke: var(--sf-dept, var(--color-brand-primary));
+  stroke-width: 2.25;
+}
+
+.sf-node.is-selected .sf-node-shadow {
+  fill: var(--sf-dept, rgba(13, 22, 40, 0.2));
+  opacity: 0.32;
+  transform: translate(0, 6px);
+}
+
+.sf-node.is-selected .sf-node-accent {
+  opacity: 1;
+}
+
+.sf-node.is-related .sf-node-body {
+  stroke: var(--sf-dept, #93c5fd);
+  stroke-opacity: 0.6;
+}
+
+.sf-node.is-dim {
+  opacity: 0.26;
+}
+
+.sf-node-title {
+  fill: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  pointer-events: none;
+}
+
+.sf-node-dept {
+  fill: var(--sf-dept, var(--color-text-muted));
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.sf-node-enter {
+  animation: sf-node-in 420ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.sf-edge-draw {
+  stroke-dasharray: 8 420;
+  animation: sf-draw 700ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.sf-details {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  animation: sf-panel-in 320ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.sf-details-scroll {
+  overflow-y: auto;
+  padding: 1rem 1.1rem 1.25rem;
+  flex: 1;
+}
+
+.sf-details h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.sf-details .sf-meta {
+  margin-top: 0.35rem;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.sf-section {
+  margin-top: 0.95rem;
+}
+
+.sf-section h3 {
+  margin: 0 0 0.35rem;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.sf-section ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+.sf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.sf-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-inset);
+  color: var(--color-text-secondary);
+  transition:
+    background-color var(--sf-transition),
+    border-color var(--sf-transition),
+    transform var(--sf-transition);
+}
+
+.sf-chip:hover {
+  border-color: var(--color-border-strong);
+  transform: translateY(-1px);
+}
+
+.sf-chip.is-role {
+  background: var(--color-info-bg);
+  border-color: var(--color-info-border);
+  color: var(--color-info-text);
+}
+
+.sf-lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.sf-lifecycle span {
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  background: var(--color-neutral-bg);
+  font-weight: 600;
+}
+
+.sf-lifecycle .sf-arrow {
+  color: var(--color-text-muted);
+  padding: 0;
+  background: transparent;
+}
+
+.sf-note {
+  margin-top: 0.35rem;
+  font-size: 11.5px;
+  color: var(--color-warning-text);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  padding: 0.45rem 0.55rem;
+}
+
+.sf-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-inset);
+  box-shadow: var(--shadow-inset);
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.sf-legend strong {
+  color: var(--color-text-secondary);
+  font-weight: 700;
+}
+
+.sf-empty {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sf-mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(15, 23, 42, 0.35);
+  animation: backdrop-enter var(--motion-base) var(--ease-out) both;
+}
+
+.sf-mobile-drawer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  max-height: min(72vh, 560px);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.12);
+  animation: drawer-enter var(--motion-base) var(--ease-out) both;
+  display: flex;
+  flex-direction: column;
+}
+
+.sf-mobile-drawer-handle {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin: 0.55rem 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-border-strong);
+}
+
+@keyframes sf-edge-dash {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+@keyframes sf-draw {
+  from {
+    stroke-dashoffset: 420;
+    opacity: 0.2;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sf-node-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sf-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 1024px) {
+  .sf-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sf-details-desktop {
+    display: none;
+  }
+}
+
+@media (min-width: 1025px) {
+  .sf-mobile-only {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-edge-flow,
+  .sf-edge-draw,
+  .sf-node-enter,
+  .sf-details,
+  .sf-particle {
+    animation: none !important;
+  }
+
+  .sf-edge,
+  .sf-node,
+  .sf-node-body,
+  .sf-node-shadow,
+  .sf-node-accent,
+  .sf-zone,
+  .sf-zone-rail,
+  .sf-chip,
+  .sf-view-tab {
+    transition: none !important;
+  }
+
+  .sf-chip:hover {
+    transform: none;
+  }
+}

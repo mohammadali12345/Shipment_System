@@ -1,0 +1,72 @@
+# STAGING stack: database + API + web (Caddy). Prepared only; nothing has been started or deployed.
+# Run on the staging server only, with the staging environment file (never committed):
+#   docker compose -f docker-compose.staging.yml --env-file /etc/ship-erp/staging.env up -d --build
+# The database has NO published port. Only ports 80 and 443 are open.
+name: ship-erp-staging
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ship_erp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the staging environment file (a strong random value)}
+      POSTGRES_DB: ${POSTGRES_DB:-ship_erp_staging}
+    volumes:
+      - staging_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-ship_erp} -d ${POSTGRES_DB:-ship_erp_staging}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: &logging
+      driver: json-file
+      options: { max-size: '10m', max-file: '5' }
+
+  api:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      APP_ENV: staging
+      HOST: 0.0.0.0
+      PORT: '3001'
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ship_erp}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ship_erp_staging}?schema=public&connection_limit=10
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the staging environment file (at least 48 random characters)}
+      CORS_ORIGIN: https://${STAGING_HOST:?Set STAGING_HOST in the staging environment file}
+      COOKIE_SECURE: 'true'
+      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # The database is inside this stack, so its host name ("db") is not "localhost"; no override is needed or allowed.
+    expose:
+      - '3001'
+    logging: *logging
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      STAGING_HOST: ${STAGING_HOST}
+      GATE_USER: ${GATE_USER:?Set GATE_USER in the staging environment file}
+      GATE_PASSWORD_HASH: ${GATE_PASSWORD_HASH:?Set GATE_PASSWORD_HASH in the staging environment file}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+volumes:
+  staging_pg_data:
+  caddy_data:
+  caddy_config:

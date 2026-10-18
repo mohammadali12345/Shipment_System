@@ -1,0 +1,98 @@
+import { apiRequest, buildQuery, newClientMutationId } from './client'
+import type {
+  ApiReceivingDetail,
+  ApiReceivingListItem,
+  ListParams,
+  PaginatedResponse,
+  ReceivingListSummary,
+  ReceivingListParams,
+} from './types'
+
+export interface CreateReceivingInput {
+  customerId: string
+  merchantId: string
+  goodsTypeId: string
+  description: string
+  parcels: number
+  pieces: number
+  weightKg: string
+  /** Leave out only together with noGoodsValue. */
+  goodsInvoiceValue?: string
+  noGoodsValue?: boolean
+  goodsCurrencyId: string
+  goodsPaymentStatus?: 'UNCONFIRMED' | 'UNPAID' | 'PARTIAL' | 'PAID'
+  goodsPaymentArrangement?: 'FULL_PAYMENT' | 'DEPOSIT_PARTIAL' | 'CREDIT_DEBT'
+  goodsAmountPaid?: string
+  externalDocumentNumber?: string
+  receivedAt?: string
+  notes?: string
+  packageBagNumber?: string
+  referenceAirportNumber?: string
+  clientMutationId?: string
+}
+
+export interface CreateShipmentFromReceivingInput {
+  overrideReason?: string
+  method: 'AIR' | 'SEA'
+  shippingCurrencyId: string
+  deliveryFee?: string
+  additionalFees?: string
+  discount?: string
+  manualRateOverride?: boolean
+  manualRateOverrideReason?: string
+  shippingRatePerKg?: string
+  clientMutationId?: string
+}
+
+export type ReceivingListResponse = PaginatedResponse<ApiReceivingListItem> & {
+  summary: ReceivingListSummary
+}
+
+export const receivingsApi = {
+  list: (params: ReceivingListParams = {}) =>
+    apiRequest<ReceivingListResponse>(
+      `/receivings${buildQuery({
+        page: params.page,
+        pageSize: params.pageSize,
+        search: params.search,
+        status: params.status,
+        customerId: params.customerId,
+        merchantId: params.merchantId,
+        goodsTypeId: params.goodsTypeId,
+        receivedFrom: params.receivedFrom,
+        receivedTo: params.receivedTo,
+      })}`,
+      { signal: params.signal },
+    ),
+
+  get: (id: string, signal?: AbortSignal) =>
+    apiRequest<ApiReceivingDetail>(`/receivings/${id}`, { signal }),
+
+  create: (input: CreateReceivingInput) =>
+    apiRequest<ApiReceivingDetail>('/receivings', {
+      method: 'POST',
+      body: { ...input, clientMutationId: input.clientMutationId ?? newClientMutationId() },
+    }),
+
+  confirmGoods: (
+    id: string,
+    input: {
+      responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES'
+      /** Part of the goods value we fund. Leave out for the whole value. */
+      fundedAmount?: string
+      /** Commission percent on the funded part. */
+      commissionPercent?: number
+      companyPaidNow?: string
+      cashboxAccountId?: string
+    },
+  ) =>
+    apiRequest<{ id: string }>(`/receivings/${id}/confirm-goods`, { method: 'POST', body: input }),
+
+  createShipment: (id: string, input: CreateShipmentFromReceivingInput) =>
+    apiRequest<{ id: string; shipmentNumber: string }>(`/receivings/${id}/create-shipment`, {
+      method: 'POST',
+      body: { ...input, clientMutationId: input.clientMutationId ?? newClientMutationId() },
+    }),
+}
+
+export type { ListParams }

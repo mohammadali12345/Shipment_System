@@ -1,0 +1,129 @@
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { requirePermission } from '../middleware/auth.js'
+import { AppError } from '../utils/errors.js'
+import { assertPermissionGranted } from '../auth/permissions.js'
+import { parsePagination, parseSearch } from '../utils/pagination.js'
+import { serialize } from '../utils/serialize.js'
+import { customerOverrideFrom } from '../utils/customerOverride.js'
+import * as deliveryService from '../services/operations/deliveryService.js'
+import { DELIVERY_DISPATCH_ONLY } from '../services/workflow/statusTransitions.js'
+import { zMoney } from '../utils/inputRules.js'
+
+export async function deliveryRoutes(app: FastifyInstance) {
+  app.get('/', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
+    const pagination = parsePagination(request)
+    const query = request.query as Record<string, string | undefined>
+    const driverId = request.authUser!.role === 'DRIVER'
+      ? request.authUser!.driverId ?? undefined
+      : query.driverId
+
+    const unassigned = query.assignment === 'unassigned'
+      ? true
+      : query.assignment === 'assigned'
+        ? false
+        : undefined
+
+    return serialize(await deliveryService.listDeliveries(app.prisma, {
+      ...pagination,
+      search: parseSearch(request),
+      status: query.status,
+      paymentStatus: query.paymentStatus,
+      driverId: driverId ?? undefined,
+      areaId: query.areaId,
+      loadId: query.loadId,
+      customerId: query.customerId,
+      method: query.method,
+      unassigned,
+      arrivalView: query.view === 'arrival',
+    }))
+  })
+
+  app.post('/bulk-assign-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
+    const body = z.object({
+      deliveryIds: z.array(z.string().uuid()).min(1).max(200),
+      driverId: z.string().uuid(),
+      overrideReason: z.string().max(500).optional(),
+    }).parse(request.body)
+    const deliveries = await deliveryService.bulkAssignDriver(app.prisma, {
+      deliveryIds: body.deliveryIds,
+      driverId: body.driverId,
+      userId: request.authUser!.id,
+      customerOverride: customerOverrideFrom(request, body.overrideReason),
+    })
+    return serialize({ data: deliveries })
+  })
+
+  app.get('/:id', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const detail = await deliveryService.getDeliveryDetail(app.prisma, id)
+    if (
+      request.authUser!.role === 'DRIVER'
+      && request.authUser!.driverId
+      && detail.driverId !== request.authUser!.driverId
+    ) {
+      throw new (await import('../utils/errors.js')).AppError('FORBIDDEN', 'Delivery is not assigned to you.', 403)
+    }
+    return serialize(detail)
+  })
+
+  app.post('/:id/assign-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ driverId: z.string().uuid(), overrideReason: z.string().max(500).optional() }).parse(request.body)
+    const delivery = await deliveryService.assignDriver(app.prisma, id, {
+      driverId: body.driverId,
+      userId: request.authUser!.id,
+      customerOverride: customerOverrideFrom(request, body.overrideReason),
+    })
+    return serialize(delivery)
+  })
+
+  app.patch('/:id/driver-earning', { preHandler: [app.authenticate, requirePermission('deliveries:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ amount: zMoney({ allowZero: true }) }).parse(request.body)
+    if (request.authUser!.role === 'DRIVER') {
+      throw new (await import('../utils/errors.js')).AppError('FORBIDDEN', 'Drivers cannot set earning amount.', 403)
+    }
+    const delivery = await deliveryService.setDeliveryDriverEarning(app.prisma, id, {
+      amount: body.amount,
+      userId: request.authUser!.id,
+    })
+    return serialize(delivery)
+  })
+
+  app.patch('/:id/status', { preHandler: [app.authenticate, requirePermission('deliveries:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({
+      status: z.enum(['READY', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED', 'DELAYED', 'RESCHEDULED', 'CANCELLED', 'RETURNED']),
+      failureReason: z.string().max(500).optional(),
+      reason: z.string().max(500).optional(),
+      rescheduledFor: z.string().optional(),
+      overrideReason: z.string().max(500).optional(),
+    }).parse(request.body)
+    const { role, driverId, permissions } = request.authUser!
+    // A delivery is given to a driver only through Assign Driver, which always names the driver.
+    if (body.status === 'ASSIGNED') {
+      throw new AppError('USE_ASSIGN_DRIVER', 'To give a delivery to a driver, use Assign Driver.', 422)
+    }
+    if (role === 'DRIVER') {
+      if (!driverId) throw new AppError('FORBIDDEN', 'This account is not linked to a driver.', 403)
+      if (body.status === 'READY') throw new AppError('FORBIDDEN', 'Drivers cannot take a delivery back to Ready.', 403)
+    }
+    // Taking a delivery away from its driver, moving it to a new day, cancelling it or marking it returned are dispatch
+    // decisions. A driver may mark their own delivery Delayed (with a reason) but nothing more.
+    if (DELIVERY_DISPATCH_ONLY.includes(body.status)) {
+      if (role === 'DRIVER') throw new AppError('FORBIDDEN', 'Only the Lebanon office can do this. Mark it Delayed and tell the office.', 403)
+      assertPermissionGranted(permissions, 'deliveries:assign')
+    }
+    const delivery = await deliveryService.updateDeliveryStatus(app.prisma, id, {
+      status: body.status,
+      failureReason: body.failureReason,
+      reason: body.reason,
+      rescheduledFor: body.rescheduledFor,
+      customerOverride: customerOverrideFrom(request, body.overrideReason),
+      userId: request.authUser!.id,
+      driverId: role === 'DRIVER' ? driverId : undefined,
+    })
+    return serialize(delivery)
+  })
+}

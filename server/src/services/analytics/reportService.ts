@@ -1,0 +1,347 @@
+import type { Prisma, PrismaClient } from '@prisma/client'
+import type { Permission } from '../../auth/permissions.js'
+import { AppError } from '../../utils/errors.js'
+import { money } from '../../utils/decimal.js'
+import { getAccountBalancesBatch } from '../finance/accountBalance.js'
+import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
+
+export interface ReportFilters {
+  dateFrom?: Date
+  dateTo?: Date
+  currencyId?: string
+  driverId?: string
+  customerId?: string
+  category?: string
+}
+
+function assertReportAccess(permissions: Permission[], reportKey: string) {
+  if (reportKey === 'company-profit') {
+    if (!permissions.includes('reports:profit')) {
+      throw new AppError('FORBIDDEN', 'You do not have permission to view company profit.', 403)
+    }
+    return
+  }
+  const financeReports = [
+    'load-profit',
+    'customer-balances',
+    'driver-collections',
+    'expenses',
+    'outstanding',
+    'merchant-activity',
+    'regional-expenses',
+  ]
+  if (financeReports.includes(reportKey) && !permissions.includes('finance:sensitive')) {
+    throw new AppError('FORBIDDEN', 'You do not have permission to view this report.', 403)
+  }
+}
+
+async function computeLoadProfitRows(prisma: PrismaClient) {
+  const loads = await prisma.load.findMany({
+    include: {
+      shipments: { include: { shippingCurrency: true } },
+      // reversed expenses are shown elsewhere but never counted
+      expenses: { where: { reversedAt: null }, include: { currency: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+  })
+
+  return loads.flatMap((load) => {
+    const revenueByCode = new Map<string, ReturnType<typeof money>>()
+    for (const s of load.shipments) {
+      const code = s.shippingCurrency.code
+      revenueByCode.set(code, (revenueByCode.get(code) ?? money(0)).plus(s.finalShippingCharge.toString()))
+    }
+    const expenseByCode = new Map<string, ReturnType<typeof money>>()
+    for (const e of load.expenses) {
+      const code = e.currency.code
+      expenseByCode.set(code, (expenseByCode.get(code) ?? money(0)).plus(e.amount.toString()))
+    }
+    const codes = new Set([...revenueByCode.keys(), ...expenseByCode.keys()])
+    return [...codes].map((code) => ({
+      label: load.loadNumber,
+      currency: code,
+      revenue: (revenueByCode.get(code) ?? money(0)).toFixed(2),
+      expenses: (expenseByCode.get(code) ?? money(0)).toFixed(2),
+      profit: (revenueByCode.get(code) ?? money(0)).minus(expenseByCode.get(code) ?? money(0)).toFixed(2),
+    }))
+  })
+}
+
+export async function getReport(
+  prisma: PrismaClient,
+  reportKey: string,
+  filters: ReportFilters,
+  permissions: Permission[],
+  pagination: PaginationParams,
+) {
+  assertReportAccess(permissions, reportKey)
+
+  switch (reportKey) {
+    case 'load-profit':
+      return { data: await computeLoadProfitRows(prisma), pagination: paginationMeta(1, 100, 0) }
+
+    case 'customer-balances': {
+      const accounts = await prisma.account.findMany({
+        where: { type: 'CUSTOMER', customer: { deletedAt: null } },
+        include: { currency: true, customer: true },
+      })
+      const balances = await getAccountBalancesBatch(prisma, accounts.map((a) => a.id))
+      const data = accounts
+        .map((a) => ({
+          label: a.customer?.name ?? '—',
+          currency: a.currency.code,
+          value: balances.get(a.id)?.balance ?? '0.00',
+        }))
+        .filter((r) => money(r.value).gt(0))
+      return { data, pagination: paginationMeta(1, data.length, data.length) }
+    }
+
+    case 'driver-collections': {
+      const accounts = await prisma.account.findMany({
+        where: { type: 'DRIVER' },
+        include: { currency: true, driver: true },
+      })
+      const balances = await getAccountBalancesBatch(prisma, accounts.map((a) => a.id))
+      const data = accounts.map((a) => ({
+        label: a.driver?.name ?? '—',
+        currency: a.currency.code,
+        value: balances.get(a.id)?.balance ?? '0.00',
+      }))
+      return { data, pagination: paginationMeta(1, data.length, data.length) }
+    }
+
+    case 'expenses': {
+      const where: Prisma.ExpenseWhereInput = { reversedAt: null }
+      if (filters.dateFrom || filters.dateTo) {
+        where.expenseDate = {}
+        if (filters.dateFrom) where.expenseDate.gte = filters.dateFrom
+        if (filters.dateTo) where.expenseDate.lte = filters.dateTo
+      }
+      if (filters.category) where.category = filters.category as Prisma.EnumExpenseCategoryFilter['equals']
+      if (filters.currencyId) where.currencyId = filters.currencyId
+      const expenses = await prisma.expense.findMany({
+        where,
+        include: { currency: true },
+        orderBy: { expenseDate: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take,
+      })
+      const total = await prisma.expense.count({ where })
+      return {
+        data: expenses.map((e) => ({
+          label: e.expenseNumber,
+          extra: e.description,
+          currency: e.currency.code,
+          value: money(e.amount.toString()).toFixed(2),
+        })),
+        pagination: paginationMeta(pagination.page, pagination.pageSize, total),
+      }
+    }
+
+    case 'air-vs-sea': {
+      const [air, sea] = await Promise.all([
+        prisma.shipment.count({ where: { method: 'AIR' } }),
+        prisma.shipment.count({ where: { method: 'SEA' } }),
+      ])
+      return {
+        data: [
+          { label: 'Air Shipments', value: String(air) },
+          { label: 'Sea Shipments', value: String(sea) },
+        ],
+        pagination: paginationMeta(1, 2, 2),
+      }
+    }
+
+    case 'monthly-shipping': {
+      const where: Prisma.ShipmentWhereInput = {}
+      if (filters.dateFrom || filters.dateTo) {
+        where.createdAt = {}
+        if (filters.dateFrom) where.createdAt.gte = filters.dateFrom
+        if (filters.dateTo) where.createdAt.lte = filters.dateTo
+      }
+      const [shipmentCount, activeCustomers] = await Promise.all([
+        prisma.shipment.count({ where }),
+        prisma.customer.count({ where: { status: 'ACTIVE', deletedAt: null } }),
+      ])
+      return {
+        data: [
+          { label: 'Shipments in Range', value: String(shipmentCount) },
+          { label: 'Active Customers', value: String(activeCustomers) },
+        ],
+        pagination: paginationMeta(1, 2, 2),
+      }
+    }
+
+    case 'outstanding': {
+      const accounts = await prisma.account.findMany({
+        include: { currency: true, customer: true, merchant: true, driver: true, employee: true },
+      })
+      const balances = await getAccountBalancesBatch(prisma, accounts.map((a) => a.id))
+      const data = accounts
+        .map((a) => {
+          const name = a.customer?.name ?? a.merchant?.name ?? a.driver?.name ?? a.employee?.name ?? '—'
+          const code = a.customer?.code ?? a.merchant?.code ?? a.driver?.code ?? a.employee?.code ?? '—'
+          return {
+            label: `${name} (${code})`,
+            currency: a.currency.code,
+            value: balances.get(a.id)?.balance ?? '0.00',
+          }
+        })
+        .filter((r) => money(r.value).gt(0))
+      return { data, pagination: paginationMeta(1, data.length, data.length) }
+    }
+
+    case 'company-profit': {
+      // Definitions (see docs/FINANCIAL_DEFINITIONS.md):
+      //  Shipping collected = company revenue (cash basis): delivery collections plus customer
+      //                       payments marked "Shipping".
+      //  Goods collected    = money for merchants. Pass-through, never revenue.
+      //  Commission earned  = commission on goods the company funded, counted when the funding was posted
+      //                       (earned), not when the customer pays it. Kept as its own line.
+      //  Unclassified       = older customer payments with no purpose recorded. Shown, not counted.
+      //  Expenses           = operating expenses only. Advances, driver cash, merchant payments
+      //                       and transfers are balances, not expenses.
+      const occurredAt: Prisma.DateTimeFilter | undefined =
+        filters.dateFrom || filters.dateTo
+          ? { ...(filters.dateFrom ? { gte: filters.dateFrom } : {}), ...(filters.dateTo ? { lte: filters.dateTo } : {}) }
+          : undefined
+
+      const expWhere: Prisma.ExpenseWhereInput = { reversedAt: null }
+      if (occurredAt) expWhere.expenseDate = occurredAt
+      if (filters.currencyId) expWhere.currencyId = filters.currencyId
+
+      const [ledgerRows, expenseRows, currencies] = await Promise.all([
+        prisma.ledgerEntry.groupBy({
+          by: ['currencyId', 'type', 'appliesTo'],
+          where: {
+            account: { type: 'CUSTOMER' },
+            type: { in: ['SHIPPING_CHARGE', 'COLLECTION', 'PAYMENT', 'COMMISSION'] },
+            ...(occurredAt ? { occurredAt } : {}),
+            ...(filters.currencyId ? { currencyId: filters.currencyId } : {}),
+          },
+          _sum: { debit: true, credit: true },
+        }),
+        prisma.expense.groupBy({
+          by: ['currencyId', 'office'],
+          where: expWhere,
+          _sum: { amount: true },
+        }),
+        prisma.currency.findMany(),
+      ])
+      const codeById = new Map(currencies.map((c) => [c.id, c.code]))
+
+      const add = (map: Map<string, ReturnType<typeof money>>, id: string, amount: string | undefined) => {
+        map.set(id, (map.get(id) ?? money(0)).plus(amount ?? '0'))
+      }
+      const netOf = (positive: string | undefined, negative: string | undefined) => money(positive ?? '0').minus(negative ?? '0').toString()
+      const billed = new Map<string, ReturnType<typeof money>>()
+      const shippingCollected = new Map<string, ReturnType<typeof money>>()
+      const goodsCollected = new Map<string, ReturnType<typeof money>>()
+      const commissionEarned = new Map<string, ReturnType<typeof money>>()
+      const unclassified = new Map<string, ReturnType<typeof money>>()
+      for (const row of ledgerRows) {
+        const debit = row._sum.debit?.toString()
+        const credit = row._sum.credit?.toString()
+        if (row.type === 'SHIPPING_CHARGE') add(billed, row.currencyId, debit)
+        else if (row.type === 'COMMISSION') add(commissionEarned, row.currencyId, netOf(debit, credit))
+        else if (row.type === 'COLLECTION') add(shippingCollected, row.currencyId, netOf(credit, debit))
+        else if (row.type === 'PAYMENT') {
+          // Net of reversals: a reversed payment comes back as a debit of the same kind.
+          if (row.appliesTo === 'SHIPPING') add(shippingCollected, row.currencyId, netOf(credit, debit))
+          else if (row.appliesTo === 'GOODS') add(goodsCollected, row.currencyId, netOf(credit, debit))
+          else add(unclassified, row.currencyId, netOf(credit, debit))
+        }
+      }
+
+      const turkeyByCurrency = new Map<string, ReturnType<typeof money>>()
+      const lebanonByCurrency = new Map<string, ReturnType<typeof money>>()
+      const totalExpByCurrency = new Map<string, ReturnType<typeof money>>()
+      for (const row of expenseRows) {
+        const amt = row._sum.amount?.toString()
+        add(totalExpByCurrency, row.currencyId, amt)
+        if (row.office === 'TURKEY') add(turkeyByCurrency, row.currencyId, amt)
+        else if (row.office === 'LEBANON') add(lebanonByCurrency, row.currencyId, amt)
+      }
+
+      const currencyIds = new Set([
+        ...billed.keys(),
+        ...shippingCollected.keys(),
+        ...goodsCollected.keys(),
+        ...commissionEarned.keys(),
+        ...unclassified.keys(),
+        ...totalExpByCurrency.keys(),
+      ])
+      if (filters.currencyId) currencyIds.add(filters.currencyId)
+
+      const zero = money(0)
+      const data = [...currencyIds].map((currencyId) => {
+        const revenue = shippingCollected.get(currencyId) ?? zero
+        const commission = commissionEarned.get(currencyId) ?? zero
+        const totalExpenses = totalExpByCurrency.get(currencyId) ?? zero
+        return {
+          label: 'Company',
+          currency: codeById.get(currencyId) ?? '?',
+          shippingCharged: (billed.get(currencyId) ?? zero).toFixed(2),
+          shippingCollected: revenue.toFixed(2),
+          goodsCollected: (goodsCollected.get(currencyId) ?? zero).toFixed(2),
+          commissionEarned: commission.toFixed(2),
+          unclassifiedPayments: (unclassified.get(currencyId) ?? zero).toFixed(2),
+          turkeyExpenses: (turkeyByCurrency.get(currencyId) ?? zero).toFixed(2),
+          lebanonExpenses: (lebanonByCurrency.get(currencyId) ?? zero).toFixed(2),
+          expenses: totalExpenses.toFixed(2),
+          profit: revenue.plus(commission).minus(totalExpenses).toFixed(2),
+        }
+      })
+
+      data.sort((a, b) => a.currency.localeCompare(b.currency))
+      return { data, pagination: paginationMeta(1, data.length, data.length) }
+    }
+
+    case 'regional-expenses': {
+      const where: Prisma.ExpenseWhereInput = { reversedAt: null }
+      if (filters.dateFrom || filters.dateTo) {
+        where.expenseDate = {}
+        if (filters.dateFrom) where.expenseDate.gte = filters.dateFrom
+        if (filters.dateTo) where.expenseDate.lte = filters.dateTo
+      }
+      const rows = await prisma.expense.groupBy({
+        by: ['office', 'currencyId'],
+        where,
+        _sum: { amount: true },
+      })
+      const currencies = await prisma.currency.findMany({
+        where: { id: { in: rows.map((r) => r.currencyId) } },
+      })
+      const codeMap = new Map(currencies.map((c) => [c.id, c.code]))
+      const data = rows.map((row) => ({
+        label: row.office,
+        currency: codeMap.get(row.currencyId) ?? '?',
+        value: money(row._sum.amount?.toString() ?? '0').toFixed(2),
+      }))
+      return { data, pagination: paginationMeta(1, data.length, data.length) }
+    }
+
+    case 'merchant-activity': {
+      const merchants = await prisma.merchant.findMany({
+        include: { account: { include: { currency: true } } },
+      })
+      const balances = await getAccountBalancesBatch(
+        prisma,
+        merchants.filter((m) => m.account).map((m) => m.account!.id),
+      )
+      const data = await Promise.all(
+        merchants.map(async (m) => ({
+          label: m.name,
+          currency: m.account?.currency.code ?? 'USD',
+          value: m.account ? balances.get(m.account.id)?.balance ?? '0.00' : '0.00',
+          extra: String(await prisma.shipment.count({ where: { merchantId: m.id } })),
+        })),
+      )
+      return { data, pagination: paginationMeta(1, data.length, data.length) }
+    }
+
+    default:
+      throw new AppError('REPORT_NOT_FOUND', 'Report not found.', 404)
+  }
+}

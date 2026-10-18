@@ -1,0 +1,46 @@
+import type { ReversalKind } from '../api/cashControl'
+
+/** The parts of a ledger line needed to decide whether and how it can be reversed. */
+export interface ReversibleLine {
+  id: string
+  type: string
+  referenceType: string
+  referenceId?: string | null
+  reversalId?: string | null
+  reversesEntryId?: string | null
+}
+
+const MANUAL_TYPES = new Set(['PAYMENT', 'ADVANCE', 'REPAYMENT', 'DRIVER_EARNING'])
+
+export const REVERSAL_KIND_LABEL: Record<ReversalKind, string> = {
+  COLLECTION: 'collection',
+  EXPENSE: 'expense',
+  TRANSFER: 'transfer',
+  HANDOVER: 'hand over',
+  GOODS_FUNDING: 'goods funding',
+  CASH_MOVEMENT: 'cash movement',
+  LEDGER_ENTRY: 'entry',
+}
+
+/**
+ * Which business event a ledger line belongs to, or null when this line cannot be reversed
+ * (already reversed, itself a reversal, or a kind that is not reversible).
+ */
+export function reversalTarget(line: ReversibleLine): { kind: ReversalKind; id: string } | null {
+  if (line.reversalId || line.reversesEntryId) return null
+  const ref = line.referenceId ?? null
+  switch (line.referenceType) {
+    case 'COLLECTION': return ref ? { kind: 'COLLECTION', id: ref } : null
+    case 'EXPENSE': return ref ? { kind: 'EXPENSE', id: ref } : null
+    case 'TRANSFER': return ref ? { kind: 'TRANSFER', id: ref } : null
+    case 'HANDOVER': return ref ? { kind: 'HANDOVER', id: ref } : null
+    case 'CASH_MOVEMENT': return ref ? { kind: 'CASH_MOVEMENT', id: ref } : null
+    case 'RECEIVING':
+      return ref && (line.type === 'GOODS_CHARGE' || line.type === 'COMMISSION') ? { kind: 'GOODS_FUNDING', id: ref } : null
+    case 'MANUAL':
+      if (!MANUAL_TYPES.has(line.type)) return null
+      return { kind: 'LEDGER_ENTRY', id: ref ?? line.id }
+    default:
+      return null
+  }
+}

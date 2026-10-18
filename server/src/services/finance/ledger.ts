@@ -1,0 +1,273 @@
+import type { Prisma, PrismaClient } from '@prisma/client'
+import { Decimal, computePaymentStatus, d, money } from '../../utils/decimal.js'
+import { AppError } from '../../utils/errors.js'
+import { nextNumber } from '../numberSequence.js'
+import { writeAudit } from '../../middleware/auth.js'
+import { assertInternalCashboxAccount } from './cashbox.js'
+import { financialTransaction, lockRow } from './concurrency.js'
+
+export async function getAccountBalance(
+  prisma: PrismaClient | Prisma.TransactionClient,
+  accountId: string,
+): Promise<{ debit: Decimal; credit: Decimal; balance: Decimal }> {
+  const agg = await prisma.ledgerEntry.aggregate({
+    where: { accountId },
+    _sum: { debit: true, credit: true },
+  })
+  const debit = d(agg._sum.debit?.toString() ?? '0')
+  const credit = d(agg._sum.credit?.toString() ?? '0')
+  return { debit, credit, balance: money(debit.minus(credit)) }
+}
+
+export async function createLedgerEntry(
+  tx: Prisma.TransactionClient,
+  input: {
+    accountId: string
+    type: import('@prisma/client').LedgerEntryType
+    referenceType: import('@prisma/client').LedgerReferenceType
+    referenceId?: string
+    description: string
+    debit: Decimal | number | string
+    credit: Decimal | number | string
+    currencyId: string
+    occurredAt: Date
+    createdById: string
+    clientMutationId?: string
+    appliesTo?: import('@prisma/client').LedgerAppliesTo
+  },
+) {
+  if (input.clientMutationId) {
+    const existing = await tx.ledgerEntry.findUnique({ where: { clientMutationId: input.clientMutationId } })
+    if (existing) return existing
+  }
+  const entryNumber = await nextNumber(tx, 'ledger', 'LED-', 5)
+  return tx.ledgerEntry.create({
+    data: {
+      accountId: input.accountId,
+      entryNumber,
+      type: input.type,
+      referenceType: input.referenceType,
+      referenceId: input.referenceId,
+      description: input.description,
+      debit: money(input.debit).toString(),
+      credit: money(input.credit).toString(),
+      currencyId: input.currencyId,
+      occurredAt: input.occurredAt,
+      appliesTo: input.appliesTo,
+      createdById: input.createdById,
+      clientMutationId: input.clientMutationId,
+    },
+  })
+}
+
+export async function ensureCustomerAccount(
+  tx: Prisma.TransactionClient,
+  customerId: string,
+  currencyId: string,
+) {
+  const existing = await tx.account.findUnique({ where: { customerId } })
+  if (existing) {
+    if (existing.currencyId !== currencyId) {
+      throw new AppError('ACCOUNT_CURRENCY_MISMATCH', 'Customer account currency mismatch.', 409)
+    }
+    return existing
+  }
+  return tx.account.create({
+    data: { type: 'CUSTOMER', customerId, currencyId },
+  })
+}
+
+export async function ensureMerchantAccount(
+  tx: Prisma.TransactionClient,
+  merchantId: string,
+  currencyId: string,
+) {
+  const existing = await tx.account.findUnique({ where: { merchantId } })
+  if (existing) return existing
+  return tx.account.create({
+    data: { type: 'MERCHANT', merchantId, currencyId },
+  })
+}
+
+export async function ensureEmployeeAccount(
+  tx: Prisma.TransactionClient,
+  employeeId: string,
+  currencyId: string,
+) {
+  const existing = await tx.account.findUnique({ where: { employeeId } })
+  if (existing) return existing
+  return tx.account.create({
+    data: { type: 'EMPLOYEE', employeeId, currencyId },
+  })
+}
+
+export async function ensureDriverAccount(
+  tx: Prisma.TransactionClient,
+  driverId: string,
+  currencyId: string,
+  purpose: import('@prisma/client').AccountPurpose = 'MAIN',
+) {
+  const existing = await tx.account.findUnique({ where: { driverId_purpose: { driverId, purpose } } })
+  if (existing) {
+    if (existing.currencyId !== currencyId) {
+      throw new AppError('ACCOUNT_CURRENCY_MISMATCH', 'Driver account currency mismatch.', 409)
+    }
+    return existing
+  }
+  return tx.account.create({
+    data: { type: 'DRIVER', driverId, currencyId, purpose },
+  })
+}
+
+export async function recordCollection(
+  prisma: PrismaClient,
+  input: {
+    deliveryId: string
+    amount: string | number
+    paymentMethod: string
+    reference?: string
+    notes?: string
+    createdById: string
+    clientMutationId?: string
+    actingDriverId?: string | null
+    cashboxAccountId?: string
+  },
+) {
+  return financialTransaction(prisma, async (tx) => {
+    if (input.clientMutationId) {
+      const existing = await tx.collection.findUnique({ where: { clientMutationId: input.clientMutationId } })
+      if (existing) return existing
+    }
+
+    // Lock the delivery first, then read it: a second collection waits here and sees what the first one took.
+    await lockRow(tx, 'deliveries', input.deliveryId)
+
+    const delivery = await tx.delivery.findUnique({
+      where: { id: input.deliveryId },
+      include: { shipment: true, customer: true },
+    })
+    if (!delivery) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
+
+    if (input.actingDriverId && delivery.driverId !== input.actingDriverId) {
+      throw new AppError('DELIVERY_DRIVER_MISMATCH', 'You can only record collections for your assigned deliveries.', 403)
+    }
+    if (delivery.deliveryStatus === 'CANCELLED' || delivery.deliveryStatus === 'RETURNED') {
+      throw new AppError('DELIVERY_NOT_COLLECTABLE', 'This delivery was cancelled or returned, so nothing can be collected on it. Re-open it first, or record a payment on the customer account.', 422)
+    }
+
+    // Where the money goes:
+    //  - a driver recording a collection is holding company cash until a hand over (no cashbox);
+    //  - office staff pick the cashbox that received it;
+    //  - office staff recording what an assigned driver collected may leave the cashbox empty,
+    //    which also leaves the money with the driver.
+    const driverHolds = Boolean(input.actingDriverId) || (!input.cashboxAccountId && Boolean(delivery.driverId))
+    if (!driverHolds && !input.cashboxAccountId) {
+      throw new AppError('CASHBOX_REQUIRED', 'Select the cashbox that receives this payment.', 422)
+    }
+    const useCashbox = !driverHolds
+    if (useCashbox) {
+      await assertInternalCashboxAccount(tx, input.cashboxAccountId!, delivery.currencyId)
+    }
+
+    const amount = money(input.amount)
+    if (amount.lte(0)) throw new AppError('INVALID_AMOUNT', 'Amount must be greater than zero.', 400)
+
+    const due = d(delivery.amountDue.toString())
+    const collected = d(delivery.amountCollected.toString())
+    const remaining = money(due.minus(collected))
+    if (amount.gt(remaining)) {
+      throw new AppError(
+        'COLLECTION_EXCEEDS_REMAINING',
+        `Collection amount exceeds remaining due (${remaining.toFixed(2)}).`,
+        422,
+      )
+    }
+
+    const collectionNumber = await nextNumber(tx, 'collection', 'COL-', 4)
+    const collection = await tx.collection.create({
+      data: {
+        collectionNumber,
+        deliveryId: delivery.id,
+        shipmentId: delivery.shipmentId,
+        customerId: delivery.customerId,
+        driverId: delivery.driverId,
+        amount: amount.toString(),
+        currencyId: delivery.currencyId,
+        paymentMethod: input.paymentMethod,
+        reference: input.reference,
+        notes: input.notes,
+        collectedAt: new Date(),
+        createdById: input.createdById,
+        clientMutationId: input.clientMutationId,
+      },
+    })
+
+    const newCollected = money(collected.plus(amount))
+    const paymentStatus = computePaymentStatus(due, newCollected)
+
+    await tx.delivery.update({
+      where: { id: delivery.id },
+      data: {
+        amountCollected: newCollected.toString(),
+        paymentStatus,
+      },
+    })
+
+    const account = await ensureCustomerAccount(tx, delivery.customerId, delivery.currencyId)
+    await createLedgerEntry(tx, {
+      accountId: account.id,
+      type: 'COLLECTION',
+      referenceType: 'COLLECTION',
+      referenceId: collection.id,
+      description: `Collection ${collectionNumber} for delivery`,
+      debit: 0,
+      credit: amount,
+      currencyId: delivery.currencyId,
+      occurredAt: collection.collectedAt,
+      createdById: input.createdById,
+      appliesTo: 'SHIPPING',
+    })
+
+    if (useCashbox) {
+      await createLedgerEntry(tx, {
+        accountId: input.cashboxAccountId!,
+        type: 'COLLECTION',
+        referenceType: 'COLLECTION',
+        referenceId: collection.id,
+        description: `Cash in — ${collectionNumber}`,
+        debit: amount,
+        credit: 0,
+        currencyId: delivery.currencyId,
+        occurredAt: collection.collectedAt,
+        createdById: input.createdById,
+        clientMutationId: input.clientMutationId ? `${input.clientMutationId}-cashbox` : undefined,
+      })
+    } else if (delivery.driverId) {
+      // Customer cash the driver is holding. Not company cash until handed over.
+      const driverAccount = await ensureDriverAccount(tx, delivery.driverId, delivery.currencyId)
+      await createLedgerEntry(tx, {
+        accountId: driverAccount.id,
+        type: 'COLLECTION',
+        referenceType: 'COLLECTION',
+        referenceId: collection.id,
+        description: `Cash collected for company — ${collectionNumber}`,
+        debit: amount,
+        credit: 0,
+        currencyId: delivery.currencyId,
+        occurredAt: collection.collectedAt,
+        createdById: input.createdById,
+        clientMutationId: input.clientMutationId ? `${input.clientMutationId}-driver` : undefined,
+      })
+    }
+
+    await writeAudit(tx, {
+      userId: input.createdById,
+      action: 'COLLECTION',
+      entityType: 'Collection',
+      entityId: collection.id,
+      afterJson: collection,
+    })
+
+    return collection
+  }, () => (input.clientMutationId ? prisma.collection.findUnique({ where: { clientMutationId: input.clientMutationId } }) : Promise.resolve(null)))
+}

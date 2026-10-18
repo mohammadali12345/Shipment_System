@@ -1,0 +1,319 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { apiErrorMessage } from '../../api/client'
+import { useAuth } from '../../app/providers/AuthProvider'
+import { useApp } from '../../app/providers/AppProvider'
+import { CashboxSelect } from '../../components/finance/CashboxSelect'
+import { Button } from '../../components/ui/Button'
+import { FormField, inputClassName } from '../../components/ui/FormField'
+import { Modal } from '../../components/ui/Modal'
+import { RightDrawer } from '../../components/ui/RightDrawer'
+import { StatusBadge } from '../../components/ui/StatusBadge'
+import { useConfirmGoods, useReceiving } from '../../hooks/queries/useReceivings'
+import { useGoodsCommission } from '../../hooks/queries/useMasterData'
+import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
+import { apiReceivingStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
+import { compareDecimalStrings, formatDate, formatWeightKg } from '../../lib/formatters'
+import { addAmounts, subtractAmounts } from '../../lib/decimalMath'
+
+interface ReceivingDetailDrawerProps {
+  receivingId: string | null
+  onClose: () => void
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 border-b border-[var(--color-border)] py-2.5 last:border-b-0">
+      <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
+        {label}
+      </dt>
+      <dd className="text-[13px] font-medium text-[var(--color-text-primary)]">{value}</dd>
+    </div>
+  )
+}
+
+function GoodsPaymentModal({
+  open,
+  onClose,
+  receivingId,
+  customerName,
+  merchantName,
+  currencyId,
+  currencyCode,
+  invoiceValue,
+}: {
+  open: boolean
+  onClose: () => void
+  receivingId: string
+  customerName: string
+  merchantName: string
+  currencyId?: string
+  currencyCode: string
+  invoiceValue: string
+}) {
+  const { can } = useAuth()
+  const { showToast } = useApp()
+  const confirm = useConfirmGoods(receivingId)
+  const [responsibility, setResponsibility] = useState<'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES' | ''>('')
+  const [paidNow, setPaidNow] = useState('')
+  const [fundedInput, setFundedInput] = useState<string | null>(null)
+  const [percentInput, setPercentInput] = useState<string | null>(null)
+  const commissionQuery = useGoodsCommission()
+  const canChangeCommission = can('settings:write')
+  const standardPercent = commissionQuery.data?.percent ?? 1
+  const fundedText = fundedInput ?? invoiceValue
+  const percentText = canChangeCommission ? (percentInput ?? String(standardPercent)) : String(standardPercent)
+  const fundedNum = Number((parseMoneyInput(fundedText) ?? '0').replace(',', '.'))
+  const percentNum = Number(percentText.replace(',', '.'))
+  const invoiceNum = Number(invoiceValue)
+  const commissionNum = Number.isFinite(fundedNum) && Number.isFinite(percentNum) ? Math.round(fundedNum * percentNum) / 100 : 0
+  const customerPaysDirect = Math.max(0, invoiceNum - (Number.isFinite(fundedNum) ? fundedNum : 0))
+  const [cashboxId, setCashboxId] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const canPayMerchant = can('finance:write')
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    if (!responsibility) return setError('Choose who deals with the merchant.')
+    let companyPaidNow: string | undefined
+    let fundedAmount: string | undefined
+    let commissionPercent: number | undefined
+    if (responsibility === 'COMPANY_ADVANCES') {
+      const fErr = moneyInputError(fundedText)
+      if (fErr) return setError(`Amount we fund: ${fErr}`)
+      fundedAmount = parseMoneyInput(fundedText) ?? undefined
+      if (!(fundedNum > 0)) return setError('The amount we fund must be more than zero. If the customer pays everything, choose the first option.')
+      if (fundedNum > invoiceNum) return setError('We cannot fund more than the goods value.')
+      if (!Number.isFinite(percentNum) || percentNum < 0 || percentNum > 100) return setError('Enter a commission from 0 to 100.')
+      commissionPercent = percentNum
+    }
+    if (responsibility === 'COMPANY_ADVANCES' && paidNow.trim()) {
+      const err = moneyInputError(paidNow)
+      if (err) return setError(err)
+      companyPaidNow = parseMoneyInput(paidNow) ?? undefined
+      if (Number(companyPaidNow ?? '0') > fundedNum) return setError('We cannot pay the merchant more than the amount we fund.')
+      if (!cashboxId) return setError('Choose the cashbox the merchant was paid from.')
+    }
+    try {
+      await confirm.mutateAsync({
+        responsibility,
+        fundedAmount,
+        commissionPercent,
+        companyPaidNow,
+        cashboxAccountId: companyPaidNow ? cashboxId : undefined,
+      })
+      showToast('Goods payment confirmed.', 'success')
+      onClose()
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not confirm goods payment.'))
+    }
+  }
+
+  const choice = (value: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES', title: string, text: string) => (
+    <button
+      type="button"
+      onClick={() => setResponsibility(value)}
+      aria-pressed={responsibility === value}
+      className={`rounded-[var(--radius-md)] border p-3 text-left ${
+        responsibility === value
+          ? 'border-[var(--color-brand-link)] bg-[var(--color-info-bg)]'
+          : 'border-[var(--color-border)] hover:bg-[var(--color-surface-muted)]'
+      }`}
+    >
+      <span className="block text-[13px] font-semibold">{title}</span>
+      <span className="mt-0.5 block text-[12px] text-[var(--color-text-secondary)]">{text}</span>
+    </button>
+  )
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Who pays the merchant?"
+      description={`${merchantName} · goods for ${customerName} · ${currencyCode} ${invoiceValue}`}
+      className="max-w-lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={confirm.isPending}>Cancel</Button>
+          <Button type="submit" form="goods-payment-form" loading={confirm.isPending}>Confirm</Button>
+        </>
+      }
+    >
+      <form id="goods-payment-form" onSubmit={submit} className="flex flex-col gap-3">
+        {choice('CUSTOMER_DIRECT', 'The customer deals with the merchant', 'The customer pays the merchant themselves. We record nothing for the goods.')}
+        {choice('COMPANY_ADVANCES', 'We pay the merchant (all or part)', `We fund some or all of the goods. The customer owes us what we fund, plus a commission on that part only.`)}
+        {responsibility === 'COMPANY_ADVANCES' ? (
+          <div className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] p-3">
+            <FormField label={`Amount we fund (${currencyCode})`} hint={`Goods value is ${currencyCode} ${invoiceValue}. The rest is paid by the customer to the merchant.`}>
+              <input className={inputClassName} inputMode="decimal" value={fundedText} onChange={(e) => setFundedInput(e.target.value)} />
+            </FormField>
+            <FormField label="Commission on the amount we fund (%)" hint={canChangeCommission ? 'Standard commission is set in Settings > Pricing. You can use another percentage for this receiving.' : 'Standard commission, set by the Admin.'}>
+              <input
+                className={inputClassName}
+                inputMode="decimal"
+                value={percentText}
+                readOnly={!canChangeCommission}
+                onChange={(e) => setPercentInput(e.target.value)}
+              />
+            </FormField>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[12.5px]">
+              <dt className="text-[var(--color-text-secondary)]">Customer pays the merchant directly</dt>
+              <dd className="text-right font-semibold tabular-nums">{currencyCode} {customerPaysDirect.toFixed(2)}</dd>
+              <dt className="text-[var(--color-text-secondary)]">We fund (money to get back, not income)</dt>
+              <dd className="text-right font-semibold tabular-nums">{currencyCode} {Number.isFinite(fundedNum) ? fundedNum.toFixed(2) : '0.00'}</dd>
+              <dt className="text-[var(--color-text-secondary)]">Commission (our income)</dt>
+              <dd className="text-right font-semibold tabular-nums">{currencyCode} {commissionNum.toFixed(2)}</dd>
+              <dt className="border-t border-[var(--color-border)] pt-1 font-semibold">Customer will owe us for goods</dt>
+              <dd className="border-t border-[var(--color-border)] pt-1 text-right font-bold tabular-nums">{currencyCode} {((Number.isFinite(fundedNum) ? fundedNum : 0) + commissionNum).toFixed(2)}</dd>
+              <dt className="text-[var(--color-text-secondary)]">We owe the merchant</dt>
+              <dd className="text-right font-semibold tabular-nums">{currencyCode} {Number.isFinite(fundedNum) ? fundedNum.toFixed(2) : '0.00'}</dd>
+            </dl>
+          </div>
+        ) : null}
+        {responsibility === 'COMPANY_ADVANCES' && canPayMerchant ? (
+          <div className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] p-3">
+            <FormField label={`Cash we already paid the merchant (${currencyCode})`} hint="Leave empty if we have not paid the merchant yet. It cannot be more than the amount we fund.">
+              <input className={inputClassName} inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} />
+            </FormField>
+            {paidNow.trim() ? (
+              <CashboxSelect currencyId={currencyId} value={cashboxId} onChange={setCashboxId} required label="Cash is paid from" />
+            ) : null}
+          </div>
+        ) : null}
+        <p className="text-[12px] text-[var(--color-text-muted)]">
+          You can only confirm this once. Later payments are recorded on the customer and merchant accounts.
+        </p>
+        {error ? <p role="alert" className="text-[13px] font-medium text-[var(--color-danger-text)]">{error}</p> : null}
+      </form>
+    </Modal>
+  )
+}
+
+export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailDrawerProps) {
+  const { can } = useAuth()
+  const [goodsOpen, setGoodsOpen] = useState(false)
+  const query = useReceiving(receivingId ?? undefined)
+  const receiving = query.data
+  const status = receiving ? mapApiStatus(apiReceivingStatusMap, receiving.status) : null
+
+  return (
+    <RightDrawer
+      open={Boolean(receivingId)}
+      onClose={onClose}
+      title={receiving?.receivingNumber ?? 'Receiving'}
+      subtitle="Goods received in Turkey"
+      footer={
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 py-2.5 text-[13px] font-semibold"
+        >
+          Close
+        </button>
+      }
+    >
+      {query.isLoading && !receiving ? (
+        <p className="text-[13px] text-[var(--color-text-muted)]">Loading receiving…</p>
+      ) : null}
+      {query.isError ? (
+        <p className="text-[13px] text-[var(--color-danger-text)]">
+          {apiErrorMessage(query.error, 'Failed to load receiving.')}
+        </p>
+      ) : null}
+      {receiving ? (
+        <dl className="flex flex-col">
+          <div className="mb-3">
+            {status ? <StatusBadge label={status.label} variant={status.variant} /> : null}
+          </div>
+          <Row label="Customer" value={`${receiving.customer.code} · ${receiving.customer.name}`} />
+          <Row label="Merchant" value={receiving.merchant.name} />
+          <Row label="Goods type" value={receiving.goodsType.name} />
+          <Row label="Description" value={receiving.description || '—'} />
+          <Row label="Parcels / pieces" value={`${receiving.parcels} / ${receiving.pieces}`} />
+          <Row label="Weight" value={`${formatWeightKg(receiving.weightKg)} KG`} />
+          <Row
+            label="Goods invoice value"
+            value={receiving.noGoodsValue ? 'No goods value' : `${receiving.goodsInvoiceValue} ${receiving.goodsCurrency?.code ?? ''}`}
+          />
+          <Row
+            label="Goods payment"
+            value={[
+              receiving.goodsPaymentStatus.replace(/_/g, ' '),
+              receiving.goodsPaymentArrangement
+                ? receiving.goodsPaymentArrangement.replace(/_/g, ' ')
+                : null,
+              receiving.goodsAmountPaid
+                ? `paid ${receiving.goodsAmountPaid} ${receiving.goodsCurrency?.code ?? ''}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          />
+          <div className="flex flex-col gap-1.5 border-b border-[var(--color-border)] py-2.5">
+            <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
+              Who pays the merchant
+            </dt>
+            <dd className="text-[13px] font-medium text-[var(--color-text-primary)]">
+              {receiving.noGoodsValue
+                ? 'No goods value, so there is no goods money to pay or confirm.'
+                : receiving.goodsPostedAt
+                ? receiving.goodsResponsibility === 'COMPANY_ADVANCES'
+                  ? receiving.goodsFundedAmount != null
+                  ? `We funded ${receiving.goodsCurrency?.code ?? ''} ${receiving.goodsFundedAmount} of ${receiving.goodsInvoiceValue}` +
+                    (compareDecimalStrings(receiving.goodsInvoiceValue, receiving.goodsFundedAmount) > 0
+                      ? `; the customer paid the merchant ${subtractAmounts(receiving.goodsInvoiceValue, receiving.goodsFundedAmount)} directly`
+                      : '') +
+                    `. Commission ${receiving.goodsCommissionRate ? Number(receiving.goodsCommissionRate) : 0}% = ${receiving.goodsCommissionAmount ?? '0.00'}. The customer owes us ${addAmounts(receiving.goodsFundedAmount, receiving.goodsCommissionAmount ?? '0')}.`
+                  : `We deal with the merchant. The customer owes us ${receiving.goodsCurrency?.code ?? ''} ${receiving.goodsInvoiceValue}.`
+                  : 'The customer deals with the merchant. Nothing recorded by us.'
+                : 'Not confirmed yet. Nothing is recorded for the goods.'}
+            </dd>
+            {!receiving.goodsPostedAt && !receiving.noGoodsValue && can('receiving:write') ? (
+              <div>
+                <Button size="sm" variant="secondary" onClick={() => setGoodsOpen(true)}>
+                  Confirm who pays the merchant
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          <Row label="Package / bag #" value={receiving.packageBagNumber || '—'} />
+          <Row label="Airport reference" value={receiving.referenceAirportNumber || '—'} />
+          <Row label="Received" value={formatDate(receiving.receivedAt)} />
+          <Row label="Created" value={formatDate(receiving.createdAt)} />
+          <Row label="Notes" value={receiving.notes || '—'} />
+          <div className="py-2.5">
+            <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
+              Shipment
+            </dt>
+            <dd className="mt-1 text-[13px]">
+              {receiving.shipment ? (
+                <Link
+                  to={`/shipments/${receiving.shipment.id}`}
+                  className="font-semibold text-[var(--color-brand-link)] hover:underline"
+                  onClick={onClose}
+                >
+                  {receiving.shipment.shipmentNumber}
+                </Link>
+              ) : (
+                'Not created yet'
+              )}
+            </dd>
+          </div>
+        </dl>
+      ) : null}
+      {receiving ? (
+        <GoodsPaymentModal
+          open={goodsOpen}
+          onClose={() => setGoodsOpen(false)}
+          receivingId={receiving.id}
+          customerName={receiving.customer.name}
+          merchantName={receiving.merchant.name}
+          currencyId={receiving.goodsCurrency?.id}
+          currencyCode={receiving.goodsCurrency?.code ?? ''}
+          invoiceValue={receiving.goodsInvoiceValue}
+        />
+      ) : null}
+    </RightDrawer>
+  )
+}

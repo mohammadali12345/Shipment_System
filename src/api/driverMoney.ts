@@ -1,0 +1,102 @@
+import { apiRequest, buildQuery, newClientMutationId } from './client'
+import type { PaginatedResponse } from './types'
+
+/** The four separate balances a driver has. Amounts are decimal strings. */
+export interface DriverMoney {
+  currency: { id: string; code: string; name: string } | null
+  accounts: Partial<Record<'MAIN' | 'DRIVER_EARNINGS' | 'DRIVER_ADVANCE' | 'DRIVER_SHORTAGE', string>>
+  /** Customer cash the driver is holding for the company. */
+  cashHeld: string
+  /** Money confirmed missing. Still owed by the driver. */
+  shortage: string
+  /** Advance the driver has not paid back. */
+  advanceOutstanding: string
+  /** Delivery earnings the company has not paid yet. */
+  earningsOwed: string
+  /** Cash held + shortage + advance, before any explicit deduction. */
+  owedByDriver: string
+}
+
+export interface DriverMoneyOverviewRow {
+  driver: { id: string; code: string; name: string; phone: string; status: string }
+  money: DriverMoney
+  lastHandover: { handedOverAt: string; handoverNumber: string } | null
+}
+
+export interface HandoverRecord {
+  id: string
+  handoverNumber: string
+  handedOverAt: string
+  heldBefore: string
+  amountReceived: string
+  earningsApplied: string
+  advanceApplied: string
+  shortageRecorded: string
+  stillHolding: string
+  deductionReason?: string | null
+  shortageReason?: string | null
+  notes?: string | null
+  currency: { id: string; code: string }
+  driver: { id: string; code: string; name: string }
+  createdBy: { id: string; name: string }
+}
+
+export interface CreateHandoverInput {
+  driverId: string
+  cashboxAccountId: string
+  /** Leave out to hand over everything the driver holds. */
+  amountReceived?: string
+  earningsApplied?: string
+  advanceApplied?: string
+  shortage?: string
+  deductionReason?: string
+  shortageReason?: string
+  notes?: string
+}
+
+export interface DriverCashLegInput {
+  driverId: string
+  cashboxAccountId: string
+  amount: string
+  description: string
+}
+
+export const driverMoneyApi = {
+  overview: (signal?: AbortSignal) =>
+    apiRequest<{ data: DriverMoneyOverviewRow[] }>('/handovers/overview', { signal }),
+
+  mine: (signal?: AbortSignal) => apiRequest<DriverMoney>('/drivers/me/money', { signal }),
+
+  forDriver: (driverId: string, signal?: AbortSignal) =>
+    apiRequest<DriverMoney>(`/drivers/${driverId}/money`, { signal }),
+
+  handovers: (params: { page?: number; pageSize?: number; driverId?: string } = {}, signal?: AbortSignal) =>
+    apiRequest<PaginatedResponse<HandoverRecord>>(
+      `/handovers${buildQuery({ page: params.page, pageSize: params.pageSize, driverId: params.driverId })}`,
+      { signal },
+    ),
+
+  createHandover: (input: CreateHandoverInput) =>
+    apiRequest<HandoverRecord>('/handovers', {
+      method: 'POST',
+      body: { ...input, clientMutationId: newClientMutationId() },
+    }),
+
+  giveAdvance: ({ driverId, ...body }: DriverCashLegInput) =>
+    apiRequest<{ id: string }>(`/drivers/${driverId}/advances`, {
+      method: 'POST',
+      body: { ...body, clientMutationId: newClientMutationId() },
+    }),
+
+  advanceRepaid: ({ driverId, ...body }: DriverCashLegInput) =>
+    apiRequest<{ id: string }>(`/drivers/${driverId}/advance-repayments`, {
+      method: 'POST',
+      body: { ...body, clientMutationId: newClientMutationId() },
+    }),
+
+  payEarnings: ({ driverId, ...body }: DriverCashLegInput) =>
+    apiRequest<{ id: string }>(`/drivers/${driverId}/earnings-payouts`, {
+      method: 'POST',
+      body: { ...body, clientMutationId: newClientMutationId() },
+    }),
+}

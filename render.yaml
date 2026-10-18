@@ -1,0 +1,41 @@
+# Render Blueprint for the STAGING API. Used with: Render dashboard -> New -> Blueprint -> this repository.
+# Secrets are NOT in this file: every `sync: false` value is typed by hand into the Render dashboard.
+# Database migrations are NOT run here: they are applied once, on purpose, from a trusted computer
+# (see docs/STAGING_HOSTING_VERCEL_RENDER_SUPABASE.md), never by every starting instance.
+services:
+  - type: web
+    name: ship-erp-staging-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: .
+    autoDeploy: false
+    buildCommand: npm ci --include=dev && npm ci --include=dev --prefix server && npm run build --prefix server
+    startCommand: node server/dist/index.js
+    healthCheckPath: /ready
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: APP_ENV
+        value: staging
+      - key: HOST
+        value: 0.0.0.0
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: LOG_LEVEL
+        value: info
+      # Typed in the dashboard (never committed):
+      - key: DATABASE_URL            # Supabase pooler, session mode (port 5432), staging project only
+        sync: false
+      - key: STAGING_DATABASE_HOST   # the exact host of DATABASE_URL (confirms it is the staging-only database)
+        sync: false
+      - key: JWT_SECRET              # at least 48 random characters
+        sync: false
+      - key: CORS_ORIGIN             # exact https:// address of the Vercel staging site, no trailing slash
+        sync: false
+      - key: STAGING_GATE_PASSWORD_HASH   # argon2 hash of the gate password (made with scripts/staging/make-gate-hash.mjs)
+        sync: false

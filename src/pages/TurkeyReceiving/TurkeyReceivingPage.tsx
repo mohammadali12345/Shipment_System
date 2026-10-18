@@ -1,0 +1,236 @@
+import { Boxes, Clock, Download, MoreHorizontal, PackageOpen, Plus, Printer, Scale, Upload } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { apiErrorMessage } from '../../api/client'
+import { exportsApi } from '../../api/exports'
+import { documentsApi } from '../../api/documents'
+import { useAsyncAction } from '../../hooks/useAsyncAction'
+import { useApp } from '../../app/providers/AppProvider'
+import { useAuth } from '../../app/providers/AuthProvider'
+import { ActionMenu } from '../../components/ui/ActionMenu'
+import { Button } from '../../components/ui/Button'
+import { DataTable, DataTableShell } from '../../components/ui/DataTable'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { FilterSelect } from '../../components/ui/FilterSelect'
+import { FilterToolbar, useActiveFilterCount } from '../../components/ui/FilterToolbar'
+import { Pagination } from '../../components/ui/Pagination'
+import { TableSkeleton } from '../../components/ui/Skeleton'
+import { StatCard } from '../../components/ui/StatCard'
+import { StatusBadge } from '../../components/ui/StatusBadge'
+import { useReceivings } from '../../hooks/queries/useReceivings'
+import { useGoodsTypes } from '../../hooks/queries/useMasterData'
+import { RemotePicker } from '../../components/forms/RemotePicker'
+import { useMerchantPicker } from '../../hooks/queries/usePickerOptions'
+import { ReceivingDetailDrawer } from './ReceivingDetailDrawer'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { apiReceivingStatusMap, mapApiStatus, mapReceivingStatusToApi } from '../../lib/apiStatusMaps'
+import { formatDate, formatWeightKg } from '../../lib/formatters'
+import { receivingStatusMap } from '../../lib/statusMaps'
+import { ReceiveGoodsDrawer } from './ReceiveGoodsDrawer'
+import { useQuickIntent } from '../../lib/useQuickIntent'
+
+const PAGE_SIZE = 8
+
+export function TurkeyReceivingPage() {
+  const { showToast } = useApp()
+  const { can } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const prefillCustomerId = (location.state as { customerId?: string } | null)?.customerId
+
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [merchantFilter, setMerchantFilter] = useState('all')
+  const [goodsFilter, setGoodsFilter] = useState('all')
+  const [page, setPage] = useState(1)
+  const [drawerOpen, setDrawerOpen] = useState(Boolean(prefillCustomerId))
+  useEffect(() => {
+    if (prefillCustomerId) setDrawerOpen(true)
+  }, [prefillCustomerId])
+  useQuickIntent('new', () => setDrawerOpen(true))
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const [viewReceivingId, setViewReceivingId] = useState<string | null>(null)
+
+  const debouncedSearch = useDebouncedValue(search, 300)
+
+  const receivingsQuery = useReceivings({
+    page,
+    pageSize: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+    status: mapReceivingStatusToApi(statusFilter),
+    merchantId: merchantFilter === 'all' ? undefined : merchantFilter,
+    goodsTypeId: goodsFilter === 'all' ? undefined : goodsFilter,
+  })
+
+  const { data: goodsTypes = [] } = useGoodsTypes()
+  const { run: runDoc, loading: docLoading } = useAsyncAction()
+
+  const rows = receivingsQuery.data?.data ?? []
+  const pagination = receivingsQuery.data?.pagination
+  const summary = receivingsQuery.data?.summary
+  const totalPages = pagination?.totalPages ?? 1
+
+  const activeFilterCount = useActiveFilterCount({ status: statusFilter, merchant: merchantFilter, goods: goodsFilter }) + (search ? 1 : 0)
+  const tableKey = `${debouncedSearch}-${statusFilter}-${merchantFilter}-${goodsFilter}-${page}`
+
+  const clearFilters = () => {
+    setSearch('')
+    setStatusFilter('all')
+    setMerchantFilter('all')
+    setGoodsFilter('all')
+    setPage(1)
+  }
+
+  const handleCreateShipment = (row: (typeof rows)[number]) => {
+    if (row.shipment) {
+      showToast('A shipment already exists for this receiving.', 'info')
+      return
+    }
+    navigate('/shipments/new', {
+      state: { receivingId: row.id, customerId: row.customerId },
+    })
+  }
+
+  const filterControls = (
+    <>
+      <FilterSelect label="Status" value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1) }} options={[
+        { value: 'all', label: 'All' },
+        ...Object.entries(receivingStatusMap).map(([value, { label }]) => ({ value, label })),
+      ]} />
+      <div className="min-w-[200px]">
+        <RemotePicker label="Merchant" value={merchantFilter === 'all' ? '' : merchantFilter} onChange={(id) => { setMerchantFilter(id || 'all'); setPage(1) }} useOptions={useMerchantPicker} clearLabel="All merchants" />
+      </div>
+      <FilterSelect label="Goods Type" value={goodsFilter} onChange={(v) => { setGoodsFilter(v); setPage(1) }} options={[{ value: 'all', label: 'All' }, ...goodsTypes.filter((g) => g.active).map((g) => ({ value: g.id, label: g.name }))]} />
+    </>
+  )
+
+  if (receivingsQuery.isLoading && !receivingsQuery.data) {
+    return (
+      <div className="page-container">
+        <TableSkeleton rows={8} />
+      </div>
+    )
+  }
+
+  if (receivingsQuery.isError && !receivingsQuery.data) {
+    return (
+      <div className="page-container">
+        <p className="text-sm text-[var(--color-danger-text)]">
+          {apiErrorMessage(receivingsQuery.error, 'Failed to load receiving records.')}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="page-container flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Upload className="size-4" />}
+            disabled
+            title="Requires configured client import template. Use Customers → Import for customer CSV."
+          >
+            Import CSV
+          </Button>
+          <Button variant="secondary" size="sm" icon={<Download className="size-4" />} disabled={docLoading} onClick={() => runDoc(() => exportsApi.receivings({
+            search: debouncedSearch || undefined,
+            status: mapReceivingStatusToApi(statusFilter),
+            merchantId: merchantFilter === 'all' ? undefined : merchantFilter,
+            goodsTypeId: goodsFilter === 'all' ? undefined : goodsFilter,
+          }), 'Goods received export downloaded.')}>Export</Button>
+          <Button variant="secondary" size="sm" icon={<Printer className="size-4" />} onClick={() => window.print()}>Print</Button>
+        </div>
+        <Button icon={<Plus className="size-4" />} onClick={() => setDrawerOpen(true)}>Receive Goods</Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Received Today" value={summary?.receivedToday ?? 0} icon={PackageOpen} accent="ops" />
+        <StatCard label="Waiting for Shipment" value={summary?.waitingForShipment ?? 0} icon={Clock} accent="warning" />
+        <StatCard label="Total Parcels" value={summary?.totalParcels ?? 0} icon={Boxes} accent="ops" />
+        <StatCard label="Total Weight" value={`${formatWeightKg(summary?.totalWeightKg)} KG`} icon={Scale} accent="system" />
+      </div>
+
+      <DataTableShell>
+        <div className="border-b border-[var(--color-border)] p-4">
+          <FilterToolbar
+            embedded
+            search={search}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
+            searchPlaceholder="Search customer, code, merchant, reference…"
+            filters={filterControls}
+            activeFilterCount={activeFilterCount}
+            onClear={clearFilters}
+          />
+        </div>
+
+        {rows.length === 0 ? (
+          <EmptyState title="No receiving records" message="No records match your filters." action={
+            <Button icon={<Plus className="size-4" />} onClick={() => setDrawerOpen(true)}>Receive Goods</Button>
+          } />
+        ) : (
+          <>
+            <DataTable animateKey={tableKey}>
+              <table className="ui-table w-full min-w-[1100px] text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-[var(--color-border)]">
+                    {['Receiving #', 'Customer', 'Code', 'Merchant', 'Goods Type', 'Parcels', 'Weight', 'Goods value', 'Goods pay', 'Received', 'Created', 'Shipment', 'Status', ''].map((h) => (
+                      <th key={h} className="px-3 py-3">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const st = mapApiStatus(apiReceivingStatusMap, r.status)
+                    return (
+                      <tr key={r.id} className="border-b border-[var(--color-border)] transition-colors duration-200 hover:bg-[var(--color-surface-muted)]/60">
+                        <td className="px-3 py-3 font-medium">{r.receivingNumber}</td>
+                        <td className="px-3 py-3">{r.customer.name}</td>
+                        <td className="px-3 py-3">{r.customer.code}</td>
+                        <td className="px-3 py-3">{r.merchant.name}</td>
+                        <td className="px-3 py-3">{r.goodsType.name}</td>
+                        <td className="px-3 py-3 tabular-nums">{r.parcels}</td>
+                        <td className="px-3 py-3 tabular-nums">{formatWeightKg(r.weightKg)} KG</td>
+                        <td className="px-3 py-3 tabular-nums">{r.goodsInvoiceValue} {r.goodsCurrency?.code ?? ''}</td>
+                        <td className="px-3 py-3">{r.goodsPaymentStatus.replace(/_/g, ' ')}</td>
+                        <td className="px-3 py-3">{formatDate(r.receivedAt)}</td>
+                        <td className="px-3 py-3 text-[var(--color-text-secondary)]">{formatDate(r.createdAt)}</td>
+                        <td className="px-3 py-3">{r.shipment ? <Link to={`/shipments/${r.shipment.id}`} className="text-[var(--color-brand-link)]">{r.shipment.shipmentNumber}</Link> : can('shipments:write') ? <Button size="sm" onClick={() => handleCreateShipment(r)}>Create Shipment</Button> : '—'}</td>
+                        <td className="px-3 py-3"><StatusBadge label={st.label} variant={st.variant} /></td>
+                        <td className="px-3 py-3">
+                          <ActionMenu open={menuId === r.id} onClose={() => setMenuId(null)} trigger={
+                            <button type="button" aria-label="Receiving actions" onClick={() => setMenuId(menuId === r.id ? null : r.id)} className="rounded-[var(--radius-md)] p-1.5 hover:bg-[var(--color-surface-muted)]">
+                              <MoreHorizontal className="size-4 text-[var(--color-text-muted)]" />
+                            </button>
+                          } items={[
+                            { label: 'View', onClick: () => setViewReceivingId(r.id) },
+                            ...(!r.shipment ? [{ label: 'Create Shipment', onClick: () => handleCreateShipment(r) }] : []),
+                            { label: 'Print Packing List', onClick: () => runDoc(() => documentsApi.packingListPdf(r.id, true), 'Packing list opened for print.') },
+                          ]} />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </DataTable>
+            <Pagination page={page} totalPages={totalPages} onPageChange={setPage} totalItems={pagination?.total ?? rows.length} pageSize={PAGE_SIZE} />
+          </>
+        )}
+      </DataTableShell>
+
+      <ReceiveGoodsDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        initialCustomerId={prefillCustomerId}
+        onSaved={() => showToast('Receiving record saved.', 'success')}
+      />
+      <ReceivingDetailDrawer
+        receivingId={viewReceivingId}
+        onClose={() => setViewReceivingId(null)}
+      />
+    </div>
+  )
+}

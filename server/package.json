@@ -1,0 +1,42 @@
+{
+  "name": "ship-erp-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx prisma generate --schema ../prisma/schema.prisma && tsx watch src/index.ts",
+    "build": "prisma generate --schema ../prisma/schema.prisma && tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "data-checks": "tsx src/scripts/data-checks.ts",
+    "test:watch": "vitest",
+    "inspect:workbooks": "tsx scripts/inspect-client-workbooks.ts",
+    "test:import-perf": "vitest run src/tests/import-performance.test.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/cors": "^10.0.2",
+    "@fastify/helmet": "^13.0.1",
+    "@fastify/jwt": "^10.2.5",
+    "@fastify/multipart": "^9.4.0",
+    "@fastify/rate-limit": "^10.2.2",
+    "argon2": "^0.41.1",
+    "decimal.js": "^10.5.0",
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "fastify": "^5.2.1",
+    "pdfkit": "^0.20.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "@types/pdfkit": "^0.17.6",
+    "tsx": "^4.19.3",
+    "typescript": "~6.0.2",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "uuid": "^11.1.1",
+    "deepmerge-ts": "^8.0.0"
+  }
+}

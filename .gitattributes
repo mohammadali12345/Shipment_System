@@ -1,0 +1,8 @@
+
+# Files that run on Linux must keep LF line endings (a CRLF breaks shell scripts and Dockerfiles).
+*.sh text eol=lf
+Dockerfile* text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/*.example text eol=lf
+docker-compose*.yml text eol=lf
+.dockerignore text eol=lf

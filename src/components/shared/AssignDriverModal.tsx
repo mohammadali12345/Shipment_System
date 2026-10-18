@@ -1,0 +1,143 @@
+import { useEffect, useMemo, useState } from 'react'
+import { apiErrorMessage } from '../../api/client'
+import { useApp } from '../../app/providers/AppProvider'
+import { Modal } from '../../components/ui/Modal'
+import { useAssignDriver } from '../../hooks/queries/useDeliveries'
+import { isRuleCancelled, useCustomerRuleGuard } from '../customers/useCustomerRuleGuard'
+import { useAllDrivers } from '../../hooks/queries/usePickerOptions'
+import { useAreas } from '../../hooks/queries/useMasterData'
+import { cn } from '../../lib/cn'
+
+interface AssignDriverModalProps {
+  open: boolean
+  onClose: () => void
+  deliveryIds: string[]
+  suggestedAreaId?: string
+  onAssigned?: () => void
+}
+
+export function AssignDriverModal({
+  open,
+  onClose,
+  deliveryIds,
+  suggestedAreaId,
+  onAssigned,
+}: AssignDriverModalProps) {
+  const { showToast } = useApp()
+  const assignDriver = useAssignDriver()
+  const { run: runGuarded, dialog: ruleDialog } = useCustomerRuleGuard()
+  const { data: areas = [] } = useAreas()
+  const { data: allDrivers = [], isLoading } = useAllDrivers({ status: 'ACTIVE' })
+  const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) setSelectedDriverId(null)
+  }, [open])
+
+  const areaName = suggestedAreaId
+    ? areas.find((a) => a.id === suggestedAreaId)?.name
+    : undefined
+
+  const suggested = useMemo(() => {
+    const active = allDrivers
+    if (!suggestedAreaId) return active
+    const servesArea = (driver: (typeof active)[number]) =>
+      driver.areas?.some(({ area }) => area.id === suggestedAreaId) ?? false
+    return [
+      ...active.filter(servesArea),
+      ...active.filter((d) => !servesArea(d)),
+    ]
+  }, [allDrivers, suggestedAreaId])
+
+  const handleAssign = async () => {
+    if (!selectedDriverId || deliveryIds.length === 0) return
+    try {
+      await runGuarded((overrideReason) =>
+        assignDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId, overrideReason }),
+      )
+      onAssigned?.()
+      onClose()
+      setSelectedDriverId(null)
+    } catch (error) {
+      if (isRuleCancelled(error)) return
+      showToast(apiErrorMessage(error, 'Failed to assign driver.'), 'error')
+    }
+  }
+
+  return (
+    <>
+    {ruleDialog}
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Assign Driver"
+      description={
+        areaName
+          ? `Assign ${deliveryIds.length} shipment(s). Suggested for area: ${areaName}`
+          : `Assign ${deliveryIds.length} shipment(s) to a driver.`
+      }
+      className="max-w-lg"
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={assignDriver.isPending}
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 py-2 text-[13px] font-semibold disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!selectedDriverId || assignDriver.isPending}
+            onClick={handleAssign}
+            className="rounded-[var(--radius-md)] bg-[var(--color-action)] px-4 py-2 text-[13px] font-semibold text-[var(--color-text-inverse)] disabled:opacity-50"
+          >
+            {assignDriver.isPending ? 'Assigning…' : 'Assign Driver'}
+          </button>
+        </>
+      }
+    >
+      <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+        {isLoading ? (
+          <p className="text-[13px] text-[var(--color-text-muted)]">Loading drivers…</p>
+        ) : suggested.length === 0 ? (
+          <p className="text-[13px] text-[var(--color-text-muted)]">No active drivers available.</p>
+        ) : (
+          suggested.map((driver, i) => {
+            const areaLabels = driver.areas?.map(({ area }) => area.name).join(', ') ?? '—'
+            return (
+              <button
+                key={driver.id}
+                type="button"
+                onClick={() => setSelectedDriverId(driver.id)}
+                disabled={assignDriver.isPending}
+                className={cn(
+                  'flex flex-col gap-0.5 rounded-[var(--radius-md)] border p-3 text-left disabled:opacity-50',
+                  selectedDriverId === driver.id
+                    ? 'border-[var(--color-brand-link)] bg-[var(--color-info-bg)]'
+                    : 'border-[var(--color-border)] hover:bg-[var(--color-surface-muted)]',
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-semibold text-[var(--color-text-primary)]">
+                    {driver.name}
+                  </span>
+                  {i === 0 && suggestedAreaId && (
+                    <span className="rounded-[var(--radius-sm)] bg-[var(--color-success-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-success-text)]">
+                      Suggested
+                    </span>
+                  )}
+                </div>
+                <span className="text-[12px] text-[var(--color-text-muted)]">
+                  {driver.phone} · {areaLabels}
+                </span>
+              </button>
+            )
+          })
+        )}
+      </div>
+    </Modal>
+    </>
+  )
+}

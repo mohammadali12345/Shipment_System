@@ -1,0 +1,219 @@
+import { useMemo, useState } from 'react'
+import { CheckCircle2, MapPin, Navigation, Package, Phone, Truck } from 'lucide-react'
+import type { ApiDeliveryListItem } from '../../api/types'
+import { Segmented } from '../../components/ui/Segmented'
+import { cn } from '../../lib/cn'
+import { compareDecimalStrings, formatDate, formatMoney } from '../../lib/formatters'
+
+interface DriverDeliveryCardsProps {
+  deliveries: ApiDeliveryListItem[]
+  onStatus: (id: string, status: 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED') => void
+  onCollect: (delivery: ApiDeliveryListItem) => void
+  onFailed: (id: string) => void
+  onDelay: (delivery: ApiDeliveryListItem) => void
+  busy?: boolean
+}
+
+type Tab = 'todo' | 'done'
+
+/** Big, thumb-sized buttons. Every action a driver needs is one tap on the card. */
+const BTN = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-md)] px-4 text-[14px] font-bold transition-[transform,background-color] active:scale-[0.98] disabled:opacity-50 motion-reduce:transform-none'
+const BTN_PRIMARY = `${BTN} w-full bg-[var(--color-action)] text-[var(--color-text-inverse)]`
+const BTN_OUTLINE = `${BTN} flex-1 border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)]`
+
+const STEPS = [
+  { key: 'ASSIGNED', label: 'Assigned' },
+  { key: 'OUT_FOR_DELIVERY', label: 'On the way' },
+  { key: 'DELIVERED', label: 'Delivered' },
+] as const
+
+function Steps({ status }: { status: string }) {
+  const at = Math.max(0, STEPS.findIndex((s) => s.key === status))
+  return (
+    <ol className="flex items-center gap-1.5" aria-label="Delivery progress">
+      {STEPS.map((s, i) => (
+        <li key={s.key} className="flex flex-1 flex-col gap-1">
+          <span
+            className={cn(
+              'h-1.5 rounded-full transition-colors duration-300',
+              i <= at && 'step-bar',
+              i <= at ? 'bg-[var(--color-brand-link)]' : 'bg-[var(--color-border)]',
+            )}
+          />
+          <span className={cn('text-[10.5px] font-semibold', i === at ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-faint)]')}>
+            {s.label}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function directionsUrl(d: ApiDeliveryListItem): string {
+  const q = [d.deliveryAddressSnapshot, d.area?.name, 'Lebanon'].filter(Boolean).join(', ')
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
+}
+
+function JobCard({
+  d, onStatus, onCollect, onFailed, onDelay, busy,
+}: { d: ApiDeliveryListItem } & Omit<DriverDeliveryCardsProps, 'deliveries'>) {
+  const code = d.currency.code
+  const phone = d.customerPhoneSnapshot ?? d.customer?.phone ?? ''
+  const hasAddress = Boolean(d.deliveryAddressSnapshot || d.area?.name)
+  const left = compareDecimalStrings(d.remaining, '0') > 0
+  const out = d.deliveryStatus === 'OUT_FOR_DELIVERY'
+  const failed = d.deliveryStatus === 'FAILED'
+  const held = d.deliveryStatus === 'DELAYED' || d.deliveryStatus === 'RESCHEDULED'
+  const earning = d.driverEarningAmount ?? '0'
+
+  return (
+    <article className="ui-card panel-enter flex flex-col gap-3.5 p-4 shadow-[var(--shadow-card)]" aria-label={`Delivery for ${d.customer?.name ?? 'customer'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[17px] leading-snug font-bold text-[var(--color-text-primary)]">{d.customer?.name ?? 'Customer'}</h3>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-[var(--color-text-muted)]">
+            <Package className="size-3.5 shrink-0" aria-hidden />
+            {d.shipment?.shipmentNumber ?? '—'}
+            {d.shipment?.parcels ? ` · ${d.shipment.parcels} parcel${d.shipment.parcels === 1 ? '' : 's'}` : ''}
+          </p>
+        </div>
+        {failed ? (
+          <span className="shrink-0 rounded-full bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--color-danger-text)]">Failed</span>
+        ) : held ? (
+          <span className="shrink-0 rounded-full bg-[var(--color-warning-bg)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--color-warning-text)]">
+            {d.deliveryStatus === 'RESCHEDULED' ? 'Moved' : 'Delayed'}
+          </span>
+        ) : null}
+      </div>
+
+      {!failed ? <Steps status={d.deliveryStatus} /> : null}
+
+      <div className="flex gap-2">
+        {phone ? (
+          <a href={`tel:${phone}`} className={BTN_OUTLINE} aria-label={`Call ${d.customer?.name ?? 'customer'}`}>
+            <Phone className="size-4" aria-hidden /> Call
+          </a>
+        ) : null}
+        {hasAddress ? (
+          <a href={directionsUrl(d)} target="_blank" rel="noreferrer" className={BTN_OUTLINE} aria-label="Open directions in Maps">
+            <Navigation className="size-4" aria-hidden /> Directions
+          </a>
+        ) : null}
+      </div>
+
+      <p className="flex items-start gap-2 text-[13px] text-[var(--color-text-secondary)]">
+        <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>{[d.deliveryAddressSnapshot, d.area?.name].filter(Boolean).join(' · ') || 'No address saved. Call the customer.'}</span>
+      </p>
+
+      <div className={cn('rounded-[var(--radius-md)] px-3.5 py-3', left ? 'bg-[var(--color-warning-bg)]' : 'bg-[var(--color-success-bg)]')}>
+        <p className="text-[12px] font-semibold text-[var(--color-text-secondary)]">{left ? 'Customer still owes' : 'Customer has paid'}</p>
+        <p className="text-[1.6rem] leading-tight font-bold tabular-nums text-[var(--color-text-primary)]">
+          {left ? formatMoney(d.remaining, code) : formatMoney(d.amountDue, code)}
+        </p>
+        {Number.parseFloat(earning) > 0 ? <p className="mt-0.5 text-[12px] text-[var(--color-success-text)]">Your earning for this job: {formatMoney(earning, code)}</p> : null}
+      </div>
+
+      {held ? (
+        <p className="rounded-[var(--radius-md)] bg-[var(--color-warning-bg)] px-3 py-2 text-[13px] text-[var(--color-warning-text)]">
+          {d.deliveryStatus === 'RESCHEDULED' && d.rescheduledFor ? `Planned for ${formatDate(d.rescheduledFor)}. ` : ''}
+          {d.exceptionReason ? `Reason: ${d.exceptionReason}.` : ''}
+        </p>
+      ) : null}
+
+      {failed ? (
+        <p className="rounded-[var(--radius-md)] bg-[var(--color-danger-bg)] px-3 py-2 text-[13px] text-[var(--color-danger-text)]">
+          {d.failureReason ? `Reason: ${d.failureReason}. ` : ''}The office will choose what happens next.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {!out ? (
+            <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => onStatus(d.id, 'OUT_FOR_DELIVERY')}>
+              <Truck className="size-5" aria-hidden /> Start delivery
+            </button>
+          ) : left ? (
+            <>
+              <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => onCollect(d)}>Collect payment</button>
+              <button type="button" className={BTN_OUTLINE} disabled={busy} onClick={() => onStatus(d.id, 'DELIVERED')}>Mark delivered</button>
+            </>
+          ) : (
+            <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => onStatus(d.id, 'DELIVERED')}>
+              <CheckCircle2 className="size-5" aria-hidden /> Mark delivered
+            </button>
+          )}
+          {out ? (
+            <button type="button" className={cn(BTN, 'text-[var(--color-danger-text)]')} disabled={busy} onClick={() => onFailed(d.id)}>
+              Could not deliver
+            </button>
+          ) : null}
+          {d.deliveryStatus === 'ASSIGNED' || out ? (
+            <button type="button" className={BTN_OUTLINE} disabled={busy} onClick={() => onDelay(d)}>
+              Delay this job
+            </button>
+          ) : null}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function DoneRow({ d }: { d: ApiDeliveryListItem }) {
+  const paid = compareDecimalStrings(d.remaining, '0') <= 0
+  return (
+    <li className="ui-card flex items-center justify-between gap-3 px-4 py-3">
+      <div className="min-w-0">
+        <p className="truncate text-[14px] font-semibold text-[var(--color-text-primary)]">{d.customer?.name ?? 'Customer'}</p>
+        <p className="text-[12px] text-[var(--color-text-muted)]">{d.shipment?.shipmentNumber ?? '—'}</p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-[13px] font-bold tabular-nums">{formatMoney(d.amountCollected, d.currency.code)}</p>
+        <p className={cn('text-[11.5px] font-semibold', paid ? 'text-[var(--color-success-text)]' : 'text-[var(--color-warning-text)]')}>
+          {paid ? 'Paid in full' : `${formatMoney(d.remaining, d.currency.code)} left`}
+        </p>
+      </div>
+    </li>
+  )
+}
+
+/** The driver's job list: what to do now, and what is finished. */
+export function DriverDeliveryCards(props: DriverDeliveryCardsProps) {
+  const { deliveries } = props
+  const [tab, setTab] = useState<Tab>('todo')
+  const { todo, done } = useMemo(
+    () => ({
+      todo: deliveries.filter((d) => !['DELIVERED', 'CANCELLED', 'RETURNED'].includes(d.deliveryStatus)),
+      done: deliveries.filter((d) => ['DELIVERED', 'CANCELLED', 'RETURNED'].includes(d.deliveryStatus)),
+    }),
+    [deliveries],
+  )
+  const shown = tab === 'todo' ? todo : done
+
+  return (
+    <section className="flex flex-col gap-3" aria-label="My jobs">
+      <Segmented<Tab>
+        label="My jobs"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'todo', label: 'To do', count: todo.length },
+          { value: 'done', label: 'Done', count: done.length },
+        ]}
+      />
+      {shown.length === 0 ? (
+        <p className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center text-[14px] text-[var(--color-text-muted)]">
+          {tab === 'todo' ? 'Nothing to deliver right now. New jobs appear here when the office gives them to you.' : 'No finished deliveries yet.'}
+        </p>
+      ) : tab === 'todo' ? (
+        <div key="todo" className="stagger-in flex flex-col gap-4">
+          {shown.map((d) => (
+            <JobCard key={d.id} d={d} onStatus={props.onStatus} onCollect={props.onCollect} onFailed={props.onFailed} onDelay={props.onDelay} busy={props.busy} />
+          ))}
+        </div>
+      ) : (
+        <ul key="done" className="stagger-in flex flex-col gap-2">
+          {shown.map((d) => <DoneRow key={d.id} d={d} />)}
+        </ul>
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,530 @@
+import type { PrismaClient } from '@prisma/client'
+import { getReport, type ReportFilters } from '../analytics/reportService.js'
+import type { UserRole } from '@prisma/client'
+import { buildLedgerWithRunningBalance } from '../finance/accountLedger.js'
+import { AppError } from '../../utils/errors.js'
+import { money, weight } from '../../utils/decimal.js'
+import {
+  getCollectionReceiptData,
+  getCollectionsReportData,
+  getCustomerStatementData,
+  getDriverSheetData,
+  getLoadManifestData,
+  getPackingListData,
+} from '../export/exportService.js'
+import {
+  createPdfDocument,
+  drawDocumentFooter,
+  drawDocumentHeader,
+  drawTable,
+  drawTotalsByCurrency,
+  getCompanyInfo,
+  pdfToBuffer,
+} from './pdfBuilder.js'
+import { formatDateStamp, sanitizeFilename } from '../export/exportCore.js'
+import { formatDateDMY, formatDateTimeDMY } from '../../utils/dateFormat.js'
+
+function formatDate(value: Date | string | null | undefined): string {
+  return formatDateDMY(value, '—')
+}
+
+function formatDateTime(value: Date | string | null | undefined): string {
+  return formatDateTimeDMY(value, '—')
+}
+
+export async function generateCustomerStatementPdf(
+  prisma: PrismaClient,
+  customerId: string,
+  input: { from?: Date; to?: Date; currencyId?: string },
+) {
+  const company = await getCompanyInfo(prisma)
+  const { customer, sections } = await getCustomerStatementData(prisma, customerId, input)
+  const doc = createPdfDocument()
+
+  const rangeLabel = [
+    input.from ? `From ${formatDate(input.from)}` : null,
+    input.to ? `To ${formatDate(input.to)}` : null,
+  ].filter(Boolean).join(' · ') || 'All dates'
+
+  drawDocumentHeader(doc, company, {
+    title: 'Customer Statement',
+    reference: customer.code,
+    dateLabel: rangeLabel,
+    partyLines: [
+      customer.name,
+      customer.phone,
+      customer.address ?? '',
+      customer.area?.name ?? '',
+    ].filter(Boolean),
+  })
+
+  if (sections.length === 0) {
+    doc.fontSize(10).text('No ledger activity for the selected period.')
+  }
+
+  for (const section of sections) {
+    doc.moveDown(0.5)
+    doc.fontSize(11).font('Helvetica-Bold').text(`Currency: ${section.code}`)
+    doc.fontSize(9).font('Helvetica').text(`Opening Balance: ${section.openingBalance} ${section.code}`)
+    doc.moveDown(0.3)
+
+    const rows = (section.entries as Array<{
+      occurredAt: Date | string
+      type: string
+      description: string
+      debit: string
+      credit: string
+      runningBalance: string
+    }>).map((e) => [
+      formatDateTime(e.occurredAt),
+      e.type,
+      e.description.slice(0, 40),
+      e.debit,
+      e.credit,
+      e.runningBalance,
+    ])
+    drawTable(
+      doc,
+      [
+        { header: 'Date', width: 85 },
+        { header: 'Type', width: 70 },
+        { header: 'Description', width: 150 },
+        { header: 'Debit', width: 55, align: 'right' },
+        { header: 'Credit', width: 55, align: 'right' },
+        { header: 'Balance', width: 60, align: 'right' },
+      ],
+      rows,
+    )
+    doc.moveDown(0.3)
+    doc.fontSize(9).font('Helvetica-Bold').text(`Closing Balance: ${section.closingBalance} ${section.code}`)
+  }
+
+  drawDocumentFooter(doc, 'This statement shows ledger movements per currency. Totals are never combined across currencies.')
+  const body = await pdfToBuffer(doc)
+  const filename = `Customer-Statement-${sanitizeFilename(customer.code)}-${formatDateStamp()}.pdf`
+  return { body, filename }
+}
+
+export async function generateAccountStatementPdf(
+  prisma: PrismaClient,
+  accountId: string,
+  input: { from?: Date; to?: Date; entryType?: string },
+) {
+  const account = await prisma.account.findUnique({
+    where: { id: accountId },
+    include: { currency: true, customer: true, merchant: true, driver: true, employee: true },
+  })
+  if (!account) throw new AppError('ACCOUNT_NOT_FOUND', 'Account not found.', 404)
+
+  const partyName =
+    account.customer?.name ?? account.merchant?.name ?? account.driver?.name ?? account.employee?.name ?? 'Internal'
+  const partyCode =
+    account.customer?.code ?? account.merchant?.code ?? account.driver?.code ?? account.employee?.code ?? '—'
+
+  const allEntries = await buildLedgerWithRunningBalance(prisma, accountId)
+  const filtered = allEntries.filter((entry) => {
+    if (input.entryType && entry.type !== input.entryType) return false
+    if (input.from && entry.occurredAt < input.from) return false
+    if (input.to && entry.occurredAt > input.to) return false
+    return true
+  })
+
+  const company = await getCompanyInfo(prisma)
+  const doc = createPdfDocument()
+  drawDocumentHeader(doc, company, {
+    title: 'Account Statement',
+    reference: partyCode,
+    dateLabel: account.currency.code,
+    partyLines: [partyName],
+  })
+
+  const rows = [...filtered].reverse().map((e) => [
+    formatDateTime(e.occurredAt),
+    e.type,
+    e.referenceType,
+    e.description.slice(0, 45),
+    e.debit,
+    e.credit,
+    e.runningBalance,
+  ])
+
+  drawTable(
+    doc,
+    [
+      { header: 'Date', width: 80 },
+      { header: 'Type', width: 65 },
+      { header: 'Ref', width: 55 },
+      { header: 'Description', width: 130 },
+      { header: 'Debit', width: 55, align: 'right' },
+      { header: 'Credit', width: 55, align: 'right' },
+      { header: 'Balance', width: 55, align: 'right' },
+    ],
+    rows,
+  )
+
+  drawDocumentFooter(doc)
+  const body = await pdfToBuffer(doc)
+  const filename = `Account-Statement-${sanitizeFilename(partyCode)}-${account.currency.code}.pdf`
+  return { body, filename }
+}
+
+export async function generateCollectionReceiptPdf(prisma: PrismaClient, collectionId: string) {
+  const { collection, remaining } = await getCollectionReceiptData(prisma, collectionId)
+  const company = await getCompanyInfo(prisma)
+  const doc = createPdfDocument()
+
+  drawDocumentHeader(doc, company, {
+    title: 'Collection Receipt',
+    reference: collection.collectionNumber,
+    dateLabel: formatDateTime(collection.collectedAt),
+    partyLines: [
+      `${collection.customer.name} (${collection.customer.code})`,
+      collection.customer.phone,
+    ],
+  })
+
+  doc.fontSize(10).font('Helvetica')
+  const lines = [
+    ['Shipment', collection.shipment.shipmentNumber],
+    ['Delivery', collection.delivery.deliveryNumber ?? '—'],
+    ['Driver', collection.driver?.name ?? '—'],
+    ['Amount', `${money(collection.amount.toString()).toFixed(2)} ${collection.currency.code}`],
+    ['Payment Method', collection.paymentMethod],
+    ['Reference', collection.reference ?? '—'],
+    ['Notes', collection.notes ?? '—'],
+    ['Remaining on Delivery', `${remaining} ${collection.currency.code}`],
+  ]
+  for (const [label, value] of lines) {
+    doc.text(`${label}: ${value}`)
+  }
+
+  doc.moveDown(2)
+  doc.text('Signature: _____________________________')
+  drawDocumentFooter(doc)
+  const body = await pdfToBuffer(doc)
+  const filename = `Collection-${sanitizeFilename(collection.collectionNumber)}.pdf`
+  return { body, filename }
+}
+
+export async function generatePackingListPdf(prisma: PrismaClient, receivingId: string) {
+  const receiving = await getPackingListData(prisma, receivingId)
+  const company = await getCompanyInfo(prisma)
+  const doc = createPdfDocument()
+
+  drawDocumentHeader(doc, company, {
+    title: 'Packing List',
+    reference: receiving.receivingNumber,
+    dateLabel: formatDateTime(receiving.receivedAt),
+    partyLines: [
+      `${receiving.customer.name} (${receiving.customer.code})`,
+      receiving.merchant.name,
+    ],
+  })
+
+  const rows = [[
+    receiving.goodsType.name,
+    receiving.description.slice(0, 50),
+    String(receiving.parcels),
+    String(receiving.pieces),
+    weight(receiving.weightKg.toString()).toFixed(3),
+    receiving.packageBagNumber ?? '—',
+    receiving.referenceAirportNumber ?? '—',
+    receiving.shipment?.shipmentNumber ?? '—',
+    receiving.notes ?? '',
+  ]]
+
+  drawTable(
+    doc,
+    [
+      { header: 'Goods Type', width: 70 },
+      { header: 'Description', width: 110 },
+      { header: 'Parcels', width: 45 },
+      { header: 'Pieces', width: 45 },
+      { header: 'Weight', width: 50 },
+      { header: 'Bag #', width: 50 },
+      { header: 'Airport Ref', width: 65 },
+      { header: 'Shipment', width: 60 },
+      { header: 'Notes', width: 70 },
+    ],
+    rows,
+  )
+
+  drawDocumentFooter(doc)
+  const body = await pdfToBuffer(doc)
+  const filename = `Packing-List-${sanitizeFilename(receiving.receivingNumber)}.pdf`
+  return { body, filename }
+}
+
+export async function generateLoadManifestPdf(prisma: PrismaClient, loadId: string) {
+  const { load, totals } = await getLoadManifestData(prisma, loadId)
+  const company = await getCompanyInfo(prisma)
+  const doc = createPdfDocument()
+
+  drawDocumentHeader(doc, company, {
+    title: `${load.method} Load Manifest`,
+    reference: load.loadNumber,
+    dateLabel: `Status: ${load.status}`,
+    partyLines: [
+      `Origin: ${load.origin ?? '—'} → Destination: ${load.destination ?? '—'}`,
+      load.airportPort?.name ?? '',
+      `Departure: ${formatDate(load.departureDate)} · Arrival: ${formatDate(load.actualArrivalDate ?? load.estimatedArrivalDate)}`,
+    ].filter(Boolean),
+  })
+
+  const rows = load.shipments.map((s) => [
+    s.customer.code,
+    s.customer.name.slice(0, 28),
+    String(s.parcels),
+    weight(s.weightKg.toString()).toFixed(3),
+    s.airportReference ?? s.packageBagNumber ?? '—',
+  ])
+
+  drawTable(
+    doc,
+    [
+      { header: 'Cust Code', width: 65 },
+      { header: 'Customer', width: 140 },
+      { header: 'Parcels', width: 50 },
+      { header: 'Weight', width: 55 },
+      { header: 'Reference', width: 80 },
+    ],
+    rows,
+  )
+
+  doc.moveDown(0.5)
+  doc.fontSize(10).font('Helvetica-Bold').text(
+    `Totals — Parcels: ${totals.parcels} · Pieces: ${totals.pieces} · Weight: ${totals.weightKg} kg`,
+  )
+  drawDocumentFooter(doc)
+  const body = await pdfToBuffer(doc)
+  const filename = `Load-Manifest-${sanitizeFilename(load.loadNumber)}.pdf`
+  return { body, filename }
+}
+
+export async function generateDriverDeliverySheetPdf(
+  prisma: PrismaClient,
+  driverId: string,
+  input: { date?: Date },
+) {
+  const { driver, deliveries, sheetDate } = await getDriverSheetData(prisma, driverId, input)
+  const company = await getCompanyInfo(prisma)
+  const doc = createPdfDocument()
+
+  const areas = driver.areas.map((a) => a.area.name).join(', ')
+  drawDocumentHeader(doc, company, {
+    title: 'Driver Delivery Sheet',
+    reference: driver.code,
+    dateLabel: formatDate(sheetDate),
+    partyLines: [driver.name, driver.phone, areas ? `Areas: ${areas}` : ''].filter(Boolean),
+  })
+
+  const rows = deliveries.map((d) => [
+    d.customer.code,
+    d.customer.name.slice(0, 22),
+    d.customer.phone,
+    (d.deliveryAddressSnapshot ?? d.customer.address ?? '').slice(0, 30),
+    d.area?.name ?? '',
+    d.shipment.shipmentNumber,
+    d.load?.loadNumber ?? '',
+    String(d.shipment.parcels),
+    weight(d.shipment.weightKg.toString()).toFixed(3),
+    money(d.amountDue.toString()).minus(d.amountCollected.toString()).toFixed(2),
+    d.currency.code,
+    d.deliveryStatus,
+    (d.notes ?? '').slice(0, 20),
+  ])
+
+  drawTable(
+    doc,
+    [
+      { header: 'Code', width: 45 },
+      { header: 'Customer', width: 75 },
+      { header: 'Phone', width: 65 },
+      { header: 'Address', width: 85 },
+      { header: 'Area', width: 50 },
+      { header: 'Shipment', width: 55 },
+      { header: 'Load', width: 45 },
+      { header: 'Pcls', width: 30 },
+      { header: 'Wt', width: 35 },
+      { header: 'Collect', width: 45, align: 'right' },
+      { header: 'Cur', width: 30 },
+      { header: 'Status', width: 55 },
+      { header: 'Notes', width: 50 },
+    ],
+    rows,
+  )
+
+  const collectByCurrency = new Map<string, ReturnType<typeof money>>()
+  for (const d of deliveries) {
+    const remaining = money(d.amountDue.toString()).minus(d.amountCollected.toString())
+    if (remaining.lte(0)) continue
+    const code = d.currency.code
+    collectByCurrency.set(code, (collectByCurrency.get(code) ?? money(0)).plus(remaining))
+  }
+  drawTotalsByCurrency(
+    doc,
+    [...collectByCurrency.entries()].map(([code, amount]) => ({
+      code,
+      amount: amount.toFixed(2),
+      label: 'Amount to collect',
+    })),
+    doc.y,
+  )
+
+  doc.moveDown(3)
+  doc.fontSize(9).text('Driver Signature: _____________________________')
+  drawDocumentFooter(doc, 'Amounts to collect are grouped by currency — never combined.')
+  const body = await pdfToBuffer(doc)
+  const filename = `Driver-Sheet-${sanitizeFilename(driver.code)}-${formatDateStamp(sheetDate)}.pdf`
+  return { body, filename }
+}
+
+export async function generateCollectionReportPdf(
+  prisma: PrismaClient,
+  input: {
+    driverId?: string
+    customerId?: string
+    currencyId?: string
+    collectedFrom?: Date
+    collectedTo?: Date
+  },
+) {
+  const { collections, totalsByCurrency } = await getCollectionsReportData(prisma, input)
+  const company = await getCompanyInfo(prisma)
+  const doc = createPdfDocument()
+
+  drawDocumentHeader(doc, company, {
+    title: 'Collection Report',
+    dateLabel: [
+      input.collectedFrom ? `From ${formatDate(input.collectedFrom)}` : null,
+      input.collectedTo ? `To ${formatDate(input.collectedTo)}` : null,
+    ].filter(Boolean).join(' · ') || formatDateStamp(),
+  })
+
+  const rows = collections.map((c) => [
+    c.collectionNumber,
+    formatDateTime(c.collectedAt),
+    c.customer.code,
+    c.customer.name.slice(0, 25),
+    c.driver?.name ?? '—',
+    money(c.amount.toString()).toFixed(2),
+    c.currency.code,
+    c.paymentMethod,
+    c.reference ?? '',
+  ])
+
+  const y = drawTable(
+    doc,
+    [
+      { header: 'Number', width: 60 },
+      { header: 'Date/Time', width: 85 },
+      { header: 'Code', width: 45 },
+      { header: 'Customer', width: 85 },
+      { header: 'Driver', width: 65 },
+      { header: 'Amount', width: 50, align: 'right' },
+      { header: 'Cur', width: 30 },
+      { header: 'Method', width: 55 },
+      { header: 'Ref', width: 45 },
+    ],
+    rows,
+  )
+
+  drawTotalsByCurrency(doc, totalsByCurrency.map((t) => ({ ...t, label: 'Total collected' })), y)
+  drawDocumentFooter(doc)
+  const body = await pdfToBuffer(doc)
+  const filename = `Collection-Report-${formatDateStamp()}.pdf`
+  return { body, filename }
+}
+
+export async function generateFinancialReportPdf(
+  prisma: PrismaClient,
+  reportKey: 'expenses' | 'load-profit',
+  permissions: import('../../auth/permissions.js').Permission[],
+  filters: ReportFilters,
+) {
+  const result = await getReport(prisma, reportKey, filters, permissions, {
+    page: 1,
+    pageSize: 10000,
+    skip: 0,
+    take: 10000,
+  })
+
+  const company = await getCompanyInfo(prisma)
+  const doc = createPdfDocument()
+  const title = reportKey === 'expenses' ? 'Expenses Report' : 'Load Profit Report'
+
+  drawDocumentHeader(doc, company, {
+    title,
+    dateLabel: [
+      filters.dateFrom ? `From ${formatDate(filters.dateFrom)}` : null,
+      filters.dateTo ? `To ${formatDate(filters.dateTo)}` : null,
+    ].filter(Boolean).join(' · ') || formatDateStamp(),
+  })
+
+  if (reportKey === 'load-profit') {
+    const rows = result.data.map((r) => {
+      const row = r as { label: string; currency?: string; revenue?: string; expenses?: string; profit?: string; value?: string }
+      return [
+        row.label,
+        row.currency ?? '',
+        row.revenue ?? '',
+        row.expenses ?? '',
+        row.profit ?? row.value ?? '',
+      ]
+    })
+    drawTable(
+      doc,
+      [
+        { header: 'Load', width: 80 },
+        { header: 'Currency', width: 50 },
+        { header: 'Revenue', width: 70, align: 'right' },
+        { header: 'Expenses', width: 70, align: 'right' },
+        { header: 'Profit', width: 70, align: 'right' },
+      ],
+      rows,
+    )
+  } else {
+    const rows = result.data.map((r) => {
+      const row = r as { label: string; extra?: string; currency?: string; value?: string }
+      return [
+        row.label,
+        row.extra ?? '',
+        row.currency ?? '',
+        row.value ?? '',
+      ]
+    })
+    drawTable(
+      doc,
+      [
+        { header: 'Expense #', width: 80 },
+        { header: 'Description', width: 180 },
+        { header: 'Currency', width: 50 },
+        { header: 'Amount', width: 70, align: 'right' },
+      ],
+      rows,
+    )
+    const totals = new Map<string, ReturnType<typeof money>>()
+    for (const r of result.data) {
+      const row = r as { currency?: string; value?: string }
+      if (!row.currency || !row.value) continue
+      totals.set(row.currency, (totals.get(row.currency) ?? money(0)).plus(row.value))
+    }
+    drawTotalsByCurrency(
+      doc,
+      [...totals.entries()].map(([code, amount]) => ({ code, amount: amount.toFixed(2) })),
+      doc.y,
+    )
+  }
+
+  drawDocumentFooter(doc)
+  const body = await pdfToBuffer(doc)
+  const filename = `${sanitizeFilename(title.replace(/\s+/g, '-'))}-${formatDateStamp()}.pdf`
+  return { body, filename }
+}
+
+export function pdfResponseHeaders(filename: string) {
+  return {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="${sanitizeFilename(filename)}"`,
+  }
+}

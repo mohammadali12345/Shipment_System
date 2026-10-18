@@ -1,0 +1,308 @@
+import type { LedgerEntry, Prisma, PrismaClient } from '@prisma/client'
+import { writeAudit } from '../../middleware/auth.js'
+import { AppError } from '../../utils/errors.js'
+import { Decimal, computePaymentStatus, d, money } from '../../utils/decimal.js'
+import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
+import { nextNumber } from '../numberSequence.js'
+import { financialTransaction, isUniqueViolation, lockRow, lockRows } from './concurrency.js'
+import { naturalRange, rangeViolation } from './limits.js'
+
+/**
+ * Audited reversals (approved decision D-1).
+ *
+ * A reversal never edits or deletes the original. It adds cancelling ledger entries (same account, same type, the
+ * debit and credit swapped), links them to the originals, records who did it and the written reason, and puts the
+ * business record back (for example the amount collected on a delivery). It is all-or-nothing in one transaction.
+ *
+ * Rules:
+ *  - one reversal per original (database unique key); a reversal can never itself be reversed (no chains);
+ *  - it is refused when later activity depends on the original, i.e. when it would push any account outside its
+ *    normal range (a cashbox below zero, a merchant paid beyond what we owe, a driver holding negative cash, ...).
+ *    The message names the account so the later entries can be reversed first, in the right order;
+ *  - the Admin's authority does not bypass those dependency checks;
+ *  - the reversal is dated when it is made, so earlier days and closed reports are never rewritten.
+ */
+
+export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY'] as const
+export type ReversalKind = (typeof REVERSAL_KINDS)[number]
+
+/** Manual entries that can be reversed through LEDGER_ENTRY (customer/merchant payment, advances, repayments, driver payouts). */
+const REVERSIBLE_MANUAL_TYPES = ['PAYMENT', 'ADVANCE', 'REPAYMENT', 'DRIVER_EARNING'] as const
+
+type Tx = Prisma.TransactionClient
+
+interface Resolved {
+  /** Stored with the reversal so the same event cannot be reversed twice. */
+  originalId: string
+  entries: LedgerEntry[]
+  describe: string
+  /** Puts the business record back, inside the same transaction. */
+  restore: (tx: Tx) => Promise<void>
+}
+
+const notReversible = (message: string, code = 'NOT_REVERSIBLE') => new AppError(code, message, 422)
+const alreadyReversed = () => new AppError('ALREADY_REVERSED', 'This has already been reversed. A reversal cannot be reversed again; record a new entry instead.', 409)
+
+async function loadEntries(tx: Tx, where: Prisma.LedgerEntryWhereInput) {
+  return tx.ledgerEntry.findMany({ where, orderBy: [{ createdAt: 'asc' }, { entryNumber: 'asc' }] })
+}
+
+/** Finds the original event and the ledger entries that belong to it. Locks the business record first. */
+async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<Resolved> {
+  switch (kind) {
+    case 'COLLECTION': {
+      const first = await tx.collection.findUnique({ where: { id } })
+      if (!first) throw new AppError('NOT_FOUND', 'Collection not found.', 404)
+      await lockRow(tx, 'deliveries', first.deliveryId)
+      const collection = await tx.collection.findUniqueOrThrow({ where: { id } })
+      if (collection.reversedAt) throw alreadyReversed()
+      const entries = await loadEntries(tx, { referenceType: 'COLLECTION', referenceId: id })
+      return {
+        originalId: id,
+        entries,
+        describe: `collection ${collection.collectionNumber}`,
+        restore: async (t) => {
+          const delivery = await t.delivery.findUniqueOrThrow({ where: { id: collection.deliveryId } })
+          const newCollected = money(d(delivery.amountCollected.toString()).minus(collection.amount.toString()))
+          if (newCollected.lt(0)) throw new AppError('REVERSAL_BLOCKED', 'The delivery shows less collected than this collection, so it cannot be reversed. Contact support.', 409)
+          await t.delivery.update({
+            where: { id: delivery.id },
+            data: { amountCollected: newCollected.toString(), paymentStatus: computePaymentStatus(d(delivery.amountDue.toString()), newCollected) },
+          })
+          await t.collection.update({ where: { id }, data: { reversedAt: new Date() } })
+        },
+      }
+    }
+    case 'EXPENSE': {
+      const expense = await tx.expense.findUnique({ where: { id } })
+      if (!expense) throw new AppError('NOT_FOUND', 'Expense not found.', 404)
+      if (expense.reversedAt) throw alreadyReversed()
+      const earning = await tx.delivery.findFirst({ where: { driverEarningExpenseId: id }, select: { deliveryNumber: true } })
+      if (earning) throw notReversible('This expense is the driver earning of a delivered shipment. Correct it from the delivery, not here.', 'LINKED_TO_DELIVERY')
+      const entries = await loadEntries(tx, { referenceType: 'EXPENSE', referenceId: id })
+      return {
+        originalId: id,
+        entries,
+        describe: `expense ${expense.expenseNumber}`,
+        restore: async (t) => {
+          await t.expense.update({ where: { id }, data: { reversedAt: new Date() } })
+        },
+      }
+    }
+    case 'TRANSFER': {
+      const transfer = await tx.transfer.findUnique({ where: { id } })
+      if (!transfer) throw new AppError('NOT_FOUND', 'Transfer not found.', 404)
+      const entries = await loadEntries(tx, { referenceType: 'TRANSFER', referenceId: id })
+      return { originalId: id, entries, describe: `transfer ${transfer.transferNumber}`, restore: async () => {} }
+    }
+    case 'HANDOVER': {
+      const handover = await tx.handover.findUnique({ where: { id } })
+      if (!handover) throw new AppError('NOT_FOUND', 'Hand over not found.', 404)
+      const entries = await loadEntries(tx, { referenceType: 'HANDOVER', referenceId: id })
+      return { originalId: id, entries, describe: `hand over ${handover.handoverNumber}`, restore: async () => {} }
+    }
+    case 'CASH_MOVEMENT': {
+      const movement = await tx.cashMovement.findUnique({ where: { id } })
+      if (!movement) throw new AppError('NOT_FOUND', 'Cash movement not found.', 404)
+      if (movement.reversedAt) throw alreadyReversed()
+      const entries = await loadEntries(tx, { referenceType: 'CASH_MOVEMENT', referenceId: id })
+      return {
+        originalId: id,
+        entries,
+        describe: `cash movement ${movement.movementNumber}`,
+        restore: async (t) => {
+          await t.cashMovement.update({ where: { id }, data: { reversedAt: new Date() } })
+        },
+      }
+    }
+    case 'GOODS_FUNDING': {
+      await lockRow(tx, 'receivings', id)
+      const receiving = await tx.receiving.findUnique({ where: { id } })
+      if (!receiving) throw new AppError('NOT_FOUND', 'Receiving not found.', 404)
+      if (!receiving.goodsPostedAt) throw notReversible('Goods money has not been confirmed for this receiving.')
+      if (receiving.goodsResponsibility !== 'COMPANY_ADVANCES') {
+        throw notReversible('Nothing was posted for this receiving (the customer deals with the merchant), so there is nothing to reverse.')
+      }
+      const own = await loadEntries(tx, { referenceType: 'RECEIVING', referenceId: id, reversalId: null, reversesEntryId: null })
+      if (own.length === 0) {
+        const done = await tx.ledgerEntry.findFirst({ where: { referenceType: 'RECEIVING', referenceId: id, reversalId: { not: null } } })
+        throw done ? alreadyReversed() : notReversible('No goods postings were found for this receiving.')
+      }
+      const paymentIds = own.filter((e) => e.type === 'PAYMENT').map((e) => e.id)
+      const cash = paymentIds.length ? await loadEntries(tx, { referenceType: 'RECEIVING', referenceId: { in: paymentIds }, reversalId: null }) : []
+      const entries = [...own, ...cash]
+      const anchor = own.find((e) => e.type === 'GOODS_CHARGE') ?? own[0]
+      return {
+        originalId: anchor.id,
+        entries,
+        describe: `goods funding for receiving ${receiving.receivingNumber}`,
+        restore: async (t) => {
+          await t.receiving.update({
+            where: { id },
+            data: {
+              goodsResponsibility: null,
+              goodsPostedAt: null,
+              goodsAmountPaid: '0',
+              goodsPaymentStatus: 'UNCONFIRMED',
+              goodsFundedAmount: null,
+              goodsCommissionRate: null,
+              goodsCommissionAmount: null,
+            },
+          })
+        },
+      }
+    }
+    case 'LEDGER_ENTRY': {
+      const primary = await tx.ledgerEntry.findUnique({ where: { id } })
+      if (!primary) throw new AppError('NOT_FOUND', 'Entry not found.', 404)
+      if (primary.reversesEntryId) throw notReversible('This entry is itself a reversal. A reversal cannot be reversed; record a new entry instead.', 'REVERSAL_OF_REVERSAL')
+      if (primary.reversalId) throw alreadyReversed()
+      const manual = primary.referenceType === 'MANUAL' && !primary.referenceId && (REVERSIBLE_MANUAL_TYPES as readonly string[]).includes(primary.type)
+      if (!manual) throw notReversible('Only payments, advances, repayments and driver payouts can be reversed this way. Use the matching reversal for collections, expenses, transfers, hand overs and goods funding.')
+      const legs = await loadEntries(tx, { referenceType: 'MANUAL', referenceId: id, reversalId: null })
+      return { originalId: id, entries: [primary, ...legs], describe: `entry ${primary.entryNumber}`, restore: async () => {} }
+    }
+  }
+}
+
+async function accountLabel(tx: Tx, accountId: string) {
+  const a = await tx.account.findUnique({
+    where: { id: accountId },
+    include: { customer: true, merchant: true, driver: true, employee: true },
+  })
+  if (!a) return 'an account'
+  const who = a.customer?.name ?? a.merchant?.name ?? a.driver?.name ?? a.employee?.name ?? a.label ?? 'cashbox'
+  const what = a.type === 'INTERNAL' ? `the cashbox "${who}"` : a.type === 'DRIVER' ? `driver ${who} (${a.purpose.toLowerCase().replace('driver_', '').replace('main', 'cash held')})` : `${a.type.toLowerCase()} ${who}`
+  return what
+}
+
+export interface ReverseInput {
+  kind: ReversalKind
+  id: string
+  reason: string
+  actorId: string
+}
+
+export async function reverseEvent(prisma: PrismaClient, input: ReverseInput) {
+  const reason = input.reason.trim()
+  if (reason.length < 5) throw new AppError('REASON_REQUIRED', 'Write the reason for the reversal (at least 5 characters).', 422)
+  if (reason.length > 500) throw new AppError('REASON_TOO_LONG', 'The reason is too long (500 characters at most).', 422)
+  if (!(REVERSAL_KINDS as readonly string[]).includes(input.kind)) throw new AppError('INVALID_KIND', 'This kind of record cannot be reversed.', 422)
+
+  try {
+    return await financialTransaction(prisma, async (tx) => {
+      const original = await resolveOriginal(tx, input.kind, input.id)
+      if (original.entries.length === 0 && input.kind !== 'EXPENSE') {
+        throw notReversible('No money postings were found for this record, so there is nothing to reverse.')
+      }
+
+      // Lock every account touched (ascending order), then read again under the lock.
+      await lockRows(tx, 'accounts', original.entries.map((e) => e.accountId))
+      const fresh = original.entries.length ? await tx.ledgerEntry.findMany({ where: { id: { in: original.entries.map((e) => e.id) } }, orderBy: [{ createdAt: 'asc' }, { entryNumber: 'asc' }] }) : []
+      if (fresh.some((e) => e.reversalId || e.reversesEntryId)) throw alreadyReversed()
+
+      // Dependency check: no account may end further outside its normal range than it is now.
+      const byAccount = new Map<string, Decimal>()
+      for (const e of fresh) {
+        const change = d(e.credit.toString()).minus(e.debit.toString()) // the mirror entry flips the sides
+        byAccount.set(e.accountId, (byAccount.get(e.accountId) ?? d(0)).plus(change))
+      }
+      for (const [accountId, change] of byAccount) {
+        const account = await tx.account.findUniqueOrThrow({ where: { id: accountId } })
+        const agg = await tx.ledgerEntry.aggregate({ where: { accountId }, _sum: { debit: true, credit: true } })
+        const before = d(agg._sum.debit?.toString() ?? '0').minus(agg._sum.credit?.toString() ?? '0')
+        const after = before.plus(change)
+        const range = naturalRange(account)
+        if (rangeViolation(after, range).gt(rangeViolation(before, range))) {
+          const label = await accountLabel(tx, accountId)
+          throw new AppError(
+            'REVERSAL_BLOCKED',
+            `This cannot be reversed yet: it would leave ${label} with ${money(after).toFixed(2)}. Later entries depend on it. Reverse or correct the later entries first, then try again.`,
+            409,
+          )
+        }
+      }
+
+      const reversalNumber = await nextNumber(tx, 'reversal', 'REV-', 4)
+      const reversal = await tx.financialReversal.create({
+        data: { reversalNumber, originalType: input.kind, originalId: original.originalId, reason, createdById: input.actorId },
+      })
+
+      const now = new Date()
+      const mirrors: LedgerEntry[] = []
+      for (const e of fresh) {
+        const entryNumber = await nextNumber(tx, 'ledger', 'LED-', 5)
+        mirrors.push(
+          await tx.ledgerEntry.create({
+            data: {
+              accountId: e.accountId,
+              entryNumber,
+              type: e.type,
+              referenceType: 'REVERSAL',
+              referenceId: reversal.id,
+              description: `Reversal of ${e.entryNumber} — ${reason}`,
+              debit: e.credit.toString(),
+              credit: e.debit.toString(),
+              currencyId: e.currencyId,
+              occurredAt: now,
+              appliesTo: e.appliesTo,
+              createdById: input.actorId,
+              reversesEntryId: e.id,
+              reversalId: reversal.id,
+            },
+          }),
+        )
+      }
+      if (fresh.length) await tx.ledgerEntry.updateMany({ where: { id: { in: fresh.map((e) => e.id) } }, data: { reversalId: reversal.id } })
+
+      await original.restore(tx)
+
+      await writeAudit(tx, {
+        userId: input.actorId,
+        action: 'REVERSAL',
+        entityType: 'FinancialReversal',
+        entityId: reversal.id,
+        afterJson: {
+          reversalNumber,
+          kind: input.kind,
+          originalId: input.id,
+          reason,
+          reversedEntries: fresh.map((e) => e.entryNumber),
+          reversalEntries: mirrors.map((m) => m.entryNumber),
+        },
+      })
+
+      return { ...reversal, describe: original.describe, entries: mirrors }
+    })
+  } catch (error) {
+    if (isUniqueViolation(error)) throw alreadyReversed()
+    throw error
+  }
+}
+
+export async function listReversals(
+  prisma: PrismaClient,
+  input: PaginationParams & { kind?: string; originalId?: string },
+) {
+  const where: Prisma.FinancialReversalWhereInput = {}
+  if (input.kind) where.originalType = input.kind
+  if (input.originalId) where.originalId = input.originalId
+  const [total, rows] = await Promise.all([
+    prisma.financialReversal.count({ where }),
+    prisma.financialReversal.findMany({
+      where,
+      skip: input.skip,
+      take: input.take,
+      orderBy: { createdAt: 'desc' },
+      include: { createdBy: { select: { id: true, name: true } }, entries: { select: { id: true, entryNumber: true, reversesEntryId: true } } },
+    }),
+  ])
+  return { data: rows, pagination: paginationMeta(input.page, input.pageSize, total) }
+}
+
+/** Which of these records have been reversed (for list screens). */
+export async function reversedIds(prisma: PrismaClient | Tx, kind: ReversalKind, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await prisma.financialReversal.findMany({ where: { originalType: kind, originalId: { in: ids } }, select: { originalId: true } })
+  return new Set(rows.map((r) => r.originalId))
+}

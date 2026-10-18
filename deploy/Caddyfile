@@ -1,0 +1,46 @@
+# Staging web server. One address serves the screens and proxies /api to the API container.
+# Settings come from the staging environment file (see deploy/staging.env.example):
+#   STAGING_HOST         the web address, for example staging.example.com (Caddy gets the HTTPS certificate itself)
+#   GATE_USER            user name of the shared gate (first lock)
+#   GATE_PASSWORD_HASH   bcrypt hash made with:  docker run --rm caddy:2-alpine caddy hash-password --plaintext '<gate password>'
+{$STAGING_HOST} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	# Keep search engines away.
+	handle /robots.txt {
+		respond "User-agent: *\nDisallow: /\n" 200
+	}
+
+	# The uptime monitor must reach /ready without the gate (it only says whether the database answers).
+	handle /ready {
+		reverse_proxy api:3001
+	}
+
+	# Everything else is behind the gate (first lock); people then sign in personally (second lock).
+	handle {
+		basic_auth {
+			{$GATE_USER} {$GATE_PASSWORD_HASH}
+		}
+
+		handle /api/* {
+			reverse_proxy api:3001
+		}
+		handle /health {
+			reverse_proxy api:3001
+		}
+		handle {
+			root * /srv
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

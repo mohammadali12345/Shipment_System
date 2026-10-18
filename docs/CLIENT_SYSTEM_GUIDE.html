@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>SHIP ERP — Client User Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 18mm; }
+  :root {
+    --navy: #0d1628; --navy-mid: #1a2744; --accent: #3b5bdb;
+    --muted: #64748b; --border: #e2e8f0; --surface: #f8fafc; --text: #0f172a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+    font-size: 10.5pt; line-height: 1.45; color: var(--text); background: #fff;
+  }
+  .cover {
+    page-break-after: always; min-height: 250mm; display: flex; flex-direction: column;
+    justify-content: space-between; padding: 32mm 12mm 24mm;
+    background:
+      radial-gradient(ellipse 80% 50% at 10% 0%, rgba(56,189,248,0.18), transparent 55%),
+      linear-gradient(165deg, var(--navy) 0%, var(--navy-mid) 55%, #152038 100%);
+    color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .cover-brand { display: flex; align-items: center; gap: 14px; }
+  .cover-mark {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: linear-gradient(145deg, #38bdf8, #0284c7);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 800; color: var(--navy);
+  }
+  .cover-brand h1 { margin: 0; font-size: 22pt; letter-spacing: -0.02em; }
+  .cover-brand p {
+    margin: 2px 0 0; font-size: 9pt; letter-spacing: 0.12em;
+    text-transform: uppercase; color: #94a3b8;
+  }
+  .cover-hero { margin-top: 48px; }
+  .cover-hero h2 {
+    margin: 0 0 12px; font-size: 28pt; font-weight: 700;
+    letter-spacing: -0.03em; line-height: 1.15;
+  }
+  .cover-hero p { margin: 0; max-width: 440px; font-size: 12pt; color: #cbd5e1; line-height: 1.5; }
+  .cover-meta {
+    display: flex; gap: 28px; font-size: 9pt; color: #94a3b8;
+    border-top: 1px solid rgba(148,163,184,0.35); padding-top: 16px;
+  }
+  .cover-meta strong {
+    color: #e2e8f0; display: block; font-size: 8pt;
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px;
+  }
+  .page { padding: 0 2mm; }
+  .footer-note {
+    margin-top: 8mm; padding-top: 3mm; border-top: 1px solid var(--border);
+    font-size: 8pt; color: var(--muted); display: flex; justify-content: space-between;
+  }
+  h1.doc-h1 { display: none; }
+  h2 {
+    font-size: 14pt; color: var(--navy); margin: 22pt 0 8pt;
+    padding-bottom: 4pt; border-bottom: 2px solid var(--accent); page-break-after: avoid;
+  }
+  h3 { font-size: 11.5pt; color: var(--navy-mid); margin: 14pt 0 6pt; page-break-after: avoid; }
+  p { margin: 0 0 8pt; }
+  p.muted { color: var(--muted); font-style: italic; margin-top: 18pt; }
+  ul, ol { margin: 0 0 10pt; padding-left: 18pt; }
+  li { margin-bottom: 3pt; }
+  strong { color: var(--navy); }
+  code {
+    font-family: Consolas, "Courier New", monospace; font-size: 9pt;
+    background: var(--surface); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border);
+  }
+  pre.flow {
+    background: var(--navy); color: #e2e8f0; padding: 12pt 14pt; border-radius: 8px;
+    font-size: 9pt; line-height: 1.55; page-break-inside: avoid;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  pre.flow code { background: none; border: none; color: inherit; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 12pt; font-size: 9.5pt; }
+  th, td { border: 1px solid var(--border); padding: 6pt 8pt; text-align: left; vertical-align: top; }
+  th {
+    background: var(--navy); color: #fff; font-weight: 600; font-size: 8.5pt;
+    text-transform: uppercase; letter-spacing: 0.04em;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  tr:nth-child(even) td { background: var(--surface); }
+  hr { border: none; border-top: 1px solid var(--border); margin: 16pt 0; }
+  a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+  <section class="cover">
+    <div class="cover-brand">
+      <div class="cover-mark">⚓</div>
+      <div>
+        <h1>SHIP ERP</h1>
+        <p>Premium Management</p>
+      </div>
+    </div>
+    <div class="cover-hero">
+      <h2>Client User Guide</h2>
+      <p>Complete shipping operations between Turkey and Lebanon — receiving, loads, arrival, delivery, collections, accounts, and reporting.</p>
+    </div>
+    <div class="cover-meta">
+      <div><strong>Document</strong> Client System Guide</div>
+      <div><strong>Audience</strong> Owners, managers &amp; staff</div>
+      <div><strong>Version</strong> Current production system</div>
+    </div>
+  </section>
+  <main class="page">
+    <h1 class="doc-h1">Shipment Management System</h1>
+<h2 id="client-user-guide">Client User Guide</h2>
+<p><strong>SHIP ERP — Premium Shipping Operations</strong></p>
+<p>This guide explains how your Shipment Management System works for everyday business use. It covers the full Turkey → Lebanon operation: customers, receiving, shipments, air and sea loads, arrival, drivers, deliveries, collections, accounts, expenses, settlements, employees, merchants, reports, documents, settings, and offline continuity.</p>
+<p>It is written for owners, managers, and staff — not for software developers.</p>
+<hr />
+<h2 id="table-of-contents">Table of contents</h2>
+<ol>
+<li><a href="#1-how-the-system-works">How the system works</a></li>
+<li><a href="#2-dashboard">Dashboard</a></li>
+<li><a href="#3-system-flow">System Flow</a></li>
+<li><a href="#4-customers">Customers</a></li>
+<li><a href="#5-turkey-receiving">Turkey Receiving</a></li>
+<li><a href="#6-shipments">Shipments</a></li>
+<li><a href="#7-air--sea-loads">Air / Sea Loads</a></li>
+<li><a href="#8-lebanon-arrival">Lebanon Arrival</a></li>
+<li><a href="#9-drivers">Drivers</a></li>
+<li><a href="#10-deliveries--collections">Deliveries &amp; Collections</a></li>
+<li><a href="#11-accounts--ledger">Accounts &amp; Ledger</a></li>
+<li><a href="#12-transfers">Transfers</a></li>
+<li><a href="#13-expenses">Expenses</a></li>
+<li><a href="#14-settlements">Settlements</a></li>
+<li><a href="#15-employees--advances">Employees / Advances</a></li>
+<li><a href="#16-merchants--suppliers">Merchants &amp; Suppliers</a></li>
+<li><a href="#17-reports">Reports</a></li>
+<li><a href="#18-documents--print--export">Documents / Print / Export</a></li>
+<li><a href="#19-settings">Settings</a></li>
+<li><a href="#20-offline--sync">Offline &amp; Sync</a></li>
+<li><a href="#21-users--roles">Users &amp; Roles</a></li>
+<li><a href="#22-daily-workflow-examples">Daily workflow examples</a></li>
+<li><a href="#23-important-rules">Important rules</a></li>
+<li><a href="#24-quick-reference">Quick reference</a></li>
+</ol>
+<hr />
+<h2 id="1-how-the-system-works">1. How the system works</h2>
+<h3>End-to-end workflow</h3>
+<pre class="flow"><code>
+Customer
+
+  → Turkey Receiving
+
+  → Shipment
+
+  → Air / Sea Load
+
+  → On the Way
+
+  → Lebanon Arrival
+
+  → Driver Assignment
+
+  → Delivery
+
+  → Collection
+
+  → Accounts / Ledger
+
+  → Expenses
+
+  → Profit
+
+  → Reports
+
+</code></pre>
+<h3>Stage summary</h3>
+<table><thead><tr>
+<th>Stage</th>
+<th>What happens</th>
+<th>Who usually handles it</th>
+<th>What the system records / calculates</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Customer</strong></td>
+<td>Register the person or company who will receive goods</td>
+<td>Turkey Ops / Admin</td>
+<td>Customer code, contact, delivery area, linked account</td>
+</tr>
+<tr>
+<td><strong>Turkey Receiving</strong></td>
+<td>Record goods that arrived in Turkey</td>
+<td>Turkey Ops</td>
+<td>Receiving number, weight, parcels, merchant, goods type, goods payment status</td>
+</tr>
+<tr>
+<td><strong>Shipment</strong></td>
+<td>Create the shippable unit (Air or Sea)</td>
+<td>Turkey Ops</td>
+<td>Shipment number, method, weight/parcels, link to customer &amp; receiving</td>
+</tr>
+<tr>
+<td><strong>Air / Sea Load</strong></td>
+<td>Group shipments for transport</td>
+<td>Turkey Ops</td>
+<td>Load number, capacity, status, linked shipments</td>
+</tr>
+<tr>
+<td><strong>On the Way</strong></td>
+<td>Load is in transit</td>
+<td>Turkey / Lebanon Ops</td>
+<td>Load and shipment status progression</td>
+</tr>
+<tr>
+<td><strong>Lebanon Arrival</strong></td>
+<td>Process arrived load for local delivery</td>
+<td>Lebanon Ops</td>
+<td>Arrival readiness, customer/area view for dispatch</td>
+</tr>
+<tr>
+<td><strong>Driver Assignment</strong></td>
+<td>Assign a delivery to a driver</td>
+<td>Lebanon Ops</td>
+<td>Delivery status → Assigned</td>
+</tr>
+<tr>
+<td><strong>Delivery</strong></td>
+<td>Driver takes goods to the customer</td>
+<td>Lebanon Ops / Driver</td>
+<td>Ready → Assigned → Out for Delivery → Delivered / Failed</td>
+</tr>
+<tr>
+<td><strong>Collection</strong></td>
+<td>Record money collected for <strong>shipping</strong></td>
+<td>Lebanon Ops / Driver / Finance</td>
+<td>Actual amount collected; payment status Paid / Partial / Unpaid</td>
+</tr>
+<tr>
+<td><strong>Accounts / Ledger</strong></td>
+<td>Track balances and history</td>
+<td>Finance / Owner</td>
+<td>Charges, payments, collections, transfers, advances — permanent history</td>
+</tr>
+<tr>
+<td><strong>Expenses</strong></td>
+<td>Record operating and load costs</td>
+<td>Finance / Admin</td>
+<td>Expense categories; load profit impact</td>
+</tr>
+<tr>
+<td><strong>Profit</strong></td>
+<td>Compare load revenue vs expenses</td>
+<td>Finance / Owner</td>
+<td>Load profitability and dashboard finance figures</td>
+</tr>
+<tr>
+<td><strong>Reports</strong></td>
+<td>Review operations and money</td>
+<td>Owner / Finance</td>
+<td>Operational and financial summaries</td>
+</tr>
+</tbody></table>
+<h3>Critical business separations</h3>
+<p>Keep these distinctions clear at all times:</p>
+<table><thead><tr>
+<th>Concept</th>
+<th>Meaning</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Goods payment</strong></td>
+<td>Money related to the <strong>value of the goods</strong> (tracked on receiving). Separate from shipping.</td>
+</tr>
+<tr>
+<td><strong>Shipping payment / collection</strong></td>
+<td>Money the customer owes or pays for <strong>shipping</strong>. Recorded on delivery/collection and the customer ledger.</td>
+</tr>
+<tr>
+<td><strong>Driver collection</strong></td>
+<td>Shipping money a driver collects from customers.</td>
+</tr>
+<tr>
+<td><strong>Driver delivery cost</strong></td>
+<td>Expense paid <strong>to</strong> the driver for doing deliveries — not the same as collection.</td>
+</tr>
+<tr>
+<td><strong>Air vs Sea</strong></td>
+<td>Separate load methods; each load follows Preparing → Loading → On the Way → Arrived → Closed.</td>
+</tr>
+<tr>
+<td><strong>Currencies</strong></td>
+<td>Each account is one currency. Balances are <strong>never</strong> combined across currencies.</td>
+</tr>
+</tbody></table>
+<hr />
+<h2 id="2-dashboard">2. Dashboard</h2>
+<p><strong>Purpose:</strong> One-screen overview of operations and money so owners and admins can start the day with clarity.</p>
+<p><strong>What you typically see</strong></p>
+<ul>
+<li><strong>Quick Actions:</strong> Receive Goods, New Shipment, Create Load, Record Expense, Record Collection</li>
+<li><strong>Operations &amp; Delivery:</strong> counts such as On the Way, Arrived, Waiting for Delivery, Delivered (clicking load-related cards can filter the loads list below)</li>
+<li><strong>Finance:</strong> Revenue, Expenses, Net Profit, Outstanding (shown separately per currency)</li>
+<li><strong>Active Shipping Loads</strong>, recent collections, and outstanding accounts summaries</li>
+</ul>
+<p><strong>Daily use</strong></p>
+<ol>
+<li>Confirm connectivity (header shows API Connected / Pending Sync / Offline).</li>
+<li>Scan operations cards for bottlenecks (loads stuck On the Way, deliveries waiting).</li>
+<li>Check Outstanding and recent collections.</li>
+<li>Jump to the right module with Quick Actions.</li>
+</ol>
+<hr />
+<h2 id="3-system-flow">3. System Flow</h2>
+<p><strong>Purpose:</strong> An interactive map of the entire company workflow. Ideal for training and for answering “what happens next?”</p>
+<p><strong>What you can do</strong></p>
+<ul>
+<li>Switch views: <strong>Full System</strong>, <strong>Operations</strong>, <strong>Delivery</strong>, <strong>Finance</strong></li>
+<li>Click stages to open a <strong>details panel</strong> (description, who handles it, inputs, system actions, outputs, related modules, financial notes)</li>
+<li>Use <strong>Play Workflow</strong> to walk the main sequence; <strong>Restart</strong> to begin again</li>
+<li>See role hints (Owner, Admin, Turkey Ops, Lebanon Ops, Finance, Driver)</li>
+</ul>
+<p>Use System Flow when onboarding staff or when clarifying how money relates to operations.</p>
+<hr />
+<h2 id="4-customers">4. Customers</h2>
+<p><strong>Path:</strong> Customers</p>
+<p><strong>What you can do</strong></p>
+<ul>
+<li>Add a customer (name, phone, area, and related delivery details)</li>
+<li>Search and filter the list</li>
+<li>See status (Active / Inactive)</li>
+<li>Open a <strong>customer profile</strong> for activity, balances, and related work</li>
+<li>Print a <strong>customer statement</strong></li>
+<li>Start related actions such as a new shipment from the profile where available</li>
+<li>Import customers (CSV) and export the list (Excel)</li>
+</ul>
+<p><strong>Customer code</strong> is generated by the system so the same person is reused later in receiving, shipments, arrival, delivery, and accounts — avoiding repeated typing and reducing mistakes.</p>
+<hr />
+<h2 id="5-turkey-receiving">5. Turkey Receiving</h2>
+<p><strong>Path:</strong> Turkey Receiving</p>
+<p>When goods arrive in Turkey, staff records a receiving entry <strong>before</strong> creating a shipment.</p>
+<p><strong>Typical fields</strong></p>
+<ul>
+<li>Customer</li>
+<li>Merchant / supplier</li>
+<li>Goods type</li>
+<li>Description</li>
+<li>Parcels and pieces</li>
+<li>Weight (kg)</li>
+<li>Goods / invoice value (with goods payment confirmation where used)</li>
+<li>Package bag number / airport reference (when applicable)</li>
+<li>Received date</li>
+<li>Notes</li>
+</ul>
+<p><strong>What the system does</strong></p>
+<ul>
+<li>Generates a receiving number</li>
+<li>Tracks receiving status (for example: Received → Waiting for Shipment → Shipment Created → Assigned to Load)</li>
+<li>Tracks <strong>goods payment status separately</strong> from shipping collection</li>
+<li>Can queue a receiving while offline (when Offline &amp; Sync is enabled) until the connection returns</li>
+</ul>
+<p><strong>Import note:</strong> Customer CSV import is available on <strong>Customers</strong>. On Turkey Receiving, Import CSV is present but currently disabled pending workbook readiness. Settings → Import / Export shows recent import jobs and the same guidance. Day-to-day receiving is done on this screen.</p>
+<hr />
+<h2 id="6-shipments">6. Shipments</h2>
+<p><strong>Path:</strong> Shipments (and Create Shipment)</p>
+<h3>Receiving vs Shipment (important)</h3>
+<table><thead><tr>
+<th></th>
+<th><strong>Receiving</strong></th>
+<th><strong>Shipment</strong></th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Meaning</strong></td>
+<td>Goods have been taken in at Turkey</td>
+<td>Goods are prepared as a <strong>shippable unit</strong></td>
+</tr>
+<tr>
+<td><strong>Focus</strong></td>
+<td>Intake details, merchant, goods value</td>
+<td>Air/Sea method, weight/parcels for transport</td>
+</tr>
+<tr>
+<td><strong>Next step</strong></td>
+<td>Create shipment</td>
+<td>Assign to an Air or Sea load</td>
+</tr>
+</tbody></table>
+<p><strong>What you can do</strong></p>
+<ul>
+<li>Create a shipment linked to customer / receiving</li>
+<li>Choose <strong>Air</strong> or <strong>Sea</strong></li>
+<li>Confirm weight and parcels</li>
+<li>Track shipment status (for example Waiting for Load, Loading, On the Way, Arrived, Delivered)</li>
+<li>Assign shipments to a load</li>
+<li>Export the shipments list</li>
+</ul>
+<p>Shipping charges are posted when the load is processed at <strong>Lebanon Arrival</strong> (customer shipping receivable) — they are <strong>not</strong> the same as goods payment on receiving.</p>
+<hr />
+<h2 id="7-air-sea-loads">7. Air / Sea Loads</h2>
+<p><strong>Path:</strong> Air / Sea Loads</p>
+<p>A <strong>load</strong> groups multiple shipments of the same method (Air or Sea) for transport, expenses, and profit.</p>
+<h3>Lifecycle</h3>
+<pre class="flow"><code>
+Preparing → Loading → On the Way → Arrived → Closed
+
+</code></pre>
+<p><strong>What you can do</strong></p>
+<ul>
+<li>Create Air or Sea loads</li>
+<li>Add / manage shipments on the load</li>
+<li>Advance status through the lifecycle</li>
+<li>Record load-related expenses (via Expenses, linked to the load)</li>
+<li>Review revenue and profit for the load</li>
+<li>Process arrival when the load reaches Lebanon</li>
+<li>Print the <strong>load manifest</strong></li>
+</ul>
+<p><strong>Editing restrictions</strong></p>
+<ul>
+<li><strong>Preparing / Loading:</strong> load details can be updated; shipments can still be managed for open loads.</li>
+<li><strong>On the Way / Arrived:</strong> mainly notes; wider edits are limited.</li>
+<li><strong>After arrival is processed:</strong> load details are locked.</li>
+<li><strong>Closed:</strong> the load cannot be edited or moved to another status. Finish shipments, expenses, and arrival work before closing.</li>
+</ul>
+<p>Shipments are not added to loads that are already <strong>Arrived</strong> or <strong>Closed</strong>.</p>
+<hr />
+<h2 id="8-lebanon-arrival">8. Lebanon Arrival</h2>
+<p><strong>Path:</strong> Lebanon Arrival</p>
+<p>Lebanon staff use this screen when a load arrives and must be prepared for local delivery.</p>
+<p><strong>What you typically see</strong></p>
+<ul>
+<li>Customer and customer code</li>
+<li>Parcels and weight</li>
+<li>Address / area</li>
+<li>Shipment and load context</li>
+<li>Progress toward ready-for-delivery</li>
+</ul>
+<p><strong>Useful action:</strong> Print a <strong>driver delivery sheet</strong> when a driver filter is selected.</p>
+<hr />
+<h2 id="9-drivers">9. Drivers</h2>
+<p><strong>Path:</strong> Drivers</p>
+<p><strong>What you can do</strong></p>
+<ul>
+<li>Keep driver records (contact, status: Active / Unavailable / Off Duty)</li>
+<li>Associate drivers with delivery areas</li>
+<li>Open a <strong>driver profile</strong> for assigned deliveries and related financial context</li>
+<li>Print a <strong>driver delivery sheet</strong></li>
+</ul>
+<p>Multiple drivers may cover the same area. Assignment uses delivery-area information to help dispatch choose the right person.</p>
+<hr />
+<h2 id="10-deliveries-collections">10. Deliveries &amp; Collections</h2>
+<p><strong>Path:</strong> Deliveries &amp; Collections</p>
+<h3>Delivery flow</h3>
+<pre class="flow"><code>
+Arrival / Ready
+
+  → Driver Assignment (Assigned)
+
+  → Out for Delivery
+
+  → Delivered
+
+     or Failed (can be retried where supported)
+
+</code></pre>
+<h3>Collection flow</h3>
+<p>After (or as part of) delivery work, record <strong>actual money collected</strong> for shipping:</p>
+<ul>
+<li>Amount due (shipping receivable)</li>
+<li>Amount collected</li>
+<li>Resulting status: <strong>Paid</strong>, <strong>Partial</strong>, or <strong>Unpaid</strong></li>
+</ul>
+<p><strong>Important:</strong> Assigning a driver or marking a delivery as delivered does <strong>not</strong> automatically mean payment was received. Always record the real collection amount.</p>
+<p>You can also print collection receipts and export collections.</p>
+<hr />
+<h2 id="11-accounts-ledger">11. Accounts &amp; Ledger</h2>
+<p><strong>Path:</strong> Accounts &amp; Ledger</p>
+<p>This is the financial book for the business.</p>
+<h3>Account types you will see</h3>
+<ul>
+<li>Customers</li>
+<li>Merchants / suppliers</li>
+<li>Drivers</li>
+<li>Employees</li>
+<li>(and related internal accounts as configured)</li>
+</ul>
+<h3>What you can do</h3>
+<ul>
+<li>Review balances (always <strong>per currency</strong>)</li>
+<li>Open an account’s transaction history (ledger)</li>
+<li><strong>Add a charge</strong> to an account</li>
+<li>Record a <strong>payment</strong> against an account</li>
+<li>Start a <strong>transfer</strong> between accounts</li>
+<li>Print or export an <strong>account statement</strong></li>
+</ul>
+<h3>How to think about money movements</h3>
+<table><thead><tr>
+<th>Action</th>
+<th>Simple meaning</th>
+</tr></thead><tbody>
+<tr>
+<td>Shipping charge</td>
+<td>Customer owes shipping</td>
+</tr>
+<tr>
+<td>Goods charge</td>
+<td>Goods-related charge (kept separate from shipping)</td>
+</tr>
+<tr>
+<td>Collection</td>
+<td>Cash/transfer collected against shipping</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>Payment recorded on an account</td>
+</tr>
+<tr>
+<td>Transfer</td>
+<td>Move money from one account to another (same currency)</td>
+</tr>
+<tr>
+<td>Expense</td>
+<td>Business cost (often linked to a load)</td>
+</tr>
+<tr>
+<td>Driver cost</td>
+<td>Cost of delivery labor (not customer collection)</td>
+</tr>
+<tr>
+<td>Advance / repayment</td>
+<td>Employee advance and later repayment</td>
+</tr>
+<tr>
+<td>Settlement</td>
+<td>Formal settlement of an account balance</td>
+</tr>
+</tbody></table>
+<p><strong>History is preserved.</strong> Corrections are recorded as new entries — the system does not silently rewrite past financial history.</p>
+<hr />
+<h2 id="12-transfers">12. Transfers</h2>
+<p><strong>Path:</strong> Accounts &amp; Ledger → Transfer</p>
+<p><strong>You enter</strong></p>
+<ul>
+<li>Source account</li>
+<li>Destination account</li>
+<li>Amount</li>
+<li>Currency (must match both sides)</li>
+<li>Date</li>
+<li>Reference / notes</li>
+</ul>
+<p>The system posts the transfer on <strong>both</strong> accounts automatically. Different currencies cannot be mixed in one transfer.</p>
+<hr />
+<h2 id="13-expenses">13. Expenses</h2>
+<p><strong>Path:</strong> Expenses</p>
+<p>Record real operating and load costs. Categories available in the system include:</p>
+<ul>
+<li>International Freight</li>
+<li>Turkey Trucking</li>
+<li>Customs</li>
+<li>Airway Bill</li>
+<li>Driver Cost</li>
+<li>Packaging</li>
+<li>Handling</li>
+<li>Tape</li>
+<li>Warehouse</li>
+<li>Maintenance</li>
+<li>Miscellaneous / Other</li>
+</ul>
+<p><strong>Why it matters:</strong> Expenses linked to a load reduce that load’s profit. Accurate categories and load links keep Load Profitability reports trustworthy.</p>
+<hr />
+<h2 id="14-settlements">14. Settlements</h2>
+<p><strong>Path:</strong> Settlements</p>
+<p>Use settlements when you need to formally settle an account balance (for example driver or employee-related balances shown on this screen).</p>
+<p>You compare the <strong>system balance</strong> with the <strong>amount submitted</strong>, note any difference, and record the settlement in the account’s currency history.</p>
+<p>Settlements respect existing account and currency records — they do not invent a new currency or erase prior ledger lines.</p>
+<hr />
+<h2 id="15-employees-advances">15. Employees / Advances</h2>
+<p><strong>Path:</strong> Employees / Advances</p>
+<p><strong>What you can do</strong></p>
+<ul>
+<li>Maintain employee records</li>
+<li>Record a <strong>salary advance</strong> (loan) against the employee account</li>
+<li>Record a <strong>repayment</strong></li>
+<li>Review advance history and outstanding advance</li>
+</ul>
+<p>Use this when staff receive money ahead of salary and must repay over time. Settling or closing balances follows the same currency-safe account rules as the rest of finance.</p>
+<hr />
+<h2 id="16-merchants-suppliers">16. Merchants &amp; Suppliers</h2>
+<p><strong>Path:</strong> Merchants &amp; Suppliers</p>
+<p>Merchants (suppliers) are selected when recording Turkey receiving so staff do not retype supplier details each time.</p>
+<p><strong>What you can do</strong></p>
+<ul>
+<li>Add and search merchants</li>
+<li>Reuse them on receiving records</li>
+<li>Review related account / payable information where available</li>
+</ul>
+<hr />
+<h2 id="17-reports">17. Reports</h2>
+<p><strong>Path:</strong> Reports</p>
+<p>Reports are grouped under <strong>Operations</strong>, <strong>Finance</strong>, and <strong>Delivery</strong>. The reports currently available in the application are:</p>
+<table><thead><tr>
+<th>Report</th>
+<th>What it tells you</th>
+<th>When it is useful</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Load Profitability</strong></td>
+<td>Revenue, expenses, and profit per load</td>
+<td>After loads have revenue and costs recorded</td>
+</tr>
+<tr>
+<td><strong>Customer Balances</strong></td>
+<td>Outstanding customer balances</td>
+<td>Daily / weekly credit control</td>
+</tr>
+<tr>
+<td><strong>Driver Collections</strong></td>
+<td>Collections held / recorded by drivers</td>
+<td>Reconciling driver cash</td>
+</tr>
+<tr>
+<td><strong>Expenses Summary</strong></td>
+<td>Load and operating expenses</td>
+<td>Cost review and audits</td>
+</tr>
+<tr>
+<td><strong>Air vs Sea</strong></td>
+<td>Volume and revenue comparison by method</td>
+<td>Planning transport mix</td>
+</tr>
+<tr>
+<td><strong>Monthly Shipping Summary</strong></td>
+<td>Shipments and revenue by month</td>
+<td>Management overview</td>
+</tr>
+<tr>
+<td><strong>Outstanding Accounts</strong></td>
+<td>Accounts with open balances</td>
+<td>Collection follow-up</td>
+</tr>
+<tr>
+<td><strong>Merchant Activity</strong></td>
+<td>Merchant shipments and payables</td>
+<td>Supplier relationship review</td>
+</tr>
+</tbody></table>
+<p>From a report you can <strong>Export</strong> (Excel) and, where supported, <strong>Print</strong> (PDF) — for example collection and financial report PDFs for selected report types.</p>
+<hr />
+<h2 id="18-documents-print-export">18. Documents / Print / Export</h2>
+<h3>Documents (PDF — for printing and sharing)</h3>
+<table><thead><tr>
+<th>Document</th>
+<th>Where</th>
+</tr></thead><tbody>
+<tr>
+<td>Customer statement</td>
+<td>Customer profile</td>
+</tr>
+<tr>
+<td>Account statement</td>
+<td>Accounts &amp; Ledger</td>
+</tr>
+<tr>
+<td>Collection receipt</td>
+<td>Deliveries &amp; Collections</td>
+</tr>
+<tr>
+<td>Packing list</td>
+<td>Turkey Receiving (row actions)</td>
+</tr>
+<tr>
+<td>Load manifest</td>
+<td>Load detail</td>
+</tr>
+<tr>
+<td>Driver delivery sheet</td>
+<td>Drivers, Lebanon Arrival, Deliveries</td>
+</tr>
+<tr>
+<td>Collection report</td>
+<td>Reports (print for driver collections)</td>
+</tr>
+<tr>
+<td>Expense / load-profit report PDF</td>
+<td>Reports (print for supported finance reports)</td>
+</tr>
+</tbody></table>
+<h3>Data exports (Excel / CSV — for working with data)</h3>
+<table><thead><tr>
+<th>Export</th>
+<th>Where</th>
+</tr></thead><tbody>
+<tr>
+<td>Customers</td>
+<td>Customers</td>
+</tr>
+<tr>
+<td>Receivings</td>
+<td>Turkey Receiving</td>
+</tr>
+<tr>
+<td>Shipments</td>
+<td>Shipments</td>
+</tr>
+<tr>
+<td>Collections</td>
+<td>Deliveries &amp; Collections</td>
+</tr>
+<tr>
+<td>Account ledger / statement</td>
+<td>Accounts &amp; Ledger</td>
+</tr>
+<tr>
+<td>Report data</td>
+<td>Reports → Export</td>
+</tr>
+</tbody></table>
+<p><strong>Rule of thumb</strong></p>
+<ul>
+<li><strong>PDF</strong> = print, share, file with a customer or driver  </li>
+<li><strong>Excel / CSV</strong> = analyse, filter, or archive data outside the system  </li>
+</ul>
+<p>Imports, exports, and PDF generation require an online connection.</p>
+<hr />
+<h2 id="19-settings">19. Settings</h2>
+<p><strong>Path:</strong> Settings</p>
+<p>Important sections for business use:</p>
+<table><thead><tr>
+<th>Section</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>General</strong></td>
+<td>Company information, offices, default currency, timezone</td>
+</tr>
+<tr>
+<td><strong>Pricing</strong></td>
+<td>Default air/sea rates for new shipments; optional manual override flag</td>
+</tr>
+<tr>
+<td><strong>Areas &amp; Drivers</strong></td>
+<td>Service areas used for delivery assignment</td>
+</tr>
+<tr>
+<td><strong>Goods Types</strong></td>
+<td>Classifications used on receiving</td>
+</tr>
+<tr>
+<td><strong>Airports / Ports</strong></td>
+<td>Reference list for air/sea locations</td>
+</tr>
+<tr>
+<td><strong>Currencies</strong></td>
+<td>Supported currencies (financial records keep their original currency)</td>
+</tr>
+<tr>
+<td><strong>Numbering</strong></td>
+<td>Document number prefixes (managed by the system; read-only here)</td>
+</tr>
+<tr>
+<td><strong>Import / Export</strong></td>
+<td>Guidance and recent import jobs; customer/merchant imports from their pages</td>
+</tr>
+<tr>
+<td><strong>Offline &amp; Sync</strong></td>
+<td>Enable offline queue/cache; see network status; Sync now</td>
+</tr>
+</tbody></table>
+<p>Owner/Admin should control Settings carefully. Changing rates affects <strong>new</strong> work; historical charges are not rewritten from Pricing defaults.</p>
+<hr />
+<h2 id="20-offline-sync">20. Offline &amp; Sync</h2>
+<p>The system provides <strong>offline continuity</strong>, not a second offline database. The central system remains the source of truth when online.</p>
+<h3>When the internet is temporarily unavailable</h3>
+<ul>
+<li>Lists you already opened may still be viewable from cache (operational data only)</li>
+<li>Supported actions that can be <strong>queued</strong>: creating a <strong>customer</strong>, creating a <strong>receiving</strong> (when Offline &amp; Sync is enabled)</li>
+<li>The header may show <strong>Pending Sync</strong> with a count of unsent work</li>
+<li>When the connection returns, the system synchronizes the queue</li>
+</ul>
+<h3>Always online (not queued)</h3>
+<p>Financial and document actions require a live connection, including for example:</p>
+<ul>
+<li>Collections and payments  </li>
+<li>Expenses  </li>
+<li>Transfers  </li>
+<li>Settlements  </li>
+<li>Ledger writes  </li>
+<li>Imports, exports, and PDF documents  </li>
+<li>Authoritative balances and financial reports  </li>
+</ul>
+<h3>Sync Center</h3>
+<p>Open Sync Center from the connectivity indicator (Owner / Admin).</p>
+<table><thead><tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr></thead><tbody>
+<tr>
+<td>Pending</td>
+<td>Waiting to send</td>
+</tr>
+<tr>
+<td>Syncing</td>
+<td>Sending now</td>
+</tr>
+<tr>
+<td>Failed / Conflict</td>
+<td>Needs attention — use Retry or Discard carefully</td>
+</tr>
+<tr>
+<td>Clear queue</td>
+<td>Nothing waiting</td>
+</tr>
+</tbody></table>
+<p><strong>Do not assume</strong> queued work exists on the central server until sync completes successfully. If you see Pending Sync, finish sync before relying on that data elsewhere.</p>
+<hr />
+<h2 id="21-users-roles">21. Users &amp; Roles</h2>
+<table><thead><tr>
+<th>Role</th>
+<th>Responsibility</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Owner</strong></td>
+<td>Full access to all modules and settings</td>
+</tr>
+<tr>
+<td><strong>Admin</strong></td>
+<td>Full operational and financial access (same day-to-day scope as Owner for operations and finance)</td>
+</tr>
+<tr>
+<td><strong>Turkey Operations</strong></td>
+<td>Customers, receiving, shipments, loads, merchants</td>
+</tr>
+<tr>
+<td><strong>Lebanon Operations</strong></td>
+<td>Arrival, drivers, deliveries, collections (plus read of customers/shipments/loads)</td>
+</tr>
+<tr>
+<td><strong>Finance</strong></td>
+<td>Accounts, expenses, settlements, reports, related customer/merchant read</td>
+</tr>
+<tr>
+<td><strong>Driver</strong></td>
+<td>Deliveries &amp; Collections only (assigned deliveries and collections)</td>
+</tr>
+</tbody></table>
+<p>Staff only see the menus their role allows. For example, Turkey staff do not see Finance menus; drivers do not see Dashboard or System Flow.</p>
+<hr />
+<h2 id="22-daily-workflow-examples">22. Daily workflow examples</h2>
+<h3>Example 1 — Turkey employee</h3>
+<ol>
+<li><strong>Customers</strong> — confirm or add the customer  </li>
+<li><strong>Turkey Receiving</strong> — Receive Goods (weight, parcels, merchant, goods type)  </li>
+<li><strong>Shipments</strong> — create shipment (Air or Sea) from the receiving  </li>
+<li><strong>Air / Sea Loads</strong> — add the shipment to the correct load and advance status when ready  </li>
+</ol>
+<h3>Example 2 — Lebanon employee</h3>
+<ol>
+<li><strong>Lebanon Arrival</strong> — process the arrived load  </li>
+<li><strong>Deliveries &amp; Collections</strong> — assign a driver (use area info)  </li>
+<li>Mark <strong>Out for Delivery</strong> / <strong>Delivered</strong> (or Failed) as reality changes  </li>
+<li><strong>Record collection</strong> for the actual amount received  </li>
+<li>Print delivery sheet or collection receipt if needed  </li>
+</ol>
+<h3>Example 3 — Owner / Finance</h3>
+<ol>
+<li>Review <strong>Dashboard</strong> outstanding and recent collections  </li>
+<li>Confirm collections on <strong>Deliveries &amp; Collections</strong>  </li>
+<li>Check <strong>Accounts &amp; Ledger</strong> balances (per currency)  </li>
+<li>Record <strong>Expenses</strong> against the right loads  </li>
+<li>Review <strong>Load Profitability</strong> and other <strong>Reports</strong>  </li>
+<li>Use <strong>Settlements</strong> / <strong>Employees / Advances</strong> when closing staff or driver balances  </li>
+</ol>
+<hr />
+<h2 id="23-important-rules">23. Important rules</h2>
+<ol>
+<li>Select the <strong>correct customer / code</strong> before receiving or shipping.  </li>
+<li>Verify <strong>weight and parcel count</strong> at receiving and again when creating the shipment.  </li>
+<li>Keep <strong>goods payment</strong> separate from <strong>shipping payment</strong>.  </li>
+<li>Record <strong>actual collections only</strong> — never assume delivery equals paid.  </li>
+<li>Keep <strong>driver collection</strong> separate from <strong>driver delivery cost</strong>.  </li>
+<li><strong>Never combine currencies</strong> on accounts, transfers, or reports.  </li>
+<li>Record expenses against the <strong>correct load / category</strong>.  </li>
+<li>Do not edit closed loads — close only when work is finished.  </li>
+<li>Check <strong>Pending Sync</strong> before assuming offline work is complete on the server.  </li>
+<li>Do not create duplicate customers or receivings if a record already exists.  </li>
+<li>Use <strong>statements and reports</strong> to verify balances.  </li>
+<li>Financial and PDF/export actions require being <strong>online</strong>.</li>
+</ol>
+<hr />
+<h2 id="24-quick-reference">24. Quick reference</h2>
+<table><thead><tr>
+<th>Task</th>
+<th>Go to</th>
+</tr></thead><tbody>
+<tr>
+<td>Add customer</td>
+<td>Customers</td>
+</tr>
+<tr>
+<td>Receive goods in Turkey</td>
+<td>Turkey Receiving</td>
+</tr>
+<tr>
+<td>Create shipment</td>
+<td>Shipments</td>
+</tr>
+<tr>
+<td>Create Air / Sea load</td>
+<td>Air / Sea Loads</td>
+</tr>
+<tr>
+<td>Process arrival</td>
+<td>Lebanon Arrival</td>
+</tr>
+<tr>
+<td>Manage drivers</td>
+<td>Drivers</td>
+</tr>
+<tr>
+<td>Assign driver / update delivery</td>
+<td>Deliveries &amp; Collections</td>
+</tr>
+<tr>
+<td>Record collection</td>
+<td>Deliveries &amp; Collections</td>
+</tr>
+<tr>
+<td>Check customer balance</td>
+<td>Accounts &amp; Ledger / Customer profile</td>
+</tr>
+<tr>
+<td>Transfer money</td>
+<td>Accounts &amp; Ledger → Transfer</td>
+</tr>
+<tr>
+<td>Record expense</td>
+<td>Expenses</td>
+</tr>
+<tr>
+<td>Settle an account</td>
+<td>Settlements</td>
+</tr>
+<tr>
+<td>Employee advance / repayment</td>
+<td>Employees / Advances</td>
+</tr>
+<tr>
+<td>Manage merchants</td>
+<td>Merchants &amp; Suppliers</td>
+</tr>
+<tr>
+<td>Check load profit</td>
+<td>Reports → Load Profitability</td>
+</tr>
+<tr>
+<td>Export statement</td>
+<td>Accounts &amp; Ledger / Customers</td>
+</tr>
+<tr>
+<td>Understand full workflow</td>
+<td>System Flow</td>
+</tr>
+<tr>
+<td>Offline queue &amp; sync</td>
+<td>Settings → Offline &amp; Sync / Sync Center</td>
+</tr>
+</tbody></table>
+<hr />
+<p class="muted">*End of Client User Guide — SHIP ERP Shipment Management System*</p>
+    <div class="footer-note">
+      <span>Confidential — for client use</span>
+      <span>SHIP ERP Client User Guide</span>
+    </div>
+  </main>
+</body>
+</html>
