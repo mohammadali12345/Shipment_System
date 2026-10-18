@@ -45,6 +45,8 @@ const envSchema = z
     ALLOW_LOCAL_DATABASE: booleanFromEnv,
     /** Staging only: the exact database host that is confirmed to be the staging-only database (see the guard below). */
     STAGING_DATABASE_HOST: z.string().optional(),
+    /** Staging only: Argon2 hash of the shared gate password (the first lock); required in staging. */
+    STAGING_GATE_PASSWORD_HASH: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
@@ -81,6 +83,7 @@ const envSchema = z
         issue('DATABASE_URL', 'Staging and production must not connect to a database on this computer (localhost). Use the hosting provider\'s database.')
       }
       if (appEnv === 'staging') {
+        if (!data.STAGING_GATE_PASSWORD_HASH?.startsWith('$argon2')) issue('STAGING_GATE_PASSWORD_HASH', 'A staging system needs its gate password: set STAGING_GATE_PASSWORD_HASH to an Argon2 hash (scripts/staging/make-gate-hash.mjs).')
         // A hosted database often has a fixed name (Supabase: "postgres"). Then the person setting up staging must confirm,
         // in STAGING_DATABASE_HOST, the exact host of the staging-only database; it can never be a local host.
         const confirmed = (data.STAGING_DATABASE_HOST ?? '').trim().toLowerCase()

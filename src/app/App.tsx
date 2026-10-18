@@ -1,5 +1,6 @@
 import { RouterProvider } from 'react-router-dom'
 import { StagingBanner } from '../components/ui/StagingBanner'
+import { StagingGate } from '../components/ui/StagingGate'
 import { ToastContainer } from '../components/ui/Toast'
 import { PersistedQueryProvider } from '../offline/queryPersist'
 import { AuthProvider } from './providers/AuthProvider'
@@ -11,6 +12,7 @@ import { router } from './routerConfig'
 
 export function App() {
   return (
+    <StagingGate>
     <ThemeProvider>
     <PersistedQueryProvider>
       <AppProvider>
@@ -26,5 +28,6 @@ export function App() {
       </AppProvider>
     </PersistedQueryProvider>
     </ThemeProvider>
+    </StagingGate>
   )
 }

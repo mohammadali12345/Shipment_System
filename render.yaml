@@ -1,7 +1,8 @@
 # Render Blueprint for the STAGING API. Used with: Render dashboard -> New -> Blueprint -> this repository.
+# The screens are on Cloudflare Pages (see wrangler.toml and functions/), which forwards /api here.
 # Secrets are NOT in this file: every `sync: false` value is typed by hand into the Render dashboard.
 # Database migrations are NOT run here: they are applied once, on purpose, from a trusted computer
-# (see docs/STAGING_HOSTING_VERCEL_RENDER_SUPABASE.md), never by every starting instance.
+# (see docs/STAGING_HOSTING_CLOUDFLARE_RENDER_SUPABASE.md), never by every starting instance.
 services:
   - type: web
     name: ship-erp-staging-api
@@ -35,7 +36,7 @@ services:
         sync: false
       - key: JWT_SECRET              # at least 48 random characters
         sync: false
-      - key: CORS_ORIGIN             # exact https:// address of the Vercel staging site, no trailing slash
+      - key: CORS_ORIGIN             # exact https:// address of the Cloudflare Pages staging site, no trailing slash
         sync: false
       - key: STAGING_GATE_PASSWORD_HASH   # argon2 hash of the gate password (made with scripts/staging/make-gate-hash.mjs)
         sync: false

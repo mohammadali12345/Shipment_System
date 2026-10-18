@@ -26,6 +26,12 @@ Remove-Item Env:PGPASSWORD
 $root = Split-Path -Parent $PSScriptRoot
 $env:DATABASE_URL = "postgresql://postgres:$isolatedPgPassword@127.0.0.1:5433/ship_erp_test"
 $env:PORT = '3002'
+# A clean checkout has no .env: give this throw-away stack its own random session secret (new on every start).
+if (-not $env:JWT_SECRET) {
+  $bytes = New-Object byte[] 48
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $env:JWT_SECRET = [Convert]::ToBase64String($bytes).Replace('+','x').Replace('/','y').Replace('=','z')
+}
 $env:CORS_ORIGIN = 'http://127.0.0.1:5175'
 $env:RATE_LIMIT_MAX = '1000000'
 $env:VITE_API_PROXY_TARGET = 'http://127.0.0.1:3002'

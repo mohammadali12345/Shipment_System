@@ -39,6 +39,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-ship_erp}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ship_erp_staging}?schema=public&connection_limit=10
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the staging environment file (at least 48 random characters)}
       CORS_ORIGIN: https://${STAGING_HOST:?Set STAGING_HOST in the staging environment file}
+      STAGING_GATE_PASSWORD_HASH: ${STAGING_GATE_PASSWORD_HASH:?Set STAGING_GATE_PASSWORD_HASH (argon2, made with scripts/staging/make-gate-hash.mjs)}
       COOKIE_SECURE: 'true'
       TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12}
       LOG_LEVEL: ${LOG_LEVEL:-info}

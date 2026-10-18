@@ -15,6 +15,7 @@ import rateLimit from '@fastify/rate-limit'
 import { PrismaClient } from '@prisma/client'
 
 import { env } from './config/env.js'
+import { registerStagingGate } from './auth/stagingGate.js'
 
 import { AppError, errorResponse } from './utils/errors.js'
 
@@ -196,6 +197,9 @@ export async function buildApp() {
   })
 
   await app.register(cookie)
+
+  // Staging only: the shared gate password is checked by the API itself before any /api route answers.
+  await registerStagingGate(app, { enabled: env.isStaging, passwordHash: env.STAGING_GATE_PASSWORD_HASH, secret: env.JWT_SECRET, secureCookie: env.cookieSecure })
 
   await app.register(jwt, { secret: env.JWT_SECRET, cookie: { cookieName: 'token', signed: false } })
 

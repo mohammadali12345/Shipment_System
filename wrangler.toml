@@ -1,0 +1,8 @@
+# Cloudflare Pages project for the STAGING screens (deployed with: npx wrangler pages deploy).
+name = "ship-erp-staging"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-10-01"
+
+[vars]
+# Plain address of the staging API on Render (not a secret). Must be https and have no trailing slash.
+API_ORIGIN = "https://ship-erp-staging-api.onrender.com"

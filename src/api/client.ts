@@ -131,6 +131,11 @@ async function executeRequest<T>(path: string, options: RequestOptions = {}): Pr
       response.status,
       err?.details ?? {},
     )
+    if (response.status === 401 && err?.code === 'GATE_REQUIRED') {
+      // The staging gate cookie ran out: ask for the gate password again (this is not a sign-out).
+      window.dispatchEvent(new Event('ship-erp-gate-required'))
+      throw apiError
+    }
     if (response.status === 401 && auth) {
       markSignedOut()
       onUnauthorized?.()

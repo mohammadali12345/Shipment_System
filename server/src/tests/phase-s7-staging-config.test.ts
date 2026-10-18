@@ -23,6 +23,7 @@ function composeApiEnvironment(): Record<string, string> {
     POSTGRES_DB: 'ship_erp_staging',
     JWT_SECRET: 'Zk3-vQ9mT7xLp2RwYc8NfHb5Ud6GsAe1JoXiKt4Vn0MqPrWyBzCjDlEhFgUaSO9',
     STAGING_HOST: 'staging.example.com',
+    STAGING_GATE_PASSWORD_HASH: '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$ZmFrZWhhc2hmb3J0ZXN0aW5nb25seQ',
   }
   const apiBlock = compose.slice(compose.indexOf('\n  api:'), compose.indexOf('\n  web:'))
   const envBlock = apiBlock.slice(apiBlock.indexOf('environment:'), apiBlock.indexOf('expose:'))

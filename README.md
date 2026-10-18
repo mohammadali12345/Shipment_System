@@ -94,8 +94,8 @@ The seed erases every record, so it refuses to run unless the database is named 
 
 ## Deployment (staging)
 
-The one-week client trial runs on **Vercel** (screens), **Render** (API) and **Supabase** (PostgreSQL), all with sample data only.
-Everything about it, including the free-plan limits, is in `docs/STAGING_HOSTING_VERCEL_RENDER_SUPABASE.md`; the configuration files are `vercel.json` and `render.yaml`. No secret is stored in this repository: they are typed into each provider's dashboard.
+The one-week client trial runs on **Cloudflare Pages** (screens), **Render** (API) and **Supabase** (PostgreSQL), all with sample data only.
+Everything about it, including the free-plan limits, is in `docs/STAGING_HOSTING_CLOUDFLARE_RENDER_SUPABASE.md`; the configuration files are `wrangler.toml`, `functions/` and `render.yaml`. No secret is stored in this repository: they are typed into each provider's dashboard.
 
 ## Security notes
 

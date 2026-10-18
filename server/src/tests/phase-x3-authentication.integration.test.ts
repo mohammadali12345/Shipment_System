@@ -55,6 +55,7 @@ describe('Phase 2: safe environment settings (the server refuses unsafe online s
   const staging = {
     NODE_ENV: 'production', APP_ENV: 'staging', DATABASE_URL: 'postgresql://app:pw@db.internal:5432/ship_erp_staging',
     JWT_SECRET: secret, CORS_ORIGIN: 'https://staging.example.com', COOKIE_SECURE: 'true',
+    STAGING_GATE_PASSWORD_HASH: '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$ZmFrZWhhc2hmb3J0ZXN0aW5nb25seQ',
   }
   const problems = (over: Record<string, string | undefined>) => {
     try { validateEnvironment({ ...staging, ...over }); return [] } catch (e) { return (e as { issues: Array<{ path: string[]; message: string }> }).issues.map((i) => i.path[0]) }
@@ -82,6 +83,11 @@ describe('Phase 2: safe environment settings (the server refuses unsafe online s
     expect(problems({ DATABASE_URL: 'postgresql://app:pw@127.0.0.1:5432/ship_erp_staging' })).toContain('DATABASE_URL')
     expect(problems({ DATABASE_URL: 'postgresql://app:pw@db.internal:5432/ship_erp' })).toContain('DATABASE_URL')
     expect(problems({ DATABASE_URL: 'postgresql://app:pw@db.internal:5432/ship_erp_test' })).toContain('DATABASE_URL')
+  })
+
+  it('a staging system must have its gate password hash', () => {
+    expect(problems({ STAGING_GATE_PASSWORD_HASH: '' })).toContain('STAGING_GATE_PASSWORD_HASH')
+    expect(problems({ STAGING_GATE_PASSWORD_HASH: 'plain-text-password' })).toContain('STAGING_GATE_PASSWORD_HASH')
   })
 
   it('a hosted staging database with a fixed name (for example Supabase "postgres") needs its exact host confirmed', () => {
