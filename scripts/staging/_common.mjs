@@ -31,6 +31,8 @@ export function stagingConnection() {
   if (host !== (cfg.STAGING_DATABASE_HOST ?? '').trim().toLowerCase()) fail('STAGING_DATABASE_HOST must equal the host of DATABASE_URL exactly.')
   const local = /^(localhost|127\.|0\.0\.0\.0|\[?::1\]?$)/.test(host)
   if (!local && !url.searchParams.has('sslmode')) url.searchParams.set('sslmode', 'require')
+  // A hosted pooler refuses a crowd of connections: these tools use only a few.
+  for (const [k, v] of [['connection_limit', '3'], ['pool_timeout', '60'], ['connect_timeout', '30']]) if (!url.searchParams.has(k)) url.searchParams.set(k, v)
   return { url: url.toString(), host, database: decodeURIComponent(url.pathname.slice(1)) }
 }
 

@@ -6,6 +6,7 @@
  * The local Postgres is the isolated test server: its password is ISOLATED_PG_PASSWORD in the git-ignored .env.isolated.
  */
 import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { PrismaClient, fail, parseEnvFile, publicTables } from './_common.mjs'
 
@@ -61,7 +62,7 @@ if (ok) {
   ok = mismatches === 0
   await scratch.$disconnect()
 }
-if (ok) ok = sh('Running the data checks on the restored copy', 'npx', ['tsx', 'server/src/scripts/data-checks.ts'], { NODE_ENV: 'development', APP_ENV: 'development' })
+if (ok) ok = sh('Running the data checks on the restored copy', 'npx', ['tsx', 'server/src/scripts/data-checks.ts'], { NODE_ENV: 'development', APP_ENV: 'development', JWT_SECRET: randomBytes(36).toString('base64url') })
 await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${SCRATCH}" WITH (FORCE)`)
 await admin.$disconnect()
 if (!ok) fail('The restore drill FAILED (scratch database dropped).')
