@@ -6,11 +6,11 @@ test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
 
 test('mobile: sign in and every main screen fits the phone', async ({ page }) => {
   await enter(page, qa['OWNER'])
-  await expect(page.getByRole('heading', { name: 'Home', level: 1 }).or(page.getByRole('heading', { level: 1 }).first())).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible({ timeout: 90_000 })
   const wide: string[] = []
   for (const path of ['/', '/customers', '/customers/new', '/turkey-receiving', '/shipments', '/loads', '/deliveries', '/lebanon-arrival', '/money', '/accounts', '/cashboxes', '/reports', '/settings']) {
     await page.goto(path)
-    await expect(page.locator('main')).toBeVisible({ timeout: 90_000 })
+    await expect(page.locator('main').first()).toBeVisible({ timeout: 90_000 })
     await page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => undefined)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     if (overflow > 1) wide.push(`${path} (+${overflow}px)`)

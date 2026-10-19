@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { enter, qa } from './helpers'
+import { enter, openCustomer, qa } from './helpers'
 
 /** A real browser on the live staging site, as the QA Owner: Home, lists, an invoice PDF, a customer payment, reports, refresh. */
 test('desktop: the main screens, an invoice PDF, a customer payment, reports and refresh on a nested page', async ({ page }) => {
@@ -16,12 +16,8 @@ test('desktop: the main screens, an invoice PDF, a customer payment, reports and
   await expect(page.getByText(/Goods waiting for a shipment|At a glance/i).first()).toBeVisible({ timeout: 60_000 })
 
   // People: the sample customers are there.
-  await page.goto('/customers')
-  await expect(page.getByRole('heading', { name: 'Customers', level: 1 })).toBeVisible({ timeout: 60_000 })
-  await page.getByRole('searchbox', { name: /Search customers/i }).fill('Layla')
-  await expect(page.getByText('Layla Mansour (Demo)').first()).toBeVisible({ timeout: 60_000 })
-  await page.getByText('Layla Mansour (Demo)').first().click()
-  await expect(page.getByRole('heading', { name: 'Layla Mansour (Demo)' }).first()).toBeVisible({ timeout: 60_000 })
+  await openCustomer(page, 'Layla', 'Layla Mansour (Demo)')
+  await expect(page.getByRole('heading', { name: 'Layla Mansour (Demo)' }).first()).toBeVisible({ timeout: 90_000 })
 
   // Invoice: open the tab, download the PDF, it is a real PDF.
   await page.getByRole('button', { name: 'Invoices', exact: true }).click()
@@ -38,11 +34,7 @@ test('desktop: the main screens, an invoice PDF, a customer payment, reports and
   expect(page.url()).toBe(nested)
 
   // A customer payment recorded through the screen (on a QA test customer, never on the sample customers).
-  await page.goto('/customers')
-  await page.getByRole('searchbox', { name: /Search customers/i }).fill('QA Test Customer')
-  const qaRow = page.getByText(/QA Test Customer/).first()
-  await expect(qaRow).toBeVisible({ timeout: 60_000 })
-  await qaRow.click()
+  await openCustomer(page, 'QA Test Customer', /QA Test Customer/)
   await page.getByRole('button', { name: 'Customer Pays Us' }).click()
   await expect(page.getByRole('heading', { name: 'Customer Pays Us' })).toBeVisible()
   await page.getByLabel(/Amount \(/).fill('1.00')
