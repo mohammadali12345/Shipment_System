@@ -4,7 +4,7 @@ This is a **test copy** of the system. Every customer, merchant, driver and amou
 
 ## 1. Getting in (two locks)
 
-1. Open the staging address you were sent: **`<the staging address>`** (it always starts with `https://`).
+1. Open the staging address you were sent: **https://ship-erp-staging.pages.dev**.
 2. **First lock, the access password.** A page called "Staging access" asks for it. Type the access password you were given by the administrator and press Continue. If the page says the server is "waking up", wait: the test server sleeps when nobody uses it and needs up to a minute to start. The page keeps trying by itself.
 3. **Second lock, your own account.** Sign in with the email and password you were given for your role. The first time, the system asks you to choose a new password: choose a long one that only you know. Never share it.
 4. An **orange strip at the top and a label "STAGING — test data only" at the bottom left** must always be visible. If they are not, stop and tell us: you may be on the wrong system.
@@ -25,7 +25,7 @@ Try a few things that a role should **not** be allowed to do (for example, sign 
 
 ## 3. The sample data
 
-12 customers, 5 merchants, 4 drivers, 4 employees, 18 goods receivings, 16 shipments, 4 loads (two have arrived and are ready for delivery, one is on the way, one is being loaded), 9 deliveries, collections, payments, expenses, 3 invoices and two cashboxes (Turkey and Lebanon, in US dollars). Some goods were paid by the customer directly, some were paid by the company with a 1% commission, some partly. One expense was entered by mistake and corrected the proper way (a reversal) so you can see how corrections look.
+12 customers, 5 merchants, 4 drivers, 4 employees (all named (Demo)), 18 goods receivings, 16 shipments, 4 loads (two have arrived and are ready for delivery, one is on the way, one is being loaded), 9 deliveries, collections, payments, expenses, 3 invoices and two cashboxes (Turkey and Lebanon, in US dollars). Some goods were paid by the customer directly, some were paid by the company with a 1% commission, some partly. One expense was entered by mistake and corrected the proper way (a reversal) so you can see how corrections look.
 
 Use the sample records to explore, and create your own to test. Everything can be reset by the administrator at the end of the week.
 
@@ -72,7 +72,8 @@ Never write passwords in a report. If the money looks wrong, **do not try to fix
 
 ## 6. Good to know
 
-- The test server sleeps after 15 minutes without use; the first page after a pause is slow.
+- The test server sleeps after 15 minutes without use; the first page after a pause can take up to a minute (the access page says waking up).
+- Some lists take 3 to 4 seconds to open because the test database is far away. Please report anything slower than 10 seconds.
 - Offline mode is for short breaks only. If you work offline and your sign-in expires, work waiting to be sent can be lost.
 - A customer created while offline cannot be chosen in "Receive goods" until it has been sent.
 - Approval limits are not set yet.
