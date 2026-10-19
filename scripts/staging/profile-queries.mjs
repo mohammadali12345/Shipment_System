@@ -29,6 +29,9 @@ const { listAccounts } = await import(base + 'services/finance/financeService.js
 const { listCustomers } = await import(base + 'services/master/customerService.js')
 const { listShipments } = await import(base + 'services/operations/shipmentLoadService.js')
 const { listDeliveries } = await import(base + 'services/operations/deliveryService.js')
+const { listDrivers } = await import(base + 'services/master/driverService.js')
+const { listMerchants } = await import(base + 'services/master/merchantService.js')
+const { listCollections } = await import(base + 'services/finance/financeService.js')
 const { getCashSummary } = await import(base + 'services/finance/cashControlService.js')
 const { ROLE_PERMISSIONS } = await import(base + 'auth/permissions.js')
 const perms = ROLE_PERMISSIONS.OWNER
@@ -65,10 +68,16 @@ async function measure(label, fn) {
   return [...events]
 }
 
-const today = await measure('getTodayOverview (Owner)', () => getTodayOverview(prisma, 'OWNER', perms))
-await measure('getAlerts (Owner)', () => getAlerts(prisma, 'OWNER', perms))
-const dash = await measure('getDashboard (Owner)', () => getDashboard(prisma, 'OWNER', null, perms))
-await measure('listAccounts page 1', () => listAccounts(prisma, { page: 1, pageSize: 20 }))
+const today = []
+for (const [label, fn] of [
+  ['listCustomers', () => listCustomers(prisma, { page: 1, pageSize: 20 })],
+  ['listShipments', () => listShipments(prisma, { page: 1, pageSize: 20 })],
+  ['listDeliveries', () => listDeliveries(prisma, { page: 1, pageSize: 20 })],
+  ['listDrivers', () => listDrivers(prisma, { page: 1, pageSize: 20 })],
+  ['listMerchants', () => listMerchants(prisma, { page: 1, pageSize: 20 })],
+  ['listCollections', () => listCollections(prisma, { page: 1, pageSize: 20 })],
+  ['listAccounts', () => listAccounts(prisma, { page: 1, pageSize: 20 })],
+]) await measure(label, fn)
 console.log('\nSlowest queries of "today":')
 for (const e of [...today].sort((a, b) => b.ms - a.ms).slice(0, 6)) console.log(`  ${String(e.ms).padStart(5)} ms  ${e.sql}`)
 console.log('\nMost repeated query shapes of "today":')

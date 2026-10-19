@@ -4,6 +4,7 @@ import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { money } from '../../utils/decimal.js'
 import { ensureMerchantAccount, getAccountBalance } from '../finance/ledger.js'
+import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { buildLedgerWithRunningBalance } from '../finance/accountLedger.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 
@@ -42,29 +43,27 @@ export async function listMerchants(
     }),
   ])
 
-  const enriched = await Promise.all(
-    data.map(async (merchant) => {
-      const [shipmentCount, balance] = await Promise.all([
-        prisma.shipment.count({ where: { merchantId: merchant.id } }),
-        merchant.account
-          ? getAccountBalance(prisma, merchant.account.id)
-          : Promise.resolve(null),
-      ])
-      return {
-        ...merchant,
-        accountId: merchant.account?.id ?? null,
-        shipmentCount,
-        balance: balance ? balance.balance.toFixed(2) : '0.00',
-        debit: balance ? balance.debit.toFixed(2) : '0.00',
-        credit: balance ? balance.credit.toFixed(2) : '0.00',
-        currency: merchant.account?.currency ?? null,
-      }
-    }),
-  )
-
-  const active = await prisma.merchant.count({ where: { ...where, status: 'ACTIVE' } })
-  const linkedShipments = await prisma.shipment.count({
-    where: { merchantId: { in: data.map((m) => m.id) } },
+  // Everything the page needs is asked at the same time and in a few grouped queries (a query per merchant is very
+  // slow on a far database).
+  const merchantIds = data.map((m) => m.id)
+  const [shipmentCounts, balances, active] = await Promise.all([
+    prisma.shipment.groupBy({ by: ['merchantId'], where: { merchantId: { in: merchantIds } }, _count: { _all: true } }),
+    getAccountBalancesBatch(prisma, data.flatMap((m) => (m.account ? [m.account.id] : []))),
+    prisma.merchant.count({ where: { ...where, status: 'ACTIVE' } }),
+  ])
+  const shipmentsOf = new Map(shipmentCounts.map((r) => [r.merchantId, r._count._all]))
+  const linkedShipments = shipmentCounts.reduce((sum, r) => sum + r._count._all, 0)
+  const enriched = data.map((merchant) => {
+    const balance = merchant.account ? balances.get(merchant.account.id) : undefined
+    return {
+      ...merchant,
+      accountId: merchant.account?.id ?? null,
+      shipmentCount: shipmentsOf.get(merchant.id) ?? 0,
+      balance: balance ? balance.balance : '0.00',
+      debit: balance ? balance.debit : '0.00',
+      credit: balance ? balance.credit : '0.00',
+      currency: merchant.account?.currency ?? null,
+    }
   })
 
   const outstandingByCurrency = new Map<string, ReturnType<typeof money>>()

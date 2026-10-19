@@ -1,6 +1,7 @@
 import type { AccountPurpose, Prisma, PrismaClient } from '@prisma/client'
 import { Decimal, d, money } from '../../utils/decimal.js'
 import { getAccountBalance } from './ledger.js'
+import { getAccountBalancesBatch } from './accountBalance.js'
 
 /**
  * A driver has four separate balances (one account per purpose). Each is debit minus credit.
@@ -49,9 +50,11 @@ export async function getDriverMoney(
     where: { driverId },
     include: { currency: true },
   })
+  // The balances of the driver's accounts come from one query (one per account is slow on a far database).
+  const rows = await getAccountBalancesBatch(prisma as PrismaClient, accounts.map((a) => a.id))
   const balances: Partial<Record<AccountPurpose, Decimal>> = {}
   for (const account of accounts) {
-    balances[account.purpose] = (await getAccountBalance(prisma, account.id)).balance
+    balances[account.purpose] = d(rows.get(account.id)?.balance ?? '0')
   }
   const main = accounts.find((a) => a.purpose === 'MAIN') ?? null
   return {

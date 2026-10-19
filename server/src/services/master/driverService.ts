@@ -1,3 +1,4 @@
+import { currencyCodeMap } from '../../utils/responseCache.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
 import { writeAudit } from '../../middleware/auth.js'
@@ -41,9 +42,6 @@ export async function listDrivers(
 ) {
   const where = buildDriverWhere(input)
 
-  const driverIds = await prisma.driver.findMany({ where, select: { id: true } })
-  const ids = driverIds.map((d) => d.id)
-
   const [total, data, summaryBase] = await Promise.all([
     prisma.driver.count({ where }),
     prisma.driver.findMany({
@@ -84,11 +82,12 @@ export async function listDrivers(
           }),
         ])
 
+      const codeOf = await currencyCodeMap(prisma)
       const collectedByCurrency = new Map<string, { code: string; amount: string }>()
       for (const row of collectionsByCurrency) {
-        const currency = await prisma.currency.findUniqueOrThrow({ where: { id: row.currencyId } })
-        collectedByCurrency.set(currency.code, {
-          code: currency.code,
+        const code = codeOf.get(row.currencyId) ?? '?'
+        collectedByCurrency.set(code, {
+          code,
           amount: money(row._sum.amount?.toString() ?? '0').toFixed(2),
         })
       }
