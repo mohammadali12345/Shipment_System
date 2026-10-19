@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
+import { env } from '../../config/env.js'
 
 /**
  * Safe ways to change money when several people (or one person tapping twice) act at the same moment.
@@ -73,7 +74,7 @@ export async function financialTransaction<T>(
 ): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await prisma.$transaction(work, { maxWait: 10_000, timeout: 30_000 })
+      return await prisma.$transaction(work, { maxWait: 10_000, timeout: env.DB_TRANSACTION_TIMEOUT_MS })
     } catch (error) {
       if (isRetryable(error) && attempt < 3) {
         await wait(30 * (attempt + 1) + Math.floor(Math.random() * 40))

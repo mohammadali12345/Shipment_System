@@ -73,3 +73,7 @@ id_rsa*
 *.sql.gz
 tmp/
 test-results/
+
+# Local staging test output and private files
+*.local.json
+*.local.txt

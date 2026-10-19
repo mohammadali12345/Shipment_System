@@ -70,22 +70,25 @@ export async function authenticate(request: FastifyRequest, _reply: FastifyReply
     const payload = await request.jwtVerify<{ id: string; sid?: string }>()
     if (!payload.sid) throw new AppError('UNAUTHORIZED', 'Please sign in again.', 401)
     const prisma = request.server.prisma as PrismaClient
-    const user = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        driverId: true,
-        active: true,
-        mustChangePassword: true,
-        permissionGrants: true,
-        permissionDenies: true,
-      },
-    })
+    // The person and the session are looked up at the same time (one round trip instead of two: it matters on a far database).
+    const [user, state] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: payload.id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          driverId: true,
+          active: true,
+          mustChangePassword: true,
+          permissionGrants: true,
+          permissionDenies: true,
+        },
+      }),
+      checkSession(prisma, payload.sid, payload.id),
+    ])
     if (!user?.active) throw new AppError('UNAUTHORIZED', 'User inactive.', 401)
-    const state = await checkSession(prisma, payload.sid, user.id)
     if (state !== 'ok') {
       throw new AppError('SESSION_ENDED', state === 'idle' ? 'You were signed out because of inactivity. Please sign in again.' : 'Your session has ended. Please sign in again.', 401)
     }

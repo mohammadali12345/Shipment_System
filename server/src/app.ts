@@ -15,6 +15,7 @@ import rateLimit from '@fastify/rate-limit'
 import { PrismaClient } from '@prisma/client'
 
 import { env } from './config/env.js'
+import { tunedDatabaseUrl } from './config/databaseUrl.js'
 import { registerStagingGate } from './auth/stagingGate.js'
 
 import { AppError, errorResponse } from './utils/errors.js'
@@ -121,7 +122,12 @@ export async function buildApp() {
 
   })
 
-  const prisma = new PrismaClient()
+  // Every transaction (not only the money ones) gets the same, configurable time limit: Prisma's own default is 5 seconds,
+  // which a far database (staging: Render -> Supabase in Tokyo) can exceed for an ordinary "create customer".
+  const prisma = new PrismaClient({
+    datasources: { db: { url: tunedDatabaseUrl(env.DATABASE_URL, env.APP_ENV, { connectionLimit: env.DB_CONNECTION_LIMIT }) } },
+    transactionOptions: { maxWait: 10_000, timeout: env.DB_TRANSACTION_TIMEOUT_MS },
+  })
 
 
 

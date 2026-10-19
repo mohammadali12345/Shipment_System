@@ -35,8 +35,15 @@ if (-not (Test-Path $isolatedFile)) {
   Write-Host "Created $isolatedFile (git-ignored) with a random password for the isolated test accounts."
 }
 $env:SEED_PASSWORD = ((Get-Content $isolatedFile | Where-Object { $_ -like 'SEED_PASSWORD=*' }) -replace '^SEED_PASSWORD=','').Trim()
+# The seed loads the server's settings, which need a session secret; a clean checkout has no .env, so give it a throw-away one.
+if (-not $env:JWT_SECRET) {
+  $jwtBytes = New-Object byte[] 48
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($jwtBytes)
+  $env:JWT_SECRET = [Convert]::ToBase64String($jwtBytes).Replace('+','x').Replace('/','y').Replace('=','z')
+}
 npx prisma migrate deploy
 npx prisma db seed
 Remove-Item Env:SEED_PASSWORD
+Remove-Item Env:JWT_SECRET -ErrorAction SilentlyContinue
 Remove-Item Env:PGPASSWORD
 Write-Host 'Isolated test database recreated.'

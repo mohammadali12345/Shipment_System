@@ -11,6 +11,17 @@ try {
   process.exit(1)
 }
 
+// A far database (staging: Render -> Supabase) makes opening a connection slow (several round trips). Open the pool's
+// connections right away and keep them alive, so the first screens after a quiet period are not the slow ones.
+if (env.APP_ENV === 'staging' || env.APP_ENV === 'production') {
+  const warm = () => {
+    const n = env.DB_CONNECTION_LIMIT ?? 10
+    void Promise.all(Array.from({ length: n }, () => app.prisma.$queryRaw`SELECT 1`)).catch((err) => app.log.warn({ err }, 'database warm-up failed'))
+  }
+  warm()
+  setInterval(warm, 120_000).unref()
+}
+
 // Stop cleanly: finish the requests in progress (money changes are transactions), then close the database.
 let stopping = false
 async function shutdown(signal: string) {

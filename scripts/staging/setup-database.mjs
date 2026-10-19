@@ -88,6 +88,8 @@ const env = {
   APP_ENV: 'staging',
   NODE_ENV: 'production',
   COOKIE_SECURE: 'true',
+  // The hosted database is far away: give every money transaction of the seeding plenty of time.
+  DB_TRANSACTION_TIMEOUT_MS: '300000',
 }
 const run = (label, command, commandArgs, capture) => {
   console.log(`\n== ${label}`)

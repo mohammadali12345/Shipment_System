@@ -47,6 +47,10 @@ const envSchema = z
     STAGING_DATABASE_HOST: z.string().optional(),
     /** Staging only: Argon2 hash of the shared gate password (the first lock); required in staging. */
     STAGING_GATE_PASSWORD_HASH: z.string().optional(),
+    /** How many database connections the API may open (staging and production; default 10). */
+    DB_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(50).optional(),
+    /** How long one money-changing database transaction may run, in milliseconds (default 30000; raise it on a far database). */
+    DB_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300000).default(30000),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
