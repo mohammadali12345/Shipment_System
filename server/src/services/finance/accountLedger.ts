@@ -33,3 +33,14 @@ export async function getLatestLedgerActivity(prisma: PrismaClient, accountId: s
     select: { occurredAt: true },
   })
 }
+
+/** The date of the latest ledger entry of each account, in one query (in the order of `accountIds`). */
+export async function getLatestLedgerActivityBatch(prisma: PrismaClient, accountIds: string[]): Promise<Array<{ occurredAt: Date } | null>> {
+  if (accountIds.length === 0) return []
+  const rows = await prisma.ledgerEntry.groupBy({ by: ['accountId'], where: { accountId: { in: accountIds } }, _max: { occurredAt: true } })
+  const latest = new Map(rows.map((r) => [r.accountId, r._max.occurredAt]))
+  return accountIds.map((id) => {
+    const at = latest.get(id)
+    return at ? { occurredAt: at } : null
+  })
+}

@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
 import { createLedgerEntry, getAccountBalance, ensureCustomerAccount } from './ledger.js'
-import { buildLedgerWithRunningBalance, getLatestLedgerActivity } from './accountLedger.js'
+import { buildLedgerWithRunningBalance, getLatestLedgerActivityBatch } from './accountLedger.js'
 import { getAccountBalancesBatch, getOutstandingAccountIdsPaginated } from './accountBalance.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
@@ -102,9 +102,10 @@ export async function getAccountsSummary(prisma: PrismaClient, where: Prisma.Acc
   }
   let outstandingAccountCount = 0
 
+  // One query for every account's balance (a query per account is very slow on a far database).
+  const balances = await getAccountBalancesBatch(prisma, accounts.map((a) => a.id))
   for (const account of accounts) {
-    const balance = await getAccountBalance(prisma, account.id)
-    const bal = balance.balance
+    const bal = money(balances.get(account.id)?.balance ?? '0')
     if (bal.lte(0)) continue
     outstandingAccountCount += 1
     const code = account.currency.code
@@ -183,9 +184,7 @@ export async function listAccounts(
     const orderMap = new Map(ids.map((id, i) => [id, i]))
     accounts.sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0))
     const balances = await getAccountBalancesBatch(prisma, ids)
-    const latest = await Promise.all(
-      accounts.map((a) => getLatestLedgerActivity(prisma, a.id)),
-    )
+    const latest = await getLatestLedgerActivityBatch(prisma, accounts.map((a) => a.id))
     const data = await Promise.all(
       accounts.map((account, i) =>
         enrichRow(
@@ -211,9 +210,7 @@ export async function listAccounts(
   ])
 
   const balances = await getAccountBalancesBatch(prisma, accounts.map((a) => a.id))
-  const latest = await Promise.all(
-    accounts.map((a) => getLatestLedgerActivity(prisma, a.id)),
-  )
+  const latest = await getLatestLedgerActivityBatch(prisma, accounts.map((a) => a.id))
 
   let data = await Promise.all(
     accounts.map((account, i) =>
@@ -1197,20 +1194,22 @@ export async function listOutstandingDebts(
     lastDescription: string | null
     lastCreatedBy: string | null
   }> = []
-  for (const account of accounts) {
+  // Every account is looked at at the same time (a far database makes one-after-another very slow).
+  await Promise.all(accounts.map(async (account) => {
     const balanceRow = await getAccountBalance(prisma, account.id)
     const bal = balanceRow.balance
-    if (bal.eq(0)) continue
+    if (bal.eq(0)) return
     const direction = debtDirection(account.type, bal)
-    if (input.direction && direction !== input.direction) continue
+    if (input.direction && direction !== input.direction) return
 
     const party = mapAccountParty(account)
-    const firstEntry = await prisma.ledgerEntry.findFirst({
+    const [firstEntry, lastEntry] = await Promise.all([
+      prisma.ledgerEntry.findFirst({
       where: { accountId: account.id },
       orderBy: { occurredAt: 'asc' },
       select: { occurredAt: true },
-    })
-    const lastEntry = await prisma.ledgerEntry.findFirst({
+    }),
+      prisma.ledgerEntry.findFirst({
       where: { accountId: account.id },
       orderBy: { occurredAt: 'desc' },
       select: {
@@ -1219,7 +1218,8 @@ export async function listOutstandingDebts(
         description: true,
         createdBy: { select: { name: true } },
       },
-    })
+    }),
+    ])
     rows.push({
       accountId: account.id,
       accountType: account.type,
@@ -1238,7 +1238,7 @@ export async function listOutstandingDebts(
       lastDescription: lastEntry?.description ?? null,
       lastCreatedBy: lastEntry?.createdBy?.name ?? null,
     })
-  }
+  }))
 
   rows.sort((a, b) => (b.lastActivity ?? '').localeCompare(a.lastActivity ?? ''))
 

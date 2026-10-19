@@ -16,6 +16,7 @@ import { PrismaClient } from '@prisma/client'
 
 import { env } from './config/env.js'
 import { tunedDatabaseUrl } from './config/databaseUrl.js'
+import { clearSummaryCache } from './utils/responseCache.js'
 import { registerStagingGate } from './auth/stagingGate.js'
 
 import { AppError, errorResponse } from './utils/errors.js'
@@ -195,6 +196,11 @@ export async function buildApp() {
 
     credentials: true,
 
+  })
+
+  // Anything saved through the API empties the short-lived summary cache, so the person who just saved always sees it.
+  app.addHook('onResponse', async (request, reply) => {
+    if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS' && reply.statusCode < 400) clearSummaryCache()
   })
 
   // Answers from the API are never stored by browsers or shared caches (they may hold private data).

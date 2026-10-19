@@ -4,6 +4,7 @@ import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { d, money } from '../../utils/decimal.js'
 import { getAccountBalance } from '../finance/ledger.js'
+import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { getOutstandingCustomerIds } from '../finance/customerBalance.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 
@@ -70,12 +71,13 @@ export async function listCustomers(
     }),
   ])
 
+  // One query for the balance of every customer on the page.
+  const balances = await getAccountBalancesBatch(prisma, data.flatMap((c) => (c.account ? [c.account.id] : [])))
   const enriched = await Promise.all(
     data.map(async (customer) => {
       let balance = '0.00'
       if (customer.account) {
-        const bal = await getAccountBalance(prisma, customer.account.id)
-        balance = bal.balance.toFixed(2)
+        balance = d(balances.get(customer.account.id)?.balance ?? '0').toFixed(2)
       }
       const { account: _account, _count, ...rest } = customer
       return {

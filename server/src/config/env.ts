@@ -51,6 +51,8 @@ const envSchema = z
     DB_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(50).optional(),
     /** How long one money-changing database transaction may run, in milliseconds (default 30000; raise it on a far database). */
     DB_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300000).default(30000),
+    /** How many seconds Home and the alerts may be served from a short-lived cache (default: 15 on staging and production, off elsewhere). */
+    DASHBOARD_CACHE_SECONDS: z.coerce.number().int().min(0).max(120).optional(),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
@@ -119,6 +121,7 @@ export function validateEnvironment(raw: Record<string, string | undefined>) {
     CORS_ORIGIN: parsed.CORS_ORIGIN ?? 'http://127.0.0.1:5173',
     cookieSecure: parsed.COOKIE_SECURE ?? parsed.NODE_ENV === 'production',
     isStaging: appEnv === 'staging',
+    DASHBOARD_CACHE_SECONDS: parsed.DASHBOARD_CACHE_SECONDS ?? (appEnv === 'staging' || appEnv === 'production' ? 15 : 0),
     trustProxy: proxyTrust(parsed.TRUST_PROXY),
   }
 }
