@@ -100,6 +100,11 @@ const pageMeta: Record<string, PageMeta> = {
       'Give jobs to drivers, follow them, and take payments from customers.',
     icon: PackageCheck,
   },
+  '/warehouse-distribution': {
+    title: 'Distribution',
+    subtitle: 'Parcels grouped by driver — hand over packages at the depot.',
+    icon: PackageCheck,
+  },
   '/hand-over': {
     title: 'Hand Over Money',
     subtitle: 'Cash that drivers hold, hand overs, advances and what we owe them.',

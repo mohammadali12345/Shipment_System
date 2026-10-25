@@ -73,4 +73,30 @@ export const deliveriesApi = {
       method: 'PATCH',
       body: { amount },
     }),
+
+  warehouseDistribution: (params: { driverId?: string; loadId?: string; status?: string } = {}, signal?: AbortSignal) =>
+    apiRequest<WarehouseDistributionGroup[]>(
+      `/deliveries/warehouse-distribution${buildQuery({ driverId: params.driverId, loadId: params.loadId, status: params.status })}`,
+      { signal },
+    ),
+}
+
+export interface WarehouseDistributionDelivery {
+  id: string
+  deliveryNumber: string | null
+  driverId: string | null
+  deliveryStatus: string
+  paymentStatus: string
+  amountDue: string
+  amountCollected: string
+  customer: { id: string; code: string; name: string; phone: string | null }
+  area: { id: string; name: string } | null
+  shipment: { id: string; shipmentNumber: string; parcels: number; weightKg: string; method: string } | null
+  currency: { id: string; code: string }
+}
+
+export interface WarehouseDistributionGroup {
+  driverId: string | null
+  driverName: string
+  deliveries: WarehouseDistributionDelivery[]
 }
