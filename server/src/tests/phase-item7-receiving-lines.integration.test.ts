@@ -42,7 +42,7 @@ describe.skipIf(!runIntegration)('Item 7 – Flexible multi-line parcel entries 
   const call = (role: string, method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unknown) =>
     app.inject({
       method,
-      url,
+      url: url.startsWith('/api') ? url : `/api${url}`,
       payload: payload as never,
       headers: { authorization: `Bearer ${tokens[role]}` },
     })
@@ -50,7 +50,16 @@ describe.skipIf(!runIntegration)('Item 7 – Flexible multi-line parcel entries 
   beforeAll(async () => {
     app = await buildApp()
 
-    // Create owner + turkey staff accounts
+    // Bootstrap: log in as the seeded admin account to get a token for user creation.
+    // users:manage is ADMIN-reserved; the OWNER role does not hold it.
+    const seedLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'admin@dev.shiperp.local', password: TEST_PASSWORD },
+    })
+    tokens[''] = (JSON.parse(seedLogin.body) as { token: string }).token
+
+    // Create test-specific owner + turkey staff accounts using the seeded token
     await call('', 'POST', '/users', {
       name: 'Owner-Item7', email: `${TAG}-owner@test.com`, password: TEST_PASSWORD, role: 'OWNER',
     })
@@ -60,14 +69,21 @@ describe.skipIf(!runIntegration)('Item 7 – Flexible multi-line parcel entries 
     tokens['owner'] = (JSON.parse(ownerLogin.body) as { token: string }).token
     ownerId = (JSON.parse(ownerLogin.body) as { user: { id: string } }).user.id
 
-    await call('owner', 'POST', '/users', {
-      name: 'Turkey-Item7', email: `${TAG}-turkey@test.com`, password: TEST_PASSWORD, role: 'TURKEY_STAFF',
+    await call('', 'POST', '/users', {
+      name: 'Turkey-Item7', email: `${TAG}-turkey@test.com`, password: TEST_PASSWORD, role: 'TURKEY_OPERATIONS',
     })
     const turkeyLogin = await call('', 'POST', '/auth/login', {
       email: `${TAG}-turkey@test.com`, password: TEST_PASSWORD,
     })
     tokens['turkey'] = (JSON.parse(turkeyLogin.body) as { token: string }).token
     turkeyId = (JSON.parse(turkeyLogin.body) as { user: { id: string } }).user.id
+
+    // Created-by-admin users always start with mustChangePassword=true, which blocks all
+    // non-password-change routes. Clear it here so API tests can proceed.
+    await prisma.user.updateMany({
+      where: { id: { in: [ownerId, turkeyId] } },
+      data: { mustChangePassword: false },
+    })
 
     // Ensure USD currency exists
     const currencies = await prisma.currency.findMany()

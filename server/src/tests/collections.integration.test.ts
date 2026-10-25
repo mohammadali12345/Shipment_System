@@ -58,11 +58,12 @@ describe.skipIf(!runIntegration)('collections list (PostgreSQL)', () => {
     const unauth = await app.inject({ method: 'GET', url: '/api/collections' })
     expect(unauth.statusCode).toBe(401)
 
-    const { token: financeToken } = await login(app, 'finance@dev.shiperp.local')
+    // Turkey Ops does not have collections:read; Finance was granted it in a5e3539.
+    const { token: turkeyToken } = await login(app, 'turkey@dev.shiperp.local')
     const forbidden = await app.inject({
       method: 'GET',
       url: '/api/collections',
-      headers: { authorization: `Bearer ${financeToken}` },
+      headers: { authorization: `Bearer ${turkeyToken}` },
     })
     expect(forbidden.statusCode).toBe(403)
 

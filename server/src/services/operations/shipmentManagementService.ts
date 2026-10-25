@@ -202,12 +202,12 @@ export async function updateShipmentManaged(
       : existing.customer
     const effectiveGoodsTypeId = input.goodsTypeId ?? existing.goodsTypeId ?? null
     const effectiveCustomerId = input.customerId ?? existing.customerId
-    const [defaultRatePerKg, customerExceptionRatePerKg] = await Promise.all([
-      resolveDefaultRateFromDb(prisma, { method, currencyId: existing.shippingCurrencyId, goodsTypeId: effectiveGoodsTypeId }),
-      effectiveGoodsTypeId
-        ? resolveCustomerExceptionRate(prisma, { customerId: effectiveCustomerId, goodsTypeId: effectiveGoodsTypeId, method })
-        : null,
-    ])
+    // Sequential awaits avoid Prisma 6 batching behaviour that sends enum parameters
+    // as the generic text type and breaks PostgreSQL operator resolution.
+    const defaultRatePerKg = await resolveDefaultRateFromDb(prisma, { method, currencyId: existing.shippingCurrencyId, goodsTypeId: effectiveGoodsTypeId })
+    const customerExceptionRatePerKg = effectiveGoodsTypeId
+      ? await resolveCustomerExceptionRate(prisma, { customerId: effectiveCustomerId, goodsTypeId: effectiveGoodsTypeId, method })
+      : null
     const resolved = resolveShippingRatePerKg({
       customer,
       method,

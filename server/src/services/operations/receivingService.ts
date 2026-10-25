@@ -353,12 +353,12 @@ export async function createShipmentFromReceiving(
     const lineCustomer = await tx.customer.findUniqueOrThrow({ where: { id: line.customerId } })
 
     const lineGoodsTypeId = line.goodsTypeId ?? null
-    const [defaultRatePerKg, customerExceptionRatePerKg] = await Promise.all([
-      resolveDefaultRateFromDb(tx, { method: input.method, currencyId: input.shippingCurrencyId, goodsTypeId: lineGoodsTypeId }),
-      lineGoodsTypeId
-        ? resolveCustomerExceptionRate(tx, { customerId: line.customerId, goodsTypeId: lineGoodsTypeId, method: input.method })
-        : null,
-    ])
+    // Sequential awaits avoid Prisma 6 batching inside $transaction, which sends enum
+    // parameters as the generic text type and breaks PostgreSQL operator resolution.
+    const defaultRatePerKg = await resolveDefaultRateFromDb(tx, { method: input.method, currencyId: input.shippingCurrencyId, goodsTypeId: lineGoodsTypeId })
+    const customerExceptionRatePerKg = lineGoodsTypeId
+      ? await resolveCustomerExceptionRate(tx, { customerId: line.customerId, goodsTypeId: lineGoodsTypeId, method: input.method })
+      : null
     let resolved
     try {
       resolved = resolveShippingRatePerKg({
