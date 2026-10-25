@@ -635,6 +635,8 @@ model Receiving {
   goodsCommissionAmount Decimal?           @map("goods_commission_amount") @db.Decimal(18, 2)
   externalDocumentNumber String?           @map("external_document_number")
   receivedAt            DateTime           @map("received_at") @db.Timestamptz
+  /// Set when Turkey staff confirms WhatsApp notification was sent to the customer.
+  whatsappNotifiedAt    DateTime?          @map("whatsapp_notified_at") @db.Timestamptz
   notes                 String?
   status                ReceivingStatus    @default(RECEIVED)
   createdById           String             @map("created_by_id") @db.Uuid
@@ -785,6 +787,8 @@ model Delivery {
   driverEarningAmount    Decimal?       @map("driver_earning_amount") @db.Decimal(18, 2)
   driverEarningExpenseId String?        @unique @map("driver_earning_expense_id") @db.Uuid
   notes                  String?
+  /// Set when Lebanon staff confirms WhatsApp arrival notification was sent to the customer.
+  whatsappNotifiedAt     DateTime?      @map("whatsapp_notified_at") @db.Timestamptz
   createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime       @updatedAt @map("updated_at") @db.Timestamptz
   clientMutationId       String?        @unique @map("client_mutation_id")

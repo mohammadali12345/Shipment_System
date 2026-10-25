@@ -93,6 +93,11 @@ export const receivingsApi = {
       method: 'POST',
       body: { ...input, clientMutationId: input.clientMutationId ?? newClientMutationId() },
     }),
+
+  confirmWhatsapp: (id: string) =>
+    apiRequest<{ id: string; whatsappNotifiedAt: string }>(`/receivings/${id}/confirm-whatsapp`, {
+      method: 'POST',
+    }),
 }
 
 export type { ListParams }

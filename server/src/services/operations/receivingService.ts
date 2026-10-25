@@ -35,7 +35,6 @@ function buildReceivingWhere(
       { receivingNumber: { contains: input.search, mode: 'insensitive' } },
       { externalDocumentNumber: { contains: input.search, mode: 'insensitive' } },
       { description: { contains: input.search, mode: 'insensitive' } },
-      { referenceAirportNumber: { contains: input.search, mode: 'insensitive' } },
       { customer: { name: { contains: input.search, mode: 'insensitive' } } },
       { customer: { code: { contains: input.search, mode: 'insensitive' } } },
       { merchant: { name: { contains: input.search, mode: 'insensitive' } } },

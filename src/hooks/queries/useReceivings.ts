@@ -83,6 +83,17 @@ export function useConfirmGoods(receivingId: string) {
   })
 }
 
+export function useConfirmReceivingWhatsapp(receivingId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => receivingsApi.confirmWhatsapp(receivingId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['receivings'] })
+      queryClient.invalidateQueries({ queryKey: ['receiving', receivingId] })
+    },
+  })
+}
+
 export function useCreateShipmentFromReceiving() {
   const queryClient = useQueryClient()
   return useMutation({

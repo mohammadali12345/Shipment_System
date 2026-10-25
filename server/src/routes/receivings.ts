@@ -92,6 +92,17 @@ export async function receivingRoutes(app: FastifyInstance) {
     return serialize(shipment)
   })
 
+  // Marks that the Turkey staff has sent a WhatsApp notification to the customer.
+  app.post('/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const updated = await app.prisma.receiving.update({
+      where: { id },
+      data: { whatsappNotifiedAt: new Date() },
+      select: { id: true, whatsappNotifiedAt: true },
+    })
+    return serialize(updated)
+  })
+
   // Says who deals with the merchant for this receiving and posts the goods money once.
   app.post('/:id/confirm-goods', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
     const { id } = request.params as { id: string }

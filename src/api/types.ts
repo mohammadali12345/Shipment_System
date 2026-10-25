@@ -247,6 +247,8 @@ export interface ApiReceivingListItem {
   receivedAt: string
   status: string
   notes?: string | null
+  /** Set when Turkey staff confirms WhatsApp was sent to the customer. */
+  whatsappNotifiedAt?: string | null
   customer: ApiCustomerListItem
   merchant: ApiMerchant
   goodsType: ApiGoodsType

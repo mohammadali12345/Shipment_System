@@ -9,12 +9,13 @@ import { FormField, inputClassName } from '../../components/ui/FormField'
 import { Modal } from '../../components/ui/Modal'
 import { RightDrawer } from '../../components/ui/RightDrawer'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { useConfirmGoods, useReceiving } from '../../hooks/queries/useReceivings'
+import { useConfirmGoods, useConfirmReceivingWhatsapp, useReceiving } from '../../hooks/queries/useReceivings'
 import { useGoodsCommission } from '../../hooks/queries/useMasterData'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
 import { apiReceivingStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
 import { compareDecimalStrings, formatDate, formatWeightKg } from '../../lib/formatters'
 import { addAmounts, subtractAmounts } from '../../lib/decimalMath'
+import { buildWhatsAppChatUrl } from '../../lib/whatsappShare'
 
 interface ReceivingDetailDrawerProps {
   receivingId: string | null
@@ -192,10 +193,13 @@ function GoodsPaymentModal({
 
 export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailDrawerProps) {
   const { can } = useAuth()
+  const { showToast } = useApp()
   const [goodsOpen, setGoodsOpen] = useState(false)
+  const [whatsappStep, setWhatsappStep] = useState<'idle' | 'sent'>('idle')
   const query = useReceiving(receivingId ?? undefined)
   const receiving = query.data
   const status = receiving ? mapApiStatus(apiReceivingStatusMap, receiving.status) : null
+  const confirmWhatsapp = useConfirmReceivingWhatsapp(receivingId ?? '')
 
   return (
     <RightDrawer
@@ -281,6 +285,62 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
           <Row label="Received" value={formatDate(receiving.receivedAt)} />
           <Row label="Created" value={formatDate(receiving.createdAt)} />
           <Row label="Notes" value={receiving.notes || '—'} />
+          {/* WhatsApp notification to customer */}
+          {can('receiving:write') && receiving.customer.phone ? (
+            <div className="flex flex-col gap-2 border-b border-[var(--color-border)] py-2.5">
+              <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
+                Customer notification
+              </dt>
+              {receiving.whatsappNotifiedAt ? (
+                <dd className="text-[13px] text-[var(--color-text-muted)]">
+                  ✓ Notified {formatDate(receiving.whatsappNotifiedAt)}
+                </dd>
+              ) : whatsappStep === 'sent' ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-[13px] text-[var(--color-text-muted)]">Did you send the WhatsApp message?</p>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={confirmWhatsapp.isPending}
+                      onClick={async () => {
+                        try {
+                          await confirmWhatsapp.mutateAsync()
+                          setWhatsappStep('idle')
+                          showToast('Notification recorded.', 'success')
+                        } catch {
+                          showToast('Could not record notification.', 'error')
+                        }
+                      }}
+                    >
+                      Yes, sent
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setWhatsappStep('idle')}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <dd className="flex flex-col gap-2">
+                  <p className="text-[13px] text-[var(--color-text-muted)]">
+                    Send the customer a WhatsApp message about their goods arriving.
+                  </p>
+                  <a
+                    href={buildWhatsAppChatUrl(
+                      receiving.customer.phone,
+                      `Hello ${receiving.customer.name},\n\nYour goods have arrived in Turkey and are being processed.\n\nMerchant: ${receiving.merchant.name}\nGoods: ${receiving.goodsType.name}${receiving.description ? ` — ${receiving.description}` : ''}\nParcels: ${receiving.parcels} · Pieces: ${receiving.pieces} · Weight: ${receiving.weightKg} KG\nRef: ${receiving.receivingNumber}\n\nThank you.`,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-md)] bg-[#25D366] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[#1ebe5d]"
+                    onClick={() => setWhatsappStep('sent')}
+                  >
+                    Open WhatsApp
+                  </a>
+                </dd>
+              )}
+            </div>
+          ) : null}
           <div className="py-2.5">
             <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
               Shipment
