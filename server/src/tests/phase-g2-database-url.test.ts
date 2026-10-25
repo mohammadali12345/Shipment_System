@@ -21,11 +21,11 @@ describe('tunedDatabaseUrl', () => {
   })
 
   it('never overrides what the address already says, and honours an explicit limit', () => {
-    const own = 'postgresql://u:p@h:5432/d?connection_limit=3&pool_timeout=5'
+    const own = 'postgresql://u:pw@h:5432/d?connection_limit=3&pool_timeout=5'
     const u = new URL(tunedDatabaseUrl(own, 'staging', { connectionLimit: 9 }))
     expect(u.searchParams.get('connection_limit')).toBe('3')
     expect(u.searchParams.get('pool_timeout')).toBe('5')
-    expect(new URL(tunedDatabaseUrl('postgresql://u:p@h:5432/d', 'staging', { connectionLimit: 9 })).searchParams.get('connection_limit')).toBe('9')
+    expect(new URL(tunedDatabaseUrl('postgresql://u:pw@h:5432/d', 'staging', { connectionLimit: 9 })).searchParams.get('connection_limit')).toBe('9')
   })
 
   it('returns an unreadable address unchanged', () => {

@@ -107,11 +107,11 @@ describe('Phase 2: safe environment settings (the server refuses unsafe online s
   })
 
   it('local development keeps working with the simple settings', () => {
-    const env = validateEnvironment({ DATABASE_URL: 'postgresql://u:p@localhost:5432/ship_erp', JWT_SECRET: 'x'.repeat(40) })
+    const env = validateEnvironment({ DATABASE_URL: 'postgresql://u:pw@localhost:5432/ship_erp', JWT_SECRET: 'x'.repeat(40) })
     expect(env.APP_ENV).toBe('development')
     expect(env.HOST).toBe('127.0.0.1')
     expect(env.trustProxy).toBe(false)
-    expect(validateEnvironment({ DATABASE_URL: 'postgresql://u:p@db/x', JWT_SECRET: 'x'.repeat(40), TRUST_PROXY: '10.0.0.1, 10.0.0.2' }).trustProxy).toEqual(['10.0.0.1', '10.0.0.2'])
+    expect(validateEnvironment({ DATABASE_URL: 'postgresql://u:pw@db/x', JWT_SECRET: 'x'.repeat(40), TRUST_PROXY: '10.0.0.1, 10.0.0.2' }).trustProxy).toEqual(['10.0.0.1', '10.0.0.2'])
   })
 })
 
