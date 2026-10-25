@@ -396,6 +396,7 @@ model Currency {
   ledgerEntries        LedgerEntry[]
   accounts             Account[]
   pricingRules         PricingRule[]
+  pricingExceptions    CustomerPricingException[]
   cashMovements        CashMovement[] @relation("CashMovementCurrency")
   cashCounts           CashCount[]    @relation("CashCountCurrency")
 
@@ -422,8 +423,10 @@ model GoodsType {
   active    Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  receivings Receiving[]
-  shipments  Shipment[]
+  receivings        Receiving[]
+  shipments         Shipment[]
+  pricingRules      PricingRule[]
+  pricingExceptions CustomerPricingException[]
 
   @@map("goods_types")
 }
@@ -447,12 +450,35 @@ model PricingRule {
   ratePerKg   Decimal        @map("rate_per_kg") @db.Decimal(18, 4)
   currencyId  String         @map("currency_id") @db.Uuid
   currency    Currency       @relation(fields: [currencyId], references: [id])
+  /// When set, this rule applies only to this goods type. Null = default rate for all goods types.
+  goodsTypeId String?        @map("goods_type_id") @db.Uuid
+  goodsType   GoodsType?     @relation(fields: [goodsTypeId], references: [id])
   active      Boolean        @default(true)
   effectiveFrom DateTime?    @map("effective_from") @db.Date
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("pricing_rules")
+}
+
+/// Customer-specific rate override for a given goods type and method.
+/// Takes precedence over both the customer's general rate and any pricing rule.
+model CustomerPricingException {
+  id          String         @id @default(uuid()) @db.Uuid
+  customerId  String         @map("customer_id") @db.Uuid
+  customer    Customer       @relation(fields: [customerId], references: [id])
+  goodsTypeId String         @map("goods_type_id") @db.Uuid
+  goodsType   GoodsType      @relation(fields: [goodsTypeId], references: [id])
+  method      ShipmentMethod
+  ratePerKg   Decimal        @map("rate_per_kg") @db.Decimal(18, 4)
+  currencyId  String         @map("currency_id") @db.Uuid
+  currency    Currency       @relation(fields: [currencyId], references: [id])
+  active      Boolean        @default(true)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([customerId, goodsTypeId, method])
+  @@map("customer_pricing_exceptions")
 }
 
 model AppSetting {
@@ -521,6 +547,7 @@ model Customer {
   deliveries Delivery[]
   collections Collection[]
   exceptions CustomerException[]
+  pricingExceptions CustomerPricingException[]
 
   @@index([phone])
   @@index([status])

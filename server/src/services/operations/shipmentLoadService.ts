@@ -6,7 +6,7 @@ import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { calculateShippingCharge, d, money, weight } from '../../utils/decimal.js'
 import { parseWeightInput, resolveGoodsValue } from '../../utils/validation.js'
-import { resolveShippingRatePerKg } from './shippingRate.js'
+import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExceptionRate } from './shippingRate.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 
 function buildShipmentWhere(
@@ -162,18 +162,21 @@ export async function createShipment(
       }
     }
 
-    const pricingRule = await tx.pricingRule.findFirst({
-      where: { method: input.method, active: true, currencyId: input.shippingCurrencyId },
-      orderBy: { effectiveFrom: 'desc' },
-    })
+    const [defaultRatePerKg, customerExceptionRatePerKg] = await Promise.all([
+      resolveDefaultRateFromDb(tx, { method: input.method, currencyId: input.shippingCurrencyId, goodsTypeId: input.goodsTypeId }),
+      input.goodsTypeId
+        ? resolveCustomerExceptionRate(tx, { customerId: input.customerId, goodsTypeId: input.goodsTypeId, method: input.method })
+        : null,
+    ])
     let resolved
     try {
       resolved = resolveShippingRatePerKg({
         customer,
         method: input.method,
-        defaultRatePerKg: pricingRule?.ratePerKg.toString(),
+        defaultRatePerKg,
         manualOverride: input.manualRateOverride,
         explicitRatePerKg: input.shippingRatePerKg,
+        customerExceptionRatePerKg,
       })
     } catch {
       throw new AppError('PRICING_NOT_FOUND', 'No pricing rule found for method/currency.', 422)

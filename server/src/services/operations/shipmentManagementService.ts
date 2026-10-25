@@ -3,7 +3,7 @@ import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { calculateShippingCharge, money, weight } from '../../utils/decimal.js'
 import { parseWeightInput, resolveGoodsValue } from '../../utils/validation.js'
-import { resolveShippingRatePerKg } from './shippingRate.js'
+import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExceptionRate } from './shippingRate.js'
 import { getShipmentDetail } from './shipmentLoadService.js'
 
 export type ShipmentEditableField =
@@ -200,16 +200,21 @@ export async function updateShipmentManaged(
     const customer = input.customerId
       ? await prisma.customer.findUniqueOrThrow({ where: { id: input.customerId } })
       : existing.customer
-    const pricingRule = await prisma.pricingRule.findFirst({
-      where: { method, active: true, currencyId: existing.shippingCurrencyId },
-      orderBy: { effectiveFrom: 'desc' },
-    })
+    const effectiveGoodsTypeId = input.goodsTypeId ?? existing.goodsTypeId ?? null
+    const effectiveCustomerId = input.customerId ?? existing.customerId
+    const [defaultRatePerKg, customerExceptionRatePerKg] = await Promise.all([
+      resolveDefaultRateFromDb(prisma, { method, currencyId: existing.shippingCurrencyId, goodsTypeId: effectiveGoodsTypeId }),
+      effectiveGoodsTypeId
+        ? resolveCustomerExceptionRate(prisma, { customerId: effectiveCustomerId, goodsTypeId: effectiveGoodsTypeId, method })
+        : null,
+    ])
     const resolved = resolveShippingRatePerKg({
       customer,
       method,
-      defaultRatePerKg: pricingRule?.ratePerKg.toString(),
+      defaultRatePerKg,
       manualOverride: input.manualRateOverride ?? existing.manualRateOverride,
       explicitRatePerKg: input.shippingRatePerKg,
+      customerExceptionRatePerKg,
     })
     shippingRatePerKg = resolved.ratePerKg
     shippingRateSource = resolved.source
