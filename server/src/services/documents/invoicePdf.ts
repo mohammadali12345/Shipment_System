@@ -179,15 +179,15 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
     sectionTitle('Goods bought in Turkey', 'Money we paid the merchant for you comes back to us. It is not a fee. Only the commission is our income.')
     table(
       [
-        { header: 'Shipment', width: 62 }, { header: 'Merchant', width: 96 }, { header: 'Goods value', width: 64, align: 'right' },
-        { header: 'You paid', width: 72, align: 'right' }, { header: 'We paid for you', width: 70, align: 'right' },
-        { header: 'Commission', width: 66, align: 'right' }, { header: 'You owe us', width: 85, align: 'right' },
+        { header: 'Shipment', width: 80 }, { header: 'Goods value', width: 80, align: 'right' },
+        { header: 'You paid', width: 80, align: 'right' }, { header: 'We paid for you', width: 88, align: 'right' },
+        { header: 'Commission', width: 80, align: 'right' }, { header: 'You owe us', width: 107, align: 'right' },
       ],
       goodsLines.map((s) => {
         const g = s.goods!
-        if (g.state === 'NOT_CONFIRMED') return [s.shipmentNumber, g.merchant, `${g.currency} ${amount(g.value)}`, '—', '—', '—', 'Not confirmed yet']
+        if (g.state === 'NOT_CONFIRMED') return [s.shipmentNumber, `${g.currency} ${amount(g.value)}`, '—', '—', '—', 'Not confirmed yet']
         return [
-          s.shipmentNumber, g.merchant, `${g.currency} ${amount(g.value)}`, amount(g.paidByCustomer), amount(g.fundedByCompany),
+          s.shipmentNumber, `${g.currency} ${amount(g.value)}`, amount(g.paidByCustomer), amount(g.fundedByCompany),
           g.state === 'COMPANY_FUNDED' && money(g.commission).gt(0) ? `${amount(g.commission)} (${g.commissionPercent}%)` : '0.00',
           amount(g.owed),
         ]
