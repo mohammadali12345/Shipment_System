@@ -165,6 +165,21 @@ export function TodayPanel({ children }: { children?: React.ReactNode }) {
           ) : null}
         </Section>
       ) : null}
+
+      {data.todayFinance && focus === 'both' ? (
+        <Section title="Today's finances">
+          <Tile label="Income today (collected)" value={lines(data.todayFinance.income)} to="/accounts" attention={data.todayFinance.income.length > 0} />
+          <Tile label="Expenses today" value={lines(data.todayFinance.expenses)} to="/expenses" attention={data.todayFinance.expenses.length > 0} />
+          {data.todayFinance.net.map((n) => (
+            <Tile
+              key={n.code}
+              label={`Net today (${n.code})`}
+              value={formatMoney(n.amount, n.code)}
+              attention={Number(n.amount) !== 0}
+            />
+          ))}
+        </Section>
+      ) : null}
     </div>
   )
 }
