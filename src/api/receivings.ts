@@ -8,6 +8,17 @@ import type {
   ReceivingListParams,
 } from './types'
 
+export interface ReceivingLineInput {
+  customerId: string
+  goodsTypeId?: string | null
+  description?: string
+  pieces: number
+  weightKg: string
+  goodsInvoiceValue?: string
+  noGoodsValue?: boolean
+  goodsCurrencyId: string
+}
+
 export interface CreateReceivingInput {
   customerId: string
   merchantId: string
@@ -29,6 +40,8 @@ export interface CreateReceivingInput {
   packageBagNumber?: string
   referenceAirportNumber?: string
   clientMutationId?: string
+  /** Multi-customer lines. When provided the header fields apply to the batch; each line describes one customer's portion. */
+  lines?: ReceivingLineInput[]
 }
 
 export interface CreateShipmentFromReceivingInput {
@@ -42,6 +55,8 @@ export interface CreateShipmentFromReceivingInput {
   manualRateOverrideReason?: string
   shippingRatePerKg?: string
   clientMutationId?: string
+  /** For multi-customer receivings: the specific line to create a shipment for. */
+  lineId?: string
 }
 
 export type ReceivingListResponse = PaginatedResponse<ApiReceivingListItem> & {
@@ -97,6 +112,12 @@ export const receivingsApi = {
   confirmWhatsapp: (id: string) =>
     apiRequest<{ id: string; whatsappNotifiedAt: string }>(`/receivings/${id}/confirm-whatsapp`, {
       method: 'POST',
+    }),
+
+  addLines: (id: string, lines: ReceivingLineInput[]) =>
+    apiRequest<ApiReceivingDetail>(`/receivings/${id}/lines`, {
+      method: 'POST',
+      body: { lines },
     }),
 }
 

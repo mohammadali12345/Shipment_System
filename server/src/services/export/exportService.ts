@@ -918,6 +918,14 @@ export async function getPackingListData(prisma: PrismaClient, receivingId: stri
       merchant: true,
       goodsType: true,
       shipment: { select: { shipmentNumber: true } },
+      lines: {
+        orderBy: { sortOrder: 'asc' },
+        include: {
+          customer: { select: { id: true, code: true, name: true } },
+          goodsType: { select: { id: true, name: true } },
+          shipment: { select: { shipmentNumber: true } },
+        },
+      },
     },
   })
   if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)

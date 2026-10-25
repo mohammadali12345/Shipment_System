@@ -4,6 +4,7 @@ import {
   receivingsApi,
   type CreateReceivingInput,
   type CreateShipmentFromReceivingInput,
+  type ReceivingLineInput,
 } from '../../api/receivings'
 import type { ReceivingListParams } from '../../api/types'
 import { useAuth } from '../../app/providers/AuthProvider'
@@ -113,6 +114,22 @@ export function useCreateShipmentFromReceiving() {
       queryClient.invalidateQueries({ queryKey: ['receivings'] })
       queryClient.invalidateQueries({ queryKey: ['shipments'] })
       queryClient.invalidateQueries({ queryKey: ['customer'] })
+    },
+  })
+}
+
+export function useAddReceivingLines(receivingId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (lines: ReceivingLineInput[]) => {
+      if (!navigator.onLine || !(await checkApiHealth())) {
+        throw new Error('Adding lines requires a connection to the server.')
+      }
+      return receivingsApi.addLines(receivingId, lines)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['receivings'] })
+      queryClient.invalidateQueries({ queryKey: ['receiving', receivingId] })
     },
   })
 }

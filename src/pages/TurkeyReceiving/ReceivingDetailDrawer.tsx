@@ -9,13 +9,14 @@ import { FormField, inputClassName } from '../../components/ui/FormField'
 import { Modal } from '../../components/ui/Modal'
 import { RightDrawer } from '../../components/ui/RightDrawer'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { useConfirmGoods, useConfirmReceivingWhatsapp, useReceiving } from '../../hooks/queries/useReceivings'
+import { useConfirmGoods, useConfirmReceivingWhatsapp, useCreateShipmentFromReceiving, useReceiving } from '../../hooks/queries/useReceivings'
 import { useGoodsCommission } from '../../hooks/queries/useMasterData'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
 import { apiReceivingStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
 import { compareDecimalStrings, formatDate, formatWeightKg } from '../../lib/formatters'
 import { addAmounts, subtractAmounts } from '../../lib/decimalMath'
 import { buildWhatsAppChatUrl } from '../../lib/whatsappShare'
+import { useCurrencies } from '../../hooks/queries/useMasterData'
 
 interface ReceivingDetailDrawerProps {
   receivingId: string | null
@@ -191,15 +192,98 @@ function GoodsPaymentModal({
   )
 }
 
+function CreateLineShipmentModal({
+  open,
+  onClose,
+  receivingId,
+  lineId,
+  customerName,
+}: {
+  open: boolean
+  onClose: () => void
+  receivingId: string
+  lineId: string
+  customerName: string
+}) {
+  const { showToast } = useApp()
+  const createShipment = useCreateShipmentFromReceiving()
+  const currenciesQuery = useCurrencies()
+  const currencies = currenciesQuery.data ?? []
+  const [method, setMethod] = useState<'AIR' | 'SEA'>('AIR')
+  const [currencyId, setCurrencyId] = useState('')
+  const [ratePerKg, setRatePerKg] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    if (!currencyId) return setError('Select a shipping currency.')
+    try {
+      const result = await createShipment.mutateAsync({
+        receivingId,
+        input: {
+          method,
+          shippingCurrencyId: currencyId,
+          shippingRatePerKg: ratePerKg || undefined,
+          lineId,
+        },
+      })
+      showToast(`Shipment ${result.shipmentNumber} created.`, 'success')
+      onClose()
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not create shipment.'))
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Create shipment"
+      description={`For ${customerName}`}
+      className="max-w-md"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={createShipment.isPending}>Cancel</Button>
+          <Button type="submit" form="create-line-shipment-form" loading={createShipment.isPending}>Create</Button>
+        </>
+      }
+    >
+      <form id="create-line-shipment-form" onSubmit={submit} className="flex flex-col gap-3">
+        <FormField label="Method" required>
+          <select className={inputClassName} value={method} onChange={(e) => setMethod(e.target.value as 'AIR' | 'SEA')}>
+            <option value="AIR">Air</option>
+            <option value="SEA">Sea</option>
+          </select>
+        </FormField>
+        <FormField label="Shipping currency" required>
+          <select className={inputClassName} value={currencyId} onChange={(e) => setCurrencyId(e.target.value)} required>
+            <option value="" disabled>Select…</option>
+            {currencies.map((c) => (
+              <option key={c.id} value={c.id}>{c.code} — {c.name}</option>
+            ))}
+          </select>
+        </FormField>
+        <FormField label="Rate per KG" hint="Leave blank to use the customer's default rate.">
+          <input className={inputClassName} inputMode="decimal" value={ratePerKg} onChange={(e) => setRatePerKg(e.target.value)} placeholder="e.g. 4.50" />
+        </FormField>
+        {error ? <p role="alert" className="text-[13px] font-medium text-[var(--color-danger-text)]">{error}</p> : null}
+      </form>
+    </Modal>
+  )
+}
+
 export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailDrawerProps) {
   const { can } = useAuth()
   const { showToast } = useApp()
   const [goodsOpen, setGoodsOpen] = useState(false)
   const [whatsappStep, setWhatsappStep] = useState<'idle' | 'sent'>('idle')
+  const [lineShipmentModal, setLineShipmentModal] = useState<{ lineId: string; customerName: string } | null>(null)
   const query = useReceiving(receivingId ?? undefined)
   const receiving = query.data
   const status = receiving ? mapApiStatus(apiReceivingStatusMap, receiving.status) : null
   const confirmWhatsapp = useConfirmReceivingWhatsapp(receivingId ?? '')
+  const isMultiCustomer = (receiving?.lines?.length ?? 0) > 1
 
   return (
     <RightDrawer
@@ -341,24 +425,65 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
               )}
             </div>
           ) : null}
-          <div className="py-2.5">
-            <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
-              Shipment
-            </dt>
-            <dd className="mt-1 text-[13px]">
-              {receiving.shipment ? (
-                <Link
-                  to={`/shipments/${receiving.shipment.id}`}
-                  className="font-semibold text-[var(--color-brand-link)] hover:underline"
-                  onClick={onClose}
-                >
-                  {receiving.shipment.shipmentNumber}
-                </Link>
-              ) : (
-                'Not created yet'
-              )}
-            </dd>
-          </div>
+          {/* Shipment section — single-customer or multi-customer per-line */}
+          {isMultiCustomer ? (
+            <div className="flex flex-col gap-1.5 border-b border-[var(--color-border)] py-2.5">
+              <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
+                Shipments (multi-customer)
+              </dt>
+              {(receiving.lines ?? []).map((line) => (
+                <div key={line.id} className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[13px] font-semibold">{line.customer.code} · {line.customer.name}</p>
+                      <p className="text-[12px] text-[var(--color-text-secondary)]">
+                        {line.pieces} pcs · {formatWeightKg(line.weightKg)} KG
+                        {line.goodsType ? ` · ${line.goodsType.name}` : ''}
+                      </p>
+                    </div>
+                    {line.shipment ? (
+                      <Link
+                        to={`/shipments/${line.shipment.id}`}
+                        className="shrink-0 text-[13px] font-semibold text-[var(--color-brand-link)] hover:underline"
+                        onClick={onClose}
+                      >
+                        {line.shipment.shipmentNumber}
+                      </Link>
+                    ) : can('shipments:write') ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setLineShipmentModal({ lineId: line.id, customerName: `${line.customer.code} · ${line.customer.name}` })}
+                      >
+                        Create shipment
+                      </Button>
+                    ) : (
+                      <span className="text-[12px] text-[var(--color-text-muted)]">No shipment</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-2.5">
+              <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
+                Shipment
+              </dt>
+              <dd className="mt-1 text-[13px]">
+                {receiving.shipment ? (
+                  <Link
+                    to={`/shipments/${receiving.shipment.id}`}
+                    className="font-semibold text-[var(--color-brand-link)] hover:underline"
+                    onClick={onClose}
+                  >
+                    {receiving.shipment.shipmentNumber}
+                  </Link>
+                ) : (
+                  'Not created yet'
+                )}
+              </dd>
+            </div>
+          )}
         </dl>
       ) : null}
       {receiving ? (
@@ -371,6 +496,15 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
           currencyId={receiving.goodsCurrency?.id}
           currencyCode={receiving.goodsCurrency?.code ?? ''}
           invoiceValue={receiving.goodsInvoiceValue}
+        />
+      ) : null}
+      {receiving && lineShipmentModal ? (
+        <CreateLineShipmentModal
+          open={Boolean(lineShipmentModal)}
+          onClose={() => setLineShipmentModal(null)}
+          receivingId={receiving.id}
+          lineId={lineShipmentModal.lineId}
+          customerName={lineShipmentModal.customerName}
         />
       ) : null}
     </RightDrawer>
