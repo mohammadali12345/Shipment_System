@@ -265,7 +265,6 @@ export async function exportReceivings(
     { key: 'pieces', header: 'Pieces' },
     { key: 'weightKg', header: 'Weight (kg)' },
     { key: 'packageBagNumber', header: 'Bag Number' },
-    { key: 'referenceAirportNumber', header: 'Airport Reference' },
     { key: 'receivedAt', header: 'Received Date' },
     { key: 'status', header: 'Status' },
     { key: 'shipmentNumber', header: 'Shipment Number' },

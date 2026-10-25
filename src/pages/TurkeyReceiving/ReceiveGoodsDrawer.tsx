@@ -56,8 +56,8 @@ function emptyReceivingDraft(): ReceivingFormDraft {
     merchantId: '',
     goodsTypeId: '',
     description: '',
-    parcels: '1',
-    pieces: '1',
+    parcels: '',
+    pieces: '',
     weightKg: '',
     packageBagNumber: '',
     referenceAirportNumber: '',
@@ -199,13 +199,24 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       ? `${receivedRaw}T12:00:00.000Z`
       : receivedRaw
 
+    const parcelsNum = Number(form.parcels)
+    const piecesNum = Number(form.pieces)
+    if (!parcelsNum || parcelsNum < 1 || !Number.isInteger(parcelsNum)) {
+      showToast('Enter a valid parcel count (1 or more).', 'error')
+      return
+    }
+    if (!piecesNum || piecesNum < 1 || !Number.isInteger(piecesNum)) {
+      showToast('Enter a valid piece count (1 or more).', 'error')
+      return
+    }
+
     const input: CreateReceivingInput = {
       customerId: form.customerId,
       merchantId: form.merchantId,
       goodsTypeId: form.goodsTypeId,
       description: form.description.trim() || 'Goods received',
-      parcels: Number(form.parcels),
-      pieces: Number(form.pieces),
+      parcels: parcelsNum,
+      pieces: piecesNum,
       weightKg: parseWeightInput(form.weightKg)!,
       goodsInvoiceValue: noGoodsValue ? undefined : goods.value,
       noGoodsValue: noGoodsValue || undefined,
@@ -432,15 +443,6 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
             placeholder="BAG-0000"
             value={form.packageBagNumber}
             onChange={(e) => setField('packageBagNumber', e.target.value)}
-          />
-        </FormField>
-        <FormField label="Reference / Airport Number">
-          <input
-            name="referenceAirportNumber"
-            className={inputClassName}
-            placeholder="IST-REF-000"
-            value={form.referenceAirportNumber}
-            onChange={(e) => setField('referenceAirportNumber', e.target.value)}
           />
         </FormField>
         <FormField label="External document #">

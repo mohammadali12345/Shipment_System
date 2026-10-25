@@ -228,7 +228,6 @@ export async function generatePackingListPdf(prisma: PrismaClient, receivingId: 
     String(receiving.pieces),
     weight(receiving.weightKg.toString()).toFixed(3),
     receiving.packageBagNumber ?? '—',
-    receiving.referenceAirportNumber ?? '—',
     receiving.shipment?.shipmentNumber ?? '—',
     receiving.notes ?? '',
   ]]
@@ -236,15 +235,14 @@ export async function generatePackingListPdf(prisma: PrismaClient, receivingId: 
   drawTable(
     doc,
     [
-      { header: 'Goods Type', width: 70 },
-      { header: 'Description', width: 110 },
-      { header: 'Parcels', width: 45 },
-      { header: 'Pieces', width: 45 },
-      { header: 'Weight', width: 50 },
-      { header: 'Bag #', width: 50 },
-      { header: 'Airport Ref', width: 65 },
-      { header: 'Shipment', width: 60 },
-      { header: 'Notes', width: 70 },
+      { header: 'Goods Type', width: 80 },
+      { header: 'Description', width: 120 },
+      { header: 'Parcels', width: 50 },
+      { header: 'Pieces', width: 50 },
+      { header: 'Weight', width: 55 },
+      { header: 'Bag #', width: 55 },
+      { header: 'Shipment', width: 65 },
+      { header: 'Notes', width: 40 },
     ],
     rows,
   )

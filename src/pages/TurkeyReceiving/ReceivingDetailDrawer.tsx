@@ -278,7 +278,6 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
             ) : null}
           </div>
           <Row label="Package / bag #" value={receiving.packageBagNumber || '—'} />
-          <Row label="Airport reference" value={receiving.referenceAirportNumber || '—'} />
           <Row label="Received" value={formatDate(receiving.receivedAt)} />
           <Row label="Created" value={formatDate(receiving.createdAt)} />
           <Row label="Notes" value={receiving.notes || '—'} />
