@@ -157,6 +157,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'handovers:read', 'handovers:write',
     'reports:read', 'reports:profit',
     'customers:read', 'customers:export', 'merchants:read',
+    'invoices:read', 'collections:read',
     'imports:read', 'imports:financial', 'imports:commit',
     'exports:read', 'system-flow:read',
   ],

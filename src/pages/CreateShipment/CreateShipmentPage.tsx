@@ -61,8 +61,8 @@ export function CreateShipmentPage() {
   const [method, setMethod] = useState<ShipmentMethodUi>('Air')
   const [goodsTypeId, setGoodsTypeId] = useState('')
   const [merchantId, setMerchantId] = useState('')
-  const [parcels, setParcels] = useState(1)
-  const [pieces, setPieces] = useState(1)
+  const [parcels, setParcels] = useState<number | ''>('')
+  const [pieces, setPieces] = useState<number | ''>('')
   const [weightKg, setWeightKg] = useState('')
   const [goodsValue, setGoodsValue] = useState('')
   const [noGoodsValue, setNoGoodsValue] = useState(false)
@@ -127,8 +127,8 @@ export function CreateShipmentPage() {
       setMerchantSearch(prefilledReceiving.merchant?.name ?? '')
     }
     if (prefilledReceiving.goodsTypeId) setGoodsTypeId(prefilledReceiving.goodsTypeId)
-    setParcels(prefilledReceiving.parcels)
-    setPieces(prefilledReceiving.pieces)
+    setParcels(prefilledReceiving.parcels as number)
+    setPieces(prefilledReceiving.pieces as number)
     setWeightKg(String(prefilledReceiving.weightKg))
     setGoodsValue(String(prefilledReceiving.goodsInvoiceValue))
     setNoGoodsValue(prefilledReceiving.noGoodsValue === true)
@@ -227,6 +227,16 @@ export function CreateShipmentPage() {
           showToast('Select a goods type and merchant, or link a pending receiving.', 'error')
           return
         }
+        const parcelsNum = parcels === '' ? 0 : Number(parcels)
+        const piecesNum = pieces === '' ? 0 : Number(pieces)
+        if (parcelsNum < 1 || !Number.isInteger(parcelsNum)) {
+          showToast('Enter a valid parcel count (1 or more).', 'error')
+          return
+        }
+        if (piecesNum < 1 || !Number.isInteger(piecesNum)) {
+          showToast('Enter a valid piece count (1 or more).', 'error')
+          return
+        }
         const weightError = weightInputError(weightKg)
         if (weightError) {
           showToast(weightError, 'error')
@@ -244,8 +254,8 @@ export function CreateShipmentPage() {
             goodsTypeId,
             method: apiMethod,
             description: description.trim() || selectedGoodsType?.name || 'Shipment',
-            parcels,
-            pieces,
+            parcels: parcelsNum,
+            pieces: piecesNum,
             weightKg: parseWeightInput(weightKg)!,
             goodsValue: noGoodsValue ? undefined : goodsValueInput(goodsValue, false).value,
             noGoodsValue: noGoodsValue || undefined,
@@ -323,7 +333,7 @@ export function CreateShipmentPage() {
                           }
                           if (r.goodsType?.id) setGoodsTypeId(r.goodsType.id)
                           if (r.weightKg) setWeightKg(String(r.weightKg))
-                          if (r.parcels) setParcels(r.parcels)
+                          if (r.parcels) setParcels(r.parcels as number)
                         }}
                       >
                         <span className="font-semibold">{r.receivingNumber}</span>

@@ -211,43 +211,82 @@ export async function generatePackingListPdf(prisma: PrismaClient, receivingId: 
   const company = await getCompanyInfo(prisma)
   const doc = createPdfDocument()
 
+  const isMultiCustomer = receiving.lines.length > 1
+
   drawDocumentHeader(doc, company, {
-    title: 'Packing List',
+    title: isMultiCustomer ? 'Packing List (Multi-Customer)' : 'Packing List',
     reference: receiving.receivingNumber,
     dateLabel: formatDateTime(receiving.receivedAt),
     partyLines: [
-      `${receiving.customer.name} (${receiving.customer.code})`,
-      receiving.merchant.name,
-    ],
+      isMultiCustomer
+        ? `${receiving.lines.length} customers — ${receiving.merchant.name}`
+        : `${receiving.customer.name} (${receiving.customer.code})`,
+      isMultiCustomer ? '' : receiving.merchant.name,
+    ].filter(Boolean),
   })
 
-  const rows = [[
-    receiving.goodsType.name,
-    receiving.description.slice(0, 50),
-    String(receiving.parcels),
-    String(receiving.pieces),
-    weight(receiving.weightKg.toString()).toFixed(3),
-    receiving.packageBagNumber ?? '—',
-    receiving.referenceAirportNumber ?? '—',
-    receiving.shipment?.shipmentNumber ?? '—',
-    receiving.notes ?? '',
-  ]]
+  if (isMultiCustomer) {
+    // Per-customer line breakdown
+    const rows = receiving.lines.map((line) => [
+      `${line.customer.name} (${line.customer.code})`,
+      line.goodsType?.name ?? receiving.goodsType.name,
+      (line.description ?? receiving.description).slice(0, 40),
+      String(line.pieces),
+      weight(line.weightKg.toString()).toFixed(3),
+      line.shipment?.shipmentNumber ?? '—',
+    ])
 
-  drawTable(
-    doc,
-    [
-      { header: 'Goods Type', width: 70 },
-      { header: 'Description', width: 110 },
-      { header: 'Parcels', width: 45 },
-      { header: 'Pieces', width: 45 },
-      { header: 'Weight', width: 50 },
-      { header: 'Bag #', width: 50 },
-      { header: 'Airport Ref', width: 65 },
-      { header: 'Shipment', width: 60 },
-      { header: 'Notes', width: 70 },
-    ],
-    rows,
-  )
+    drawTable(
+      doc,
+      [
+        { header: 'Customer', width: 110 },
+        { header: 'Goods Type', width: 75 },
+        { header: 'Description', width: 100 },
+        { header: 'Pieces', width: 45 },
+        { header: 'Weight (kg)', width: 65 },
+        { header: 'Shipment', width: 70 },
+      ],
+      rows,
+    )
+
+    // Summary row for totals
+    const totalPieces = receiving.lines.reduce((s, l) => s + l.pieces, 0)
+    const totalWeight = receiving.lines.reduce((s, l) => s.plus(l.weightKg.toString()), money(0))
+    doc.moveDown(0.5)
+    doc.fontSize(9).text(
+      `Total: ${receiving.parcels} parcel(s) · ${totalPieces} pieces · ${weight(totalWeight.toString()).toFixed(3)} kg`,
+      { align: 'right' },
+    )
+    if (receiving.packageBagNumber) {
+      doc.text(`Bag/Package #: ${receiving.packageBagNumber}`, { align: 'right' })
+    }
+  } else {
+    const rows = [[
+      receiving.goodsType.name,
+      receiving.description.slice(0, 50),
+      String(receiving.parcels),
+      String(receiving.pieces),
+      weight(receiving.weightKg.toString()).toFixed(3),
+      receiving.packageBagNumber ?? '—',
+      receiving.shipment?.shipmentNumber ?? (receiving.lines[0]?.shipment?.shipmentNumber ?? '—'),
+      receiving.notes ?? '',
+    ]]
+
+    drawTable(
+      doc,
+      [
+        { header: 'Goods Type', width: 80 },
+        { header: 'Description', width: 120 },
+        { header: 'Parcels', width: 50 },
+        { header: 'Pieces', width: 50 },
+        { header: 'Weight', width: 55 },
+        { header: 'Bag #', width: 55 },
+        { header: 'Shipment', width: 65 },
+        { header: 'Notes', width: 40 },
+      ],
+      rows,
+    )
+  }
 
   drawDocumentFooter(doc)
   const body = await pdfToBuffer(doc)

@@ -1,4 +1,16 @@
 import { PrismaClient } from '@prisma/client'
+import { config as loadEnv } from 'dotenv'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// globalSetup runs in the main Vitest process before any worker (setupFiles run in workers),
+// so we must load .env ourselves here — it is not yet loaded when this function runs.
+const _dir = resolve(fileURLToPath(import.meta.url), '..')
+const _rootEnv = resolve(_dir, '../../../.env')
+const _localEnv = resolve(_dir, '../../.env')
+if (existsSync(_rootEnv)) loadEnv({ path: _rootEnv })
+else if (existsSync(_localEnv)) loadEnv({ path: _localEnv })
 
 /**
  * Safety guard for every write-based test run.

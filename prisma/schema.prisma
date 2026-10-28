@@ -396,6 +396,8 @@ model Currency {
   ledgerEntries        LedgerEntry[]
   accounts             Account[]
   pricingRules         PricingRule[]
+  pricingExceptions    CustomerPricingException[]
+  receivingLines       ReceivingLine[] @relation("ReceivingLineGoodsCurrency")
   cashMovements        CashMovement[] @relation("CashMovementCurrency")
   cashCounts           CashCount[]    @relation("CashCountCurrency")
 
@@ -422,8 +424,11 @@ model GoodsType {
   active    Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  receivings Receiving[]
-  shipments  Shipment[]
+  receivings        Receiving[]
+  receivingLines    ReceivingLine[] @relation("ReceivingLineGoodsType")
+  shipments         Shipment[]
+  pricingRules      PricingRule[]
+  pricingExceptions CustomerPricingException[]
 
   @@map("goods_types")
 }
@@ -447,12 +452,35 @@ model PricingRule {
   ratePerKg   Decimal        @map("rate_per_kg") @db.Decimal(18, 4)
   currencyId  String         @map("currency_id") @db.Uuid
   currency    Currency       @relation(fields: [currencyId], references: [id])
+  /// When set, this rule applies only to this goods type. Null = default rate for all goods types.
+  goodsTypeId String?        @map("goods_type_id") @db.Uuid
+  goodsType   GoodsType?     @relation(fields: [goodsTypeId], references: [id])
   active      Boolean        @default(true)
   effectiveFrom DateTime?    @map("effective_from") @db.Date
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("pricing_rules")
+}
+
+/// Customer-specific rate override for a given goods type and method.
+/// Takes precedence over both the customer's general rate and any pricing rule.
+model CustomerPricingException {
+  id          String         @id @default(uuid()) @db.Uuid
+  customerId  String         @map("customer_id") @db.Uuid
+  customer    Customer       @relation(fields: [customerId], references: [id])
+  goodsTypeId String         @map("goods_type_id") @db.Uuid
+  goodsType   GoodsType      @relation(fields: [goodsTypeId], references: [id])
+  method      ShipmentMethod
+  ratePerKg   Decimal        @map("rate_per_kg") @db.Decimal(18, 4)
+  currencyId  String         @map("currency_id") @db.Uuid
+  currency    Currency       @relation(fields: [currencyId], references: [id])
+  active      Boolean        @default(true)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([customerId, goodsTypeId, method])
+  @@map("customer_pricing_exceptions")
 }
 
 model AppSetting {
@@ -517,10 +545,12 @@ model Customer {
 
   account    Account?
   receivings Receiving[]
+  receivingLines ReceivingLine[] @relation("ReceivingLineCustomer")
   shipments  Shipment[]
   deliveries Delivery[]
   collections Collection[]
   exceptions CustomerException[]
+  pricingExceptions CustomerPricingException[]
 
   @@index([phone])
   @@index([status])
@@ -601,6 +631,33 @@ model Employee {
 
 // ─── Operations ──────────────────────────────────────────────────────────────
 
+model ReceivingLine {
+  id                String     @id @default(uuid()) @db.Uuid
+  receivingId       String     @map("receiving_id") @db.Uuid
+  receiving         Receiving  @relation(fields: [receivingId], references: [id])
+  customerId        String     @map("customer_id") @db.Uuid
+  customer          Customer   @relation("ReceivingLineCustomer", fields: [customerId], references: [id])
+  goodsTypeId       String?    @map("goods_type_id") @db.Uuid
+  goodsType         GoodsType? @relation("ReceivingLineGoodsType", fields: [goodsTypeId], references: [id])
+  /// Override description for this line; falls back to the parent receiving's description when null.
+  description       String?
+  pieces            Int        @default(1)
+  weightKg          Decimal    @map("weight_kg") @db.Decimal(12, 3)
+  goodsInvoiceValue Decimal    @default(0) @map("goods_invoice_value") @db.Decimal(18, 2)
+  noGoodsValue      Boolean    @default(false) @map("no_goods_value")
+  goodsCurrencyId   String     @map("goods_currency_id") @db.Uuid
+  goodsCurrency     Currency   @relation("ReceivingLineGoodsCurrency", fields: [goodsCurrencyId], references: [id])
+  sortOrder         Int        @default(0) @map("sort_order")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  shipment          Shipment?
+
+  @@index([receivingId])
+  @@index([customerId])
+  @@map("receiving_lines")
+}
+
 model Receiving {
   id                    String             @id @default(uuid()) @db.Uuid
   receivingNumber       String             @unique @map("receiving_number")
@@ -635,6 +692,8 @@ model Receiving {
   goodsCommissionAmount Decimal?           @map("goods_commission_amount") @db.Decimal(18, 2)
   externalDocumentNumber String?           @map("external_document_number")
   receivedAt            DateTime           @map("received_at") @db.Timestamptz
+  /// Set when Turkey staff confirms WhatsApp notification was sent to the customer.
+  whatsappNotifiedAt    DateTime?          @map("whatsapp_notified_at") @db.Timestamptz
   notes                 String?
   status                ReceivingStatus    @default(RECEIVED)
   createdById           String             @map("created_by_id") @db.Uuid
@@ -645,6 +704,7 @@ model Receiving {
   version               Int                @default(1)
 
   shipment Shipment?
+  lines    ReceivingLine[]
 
   @@index([customerId])
   @@index([merchantId])
@@ -657,8 +717,12 @@ model Receiving {
 model Shipment {
   id                       String         @id @default(uuid()) @db.Uuid
   shipmentNumber           String         @unique @map("shipment_number")
+  /// Set for single-customer receivings (backward compat). Null for multi-customer line shipments.
   receivingId              String?        @unique @map("receiving_id") @db.Uuid
   receiving                Receiving?     @relation(fields: [receivingId], references: [id])
+  /// Set for every shipment created from a receiving line (backfilled for legacy single-customer shipments).
+  receivingLineId          String?        @unique @map("receiving_line_id") @db.Uuid
+  receivingLine            ReceivingLine? @relation(fields: [receivingLineId], references: [id])
   customerId               String         @map("customer_id") @db.Uuid
   customer                 Customer       @relation(fields: [customerId], references: [id])
   merchantId               String         @map("merchant_id") @db.Uuid
@@ -785,6 +849,8 @@ model Delivery {
   driverEarningAmount    Decimal?       @map("driver_earning_amount") @db.Decimal(18, 2)
   driverEarningExpenseId String?        @unique @map("driver_earning_expense_id") @db.Uuid
   notes                  String?
+  /// Set when Lebanon staff confirms WhatsApp arrival notification was sent to the customer.
+  whatsappNotifiedAt     DateTime?      @map("whatsapp_notified_at") @db.Timestamptz
   createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime       @updatedAt @map("updated_at") @db.Timestamptz
   clientMutationId       String?        @unique @map("client_mutation_id")

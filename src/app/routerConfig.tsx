@@ -43,6 +43,9 @@ const ImportCenterPage = lazy(() =>
 const SystemFlowPage = lazy(() =>
   import('../pages/SystemFlow/SystemFlowPage').then((m) => ({ default: m.SystemFlowPage })),
 )
+const WarehouseDistributionPage = lazy(() =>
+  import('../pages/WarehouseDistribution/WarehouseDistributionPage').then((m) => ({ default: m.WarehouseDistributionPage })),
+)
 
 function PageFallback() {
   return <PageSkeleton />
@@ -93,6 +96,7 @@ export const router = createBrowserRouter([
       { path: 'drivers', element: suspense(<DriversPage />) },
       { path: 'drivers/:id', element: suspense(<DriverProfilePage />) },
       { path: 'deliveries', element: suspense(<DeliveriesCollectionsPage />) },
+      { path: 'warehouse-distribution', element: suspense(<WarehouseDistributionPage />) },
       { path: 'collections', element: <Navigate to="/deliveries" replace /> },
       { path: 'expenses', element: suspense(<ExpensesPage />) },
           { path: 'money', element: suspense(<MoneyOverviewPage />) },

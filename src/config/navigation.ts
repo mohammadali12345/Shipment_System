@@ -61,6 +61,7 @@ export const WORKSPACES: Record<WorkspaceId, Workspace> = {
     icon: Truck,
     tabs: [
       { label: 'Deliveries', path: '/deliveries' },
+      { label: 'Distribution', path: '/warehouse-distribution' },
       { label: 'Drivers', path: '/drivers' },
     ],
   },

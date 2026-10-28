@@ -54,6 +54,63 @@ export async function deliveryRoutes(app: FastifyInstance) {
     return serialize({ data: deliveries })
   })
 
+  // Warehouse distribution view: deliveries grouped by driver, sorted by driver name → area → customer.
+  // Must be registered BEFORE /:id to prevent Fastify matching the literal string as an id param.
+  app.get('/warehouse-distribution', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
+    const query = request.query as Record<string, string | undefined>
+    const where: Record<string, unknown> = {
+      deliveryStatus: { in: ['READY', 'ASSIGNED'] },
+    }
+    if (query.driverId) where.driverId = query.driverId
+    if (query.loadId) where.loadId = query.loadId
+    if (query.status) where.deliveryStatus = query.status
+
+    const deliveries = await app.prisma.delivery.findMany({
+      where,
+      include: {
+        driver: { select: { id: true, name: true } },
+        customer: { select: { id: true, code: true, name: true, phone: true } },
+        area: { select: { id: true, name: true } },
+        shipment: {
+          select: {
+            id: true,
+            shipmentNumber: true,
+            parcels: true,
+            weightKg: true,
+            method: true,
+          },
+        },
+        currency: { select: { id: true, code: true } },
+      },
+      orderBy: [
+        { driver: { name: 'asc' } },
+        { area: { name: 'asc' } },
+        { customer: { name: 'asc' } },
+      ],
+    })
+
+    const groups: Record<string, {
+      driverId: string | null
+      driverName: string
+      deliveries: typeof deliveries
+    }> = {}
+    for (const d of deliveries) {
+      const key = d.driverId ?? '__unassigned__'
+      if (!groups[key]) {
+        groups[key] = {
+          driverId: d.driverId,
+          driverName: d.driver?.name ?? 'Unassigned',
+          deliveries: [],
+        }
+      }
+      groups[key].deliveries.push(d)
+    }
+
+    return serialize(Object.values(groups).sort((a, b) =>
+      a.driverName === 'Unassigned' ? 1 : b.driverName === 'Unassigned' ? -1 : a.driverName.localeCompare(b.driverName),
+    ))
+  })
+
   app.get('/:id', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
     const { id } = request.params as { id: string }
     const detail = await deliveryService.getDeliveryDetail(app.prisma, id)
@@ -126,4 +183,5 @@ export async function deliveryRoutes(app: FastifyInstance) {
     })
     return serialize(delivery)
   })
+
 }

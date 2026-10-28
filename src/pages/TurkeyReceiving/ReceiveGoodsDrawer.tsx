@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
-import type { CreateReceivingInput } from '../../api/receivings'
+import type { CreateReceivingInput, ReceivingLineInput } from '../../api/receivings'
 import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { FormField, inputClassName, textareaClassName } from '../../components/ui/FormField'
@@ -21,6 +21,37 @@ import { goodsValueInput, parseWeightInput, weightInputError } from '../../lib/w
 import { clearFormDraft } from '../../offline/formDrafts'
 import { listActiveQueueItems } from '../../offline/queueStore'
 import type { QueueItem } from '../../offline/types'
+
+let _lineCounter = 0
+function newLineId() { return `line-${++_lineCounter}` }
+
+interface ReceivingLineDraft {
+  _id: string
+  customerId: string
+  customerSearch: string
+  goodsTypeId: string
+  description: string
+  pieces: string
+  weightKg: string
+  goodsInvoiceValue: string
+  noGoodsValue: boolean
+  goodsCurrencyId: string
+}
+
+function emptyLine(defaultCurrencyId: string): ReceivingLineDraft {
+  return {
+    _id: newLineId(),
+    customerId: '',
+    customerSearch: '',
+    goodsTypeId: '',
+    description: '',
+    pieces: '1',
+    weightKg: '',
+    goodsInvoiceValue: '',
+    noGoodsValue: false,
+    goodsCurrencyId: defaultCurrencyId,
+  }
+}
 
 interface ReceiveGoodsDrawerProps {
   open: boolean
@@ -56,8 +87,8 @@ function emptyReceivingDraft(): ReceivingFormDraft {
     merchantId: '',
     goodsTypeId: '',
     description: '',
-    parcels: '1',
-    pieces: '1',
+    parcels: '',
+    pieces: '',
     weightKg: '',
     packageBagNumber: '',
     referenceAirportNumber: '',
@@ -84,6 +115,8 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
   )
   const [form, setForm] = useState<ReceivingFormDraft>(emptyReceivingDraft)
   const appliedRestore = useRef(false)
+  const [multiCustomer, setMultiCustomer] = useState(false)
+  const [lines, setLines] = useState<ReceivingLineDraft[]>([])
 
   const [customerSearch, setCustomerSearch] = useState('')
   const [merchantSearch, setMerchantSearch] = useState('')
@@ -164,8 +197,8 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
 
-    if (!form.customerId || !form.merchantId) {
-      showToast('Select a customer and merchant.', 'error')
+    if (!form.merchantId) {
+      showToast('Select a merchant.', 'error')
       return
     }
 
@@ -174,17 +207,40 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       return
     }
 
-    const weightError = weightInputError(form.weightKg)
-    if (weightError) {
-      showToast(weightError, 'error')
-      return
+    // Multi-customer validation
+    if (multiCustomer) {
+      if (lines.length < 2) {
+        showToast('Add at least 2 customer lines for a multi-customer receiving.', 'error')
+        return
+      }
+      for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i]
+        if (!ln.customerId) { showToast(`Line ${i + 1}: select a customer.`, 'error'); return }
+        if (!ln.goodsTypeId) { showToast(`Line ${i + 1}: select a goods type.`, 'error'); return }
+        const wErr = weightInputError(ln.weightKg)
+        if (wErr) { showToast(`Line ${i + 1}: ${wErr}`, 'error'); return }
+        if (!ln.noGoodsValue) {
+          const g = goodsValueInput(ln.goodsInvoiceValue, false)
+          if (g.error) { showToast(`Line ${i + 1}: ${g.error}`, 'error'); return }
+        }
+      }
+    } else {
+      if (!form.customerId) {
+        showToast('Select a customer.', 'error')
+        return
+      }
+      const weightError = weightInputError(form.weightKg)
+      if (weightError) { showToast(weightError, 'error'); return }
+      const goods = goodsValueInput(form.goodsInvoiceValue, form.noGoodsValue === true)
+      if (goods.error) { showToast(goods.error, 'error'); return }
     }
+
+    const weightError = multiCustomer ? null : weightInputError(form.weightKg)
+    if (weightError) { showToast(weightError, 'error'); return }
     const noGoodsValue = form.noGoodsValue === true
-    const goods = goodsValueInput(form.goodsInvoiceValue, noGoodsValue)
-    if (goods.error) {
-      showToast(goods.error, 'error')
-      return
-    }
+    const goods = multiCustomer ? { value: '0', error: null } : goodsValueInput(form.goodsInvoiceValue, noGoodsValue)
+    if (!multiCustomer && goods.error) { showToast(goods.error, 'error'); return }
+
     const paid = Number(form.goodsAmountPaid)
     const total = noGoodsValue ? 0 : Number(goods.value)
     const arrangement = form.goodsPaymentArrangement as 'FULL_PAYMENT' | 'DEPOSIT_PARTIAL' | 'CREDIT_DEBT' | ''
@@ -199,14 +255,54 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       ? `${receivedRaw}T12:00:00.000Z`
       : receivedRaw
 
+    const parcelsNum = Number(form.parcels)
+    if (!parcelsNum || parcelsNum < 1 || !Number.isInteger(parcelsNum)) {
+      showToast('Enter a valid parcel count (1 or more).', 'error')
+      return
+    }
+
+    // Build lines for multi-customer
+    let inputLines: ReceivingLineInput[] | undefined
+    if (multiCustomer) {
+      inputLines = lines.map((ln) => {
+        const lnNoGoods = ln.noGoodsValue
+        const lnGoods = goodsValueInput(ln.goodsInvoiceValue, lnNoGoods)
+        return {
+          customerId: ln.customerId,
+          goodsTypeId: ln.goodsTypeId || null,
+          description: ln.description || undefined,
+          pieces: Number(ln.pieces) || 1,
+          weightKg: parseWeightInput(ln.weightKg)!,
+          goodsInvoiceValue: lnNoGoods ? undefined : (lnGoods.value ?? undefined),
+          noGoodsValue: lnNoGoods || undefined,
+          goodsCurrencyId: ln.goodsCurrencyId || defaultGoodsCurrencyId,
+        }
+      })
+    }
+
+    const piecesNum = multiCustomer
+      ? lines.reduce((sum, ln) => sum + (Number(ln.pieces) || 1), 0)
+      : Number(form.pieces)
+    if (!multiCustomer && (!piecesNum || piecesNum < 1 || !Number.isInteger(piecesNum))) {
+      showToast('Enter a valid piece count (1 or more).', 'error')
+      return
+    }
+
+    const totalWeightKg = multiCustomer
+      ? lines.reduce((sum, ln) => sum + Number(parseWeightInput(ln.weightKg) ?? '0'), 0).toFixed(3)
+      : parseWeightInput(form.weightKg)!
+
+    const headerCustomerId = multiCustomer ? lines[0].customerId : form.customerId
+    const headerGoodsTypeId = multiCustomer ? (lines[0].goodsTypeId || form.goodsTypeId) : form.goodsTypeId
+
     const input: CreateReceivingInput = {
-      customerId: form.customerId,
+      customerId: headerCustomerId,
       merchantId: form.merchantId,
-      goodsTypeId: form.goodsTypeId,
+      goodsTypeId: headerGoodsTypeId,
       description: form.description.trim() || 'Goods received',
-      parcels: Number(form.parcels),
-      pieces: Number(form.pieces),
-      weightKg: parseWeightInput(form.weightKg)!,
+      parcels: parcelsNum,
+      pieces: piecesNum,
+      weightKg: totalWeightKg,
       goodsInvoiceValue: noGoodsValue ? undefined : goods.value,
       noGoodsValue: noGoodsValue || undefined,
       goodsCurrencyId: defaultGoodsCurrencyId,
@@ -218,6 +314,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       notes: form.notes || undefined,
       packageBagNumber: form.packageBagNumber || undefined,
       referenceAirportNumber: form.referenceAirportNumber || undefined,
+      lines: inputLines,
     }
 
     try {
@@ -290,39 +387,174 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
         </div>
       )}
       <form id="receive-goods-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <EntitySearchSelect
-          label="Customer"
-          placeholder="Search code, name, or phone…"
-          valueId={form.customerId || null}
-          displayValue={
-            form.customerId && !customerSearch
-              ? selectedCustomer
-                ? `${selectedCustomer.code} · ${selectedCustomer.name}`
-                : customerSearch
-              : customerSearch
-          }
-          onDisplayChange={setCustomerSearch}
-          onSelect={(opt) => {
-            setField('customerId', opt.id)
-            setCustomerSearch(`${opt.primary} · ${opt.secondary ?? ''}`)
-          }}
-          onClear={() => {
-            setField('customerId', '')
-            setCustomerSearch('')
-          }}
-          options={customerOptions}
-          loading={customersQuery.isFetching}
-        />
-        {selectedCustomer ? (
-          <SelectedEntityPreview
-            title="Selected customer"
-            lines={[
-              `${selectedCustomer.code} · ${selectedCustomer.name}`,
-              selectedCustomer.phone,
-              selectedCustomer.area?.name ?? selectedCustomer.address ?? '',
-            ]}
-          />
-        ) : null}
+        {/* Multi-customer toggle */}
+        <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2">
+          <div>
+            <p className="text-[13px] font-semibold">Multi-customer receiving</p>
+            <p className="text-[12px] text-[var(--color-text-muted)]">Enable when one shipment contains goods for multiple customers.</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={multiCustomer}
+            onClick={() => {
+              const next = !multiCustomer
+              setMultiCustomer(next)
+              if (next && lines.length === 0) {
+                setLines([emptyLine(defaultGoodsCurrencyId), emptyLine(defaultGoodsCurrencyId)])
+              }
+            }}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors ${multiCustomer ? 'bg-[var(--color-brand-link)]' : 'bg-[var(--color-border)]'}`}
+          >
+            <span className={`inline-block h-5 w-5 translate-y-0.5 rounded-full bg-white shadow transition-transform ${multiCustomer ? 'translate-x-5' : 'translate-x-0.5'}`} />
+          </button>
+        </div>
+
+        {!multiCustomer ? (
+          <>
+            <EntitySearchSelect
+              label="Customer"
+              placeholder="Search code, name, or phone…"
+              valueId={form.customerId || null}
+              displayValue={
+                form.customerId && !customerSearch
+                  ? selectedCustomer
+                    ? `${selectedCustomer.code} · ${selectedCustomer.name}`
+                    : customerSearch
+                  : customerSearch
+              }
+              onDisplayChange={setCustomerSearch}
+              onSelect={(opt) => {
+                setField('customerId', opt.id)
+                setCustomerSearch(`${opt.primary} · ${opt.secondary ?? ''}`)
+              }}
+              onClear={() => {
+                setField('customerId', '')
+                setCustomerSearch('')
+              }}
+              options={customerOptions}
+              loading={customersQuery.isFetching}
+            />
+            {selectedCustomer ? (
+              <SelectedEntityPreview
+                title="Selected customer"
+                lines={[
+                  `${selectedCustomer.code} · ${selectedCustomer.name}`,
+                  selectedCustomer.phone,
+                  selectedCustomer.area?.name ?? selectedCustomer.address ?? '',
+                ]}
+              />
+            ) : null}
+          </>
+        ) : (
+          /* Multi-customer: per-line customer/goods entries */
+          <div className="flex flex-col gap-2">
+            <p className="text-[12px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Customer lines</p>
+            {lines.map((line, idx) => {
+              const lineCustomers = customers
+              const lineCustomerOptions = lineCustomers.map((c) => ({
+                id: c.id,
+                primary: c.code,
+                secondary: `${c.name}${c.phone ? ` • ${c.phone}` : ''}`,
+              }))
+              return (
+                <div key={line._id} className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-semibold text-[var(--color-text-muted)]">Line {idx + 1}</span>
+                    {lines.length > 2 && (
+                      <button
+                        type="button"
+                        className="text-[12px] text-[var(--color-danger-text)] hover:underline"
+                        onClick={() => setLines((ls) => ls.filter((l) => l._id !== line._id))}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <EntitySearchSelect
+                    label="Customer"
+                    placeholder="Search code, name, or phone…"
+                    valueId={line.customerId || null}
+                    displayValue={line.customerSearch}
+                    onDisplayChange={(v) => {
+                      setCustomerSearch(v)
+                      setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, customerSearch: v } : l))
+                    }}
+                    onSelect={(opt) => {
+                      setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, customerId: opt.id, customerSearch: `${opt.primary} · ${opt.secondary ?? ''}` } : l))
+                    }}
+                    onClear={() => {
+                      setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, customerId: '', customerSearch: '' } : l))
+                    }}
+                    options={lineCustomerOptions}
+                    loading={customersQuery.isFetching}
+                  />
+                  <FormField label="Goods Type" required>
+                    <select
+                      className={inputClassName}
+                      required
+                      value={line.goodsTypeId}
+                      onChange={(e) => setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, goodsTypeId: e.target.value } : l))}
+                    >
+                      <option value="" disabled>Select type…</option>
+                      {goodsTypes.filter((g) => g.active).map((g) => (
+                        <option key={g.id} value={g.id}>{g.name}</option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField label="Pieces" required>
+                      <input
+                        type="number"
+                        min="1"
+                        className={inputClassName}
+                        required
+                        value={line.pieces}
+                        onChange={(e) => setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, pieces: e.target.value } : l))}
+                      />
+                    </FormField>
+                    <FormField label="Weight (KG)" required>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={inputClassName}
+                        required
+                        placeholder="e.g. 8"
+                        value={line.weightKg}
+                        onChange={(e) => setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, weightKg: e.target.value } : l))}
+                      />
+                    </FormField>
+                  </div>
+                  <FormField label="Goods Value ($)" required={!line.noGoodsValue}>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className={inputClassName}
+                      disabled={line.noGoodsValue}
+                      value={line.noGoodsValue ? '' : line.goodsInvoiceValue}
+                      onChange={(e) => setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, goodsInvoiceValue: e.target.value } : l))}
+                    />
+                    <label className="mt-1 flex items-center gap-2 text-[13px]">
+                      <input
+                        type="checkbox"
+                        checked={line.noGoodsValue}
+                        onChange={(e) => setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, noGoodsValue: e.target.checked, goodsInvoiceValue: '' } : l))}
+                      />
+                      No goods value
+                    </label>
+                  </FormField>
+                </div>
+              )
+            })}
+            <button
+              type="button"
+              className="w-fit text-[13px] font-semibold text-[var(--color-brand-link)] hover:underline"
+              onClick={() => setLines((ls) => [...ls, emptyLine(defaultGoodsCurrencyId)])}
+            >
+              + Add customer line
+            </button>
+          </div>
+        )}
         <EntitySearchSelect
           label="Merchant"
           placeholder="Search code, name, or phone…"
@@ -362,24 +594,26 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
         >
           + Add new merchant
         </button>
-        <FormField label="Goods Type" required>
-          <select
-            name="goodsTypeId"
-            className={inputClassName}
-            required
-            value={form.goodsTypeId}
-            onChange={(e) => setField('goodsTypeId', e.target.value)}
-          >
-            <option value="" disabled>
-              Select type…
-            </option>
-            {goodsTypes.filter((g) => g.active).map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
+        {!multiCustomer ? (
+          <FormField label="Goods Type" required>
+            <select
+              name="goodsTypeId"
+              className={inputClassName}
+              required
+              value={form.goodsTypeId}
+              onChange={(e) => setField('goodsTypeId', e.target.value)}
+            >
+              <option value="" disabled>
+                Select type…
               </option>
-            ))}
-          </select>
-        </FormField>
+              {goodsTypes.filter((g) => g.active).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        ) : null}
         <FormField label="Description">
           <input
             name="description"
@@ -389,7 +623,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
             onChange={(e) => setField('description', e.target.value)}
           />
         </FormField>
-        <div className="grid grid-cols-3 gap-3">
+        <div className={`grid gap-3 ${multiCustomer ? 'grid-cols-1' : 'grid-cols-3'}`}>
           <FormField label="Parcels" required>
             <input
               name="parcels"
@@ -401,29 +635,33 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
               onChange={(e) => setField('parcels', e.target.value)}
             />
           </FormField>
-          <FormField label="Pieces" required>
-            <input
-              name="pieces"
-              type="number"
-              min="1"
-              className={inputClassName}
-              required
-              value={form.pieces}
-              onChange={(e) => setField('pieces', e.target.value)}
-            />
-          </FormField>
-          <FormField label="Weight (KG)" required>
-            <input
-              name="weightKg"
-              type="text"
-              inputMode="decimal"
-              className={inputClassName}
-              required
-              placeholder="e.g. 8 or 0.01"
-              value={form.weightKg}
-              onChange={(e) => setField('weightKg', e.target.value)}
-            />
-          </FormField>
+          {!multiCustomer ? (
+            <>
+              <FormField label="Pieces" required>
+                <input
+                  name="pieces"
+                  type="number"
+                  min="1"
+                  className={inputClassName}
+                  required
+                  value={form.pieces}
+                  onChange={(e) => setField('pieces', e.target.value)}
+                />
+              </FormField>
+              <FormField label="Weight (KG)" required>
+                <input
+                  name="weightKg"
+                  type="text"
+                  inputMode="decimal"
+                  className={inputClassName}
+                  required
+                  placeholder="e.g. 8 or 0.01"
+                  value={form.weightKg}
+                  onChange={(e) => setField('weightKg', e.target.value)}
+                />
+              </FormField>
+            </>
+          ) : null}
         </div>
         <FormField label="Package / Bag Number">
           <input
@@ -432,15 +670,6 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
             placeholder="BAG-0000"
             value={form.packageBagNumber}
             onChange={(e) => setField('packageBagNumber', e.target.value)}
-          />
-        </FormField>
-        <FormField label="Reference / Airport Number">
-          <input
-            name="referenceAirportNumber"
-            className={inputClassName}
-            placeholder="IST-REF-000"
-            value={form.referenceAirportNumber}
-            onChange={(e) => setField('referenceAirportNumber', e.target.value)}
           />
         </FormField>
         <FormField label="External document #">
@@ -452,62 +681,66 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
             onChange={(e) => setField('externalDocumentNumber', e.target.value)}
           />
         </FormField>
-        <FormField label="Goods / Invoice Value ($)" required={!form.noGoodsValue} hint="Above zero. If the goods really have no value, tick the box below.">
-          <input
-            name="goodsInvoiceValue"
-            type="text"
-            inputMode="decimal"
-            className={inputClassName}
-            disabled={form.noGoodsValue === true}
-            value={form.noGoodsValue ? '' : form.goodsInvoiceValue}
-            onChange={(e) => setField('goodsInvoiceValue', e.target.value)}
-          />
-          <label className="mt-2 flex items-center gap-2 text-[13px]">
-            <input
-              type="checkbox"
-              checked={form.noGoodsValue === true}
-              onChange={(e) => {
-                setField('noGoodsValue', e.target.checked)
-                if (e.target.checked) setField('goodsInvoiceValue', '')
-              }}
-            />
-            No goods value
-          </label>
-        </FormField>
-        <FormField label="Goods payment arrangement">
-          <select
-            name="goodsPaymentArrangement"
-            className={inputClassName}
-            value={form.goodsPaymentArrangement}
-            onChange={(e) => setField('goodsPaymentArrangement', e.target.value)}
-          >
-            <option value="FULL_PAYMENT">Full payment</option>
-            <option value="DEPOSIT_PARTIAL">Part payment</option>
-            <option value="CREDIT_DEBT">Pay later (on account)</option>
-          </select>
-        </FormField>
-        <FormField label="Amount paid (goods)" hint="Separate from shipping — what customer paid for merchandise">
-          <input
-            name="goodsAmountPaid"
-            type="number"
-            min="0"
-            step="0.01"
-            className={inputClassName}
-            value={form.goodsAmountPaid}
-            onChange={(e) => setField('goodsAmountPaid', e.target.value)}
-          />
-        </FormField>
-        <FormField label="Goods payment confirmed (legacy)">
-          <select
-            name="paymentConfirmed"
-            className={inputClassName}
-            value={form.paymentConfirmed}
-            onChange={(e) => setField('paymentConfirmed', e.target.value)}
-          >
-            <option value="no">No</option>
-            <option value="yes">Yes — full goods paid</option>
-          </select>
-        </FormField>
+        {!multiCustomer ? (
+          <>
+            <FormField label="Goods / Invoice Value ($)" required={!form.noGoodsValue} hint="Above zero. If the goods really have no value, tick the box below.">
+              <input
+                name="goodsInvoiceValue"
+                type="text"
+                inputMode="decimal"
+                className={inputClassName}
+                disabled={form.noGoodsValue === true}
+                value={form.noGoodsValue ? '' : form.goodsInvoiceValue}
+                onChange={(e) => setField('goodsInvoiceValue', e.target.value)}
+              />
+              <label className="mt-2 flex items-center gap-2 text-[13px]">
+                <input
+                  type="checkbox"
+                  checked={form.noGoodsValue === true}
+                  onChange={(e) => {
+                    setField('noGoodsValue', e.target.checked)
+                    if (e.target.checked) setField('goodsInvoiceValue', '')
+                  }}
+                />
+                No goods value
+              </label>
+            </FormField>
+            <FormField label="Goods payment arrangement">
+              <select
+                name="goodsPaymentArrangement"
+                className={inputClassName}
+                value={form.goodsPaymentArrangement}
+                onChange={(e) => setField('goodsPaymentArrangement', e.target.value)}
+              >
+                <option value="FULL_PAYMENT">Full payment</option>
+                <option value="DEPOSIT_PARTIAL">Part payment</option>
+                <option value="CREDIT_DEBT">Pay later (on account)</option>
+              </select>
+            </FormField>
+            <FormField label="Amount paid (goods)" hint="Separate from shipping — what customer paid for merchandise">
+              <input
+                name="goodsAmountPaid"
+                type="number"
+                min="0"
+                step="0.01"
+                className={inputClassName}
+                value={form.goodsAmountPaid}
+                onChange={(e) => setField('goodsAmountPaid', e.target.value)}
+              />
+            </FormField>
+            <FormField label="Goods payment confirmed (legacy)">
+              <select
+                name="paymentConfirmed"
+                className={inputClassName}
+                value={form.paymentConfirmed}
+                onChange={(e) => setField('paymentConfirmed', e.target.value)}
+              >
+                <option value="no">No</option>
+                <option value="yes">Yes — full goods paid</option>
+              </select>
+            </FormField>
+          </>
+        ) : null}
         <BusinessDateInput
           label="Received date (business)"
           required

@@ -217,9 +217,51 @@ export async function getTodayOverview(
       })()
     : null
 
-  // The five sections do not depend on each other: ask for them all at once (each round trip to a far database is slow).
-  const [turkey, lebanon, drivers, money_, costs] = await Promise.all([turkeyP, lebanonP, driversP, moneyP, costsP])
-  return { role, turkey, lebanon, drivers, money: money_, costsThisMonth: costs }
+  // Today's income, expenses and net — for Finance and anyone with expenses:read.
+  const todayFinanceP = can('expenses:read')
+    ? (async () => {
+        const todayStart = startOfBusinessDay()
+        const [collectionRows, expenseRows] = await Promise.all([
+          // Income: collections received today
+          prisma.collection.groupBy({
+            by: ['currencyId'],
+            where: { collectedAt: { gte: todayStart }, reversedAt: null },
+            _sum: { amount: true },
+          }),
+          // Expenses recorded today
+          prisma.expense.groupBy({
+            by: ['currencyId'],
+            where: {
+              expenseDate: { gte: todayStart },
+              reversedAt: null,
+              ...(role === 'TURKEY_OPERATIONS' ? { office: 'TURKEY' as const } : {}),
+              ...(role === 'LEBANON_OPERATIONS' ? { office: 'LEBANON' as const } : {}),
+            },
+            _sum: { amount: true },
+          }),
+        ])
+        const codeOf = await currencyCodeMap(prisma)
+        const income = new Map<string, ReturnType<typeof money>>()
+        const expenses = new Map<string, ReturnType<typeof money>>()
+        for (const r of collectionRows) addTo(income, codeOf.get(r.currencyId) ?? '?', r._sum.amount?.toString() ?? '0')
+        for (const r of expenseRows) addTo(expenses, codeOf.get(r.currencyId) ?? '?', r._sum.amount?.toString() ?? '0')
+        // Net per currency: income − expenses (can be negative)
+        const allCodes = new Set([...income.keys(), ...expenses.keys()])
+        const net: CurrencyAmount[] = [...allCodes].sort().map((code) => ({
+          code,
+          amount: (income.get(code) ?? money(0)).minus(expenses.get(code) ?? money(0)).toFixed(2),
+        }))
+        return {
+          income: toLines(income, true),
+          expenses: toLines(expenses, true),
+          net,
+        }
+      })()
+    : null
+
+  // The six sections do not depend on each other: ask for them all at once (each round trip to a far database is slow).
+  const [turkey, lebanon, drivers, money_, costs, todayFinance] = await Promise.all([turkeyP, lebanonP, driversP, moneyP, costsP, todayFinanceP])
+  return { role, turkey, lebanon, drivers, money: money_, costsThisMonth: costs, todayFinance }
 }
 
 export type AppAlert = { id: string; level: 'danger' | 'warning' | 'info'; text: string; to: string }

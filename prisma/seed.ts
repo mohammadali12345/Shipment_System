@@ -201,6 +201,20 @@ async function main() {
       },
     })
 
+    // Every receiving must have at least one receiving_line (Item 7 invariant).
+    const receivingLine = await prisma.receivingLine.create({
+      data: {
+        receivingId: receiving.id,
+        customerId: receiving.customerId,
+        goodsTypeId: receiving.goodsTypeId,
+        pieces: receiving.pieces,
+        weightKg: receiving.weightKg,
+        goodsInvoiceValue: receiving.goodsInvoiceValue ?? '0.00',
+        goodsCurrencyId: receiving.goodsCurrencyId,
+        sortOrder: 0,
+      },
+    })
+
     if (i < 20) {
       const shipmentNumber = await nextNum('shipment', 'SHP-', 5)
       const w = Number(weight)
@@ -209,6 +223,7 @@ async function main() {
         data: {
           shipmentNumber,
           receivingId: receiving.id,
+          receivingLineId: receivingLine.id,
           customerId: customer.id,
           merchantId: merchant.id,
           method: i % 4 === 0 ? 'SEA' : 'AIR',

@@ -43,6 +43,7 @@ export interface TodayOverview {
     cashboxes: Array<{ id: string; name: string; currency: string; balance: string }>
   } | null
   costsThisMonth: { turkey: CurrencyLine[]; lebanon: CurrencyLine[]; company: CurrencyLine[] } | null
+  todayFinance: { income: CurrencyLine[]; expenses: CurrencyLine[]; net: CurrencyLine[] } | null
 }
 
 export const todayApi = {

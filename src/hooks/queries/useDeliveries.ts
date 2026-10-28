@@ -7,6 +7,14 @@ import {
 import type { DeliveryListParams } from '../../api/types'
 import { queryKeys } from './keys'
 
+export function useWarehouseDistribution(params: { driverId?: string; loadId?: string; status?: string } = {}) {
+  return useQuery({
+    queryKey: ['warehouse-distribution', params],
+    queryFn: ({ signal }) => deliveriesApi.warehouseDistribution(params, signal),
+    placeholderData: (prev) => prev,
+  })
+}
+
 export function useDeliveries(filters: DeliveryListParams = {}) {
   return useQuery({
     queryKey: queryKeys.deliveries.list(filters),

@@ -35,6 +35,17 @@ const createReceivingSchema = z.object({
   packageBagNumber: zOptionalText(MAX_REFERENCE, 'The package number'),
   referenceAirportNumber: zOptionalText(MAX_REFERENCE, 'The reference number'),
   clientMutationId: z.string().max(128).optional(),
+  /** Multi-customer lines. When present, each customer's portion is described here. */
+  lines: z.array(z.object({
+    customerId: z.string().uuid(),
+    goodsTypeId: z.string().uuid().nullable().optional(),
+    description: zOptionalText(500, 'The description'),
+    pieces: zWholeNumber({ min: 1, max: 1000000, label: 'Pieces' }),
+    weightKg: z.string().min(1).max(30),
+    goodsInvoiceValue: z.string().max(30).optional(),
+    noGoodsValue: z.boolean().optional(),
+    goodsCurrencyId: z.string().uuid(),
+  })).min(1).max(50).optional(),
 })
 
 const createShipmentSchema = z.object({
@@ -48,6 +59,19 @@ const createShipmentSchema = z.object({
   shippingRatePerKg: z.string().optional(),
   clientMutationId: z.string().max(128).optional(),
   overrideReason: z.string().max(500).optional(),
+  /** For multi-customer receivings: which line to create a shipment for. */
+  lineId: z.string().uuid().optional(),
+})
+
+const receivingLineSchema = z.object({
+  customerId: z.string().uuid(),
+  goodsTypeId: z.string().uuid().nullable().optional(),
+  description: zOptionalText(500, 'The description'),
+  pieces: zWholeNumber({ min: 1, max: 1000000, label: 'Pieces' }),
+  weightKg: z.string().min(1).max(30),
+  goodsInvoiceValue: z.string().max(30).optional(),
+  noGoodsValue: z.boolean().optional(),
+  goodsCurrencyId: z.string().uuid(),
 })
 
 export async function receivingRoutes(app: FastifyInstance) {
@@ -83,13 +107,32 @@ export async function receivingRoutes(app: FastifyInstance) {
 
   app.post('/:id/create-shipment', { preHandler: [app.authenticate, requirePermission('shipments:write')] }, async (request) => {
     const { id } = request.params as { id: string }
-    const { overrideReason, ...body } = createShipmentSchema.parse(request.body)
+    const { overrideReason, lineId, ...body } = createShipmentSchema.parse(request.body)
     const shipment = await receivingService.createShipmentFromReceiving(app.prisma, id, {
       ...body,
+      lineId,
       createdById: request.authUser!.id,
       customerOverride: customerOverrideFrom(request, overrideReason),
     })
     return serialize(shipment)
+  })
+
+  // Add extra lines to a receiving (for multi-customer exceptional receivings).
+  app.post('/:id/lines', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ lines: z.array(receivingLineSchema).min(1).max(50) }).parse(request.body)
+    return serialize(await receivingService.addReceivingLines(app.prisma, id, body.lines, request.authUser!.id))
+  })
+
+  // Marks that the Turkey staff has sent a WhatsApp notification to the customer.
+  app.post('/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const updated = await app.prisma.receiving.update({
+      where: { id },
+      data: { whatsappNotifiedAt: new Date() },
+      select: { id: true, whatsappNotifiedAt: true },
+    })
+    return serialize(updated)
   })
 
   // Says who deals with the merchant for this receiving and posts the goods money once.

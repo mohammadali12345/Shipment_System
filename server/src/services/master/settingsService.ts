@@ -139,7 +139,7 @@ export async function updateAirportPort(
 export async function updatePricingRule(
   prisma: PrismaClient,
   id: string,
-  input: { ratePerKg?: string; active?: boolean },
+  input: { ratePerKg?: string; active?: boolean; goodsTypeId?: string | null },
   userId: string,
 ) {
   const row = await prisma.pricingRule.update({
@@ -147,9 +147,28 @@ export async function updatePricingRule(
     data: {
       ratePerKg: input.ratePerKg,
       active: input.active,
+      ...(input.goodsTypeId !== undefined ? { goodsTypeId: input.goodsTypeId } : {}),
     },
   })
   await writeAudit(prisma, { userId, action: 'UPDATE', entityType: 'PricingRule', entityId: id, afterJson: row })
+  return row
+}
+
+export async function createPricingRule(
+  prisma: PrismaClient,
+  input: { method: 'AIR' | 'SEA'; ratePerKg: string; currencyId: string; goodsTypeId?: string | null; effectiveFrom?: string },
+  userId: string,
+) {
+  const row = await prisma.pricingRule.create({
+    data: {
+      method: input.method,
+      ratePerKg: input.ratePerKg,
+      currencyId: input.currencyId,
+      goodsTypeId: input.goodsTypeId ?? null,
+      effectiveFrom: input.effectiveFrom ? new Date(input.effectiveFrom) : null,
+    },
+  })
+  await writeAudit(prisma, { userId, action: 'CREATE', entityType: 'PricingRule', entityId: row.id, afterJson: row })
   return row
 }
 

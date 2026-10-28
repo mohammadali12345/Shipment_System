@@ -5,7 +5,7 @@ import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { calculateShippingCharge, d, money, weight } from '../../utils/decimal.js'
 import { parseWeightInput, resolveGoodsValue } from '../../utils/validation.js'
-import { resolveShippingRatePerKg } from './shippingRate.js'
+import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExceptionRate } from './shippingRate.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 import { financialTransaction, lockRow } from '../finance/concurrency.js'
 
@@ -35,7 +35,6 @@ function buildReceivingWhere(
       { receivingNumber: { contains: input.search, mode: 'insensitive' } },
       { externalDocumentNumber: { contains: input.search, mode: 'insensitive' } },
       { description: { contains: input.search, mode: 'insensitive' } },
-      { referenceAirportNumber: { contains: input.search, mode: 'insensitive' } },
       { customer: { name: { contains: input.search, mode: 'insensitive' } } },
       { customer: { code: { contains: input.search, mode: 'insensitive' } } },
       { merchant: { name: { contains: input.search, mode: 'insensitive' } } },
@@ -59,6 +58,7 @@ async function buildReceivingSummary(
       ...where,
       status: { in: ['RECEIVED', 'WAITING_FOR_SHIPMENT'] },
       shipment: { is: null },
+      lines: { none: { shipment: { isNot: null } } },
     },
   })
 
@@ -108,6 +108,14 @@ export async function listReceivings(
         goodsType: true,
         goodsCurrency: true,
         shipment: { select: { id: true, shipmentNumber: true, status: true } },
+        lines: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            customer: { select: { id: true, code: true, name: true } },
+            goodsType: { select: { id: true, name: true } },
+            shipment: { select: { id: true, shipmentNumber: true, status: true } },
+          },
+        },
       },
     }),
     buildReceivingSummary(prisma, where),
@@ -125,11 +133,36 @@ export async function getReceivingDetail(prisma: PrismaClient, id: string) {
       goodsType: true,
       goodsCurrency: true,
       shipment: true,
+      lines: {
+        orderBy: { sortOrder: 'asc' },
+        include: {
+          customer: { select: { id: true, code: true, name: true, phone: true } },
+          goodsType: { select: { id: true, name: true } },
+          goodsCurrency: { select: { id: true, code: true, symbol: true } },
+          shipment: {
+            select: {
+              id: true, shipmentNumber: true, status: true,
+              finalShippingCharge: true, shippingRatePerKg: true, shippingCurrencyId: true,
+            },
+          },
+        },
+      },
       createdBy: { select: { id: true, name: true, email: true } },
     },
   })
   if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)
   return receiving
+}
+
+export type ReceivingLineInput = {
+  customerId: string
+  goodsTypeId?: string | null
+  description?: string | null
+  pieces: number
+  weightKg: string
+  goodsInvoiceValue?: string
+  noGoodsValue?: boolean
+  goodsCurrencyId: string
 }
 
 export async function createReceiving(
@@ -142,9 +175,7 @@ export async function createReceiving(
     parcels: number
     pieces: number
     weightKg: string
-    /** Leave out (or empty) only together with noGoodsValue. */
     goodsInvoiceValue?: string
-    /** "No goods value": the goods have no value and the value is exactly 0. */
     noGoodsValue?: boolean
     goodsCurrencyId: string
     goodsPaymentStatus?: 'UNCONFIRMED' | 'UNPAID' | 'PARTIAL' | 'PAID'
@@ -157,12 +188,31 @@ export async function createReceiving(
     referenceAirportNumber?: string
     createdById: string
     clientMutationId?: string
+    /** Multi-customer lines. When provided the header fields still apply to the overall batch,
+     *  but each customer's portion is captured here. The first line's customerId is the header customer. */
+    lines?: ReceivingLineInput[]
   },
 ) {
-  // Refuse bad numbers before anything is saved (no rounding, no guessing).
   const cleanWeight = parseWeightInput(input.weightKg)
   const noGoodsValue = input.noGoodsValue === true
   const cleanGoodsValue = resolveGoodsValue({ value: input.goodsInvoiceValue, noGoodsValue })
+
+  // Determine lines to create
+  const linesToCreate: ReceivingLineInput[] = input.lines && input.lines.length > 0
+    ? input.lines
+    : [{
+        customerId: input.customerId,
+        goodsTypeId: input.goodsTypeId,
+        pieces: input.pieces,
+        weightKg: input.weightKg,
+        goodsInvoiceValue: input.goodsInvoiceValue,
+        noGoodsValue: input.noGoodsValue,
+        goodsCurrencyId: input.goodsCurrencyId,
+      }]
+
+  // For multi-customer receiving, the header customer is the first line's customer
+  const headerCustomerId = linesToCreate[0].customerId
+
   return prisma.$transaction(async (tx) => {
     if (input.clientMutationId) {
       const existing = await tx.receiving.findUnique({ where: { clientMutationId: input.clientMutationId } })
@@ -173,9 +223,9 @@ export async function createReceiving(
     const receiving = await tx.receiving.create({
       data: {
         receivingNumber,
-        customerId: input.customerId,
+        customerId: headerCustomerId,
         merchantId: input.merchantId,
-        goodsTypeId: input.goodsTypeId,
+        goodsTypeId: linesToCreate[0].goodsTypeId ?? input.goodsTypeId,
         description: input.description,
         parcels: input.parcels,
         pieces: input.pieces,
@@ -197,6 +247,28 @@ export async function createReceiving(
       },
     })
 
+    // Create receiving lines
+    for (let i = 0; i < linesToCreate.length; i++) {
+      const line = linesToCreate[i]
+      const lineWeight = parseWeightInput(line.weightKg)
+      const lineNoGoodsValue = line.noGoodsValue === true
+      const lineGoodsValue = resolveGoodsValue({ value: line.goodsInvoiceValue, noGoodsValue: lineNoGoodsValue })
+      await tx.receivingLine.create({
+        data: {
+          receivingId: receiving.id,
+          customerId: line.customerId,
+          goodsTypeId: line.goodsTypeId ?? null,
+          description: line.description ?? null,
+          pieces: line.pieces,
+          weightKg: lineWeight,
+          goodsInvoiceValue: lineGoodsValue,
+          noGoodsValue: lineNoGoodsValue,
+          goodsCurrencyId: line.goodsCurrencyId,
+          sortOrder: i,
+        },
+      })
+    }
+
     await writeAudit(prisma, {
       userId: input.createdById,
       action: 'CREATE',
@@ -209,6 +281,10 @@ export async function createReceiving(
   })
 }
 
+/**
+ * Create a shipment for a specific receiving line (multi-customer case) or
+ * the single line of a single-customer receiving (backward compat).
+ */
 export async function createShipmentFromReceiving(
   prisma: PrismaClient,
   receivingId: string,
@@ -224,18 +300,48 @@ export async function createShipmentFromReceiving(
     createdById: string
     clientMutationId?: string
     customerOverride?: CustomerOverride
+    /** For multi-customer receivings: the specific line to create a shipment for. */
+    lineId?: string
   },
 ) {
   return financialTransaction(prisma, async (tx) => {
-    // Two people pressing Create Shipment on the same receiving: the second waits, then sees the first one's shipment.
     await lockRow(tx, 'receivings', receivingId)
     const receiving = await tx.receiving.findUnique({
       where: { id: receivingId },
-      include: { customer: true, shipment: true },
+      include: {
+        customer: true,
+        shipment: true,
+        lines: {
+          orderBy: { sortOrder: 'asc' },
+          include: { shipment: { select: { id: true } } },
+        },
+      },
     })
     if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)
-    if (receiving.shipment) {
-      throw new AppError('SHIPMENT_ALREADY_EXISTS', 'A shipment already exists for this receiving.', 409)
+
+    // Resolve which line we're creating a shipment for
+    let line: (typeof receiving.lines)[0] | null = null
+    const isMultiCustomer = receiving.lines.length > 1
+
+    if (input.lineId) {
+      line = receiving.lines.find((l) => l.id === input.lineId) ?? null
+      if (!line) throw new AppError('LINE_NOT_FOUND', 'Receiving line not found on this receiving.', 404)
+      if (line.shipment) {
+        throw new AppError('SHIPMENT_ALREADY_EXISTS', 'A shipment already exists for this line.', 409)
+      }
+    } else {
+      // Backward compat: single-customer receiving
+      if (receiving.shipment) {
+        throw new AppError('SHIPMENT_ALREADY_EXISTS', 'A shipment already exists for this receiving.', 409)
+      }
+      if (isMultiCustomer) {
+        throw new AppError('LINE_REQUIRED', 'This is a multi-customer receiving. Specify lineId to create a shipment for a specific line.', 422)
+      }
+      line = receiving.lines[0] ?? null
+    }
+
+    if (!line) {
+      throw new AppError('LINE_NOT_FOUND', 'No receiving line found. The receiving may not have been migrated correctly.', 500)
     }
 
     if (input.clientMutationId) {
@@ -243,25 +349,32 @@ export async function createShipmentFromReceiving(
       if (existing) return existing
     }
 
-    const pricingRule = await tx.pricingRule.findFirst({
-      where: { method: input.method, active: true, currencyId: input.shippingCurrencyId },
-      orderBy: { effectiveFrom: 'desc' },
-    })
+    // Load the customer for this line
+    const lineCustomer = await tx.customer.findUniqueOrThrow({ where: { id: line.customerId } })
+
+    const lineGoodsTypeId = line.goodsTypeId ?? null
+    // Sequential awaits avoid Prisma 6 batching inside $transaction, which sends enum
+    // parameters as the generic text type and breaks PostgreSQL operator resolution.
+    const defaultRatePerKg = await resolveDefaultRateFromDb(tx, { method: input.method, currencyId: input.shippingCurrencyId, goodsTypeId: lineGoodsTypeId })
+    const customerExceptionRatePerKg = lineGoodsTypeId
+      ? await resolveCustomerExceptionRate(tx, { customerId: line.customerId, goodsTypeId: lineGoodsTypeId, method: input.method })
+      : null
     let resolved
     try {
       resolved = resolveShippingRatePerKg({
-        customer: receiving.customer,
+        customer: lineCustomer,
         method: input.method,
-        defaultRatePerKg: pricingRule?.ratePerKg.toString(),
+        defaultRatePerKg,
         manualOverride: input.manualRateOverride,
         explicitRatePerKg: input.shippingRatePerKg,
+        customerExceptionRatePerKg,
       })
     } catch {
       throw new AppError('PRICING_NOT_FOUND', 'No pricing rule found for method/currency.', 422)
     }
     const ratePerKg = resolved.ratePerKg
 
-    const w = weight(receiving.weightKg.toString())
+    const w = weight(line.weightKg.toString())
     const calculated = calculateShippingCharge({
       weightKg: w,
       ratePerKg: money(ratePerKg),
@@ -271,32 +384,37 @@ export async function createShipmentFromReceiving(
     })
     const base = money(w.mul(ratePerKg))
     if (calculated.lt(0)) throw new AppError('CHARGE_NEGATIVE', 'The discount is larger than the shipping charge and fees, so the charge would be negative. Lower the discount.', 422)
-    const finalCharge = calculated
 
     await enforceCreateShipmentRule(tx, prisma, {
-      customerId: receiving.customerId,
-      newCharge: finalCharge,
+      customerId: line.customerId,
+      newCharge: calculated,
       userId: input.createdById,
       override: input.customerOverride,
     })
 
     const shipmentNumber = await nextNumber(tx, 'shipment', 'SHP-', 5)
+
+    // Single-customer: set receivingId so backward-compat queries still work.
+    // Multi-customer line: no receivingId (would violate unique constraint if two lines → two shipments on same receiving).
+    const setReceivingId = !isMultiCustomer ? receiving.id : null
+
     const shipment = await tx.shipment.create({
       data: {
         shipmentNumber,
-        receivingId: receiving.id,
-        customerId: receiving.customerId,
+        receivingId: setReceivingId,
+        receivingLineId: line.id,
+        customerId: line.customerId,
         merchantId: receiving.merchantId,
         method: input.method,
-        goodsTypeId: receiving.goodsTypeId,
-        description: receiving.description,
+        goodsTypeId: line.goodsTypeId ?? receiving.goodsTypeId,
+        description: line.description ?? receiving.description,
         parcels: receiving.parcels,
-        pieces: receiving.pieces,
-        weightKg: receiving.weightKg,
+        pieces: line.pieces,
+        weightKg: line.weightKg,
         packageBagNumber: receiving.packageBagNumber,
-        goodsValue: receiving.goodsInvoiceValue,
-        noGoodsValue: receiving.noGoodsValue,
-        goodsCurrencyId: receiving.goodsCurrencyId,
+        goodsValue: line.goodsInvoiceValue,
+        noGoodsValue: line.noGoodsValue,
+        goodsCurrencyId: line.goodsCurrencyId,
         shippingRatePerKg: ratePerKg,
         shippingRateSource: resolved.source,
         externalDocumentNumber: receiving.externalDocumentNumber,
@@ -304,7 +422,7 @@ export async function createShipmentFromReceiving(
         deliveryFee: money(input.deliveryFee ?? 0).toString(),
         additionalFees: money(input.additionalFees ?? 0).toString(),
         discount: money(input.discount ?? 0).toString(),
-        finalShippingCharge: finalCharge.toString(),
+        finalShippingCharge: calculated.toString(),
         calculatedShippingCharge: calculated.toString(),
         shippingCurrencyId: input.shippingCurrencyId,
         manualRateOverride: input.manualRateOverride ?? false,
@@ -313,15 +431,22 @@ export async function createShipmentFromReceiving(
         receivedAt: receiving.receivedAt,
         createdById: input.createdById,
         clientMutationId: input.clientMutationId,
-        customerNameSnapshot: receiving.customer.name,
-        customerCodeSnapshot: receiving.customer.code,
+        customerNameSnapshot: lineCustomer.name,
+        customerCodeSnapshot: lineCustomer.code,
       },
     })
 
-    await tx.receiving.update({
-      where: { id: receiving.id },
-      data: { status: 'SHIPMENT_CREATED' },
+    // Update receiving status: SHIPMENT_CREATED only when every line now has a shipment
+    const shipmentsForReceiving = await tx.shipment.count({
+      where: { receivingLine: { receivingId: receivingId } },
     })
+    const allLinesProcessed = shipmentsForReceiving >= receiving.lines.length
+    if (allLinesProcessed || !isMultiCustomer) {
+      await tx.receiving.update({
+        where: { id: receiving.id },
+        data: { status: 'SHIPMENT_CREATED' },
+      })
+    }
 
     await writeAudit(prisma, {
       userId: input.createdById,
@@ -332,5 +457,75 @@ export async function createShipmentFromReceiving(
     })
 
     return shipment
+  })
+}
+
+/**
+ * Add one or more lines to an existing RECEIVED/WAITING_FOR_SHIPMENT receiving.
+ * Returns the updated receiving with all lines.
+ */
+export async function addReceivingLines(
+  prisma: PrismaClient,
+  receivingId: string,
+  lines: ReceivingLineInput[],
+  userId: string,
+) {
+  if (lines.length === 0) throw new AppError('VALIDATION_ERROR', 'Provide at least one line.', 422)
+
+  return prisma.$transaction(async (tx) => {
+    const receiving = await tx.receiving.findUnique({
+      where: { id: receivingId },
+      include: { lines: true },
+    })
+    if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)
+    if (receiving.status === 'SHIPMENT_CREATED' || receiving.status === 'ASSIGNED_TO_LOAD') {
+      throw new AppError('RECEIVING_LOCKED', 'Cannot add lines to a receiving that already has shipments.', 422)
+    }
+
+    const nextSort = receiving.lines.length
+    const created = []
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]
+      const lineWeight = parseWeightInput(line.weightKg)
+      const lineNoGoodsValue = line.noGoodsValue === true
+      const lineGoodsValue = resolveGoodsValue({ value: line.goodsInvoiceValue, noGoodsValue: lineNoGoodsValue })
+      const row = await tx.receivingLine.create({
+        data: {
+          receivingId,
+          customerId: line.customerId,
+          goodsTypeId: line.goodsTypeId ?? null,
+          description: line.description ?? null,
+          pieces: line.pieces,
+          weightKg: lineWeight,
+          goodsInvoiceValue: lineGoodsValue,
+          noGoodsValue: lineNoGoodsValue,
+          goodsCurrencyId: line.goodsCurrencyId,
+          sortOrder: nextSort + i,
+        },
+      })
+      created.push(row)
+    }
+
+    await writeAudit(prisma, {
+      userId,
+      action: 'UPDATE',
+      entityType: 'Receiving',
+      entityId: receivingId,
+      afterJson: { addedLines: created.length },
+    })
+
+    return tx.receiving.findUniqueOrThrow({
+      where: { id: receivingId },
+      include: {
+        lines: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            customer: { select: { id: true, code: true, name: true } },
+            goodsType: { select: { id: true, name: true } },
+            shipment: { select: { id: true, shipmentNumber: true, status: true } },
+          },
+        },
+      },
+    })
   })
 }

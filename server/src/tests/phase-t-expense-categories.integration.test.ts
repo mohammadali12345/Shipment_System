@@ -37,7 +37,9 @@ describe.skipIf(!runIntegration)('Expense categories (isolated database)', () =>
     }
     usdId = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     ownerId = (await prisma.user.findUniqueOrThrow({ where: { email: 'owner@dev.shiperp.local' } })).id
-    customsOriginalName = (await prisma.expenseCategoryDef.findUniqueOrThrow({ where: { key: 'CUSTOMS' } })).name
+    // Trim and fall back to the canonical seed value so a prior run that left CUSTOMS with an
+    // empty name via afterAll doesn't produce a leading-space string in the rename template below.
+    customsOriginalName = ((await prisma.expenseCategoryDef.findUniqueOrThrow({ where: { key: 'CUSTOMS' } })).name.trim()) || 'Customs'
   })
 
   afterAll(async () => {

@@ -265,7 +265,6 @@ export async function exportReceivings(
     { key: 'pieces', header: 'Pieces' },
     { key: 'weightKg', header: 'Weight (kg)' },
     { key: 'packageBagNumber', header: 'Bag Number' },
-    { key: 'referenceAirportNumber', header: 'Airport Reference' },
     { key: 'receivedAt', header: 'Received Date' },
     { key: 'status', header: 'Status' },
     { key: 'shipmentNumber', header: 'Shipment Number' },
@@ -919,6 +918,14 @@ export async function getPackingListData(prisma: PrismaClient, receivingId: stri
       merchant: true,
       goodsType: true,
       shipment: { select: { shipmentNumber: true } },
+      lines: {
+        orderBy: { sortOrder: 'asc' },
+        include: {
+          customer: { select: { id: true, code: true, name: true } },
+          goodsType: { select: { id: true, name: true } },
+          shipment: { select: { shipmentNumber: true } },
+        },
+      },
     },
   })
   if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)

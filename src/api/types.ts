@@ -217,6 +217,24 @@ export type ReceivingListParams = ListParams & {
   receivedTo?: string
 }
 
+export interface ApiReceivingLine {
+  id: string
+  receivingId: string
+  customerId: string
+  customer: { id: string; code: string; name: string; phone?: string | null }
+  goodsTypeId?: string | null
+  goodsType?: { id: string; name: string } | null
+  goodsCurrency?: { id: string; code: string; symbol: string } | null
+  description?: string | null
+  pieces: number
+  weightKg: string
+  goodsInvoiceValue: string
+  noGoodsValue?: boolean
+  goodsCurrencyId: string
+  sortOrder: number
+  shipment?: { id: string; shipmentNumber: string; status: string; finalShippingCharge?: string | null; shippingRatePerKg?: string | null } | null
+}
+
 export interface ApiReceivingListItem {
   /** When the record was created (ISO). Shown as DD/MM/YYYY. */
   createdAt?: string
@@ -247,11 +265,14 @@ export interface ApiReceivingListItem {
   receivedAt: string
   status: string
   notes?: string | null
+  /** Set when Turkey staff confirms WhatsApp was sent to the customer. */
+  whatsappNotifiedAt?: string | null
   customer: ApiCustomerListItem
   merchant: ApiMerchant
   goodsType: ApiGoodsType
   goodsCurrency: ApiCurrency
   shipment?: { id: string; shipmentNumber: string; status: string } | null
+  lines?: ApiReceivingLine[]
 }
 
 export type ApiReceivingDetail = ApiReceivingListItem
