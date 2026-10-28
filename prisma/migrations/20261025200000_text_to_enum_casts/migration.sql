@@ -11,22 +11,23 @@
 --
 -- Technique notes
 -- ───────────────
--- • Do NOT specify COMMUTATOR when creating the first operator.  PostgreSQL auto-creates
---   a "shell" commutator placeholder when you do; if the shell already exists the
---   IF-NOT-EXISTS guard skips filling it in, leaving a broken operator with oprresult=0.
--- • Create both operators WITHOUT COMMUTATOR, then patch commutator cross-references in
---   a second pass.
--- • Also patch oprresult = 16 (boolean) for any shells left from a prior failed run,
---   because shells are created with oprresult=0 and the type resolver fails on them.
+-- • Create text = EnumType (op1) WITHOUT COMMUTATOR first.
+-- • Create EnumType = text (op2) WITH COMMUTATOR = =.
+--   PostgreSQL's DDL path (OperatorCreate → OperatorUpd via CatalogTupleUpdate)
+--   automatically back-fills op1's commutator to point to op2.  This internal
+--   path works without superuser — verified on PostgreSQL 15 with a restricted
+--   non-superuser role equivalent to Supabase's pooler role.
+-- • Direct SQL UPDATE on pg_catalog.pg_operator is NOT used: that requires UPDATE
+--   privilege on system catalogs, which Supabase's pooler role does not have.
+-- • ALTER OPERATOR SET (COMMUTATOR = ...) is NOT used: PostgreSQL 15 does not
+--   support changing the commutator attribute after operator creation.
 -- • All helper functions and operators live in the public schema.
 
 DO $outer$
 DECLARE
-  r         RECORD;
-  fn_te     text;    -- function name for text = EnumType
-  fn_et     text;    -- function name for EnumType = text
-  op_te_oid oid;
-  op_et_oid oid;
+  r     RECORD;
+  fn_te text;    -- function name for text = EnumType
+  fn_et text;    -- function name for EnumType = text
 BEGIN
   FOR r IN
     SELECT oid, typname
@@ -96,59 +97,14 @@ BEGIN
       EXCEPTION WHEN OTHERS THEN NULL;
       END;
 
+      -- COMMUTATOR = = tells PostgreSQL to look up =(text, EnumType) already created
+      -- above and set both operators' commutator OIDs via its internal DDL path.
+      -- This requires no superuser privilege (confirmed: works for restricted role).
       EXECUTE format(
-        $q$ CREATE OPERATOR public.= (LEFTARG = %I, RIGHTARG = text, PROCEDURE = %I, RESTRICT = eqsel, JOIN = eqjoinsel) $q$,
+        $q$ CREATE OPERATOR public.= (LEFTARG = %I, RIGHTARG = text, PROCEDURE = %I, RESTRICT = eqsel, JOIN = eqjoinsel, COMMUTATOR = =) $q$,
         r.typname, fn_et
       );
     END IF;
-
-    -- ── Cross-wire commutators ────────────────────────────────────────────────────
-    SELECT oid INTO op_te_oid
-      FROM pg_operator
-     WHERE oprname = '=' AND oprleft = 25 AND oprright = r.oid
-       AND oprcode <> 0 AND oprresult <> 0;
-
-    SELECT oid INTO op_et_oid
-      FROM pg_operator
-     WHERE oprname = '=' AND oprleft = r.oid AND oprright = 25
-       AND oprcode <> 0 AND oprresult <> 0;
-
-    IF op_te_oid IS NOT NULL AND op_et_oid IS NOT NULL THEN
-      UPDATE pg_operator SET oprcom = op_et_oid WHERE oid = op_te_oid AND oprcom = 0;
-      UPDATE pg_operator SET oprcom = op_te_oid WHERE oid = op_et_oid AND oprcom = 0;
-    END IF;
-
-    -- ── Repair any shells left from a prior run ────────────────────────────────
-    DECLARE
-      shell_oid oid;
-      fn_oid    oid;
-    BEGIN
-      -- EnumType = text shell
-      SELECT o.oid INTO shell_oid FROM pg_operator o
-       WHERE o.oprname = '=' AND o.oprleft = r.oid AND o.oprright = 25
-         AND (o.oprcode = 0 OR o.oprresult = 0);
-      IF FOUND THEN
-        SELECT p.oid INTO fn_oid FROM pg_proc p
-         WHERE p.proname = fn_et AND p.proargtypes[0] = r.oid AND p.proargtypes[1] = 25
-         LIMIT 1;
-        IF fn_oid IS NOT NULL THEN
-          UPDATE pg_operator SET oprcode = fn_oid, oprresult = 16 WHERE oid = shell_oid;
-        END IF;
-      END IF;
-
-      -- text = EnumType shell
-      SELECT o.oid INTO shell_oid FROM pg_operator o
-       WHERE o.oprname = '=' AND o.oprleft = 25 AND o.oprright = r.oid
-         AND (o.oprcode = 0 OR o.oprresult = 0);
-      IF FOUND THEN
-        SELECT p.oid INTO fn_oid FROM pg_proc p
-         WHERE p.proname = fn_te AND p.proargtypes[0] = 25 AND p.proargtypes[1] = r.oid
-         LIMIT 1;
-        IF fn_oid IS NOT NULL THEN
-          UPDATE pg_operator SET oprcode = fn_oid, oprresult = 16 WHERE oid = shell_oid;
-        END IF;
-      END IF;
-    END;
 
   END LOOP;
 END $outer$;
