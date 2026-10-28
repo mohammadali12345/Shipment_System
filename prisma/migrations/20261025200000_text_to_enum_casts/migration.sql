@@ -33,6 +33,7 @@ BEGIN
     SELECT oid, typname
       FROM pg_type
      WHERE typcategory = 'E'
+       AND typnamespace = 'public'::regnamespace   -- public schema only; skips Supabase-internal auth/storage enums
      ORDER BY typname
   LOOP
     fn_te := '_p6eq_t_'  || lower(substring(r.typname, 1, 40));
