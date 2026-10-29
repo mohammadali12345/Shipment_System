@@ -21,6 +21,8 @@ interface TransferModalProps {
     fromAccountId: string
     toAccountId: string
     amount: string
+    feeAmount?: string
+    feeDescription?: string
     transferredAt?: string
     reference: string
     notes: string
@@ -86,6 +88,8 @@ export function TransferModal({
   const [error, setError] = useState<string | null>(null)
   const [fromAccountId, setFromAccountId] = useState('')
   const [toAccountId, setToAccountId] = useState('')
+  const [amountRaw, setAmountRaw] = useState('')
+  const [feeRaw, setFeeRaw] = useState('')
 
   const [fromAccount, setFromAccount] = useState<ApiAccountListItem | undefined>()
   const [toAccount, setToAccount] = useState<ApiAccountListItem | undefined>()
@@ -97,15 +101,23 @@ export function TransferModal({
     setFromAccount(defaultFromAccount ?? undefined)
     setToAccountId('')
     setToAccount(undefined)
+    setAmountRaw('')
+    setFeeRaw('')
   }, [open, defaultFromAccount])
 
   const routeReady = Boolean(fromAccount && toAccount)
 
 
+  const feeNum = parseFloat(feeRaw.replace(/,/g, '')) || 0
+  const amountNum = parseFloat(amountRaw.replace(/,/g, '')) || 0
+  const receivedAmount = amountNum - feeNum
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     const { form, fd } = readSubmitForm(e)
     setError(null)
     const amount = String(fd.get('amount') ?? '').trim()
+    const feeAmountRaw = String(fd.get('feeAmount') ?? '').trim()
+    const feeDescription = String(fd.get('feeDescription') ?? '').trim()
     const reference = String(fd.get('reference') ?? '').trim()
     const notes = String(fd.get('notes') ?? '').trim()
     const dateRaw = String(fd.get('transferredAt') ?? '').trim()
@@ -125,6 +137,13 @@ export function TransferModal({
     }
     const normalizedAmount = parseMoneyInput(amount)!
 
+    let normalizedFee: string | undefined
+    if (feeAmountRaw) {
+      const feeErr = moneyInputError(feeAmountRaw)
+      if (feeErr) { setError(`Fee: ${feeErr}`); return }
+      normalizedFee = parseMoneyInput(feeAmountRaw)!
+    }
+
     let transferredAt: string | undefined
     if (dateRaw) {
       const d = new Date(`${dateRaw}T12:00:00`)
@@ -140,6 +159,8 @@ export function TransferModal({
         fromAccountId,
         toAccountId,
         amount: normalizedAmount,
+        feeAmount: normalizedFee,
+        feeDescription: feeDescription || undefined,
         transferredAt,
         reference,
         notes,
@@ -149,6 +170,8 @@ export function TransferModal({
       setFromAccount(defaultFromAccount ?? undefined)
       setToAccountId('')
       setToAccount(undefined)
+      setAmountRaw('')
+      setFeeRaw('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not move the money.')
     }
@@ -231,7 +254,7 @@ export function TransferModal({
 
         <FormSection title="Amount" icon={CircleDollarSign} accent="finance">
           <FormField
-            label={`Amount${fromAccount ? ` (${fromAccount.currency.code})` : ''}`}
+            label={`Amount sent${fromAccount ? ` (${fromAccount.currency.code})` : ''}`}
             required
             error={error ?? undefined}
           >
@@ -242,7 +265,35 @@ export function TransferModal({
               className={cn(inputClassName, 'text-[15px] font-bold tabular-nums')}
               required
               disabled={submitting}
+              value={amountRaw}
+              onChange={(e) => setAmountRaw(e.target.value)}
             />
+          </FormField>
+          <FormField
+            label="Transfer fee / commission (optional)"
+            hint="Deducted from the sender only. Destination receives less."
+          >
+            <input
+              name="feeAmount"
+              type="text"
+              inputMode="decimal"
+              className={cn(inputClassName, 'tabular-nums')}
+              placeholder="0.00"
+              disabled={submitting}
+              value={feeRaw}
+              onChange={(e) => setFeeRaw(e.target.value)}
+            />
+          </FormField>
+          {feeNum > 0 && amountNum > 0 && (
+            <div className="rounded-[var(--radius-sm)] bg-[var(--accent-finance-bg)] px-3 py-2 text-sm">
+              <span className="text-[var(--color-text-muted)]">Destination receives: </span>
+              <span className="font-semibold tabular-nums text-[var(--accent-finance-fg)]">
+                {receivedAmount.toFixed(2)} {fromAccount?.currency.code ?? ''}
+              </span>
+            </div>
+          )}
+          <FormField label="Fee description (optional)" hint="Appears on the expense record.">
+            <input name="feeDescription" type="text" className={inputClassName} disabled={submitting} placeholder="e.g. Wire transfer fee" />
           </FormField>
           <FormField label="Date">
             <input name="transferredAt" type="date" className={inputClassName} disabled={submitting} />

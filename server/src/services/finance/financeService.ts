@@ -482,6 +482,9 @@ export async function createExpense(
     /** Admin-managed category chosen by the person. */
     categoryId?: string
     office?: import('@prisma/client').ExpenseOffice
+    expenseType?: 'FIXED' | 'VARIABLE'
+    isRecurring?: boolean
+    recurrenceDay?: number
     amount: string
     currencyId: string
     expenseDate: Date
@@ -532,6 +535,9 @@ export async function createExpense(
         category: resolved.key,
         categoryId: resolved.id,
         office,
+        expenseType: input.expenseType ?? 'VARIABLE',
+        isRecurring: input.isRecurring ?? false,
+        recurrenceDay: input.recurrenceDay,
         amount: money(input.amount).toString(),
         currencyId: input.currencyId,
         expenseDate: input.expenseDate,
@@ -958,6 +964,9 @@ export async function createTransfer(
     fromAccountId: string
     toAccountId: string
     amount: string
+    /** Fee/commission charged on the sending side. The receiver gets (amount - feeAmount). */
+    feeAmount?: string
+    feeDescription?: string
     reference?: string
     notes?: string
     transferredAt?: string
@@ -987,7 +996,12 @@ export async function createTransfer(
     }
 
     const amount = money(input.amount)
+    const fee = input.feeAmount ? money(input.feeAmount) : money(0)
     if (amount.lte(0)) throw new AppError('INVALID_AMOUNT', 'Amount must be greater than zero.', 400)
+    if (fee.lt(0)) throw new AppError('INVALID_FEE', 'Fee cannot be negative.', 400)
+    if (fee.gte(amount)) throw new AppError('FEE_EXCEEDS_AMOUNT', 'Fee must be less than the transfer amount.', 422)
+
+    const receivedAmount = amount.minus(fee)
     // Cash leaving a cashbox must be there; other accounts are not cash.
     if (from.type === 'INTERNAL') await assertCashAvailable(tx, from.id, amount, 'this transfer')
     await enforceApprovalThreshold(tx, { currencyId: from.currencyId, amount, canApprove: input.canApprove, actorId: input.createdById, what: 'A transfer', entityType: 'Account', entityId: from.id })
@@ -1001,6 +1015,9 @@ export async function createTransfer(
         fromAccountId: from.id,
         toAccountId: to.id,
         amount: amount.toString(),
+        receivedAmount: receivedAmount.toString(),
+        feeAmount: fee.toString(),
+        feeDescription: input.feeDescription,
         currencyId: from.currencyId,
         reference: input.reference,
         notes: input.notes,
@@ -1010,12 +1027,13 @@ export async function createTransfer(
       },
     })
 
+    // Debit the full amount (including fee) from the sender
     await createLedgerEntry(tx, {
       accountId: from.id,
       type: 'TRANSFER',
       referenceType: 'TRANSFER',
       referenceId: transfer.id,
-      description: input.notes ?? `Transfer out ${transferNumber}`,
+      description: input.notes ?? `Transfer out ${transferNumber}${fee.gt(0) ? ` (incl. ${fee.toFixed(2)} fee)` : ''}`,
       debit: 0,
       credit: amount,
       currencyId: from.currencyId,
@@ -1023,18 +1041,38 @@ export async function createTransfer(
       createdById: input.createdById,
     })
 
+    // Credit only the received amount to the destination
     await createLedgerEntry(tx, {
       accountId: to.id,
       type: 'TRANSFER',
       referenceType: 'TRANSFER',
       referenceId: transfer.id,
       description: input.notes ?? `Transfer in ${transferNumber}`,
-      debit: amount,
+      debit: receivedAmount,
       credit: 0,
       currencyId: to.currencyId,
       occurredAt: transfer.transferredAt,
       createdById: input.createdById,
     })
+
+    // When a fee applies, record it as an expense on the sending account (stays in the sender's office)
+    if (fee.gt(0)) {
+      const expenseNumber = await nextNumber(tx, 'expense', 'EXP-', 4)
+      await tx.expense.create({
+        data: {
+          expenseNumber,
+          category: 'OTHER',
+          office: from.label?.toLowerCase().includes('turkey') ? 'TURKEY' : 'LEBANON',
+          expenseType: 'VARIABLE',
+          amount: fee.toString(),
+          currencyId: from.currencyId,
+          expenseDate: transfer.transferredAt,
+          description: input.feeDescription ?? `Transfer fee for ${transferNumber}`,
+          reference: transferNumber,
+          createdById: input.createdById,
+        },
+      })
+    }
 
     await writeAudit(tx, {
       userId: input.createdById,
@@ -1285,4 +1323,168 @@ export async function resolveExpenseCategory(
   if (!key) throw new AppError('CATEGORY_REQUIRED', 'Choose an expense category.', 422)
   const builtin = await tx.expenseCategoryDef.findUnique({ where: { key } })
   return { id: builtin?.id ?? null, key }
+}
+
+// ── Merchant payables ────────────────────────────────────────────────────────
+// Shows what the company currently owes each merchant, with the customers whose
+// receivings created that obligation.
+export async function getMerchantPayables(prisma: PrismaClient) {
+  const merchants = await prisma.merchant.findMany({
+    where: { status: 'ACTIVE', account: { isNot: null } },
+    include: {
+      account: { include: { currency: true } },
+      receivings: {
+        where: { goodsResponsibility: 'COMPANY_ADVANCES', goodsPostedAt: { not: null } },
+        include: { customer: { select: { id: true, code: true, name: true } } },
+        orderBy: { receivedAt: 'desc' },
+      },
+    },
+    orderBy: { name: 'asc' },
+  })
+
+  const result = await Promise.all(
+    merchants
+      .filter((m) => m.account)
+      .map(async (m) => {
+        const { balance } = await getAccountBalance(prisma, m.account!.id)
+        return {
+          id: m.id,
+          code: m.code,
+          name: m.name,
+          currency: m.account!.currency.code,
+          balance: balance.toFixed(2),
+          // Positive balance means company owes the merchant; negative means merchant owes company.
+          owedToMerchant: balance.gt(0) ? balance.toFixed(2) : '0.00',
+          customers: m.receivings.map((r) => ({
+            customerId: r.customer.id,
+            customerCode: r.customer.code,
+            customerName: r.customer.name,
+            receivingId: r.id,
+            receivingNumber: r.receivingNumber,
+            goodsValue: r.goodsInvoiceValue.toFixed(2),
+            fundedAmount: (r.goodsFundedAmount ?? r.goodsInvoiceValue).toFixed(2),
+            paymentStatus: r.goodsPaymentStatus,
+          })),
+        }
+      }),
+  )
+
+  return { data: result.filter((r) => r.customers.length > 0 || Number(r.balance) !== 0) }
+}
+
+// ── Daily cashbox ─────────────────────────────────────────────────────────────
+export async function getDailyCashbox(
+  prisma: PrismaClient,
+  accountId: string,
+  opts: { from?: Date; to?: Date },
+) {
+  const account = await prisma.account.findUnique({
+    where: { id: accountId },
+    include: { currency: true },
+  })
+  if (!account) throw new AppError('ACCOUNT_NOT_FOUND', 'Account not found.', 404)
+
+  const where: Prisma.LedgerEntryWhereInput = { accountId }
+  if (opts.from || opts.to) {
+    where.occurredAt = {}
+    if (opts.from) where.occurredAt.gte = opts.from
+    if (opts.to) where.occurredAt.lte = new Date(opts.to.getTime() + 86400000 - 1)
+  }
+
+  const entries = await prisma.ledgerEntry.findMany({
+    where,
+    orderBy: { occurredAt: 'asc' },
+    select: { id: true, type: true, description: true, debit: true, credit: true, occurredAt: true, referenceType: true, referenceId: true },
+  })
+
+  // Group by calendar day (UTC date YYYY-MM-DD)
+  const days = new Map<string, { debit: import('../../utils/decimal.js').Decimal; credit: import('../../utils/decimal.js').Decimal; entries: typeof entries }>()
+  for (const e of entries) {
+    const day = e.occurredAt.toISOString().slice(0, 10)
+    if (!days.has(day)) days.set(day, { debit: money(0), credit: money(0), entries: [] })
+    const d = days.get(day)!
+    d.debit = d.debit.plus(e.debit.toString())
+    d.credit = d.credit.plus(e.credit.toString())
+    d.entries.push(e)
+  }
+
+  // Calculate opening balance before the first day
+  let runningBalance = money(0)
+  if (opts.from) {
+    const prev = await prisma.ledgerEntry.aggregate({
+      where: { accountId, occurredAt: { lt: opts.from } },
+      _sum: { debit: true, credit: true },
+    })
+    runningBalance = money(prev._sum.debit?.toString() ?? '0').minus(prev._sum.credit?.toString() ?? '0')
+  }
+
+  const result = []
+  for (const [day, data] of Array.from(days.entries()).sort()) {
+    const openingBalance = runningBalance.toFixed(2)
+    runningBalance = runningBalance.plus(data.debit.toString()).minus(data.credit.toString())
+    result.push({
+      date: day,
+      openingBalance,
+      inflow: data.debit.toFixed(2),
+      outflow: data.credit.toFixed(2),
+      closingBalance: runningBalance.toFixed(2),
+      transactions: data.entries.length,
+    })
+  }
+
+  return {
+    account: { id: account.id, name: account.label ?? 'Cashbox', currency: account.currency.code },
+    days: result,
+  }
+}
+
+// ── Office expense report ─────────────────────────────────────────────────────
+export async function getOfficeExpenseReport(
+  prisma: PrismaClient,
+  opts: { office?: 'TURKEY' | 'LEBANON'; expenseType?: 'FIXED' | 'VARIABLE'; from?: Date; to?: Date },
+) {
+  const where: Prisma.ExpenseWhereInput = { reversedAt: null }
+  if (opts.office) where.office = opts.office
+  else where.office = { in: ['TURKEY', 'LEBANON'] }
+  if (opts.expenseType) where.expenseType = opts.expenseType
+
+  if (opts.from || opts.to) {
+    where.expenseDate = {}
+    if (opts.from) where.expenseDate.gte = opts.from
+    if (opts.to) where.expenseDate.lte = opts.to
+  }
+
+  const expenses = await prisma.expense.findMany({
+    where,
+    include: {
+      currency: { select: { code: true } },
+      categoryDef: { select: { name: true } },
+    },
+    orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
+  })
+
+  // Aggregate totals by office × currency × type
+  const summaryMap = new Map<string, { office: string; currency: string; expenseType: string; total: import('../../utils/decimal.js').Decimal }>()
+  for (const e of expenses) {
+    const k = `${e.office}:${e.currency.code}:${e.expenseType}`
+    if (!summaryMap.has(k)) summaryMap.set(k, { office: e.office, currency: e.currency.code, expenseType: e.expenseType, total: money(0) })
+    summaryMap.get(k)!.total = summaryMap.get(k)!.total.plus(e.amount.toString())
+  }
+
+  return {
+    summary: Array.from(summaryMap.values()).map((s) => ({ ...s, total: s.total.toFixed(2) })),
+    data: expenses.map((e) => ({
+      id: e.id,
+      expenseNumber: e.expenseNumber,
+      office: e.office,
+      expenseType: e.expenseType,
+      isRecurring: e.isRecurring,
+      category: e.categoryDef?.name ?? e.category,
+      description: e.description,
+      amount: e.amount.toFixed(2),
+      currency: e.currency.code,
+      expenseDate: e.expenseDate.toISOString().slice(0, 10),
+      reference: e.reference,
+    })),
+  }
 }

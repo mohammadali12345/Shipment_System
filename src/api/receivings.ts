@@ -10,6 +10,7 @@ import type {
 
 export interface ReceivingLineInput {
   customerId: string
+  merchantId?: string | null
   goodsTypeId?: string | null
   description?: string
   pieces: number

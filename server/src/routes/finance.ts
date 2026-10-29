@@ -226,6 +226,9 @@ export async function financeRoutes(app: FastifyInstance) {
         'PACKAGING', 'HANDLING', 'TAPE', 'WAREHOUSE', 'MAINTENANCE', 'MISCELLANEOUS', 'OTHER',
       ]).optional(),
       office: z.enum(['TURKEY', 'LEBANON', 'COMPANY']).optional(),
+      expenseType: z.enum(['FIXED', 'VARIABLE']).optional(),
+      isRecurring: z.boolean().optional(),
+      recurrenceDay: z.number().int().min(1).max(31).optional(),
       amount: zMoneyAmount(),
       currencyId: z.string().uuid(),
       expenseDate: zBusinessDate(),
@@ -327,6 +330,8 @@ export async function financeRoutes(app: FastifyInstance) {
       fromAccountId: z.string().uuid(),
       toAccountId: z.string().uuid(),
       amount: zMoneyAmount(),
+      feeAmount: zMoneyAmount().optional(),
+      feeDescription: zOptText(200, 'The fee description'),
       reference: zOptText(100, 'The reference'),
       notes: zOptText(500, 'The notes'),
       transferredAt: z.string().datetime().optional(),
@@ -336,6 +341,32 @@ export async function financeRoutes(app: FastifyInstance) {
       ...body,
       canApprove: request.authUser!.permissions.includes('finance:approve'),
       createdById: request.authUser!.id,
+    }))
+  })
+
+  // ── Merchant payables (what the company owes merchants per customer) ────────
+  app.get('/merchant-payables', { preHandler: [app.authenticate, requirePermission('finance:read')] }, async () => {
+    return serialize(await financeService.getMerchantPayables(app.prisma))
+  })
+
+  // ── Daily cashbox view ─────────────────────────────────────────────────────
+  app.get('/cashboxes/:accountId/daily', { preHandler: [app.authenticate, requirePermission('finance:read')] }, async (request) => {
+    const { accountId } = request.params as { accountId: string }
+    const q = request.query as Record<string, string | undefined>
+    return serialize(await financeService.getDailyCashbox(app.prisma, accountId, {
+      from: q.from ? new Date(q.from) : undefined,
+      to: q.to ? new Date(q.to) : undefined,
+    }))
+  })
+
+  // ── Office expense report ─────────────────────────────────────────────────
+  app.get('/office-expenses', { preHandler: [app.authenticate, requirePermission('finance:sensitive')] }, async (request) => {
+    const q = request.query as Record<string, string | undefined>
+    return serialize(await financeService.getOfficeExpenseReport(app.prisma, {
+      office: q.office as 'TURKEY' | 'LEBANON' | undefined,
+      expenseType: q.expenseType as 'FIXED' | 'VARIABLE' | undefined,
+      from: q.from ? new Date(q.from) : undefined,
+      to: q.to ? new Date(q.to) : undefined,
     }))
   })
 }

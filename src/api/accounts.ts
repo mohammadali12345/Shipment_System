@@ -26,6 +26,8 @@ export interface CreateTransferInput {
   fromAccountId: string
   toAccountId: string
   amount: string
+  feeAmount?: string
+  feeDescription?: string
   reference?: string
   notes?: string
   transferredAt?: string
