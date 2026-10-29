@@ -40,6 +40,7 @@ const FINANCE_REPORT_IDS = new Set([
   'outstanding',
   'merchant-activity',
   'regional-expenses',
+  'monthly-profit',
 ])
 
 function canViewReport(can: (p: import('../../auth/permissions').Permission) => boolean, reportId: string) {
@@ -63,7 +64,8 @@ const REPORTS = [
   { id: 'monthly-shipping', category: 'operations', name: 'Monthly Shipping Summary', description: 'Shipments and shipping income by month' },
   { id: 'outstanding', category: 'finance', name: 'Who Owes What', description: 'Everyone with money owed, either way' },
   { id: 'merchant-activity', category: 'finance', name: 'Merchant Activity', description: 'Goods from each merchant and what we owe them' },
-  { id: 'regional-expenses', category: 'finance', name: 'Turkey / Lebanon Expenses', description: 'Expenses by office and currency' },
+  { id: 'regional-expenses', category: 'finance', name: 'Turkey / Lebanon Expenses', description: 'Expenses by office, type (fixed/variable) and currency' },
+  { id: 'monthly-profit', category: 'finance', name: 'Monthly Profit', description: 'Income, Turkey and Lebanon expenses, and net profit by month' },
   {
     id: 'company-profit',
     category: 'finance',
@@ -83,6 +85,7 @@ const REPORT_VISUALS: Record<string, { icon: LucideIcon; accent: AccentFamily }>
   outstanding: { icon: BookOpen, accent: 'finance' },
   'merchant-activity': { icon: Store, accent: 'ops' },
   'regional-expenses': { icon: Receipt, accent: 'finance' },
+  'monthly-profit': { icon: BarChart3, accent: 'finance' },
   'company-profit': { icon: TrendingUp, accent: 'finance' },
 }
 
@@ -103,6 +106,63 @@ const NUMERIC_KEYS = new Set([
   'lebanonExpenses',
 ])
 
+/** Simple inline bar chart for monthly-profit rows. */
+function MonthlyProfitChart({ rows }: { rows: ReportRow[] }) {
+  if (rows.length === 0) return null
+  const vals = rows.map((r) => ({
+    month: String(r.label ?? ''),
+    income: parseFloat(String(r.shippingCollected ?? '0')) || 0,
+    turkey: parseFloat(String(r.turkeyExpenses ?? '0')) || 0,
+    lebanon: parseFloat(String(r.lebanonExpenses ?? '0')) || 0,
+    profit: parseFloat(String(r.profit ?? '0')) || 0,
+    currency: String(r.currency ?? ''),
+  }))
+  const maxVal = Math.max(...vals.flatMap((v) => [v.income, v.turkey + v.lebanon, Math.abs(v.profit)]), 1)
+  const barH = 80
+  const labelH = 24
+  const barW = Math.max(28, Math.min(60, Math.floor(560 / vals.length) - 8))
+  const gap = 8
+  const chartW = vals.length * (barW + gap)
+  const currency = vals[0]?.currency ?? ''
+  return (
+    <div className="border-b border-[var(--color-border)] p-4">
+      <p className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+        Monthly Overview ({currency})
+      </p>
+      <div className="overflow-x-auto">
+        <svg viewBox={`0 0 ${Math.max(chartW, 400)} ${barH + labelH + 4}`} className="h-[104px] w-full min-w-[400px]" style={{ minWidth: chartW }}>
+          {vals.map((v, i) => {
+            const x = i * (barW + gap)
+            const incH = Math.round((v.income / maxVal) * barH)
+            const expH = Math.round(((v.turkey + v.lebanon) / maxVal) * barH)
+            const profitH = Math.round((Math.abs(v.profit) / maxVal) * barH)
+            const profitNeg = v.profit < 0
+            return (
+              <g key={v.month}>
+                {/* Income bar */}
+                <rect x={x} y={barH - incH} width={barW * 0.3} height={incH} fill="var(--accent-finance-fg)" opacity={0.8} rx={2} />
+                {/* Expense bar */}
+                <rect x={x + barW * 0.33} y={barH - expH} width={barW * 0.3} height={expH} fill="var(--color-warning-text, #d97706)" opacity={0.8} rx={2} />
+                {/* Profit bar */}
+                <rect x={x + barW * 0.66} y={profitNeg ? barH : barH - profitH} width={barW * 0.3} height={profitH} fill={profitNeg ? 'var(--color-danger-text, #dc2626)' : 'var(--color-success-text, #16a34a)'} opacity={0.9} rx={2} />
+                <text x={x + barW / 2} y={barH + labelH - 4} textAnchor="middle" fontSize={9} fill="var(--color-text-muted)">{v.month.slice(5)}</text>
+              </g>
+            )
+          })}
+          {/* Baseline */}
+          <line x1={0} y1={barH} x2={Math.max(chartW, 400)} y2={barH} stroke="var(--color-border)" strokeWidth={1} />
+        </svg>
+      </div>
+      <div className="mt-1 flex flex-wrap gap-4 text-[11px] text-[var(--color-text-muted)]">
+        <span><span className="mr-1 inline-block h-2 w-3 rounded-sm opacity-80" style={{ background: 'var(--accent-finance-fg)' }} />Income</span>
+        <span><span className="mr-1 inline-block h-2 w-3 rounded-sm opacity-80" style={{ background: 'var(--color-warning-text,#d97706)' }} />Expenses</span>
+        <span><span className="mr-1 inline-block h-2 w-3 rounded-sm opacity-90" style={{ background: 'var(--color-success-text,#16a34a)' }} />Profit</span>
+        <span className="ml-2 opacity-50">(red = loss)</span>
+      </div>
+    </div>
+  )
+}
+
 function formatReportCell(row: ReportRow, key: string): string {
   const value = row[key as keyof ReportRow]
   if (value == null) return '—'
@@ -117,7 +177,7 @@ function formatReportCell(row: ReportRow, key: string): string {
 
 /** Plain-English column titles. Anything not listed falls back to the field name. */
 const COLUMN_LABELS: Record<string, string> = {
-  label: 'Name',
+  label: 'Name / Month',
   value: 'Amount',
   extra: 'Details',
   revenue: 'Shipping Income',
@@ -129,7 +189,8 @@ const COLUMN_LABELS: Record<string, string> = {
   turkeyExpenses: 'Turkey Expenses',
   lebanonExpenses: 'Lebanon Expenses',
   expenses: 'Total Expenses',
-  profit: 'Profit',
+  profit: 'Net Profit',
+  expenseType: 'Type',
 }
 
 function reportColumns(rows: ReportRow[]): string[] {
@@ -310,6 +371,8 @@ export function ReportsPage() {
               accent={activeVisual.accent}
             />
           ) : (
+            <>
+            {selectedReport === 'monthly-profit' && <MonthlyProfitChart rows={reportData} />}
             <DataTable animateKey={tableKey}>
               <table className="ui-table w-full min-w-[480px] text-left text-[13px]">
                 <thead>
@@ -345,6 +408,7 @@ export function ReportsPage() {
                 </tbody>
               </table>
             </DataTable>
+            </>
           )}
           <p className="flex items-center gap-1.5 border-t border-[var(--color-border)] bg-[var(--color-surface-inset)] px-4 py-2.5 text-[11px] text-[var(--color-text-muted)]">
             <FileText className="size-3" aria-hidden /> Generated from PostgreSQL ·{' '}
