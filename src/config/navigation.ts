@@ -84,12 +84,14 @@ export const WORKSPACES: Record<WorkspaceId, Workspace> = {
       { label: 'Who Owes Money', path: '/debts' },
       { label: 'Hand Over', path: '/hand-over' },
       { label: 'Expenses', path: '/expenses' },
+      { label: 'Merchant Payables', path: '/merchant-payables' },
       {
         label: 'History',
         path: '/accounts',
         also: [
           { label: 'Payment History', path: '/accounts' },
           { label: 'Cash', path: '/cashboxes' },
+          { label: 'Daily Cashbox', path: '/cashboxes/daily' },
           { label: 'Data checks', path: '/data-checks' },
           { label: 'Check Balances', path: '/settlements' },
         ],

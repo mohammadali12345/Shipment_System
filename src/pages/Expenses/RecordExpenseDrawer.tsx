@@ -49,6 +49,8 @@ export function RecordExpenseDrawer({ open, onClose, onSaved }: RecordExpenseDra
   const [paidFromCash, setPaidFromCash] = useState(false)
   const [cashboxId, setCashboxId] = useState('')
   const [amountError, setAmountError] = useState<string | null>(null)
+  const [expenseType, setExpenseType] = useState<'FIXED' | 'VARIABLE'>('VARIABLE')
+  const [isRecurring, setIsRecurring] = useState(false)
 
 
   const defaultCurrencyId = useMemo(
@@ -101,6 +103,7 @@ export function RecordExpenseDrawer({ open, onClose, onSaved }: RecordExpenseDra
       return
     }
 
+    const recurrenceDayRaw = String(fd.get('recurrenceDay') ?? '').trim()
     const input: CreateExpenseInput = {
       categoryId,
       amount,
@@ -114,6 +117,9 @@ export function RecordExpenseDrawer({ open, onClose, onSaved }: RecordExpenseDra
       reference: String(fd.get('reference') ?? '').trim() || undefined,
       notes: String(fd.get('notes') ?? '').trim() || undefined,
       cashboxAccountId: paidFromCash ? cashboxAccountId : undefined,
+      expenseType,
+      isRecurring,
+      recurrenceDay: isRecurring && recurrenceDayRaw ? parseInt(recurrenceDayRaw, 10) : undefined,
     }
 
 
@@ -128,6 +134,8 @@ export function RecordExpenseDrawer({ open, onClose, onSaved }: RecordExpenseDra
       setCurrencyId('')
       setExpenseDate(todayIsoDateLocal())
       setAmountError(null)
+      setExpenseType('VARIABLE')
+      setIsRecurring(false)
       showToast(`Expense ${expense.expenseNumber} recorded.`, 'success')
       onSaved?.()
       onClose()
@@ -238,6 +246,25 @@ export function RecordExpenseDrawer({ open, onClose, onSaved }: RecordExpenseDra
           </select>
         </FormField>
         ) : null}
+        <FormField label="Expense type">
+          <select name="expenseType" className={inputClassName} value={expenseType} onChange={(e) => setExpenseType(e.target.value as 'FIXED' | 'VARIABLE')}>
+            <option value="VARIABLE">Variable (one-time or irregular)</option>
+            <option value="FIXED">Fixed (recurring: rent, salaries, etc.)</option>
+          </select>
+        </FormField>
+        {expenseType === 'FIXED' && (
+          <>
+            <label className="flex items-center gap-2 text-[13px] font-medium">
+              <input type="checkbox" checked={isRecurring} onChange={(e) => setIsRecurring(e.target.checked)} />
+              Mark as recurring each month
+            </label>
+            {isRecurring && (
+              <FormField label="Day of month (1–31)" hint="Day this expense recurs each month.">
+                <input name="recurrenceDay" type="number" min={1} max={31} className={inputClassName} placeholder="e.g. 1" />
+              </FormField>
+            )}
+          </>
+        )}
         <label className="flex items-center gap-2 text-[13px] font-medium">
           <input type="checkbox" checked={paidFromCash} onChange={(e) => setPaidFromCash(e.target.checked)} />
           Paid from cashbox (creates cash-out ledger movement)

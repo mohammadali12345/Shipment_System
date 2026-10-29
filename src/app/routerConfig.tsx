@@ -35,6 +35,12 @@ const MerchantsPage = lazy(() => import('../pages/Merchants/MerchantsPage').then
 const MerchantProfilePage = lazy(() =>
   import('../pages/Merchants/MerchantProfilePage').then((m) => ({ default: m.MerchantProfilePage })),
 )
+const MerchantPayablesPage = lazy(() =>
+  import('../pages/Finance/MerchantPayablesPage').then((m) => ({ default: m.MerchantPayablesPage })),
+)
+const DailyCashboxPage = lazy(() =>
+  import('../pages/Cashboxes/DailyCashboxPage').then((m) => ({ default: m.DailyCashboxPage })),
+)
 const ReportsPage = lazy(() => import('../pages/Reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 const SettingsPage = lazy(() => import('../pages/Settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const ImportCenterPage = lazy(() =>
@@ -99,10 +105,12 @@ export const router = createBrowserRouter([
       { path: 'warehouse-distribution', element: suspense(<WarehouseDistributionPage />) },
       { path: 'collections', element: <Navigate to="/deliveries" replace /> },
       { path: 'expenses', element: suspense(<ExpensesPage />) },
+      { path: 'merchant-payables', element: suspense(<MerchantPayablesPage />) },
           { path: 'money', element: suspense(<MoneyOverviewPage />) },
           { path: 'accounts', element: suspense(<AccountsPage />) },
           { path: 'debts', element: suspense(<DebtsPage />) },
           { path: 'cashboxes', element: suspense(<CashboxesPage />) },
+          { path: 'cashboxes/daily', element: suspense(<DailyCashboxPage />) },
           { path: 'data-checks', element: suspense(<DataChecksPage />) },
           { path: 'hand-over', element: suspense(<HandOverPage />) },
           { path: 'settlements', element: suspense(<SettlementsPage />) },

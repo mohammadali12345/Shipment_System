@@ -22,6 +22,9 @@ export interface CreateExpenseInput {
   clientMutationId?: string
   cashboxAccountId?: string
   paidFromCashbox?: boolean
+  expenseType?: 'FIXED' | 'VARIABLE'
+  isRecurring?: boolean
+  recurrenceDay?: number
 }
 
 export type ExpenseListResponse = PaginatedResponse<ApiExpenseListItem> & {

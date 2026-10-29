@@ -155,7 +155,7 @@ export async function getCompanyInfo(prisma: import('@prisma/client').PrismaClie
   const map = new Map(settings.map((s) => [s.key, s.value]))
   const companyName = typeof map.get('companyName') === 'string'
     ? (map.get('companyName') as string)
-    : 'Shipping Management ERP'
+    : 'SKY CARGO SERVICES'
   const turkey = typeof map.get('turkeyOffice') === 'string' ? (map.get('turkeyOffice') as string) : ''
   const lebanon = typeof map.get('lebanonOffice') === 'string' ? (map.get('lebanonOffice') as string) : ''
   const subtitle = [turkey, lebanon].filter(Boolean).join(' · ')

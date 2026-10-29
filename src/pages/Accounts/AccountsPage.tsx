@@ -247,6 +247,8 @@ export function AccountsPage() {
     fromAccountId: string
     toAccountId: string
     amount: string
+    feeAmount?: string
+    feeDescription?: string
     transferredAt?: string
     reference: string
     notes: string
@@ -257,6 +259,8 @@ export function AccountsPage() {
         fromAccountId: data.fromAccountId,
         toAccountId: data.toAccountId,
         amount: data.amount,
+        feeAmount: data.feeAmount,
+        feeDescription: data.feeDescription,
         transferredAt: data.transferredAt,
         reference: data.reference || undefined,
         notes: data.notes || undefined,

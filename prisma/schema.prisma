@@ -1,4 +1,4 @@
-// Shipping Management ERP — PostgreSQL schema
+// SKY CARGO SERVICES — PostgreSQL schema
 // Single source of truth. Financial balances derived from LedgerEntry.
 
 generator client {
@@ -217,6 +217,11 @@ enum LedgerReferenceType {
   REVERSAL
   CASH_MOVEMENT
   CASH_COUNT
+}
+
+enum ExpenseType {
+  FIXED
+  VARIABLE
 }
 
 enum ExpenseCategory {
@@ -573,6 +578,7 @@ model Merchant {
 
   account    Account?
   receivings Receiving[]
+  receivingLines ReceivingLine[] @relation("ReceivingLineMerchant")
   shipments  Shipment[]
   expenses   Expense[]
 
@@ -648,6 +654,9 @@ model ReceivingLine {
   goodsCurrencyId   String     @map("goods_currency_id") @db.Uuid
   goodsCurrency     Currency   @relation("ReceivingLineGoodsCurrency", fields: [goodsCurrencyId], references: [id])
   sortOrder         Int        @default(0) @map("sort_order")
+  /// The merchant the goods on this line came from. Null inherits the parent receiving's merchant.
+  merchantId        String?    @map("merchant_id") @db.Uuid
+  merchant          Merchant?  @relation("ReceivingLineMerchant", fields: [merchantId], references: [id])
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -969,6 +978,12 @@ model Expense {
   categoryId    String?         @map("category_id") @db.Uuid
   categoryDef   ExpenseCategoryDef? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   office        ExpenseOffice   @default(COMPANY) @map("office")
+  /// Whether this is a fixed recurring cost (rent, salary) or a variable one.
+  expenseType   ExpenseType     @default(VARIABLE) @map("expense_type")
+  /// True for fixed costs that recur every month (e.g. rent). Used to detect duplicate postings.
+  isRecurring   Boolean         @default(false) @map("is_recurring")
+  /// Day of month this recurring expense is expected (1–31). Informational; used for duplicate detection.
+  recurrenceDay Int?            @map("recurrence_day")
   loadId        String?         @map("load_id") @db.Uuid
   load          Load?           @relation(fields: [loadId], references: [id])
   amount        Decimal         @db.Decimal(18, 2)
@@ -1085,6 +1100,11 @@ model Transfer {
   toAccountId    String   @map("to_account_id") @db.Uuid
   toAccount      Account  @relation("TransferTo", fields: [toAccountId], references: [id])
   amount         Decimal  @db.Decimal(18, 2)
+  /// Amount actually received by the destination account (amount minus fee, when a fee applies).
+  receivedAmount Decimal  @map("received_amount") @db.Decimal(18, 2)
+  /// Transfer fee / commission charged (deducted from the sending side only).
+  feeAmount      Decimal  @default(0) @map("fee_amount") @db.Decimal(18, 2)
+  feeDescription String?  @map("fee_description")
   currencyId     String   @map("currency_id") @db.Uuid
   currency       Currency @relation(fields: [currencyId], references: [id])
   reference      String?

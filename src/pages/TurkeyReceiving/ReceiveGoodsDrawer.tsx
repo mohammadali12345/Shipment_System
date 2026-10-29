@@ -29,6 +29,7 @@ interface ReceivingLineDraft {
   _id: string
   customerId: string
   customerSearch: string
+  merchantId: string
   goodsTypeId: string
   description: string
   pieces: string
@@ -43,6 +44,7 @@ function emptyLine(defaultCurrencyId: string): ReceivingLineDraft {
     _id: newLineId(),
     customerId: '',
     customerSearch: '',
+    merchantId: '',
     goodsTypeId: '',
     description: '',
     pieces: '1',
@@ -269,6 +271,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
         const lnGoods = goodsValueInput(ln.goodsInvoiceValue, lnNoGoods)
         return {
           customerId: ln.customerId,
+          merchantId: ln.merchantId || null,
           goodsTypeId: ln.goodsTypeId || null,
           description: ln.description || undefined,
           pieces: Number(ln.pieces) || 1,
@@ -489,6 +492,18 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
                     options={lineCustomerOptions}
                     loading={customersQuery.isFetching}
                   />
+                  <FormField label="Merchant (optional)" hint="Overrides the header merchant for this line.">
+                    <select
+                      className={inputClassName}
+                      value={line.merchantId}
+                      onChange={(e) => setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, merchantId: e.target.value } : l))}
+                    >
+                      <option value="">Use header merchant</option>
+                      {merchants.map((m) => (
+                        <option key={m.id} value={m.id}>{m.code} — {m.name}</option>
+                      ))}
+                    </select>
+                  </FormField>
                   <FormField label="Goods Type" required>
                     <select
                       className={inputClassName}

@@ -198,18 +198,19 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   // ---- totals
   const t = snapshot.totals
   const hasGoodsOwed = money(t.goodsOwed).gt(0)
+  const subtotalBeforeDiscount = money(t.shipping).plus(t.deliveryFees).plus(t.additionalFees).plus(t.goodsOwed)
   const totalRows: Array<{ label: string; value: string; bold?: boolean; rule?: boolean }> = [
     { label: 'Shipping charges', value: amount(t.shipping) },
     ...(money(t.deliveryFees).plus(t.additionalFees).gt(0) ? [{ label: 'Delivery fees and extras', value: amount(money(t.deliveryFees).plus(t.additionalFees).toFixed(2)) }] : []),
-    ...(money(t.discounts).gt(0) ? [{ label: 'Discounts', value: `-${amount(t.discounts)}` }] : []),
-    { label: 'Shipping total', value: amount(t.shippingTotal), bold: true },
+    { label: 'Shipping subtotal', value: amount(t.shippingTotal), bold: true },
     ...(hasGoodsOwed
       ? [
-          { label: 'Goods we paid for you', value: amount(t.goodsFunded) },
-          ...(money(t.commission).gt(0) ? [{ label: 'Commission', value: amount(t.commission) }] : []),
+          { label: 'Goods we paid for you (Turkey)', value: amount(t.goodsFunded) },
+          ...(money(t.commission).gt(0) ? [{ label: 'Service commission (charged on payments made in Turkey on your behalf)', value: amount(t.commission) }] : []),
           { label: 'Goods total', value: amount(t.goodsOwed), bold: true },
         ]
       : []),
+    ...(money(t.discounts).gt(0) ? [{ label: 'Discount', value: `-${amount(t.discounts)}` }] : []),
     { label: 'Invoice total', value: `${cur} ${amount(t.grandTotal)}`, bold: true, rule: true },
     ...(money(t.paidRecorded).gt(0) ? [{ label: 'Payments recorded on these shipments', value: `-${amount(t.paidRecorded)}` }] : []),
     ...(money(t.paidEstimatedShipping).plus(t.paidEstimatedGoods).gt(0)
