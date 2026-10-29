@@ -29,6 +29,7 @@ function assertReportAccess(permissions: Permission[], reportKey: string) {
     'outstanding',
     'merchant-activity',
     'regional-expenses',
+    'monthly-profit',
   ]
   if (financeReports.includes(reportKey) && !permissions.includes('finance:sensitive')) {
     throw new AppError('FORBIDDEN', 'You do not have permission to view this report.', 403)
@@ -306,7 +307,7 @@ export async function getReport(
         if (filters.dateTo) where.expenseDate.lte = filters.dateTo
       }
       const rows = await prisma.expense.groupBy({
-        by: ['office', 'currencyId'],
+        by: ['office', 'currencyId', 'expenseType'],
         where,
         _sum: { amount: true },
       })
@@ -316,9 +317,91 @@ export async function getReport(
       const codeMap = new Map(currencies.map((c) => [c.id, c.code]))
       const data = rows.map((row) => ({
         label: row.office,
+        expenseType: row.expenseType,
         currency: codeMap.get(row.currencyId) ?? '?',
         value: money(row._sum.amount?.toString() ?? '0').toFixed(2),
       }))
+      return { data, pagination: paginationMeta(1, data.length, data.length) }
+    }
+
+    case 'monthly-profit': {
+      const occurredAt: Prisma.DateTimeFilter | undefined =
+        filters.dateFrom || filters.dateTo
+          ? { ...(filters.dateFrom ? { gte: filters.dateFrom } : {}), ...(filters.dateTo ? { lte: filters.dateTo } : {}) }
+          : undefined
+
+      const expWhere: Prisma.ExpenseWhereInput = { reversedAt: null }
+      if (occurredAt) expWhere.expenseDate = occurredAt
+      if (filters.currencyId) expWhere.currencyId = filters.currencyId
+
+      // Monthly shipping collected + commission (aggregated per month per currency)
+      const ledgerRows = await prisma.ledgerEntry.findMany({
+        where: {
+          account: { type: 'CUSTOMER' },
+          type: { in: ['COLLECTION', 'PAYMENT', 'COMMISSION'] },
+          ...(occurredAt ? { occurredAt } : {}),
+          ...(filters.currencyId ? { currencyId: filters.currencyId } : {}),
+        },
+        select: { occurredAt: true, currencyId: true, type: true, appliesTo: true, credit: true, debit: true },
+      })
+
+      const expenseRows = await prisma.expense.findMany({
+        where: expWhere,
+        select: { expenseDate: true, currencyId: true, office: true, amount: true },
+      })
+
+      const currencies = await prisma.currency.findMany()
+      const codeById = new Map(currencies.map((c) => [c.id, c.code]))
+
+      type MonthKey = string  // "YYYY-MM"
+      type CurKey = string
+      const key = (month: MonthKey, cur: CurKey) => `${month}||${cur}`
+
+      const shippingMap = new Map<string, ReturnType<typeof money>>()
+      const turkeyMap = new Map<string, ReturnType<typeof money>>()
+      const lebanonMap = new Map<string, ReturnType<typeof money>>()
+      const totalExpMap = new Map<string, ReturnType<typeof money>>()
+
+      const add = (map: Map<string, ReturnType<typeof money>>, k: string, amt: string) => {
+        map.set(k, (map.get(k) ?? money(0)).plus(amt))
+      }
+
+      for (const row of ledgerRows) {
+        const month = row.occurredAt.toISOString().slice(0, 7)
+        const k = key(month, row.currencyId)
+        const credit = row.credit?.toString() ?? '0'
+        const debit = row.debit?.toString() ?? '0'
+        if (row.type === 'COLLECTION') add(shippingMap, k, money(credit).minus(debit).toString())
+        else if (row.type === 'PAYMENT' && row.appliesTo === 'SHIPPING') add(shippingMap, k, money(credit).minus(debit).toString())
+        else if (row.type === 'COMMISSION') add(shippingMap, k, money(debit).minus(credit).toString())
+      }
+
+      for (const row of expenseRows) {
+        const month = row.expenseDate.toISOString().slice(0, 7)
+        const k = key(month, row.currencyId)
+        const amt = row.amount.toString()
+        add(totalExpMap, k, amt)
+        if (row.office === 'TURKEY') add(turkeyMap, k, amt)
+        else if (row.office === 'LEBANON') add(lebanonMap, k, amt)
+      }
+
+      const allKeys = new Set([...shippingMap.keys(), ...totalExpMap.keys()])
+      const zero = money(0)
+      const data = [...allKeys].map((k) => {
+        const [month, currencyId] = k.split('||')
+        const income = shippingMap.get(k) ?? zero
+        const expenses = totalExpMap.get(k) ?? zero
+        return {
+          label: month,
+          currency: codeById.get(currencyId) ?? '?',
+          shippingCollected: income.toFixed(2),
+          turkeyExpenses: (turkeyMap.get(k) ?? zero).toFixed(2),
+          lebanonExpenses: (lebanonMap.get(k) ?? zero).toFixed(2),
+          expenses: expenses.toFixed(2),
+          profit: income.minus(expenses).toFixed(2),
+        }
+      })
+      data.sort((a, b) => a.label.localeCompare(b.label) || a.currency.localeCompare(b.currency))
       return { data, pagination: paginationMeta(1, data.length, data.length) }
     }
 
