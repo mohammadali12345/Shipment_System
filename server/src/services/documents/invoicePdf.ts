@@ -117,7 +117,8 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   }
 
   // ---- header
-  put(doc, snapshot.company.name, M, y, 330, { size: 18, bold: true, color: st.accent })
+  const companyDisplay = snapshot.company.name || 'SKY CARGO SERVICES'
+  put(doc, companyDisplay, M, y, 330, { size: 18, bold: true, color: st.accent })
   put(doc, 'INVOICE', M + 340, y, 175, { size: 20, bold: true, align: 'right', color: st.accent })
   y += 24
   if (snapshot.company.subtitle) put(doc, snapshot.company.subtitle, M, y, 330, { size: 9, color: st.muted })
@@ -134,12 +135,14 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   y += 12
 
   // ---- customer
+  const shipMethods = [...new Set(snapshot.shipments.map((s) => (s.method === 'AIR' ? 'Air' : 'Sea')))].join(' / ')
   put(doc, 'Invoice to', M, y, 100, { size: 8, color: st.muted })
   y += 11
   put(doc, snapshot.customer.name, M, y, 330, { size: 12, bold: true, color: st.text })
   put(doc, `Customer code: ${snapshot.customer.code}`, M + 340, y, 175, { size: 9, align: 'right', color: st.text })
   y += 15
   put(doc, `Phone: ${snapshot.customer.phone}`, M, y, 330, { size: 9, color: st.text })
+  put(doc, `Method: ${shipMethods}`, M + 340, y, 175, { size: 9, align: 'right', color: st.text })
   y += 12
   const addr = [snapshot.customer.address, snapshot.customer.area].filter(Boolean).join(' · ')
   if (addr) {
@@ -151,9 +154,9 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   // ---- shipments
   sectionTitle('Shipments', `All amounts are in ${cur}.`)
   const shipCols: Col[] = [
-    { header: 'Shipment', width: 68 }, { header: 'Method', width: 34 }, { header: 'Parcels', width: 36, align: 'right' },
+    { header: 'Shipment', width: 85 }, { header: 'Parcels', width: 36, align: 'right' },
     { header: 'Weight (kg)', width: 52, align: 'right' }, { header: 'Rate / kg', width: 46, align: 'right' },
-    { header: 'Goods type', width: 96 }, { header: 'Shipping', width: 62, align: 'right' },
+    { header: 'Goods type', width: 113 }, { header: 'Shipping', width: 62, align: 'right' },
     { header: 'Delivery fee', width: 54, align: 'right' },
     { header: 'Total', width: 67, align: 'right' },
   ]
@@ -161,7 +164,6 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
     shipCols,
     snapshot.shipments.map((s) => [
       `${s.shipmentNumber}${s.charged ? '' : ' *'}`,
-      s.method === 'AIR' ? 'Air' : 'Sea',
       String(s.parcels),
       s.weightKg,
       s.ratePerKg,
@@ -175,12 +177,12 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   // ---- goods bought in Turkey
   const goodsLines = snapshot.shipments.filter((s) => s.goods)
   if (goodsLines.length > 0) {
-    sectionTitle('Goods bought in Turkey', 'Money we paid the merchant for you comes back to us. It is not a fee. Only the commission is our income.')
+    sectionTitle('Goods bought in Turkey', 'Money we paid the merchant for you comes back to us. It is not a fee. Only the transfer fee is our charge.')
     table(
       [
         { header: 'Shipment', width: 80 }, { header: 'Goods value', width: 80, align: 'right' },
         { header: 'You paid', width: 80, align: 'right' }, { header: 'We paid for you', width: 88, align: 'right' },
-        { header: 'Commission', width: 80, align: 'right' }, { header: 'You owe us', width: 107, align: 'right' },
+        { header: 'Transfer Fee', width: 80, align: 'right' }, { header: 'You owe us', width: 107, align: 'right' },
       ],
       goodsLines.map((s) => {
         const g = s.goods!
@@ -208,7 +210,7 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
     ...(hasGoodsOwed
       ? [
           { label: 'Goods we paid for you (Turkey)', value: amount(t.goodsFunded) },
-          ...(money(t.commission).gt(0) ? [{ label: 'Service commission (charged on payments made in Turkey on your behalf)', value: amount(t.commission) }] : []),
+          ...(money(t.commission).gt(0) ? [{ label: 'Turkey Money Transfer Fee', value: amount(t.commission) }] : []),
           { label: 'Goods total', value: amount(t.goodsOwed), bold: true },
         ]
       : []),
