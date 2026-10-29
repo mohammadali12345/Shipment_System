@@ -151,11 +151,11 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   // ---- shipments
   sectionTitle('Shipments', `All amounts are in ${cur}.`)
   const shipCols: Col[] = [
-    { header: 'Shipment', width: 62 }, { header: 'Method', width: 34 }, { header: 'Parcels', width: 36, align: 'right' },
-    { header: 'Weight (kg)', width: 48, align: 'right' }, { header: 'Rate / kg', width: 42, align: 'right' },
-    { header: 'Goods type', width: 88 }, { header: 'Shipping', width: 58, align: 'right' },
-    { header: 'Delivery fee', width: 50, align: 'right' }, { header: 'Discount', width: 44, align: 'right' },
-    { header: 'Total', width: 53, align: 'right' },
+    { header: 'Shipment', width: 68 }, { header: 'Method', width: 34 }, { header: 'Parcels', width: 36, align: 'right' },
+    { header: 'Weight (kg)', width: 52, align: 'right' }, { header: 'Rate / kg', width: 46, align: 'right' },
+    { header: 'Goods type', width: 96 }, { header: 'Shipping', width: 62, align: 'right' },
+    { header: 'Delivery fee', width: 54, align: 'right' },
+    { header: 'Total', width: 67, align: 'right' },
   ]
   table(
     shipCols,
@@ -168,7 +168,6 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
       s.goodsType,
       amount(s.shippingCharge),
       amount(money(s.deliveryFee).plus(s.additionalFees).toFixed(2)),
-      money(s.discount).gt(0) ? `-${amount(s.discount)}` : '0.00',
       amount(s.total),
     ]),
   )
@@ -198,11 +197,14 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   // ---- totals
   const t = snapshot.totals
   const hasGoodsOwed = money(t.goodsOwed).gt(0)
-  const subtotalBeforeDiscount = money(t.shipping).plus(t.deliveryFees).plus(t.additionalFees).plus(t.goodsOwed)
+  const hasDiscount = money(t.discounts).gt(0)
+  // Pre-discount shipping subtotal = base + delivery + additional (before discount is applied)
+  const shippingBeforeDiscount = money(t.shipping).plus(t.deliveryFees).plus(t.additionalFees)
   const totalRows: Array<{ label: string; value: string; bold?: boolean; rule?: boolean }> = [
     { label: 'Shipping charges', value: amount(t.shipping) },
     ...(money(t.deliveryFees).plus(t.additionalFees).gt(0) ? [{ label: 'Delivery fees and extras', value: amount(money(t.deliveryFees).plus(t.additionalFees).toFixed(2)) }] : []),
-    { label: 'Shipping subtotal', value: amount(t.shippingTotal), bold: true },
+    // If there's a discount, show the pre-discount total so the discount line below makes sense
+    ...(hasDiscount ? [{ label: 'Shipping total (before discount)', value: amount(shippingBeforeDiscount.toFixed(2)) }] : [{ label: 'Shipping total', value: amount(t.shippingTotal), bold: true }]),
     ...(hasGoodsOwed
       ? [
           { label: 'Goods we paid for you (Turkey)', value: amount(t.goodsFunded) },
@@ -210,7 +212,7 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
           { label: 'Goods total', value: amount(t.goodsOwed), bold: true },
         ]
       : []),
-    ...(money(t.discounts).gt(0) ? [{ label: 'Discount', value: `-${amount(t.discounts)}` }] : []),
+    ...(hasDiscount ? [{ label: 'Discount', value: `-${amount(t.discounts)}` }] : []),
     { label: 'Invoice total', value: `${cur} ${amount(t.grandTotal)}`, bold: true, rule: true },
     ...(money(t.paidRecorded).gt(0) ? [{ label: 'Payments recorded on these shipments', value: `-${amount(t.paidRecorded)}` }] : []),
     ...(money(t.paidEstimatedShipping).plus(t.paidEstimatedGoods).gt(0)
