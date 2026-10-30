@@ -41,8 +41,8 @@ interface PageMeta {
 
 const pageMeta: Record<string, PageMeta> = {
   '/': {
-    title: 'Home',
-    subtitle: 'What needs your attention today.',
+    title: 'Dashboard',
+    subtitle: 'Operational overview — active loads, cashboxes, and what needs attention today.',
     icon: LayoutDashboard,
   },
   '/system-flow': {
@@ -106,8 +106,8 @@ const pageMeta: Record<string, PageMeta> = {
     icon: PackageCheck,
   },
   '/hand-over': {
-    title: 'Hand Over Money',
-    subtitle: 'Cash that drivers hold, hand overs, advances and what we owe them.',
+    title: 'Office Cash Transfers',
+    subtitle: 'Cash transferred between offices. Driver cash handover is managed on the driver profile.',
     icon: HandCoins,
   },
   '/money': {
@@ -116,7 +116,7 @@ const pageMeta: Record<string, PageMeta> = {
     icon: Banknote,
   },
   '/debts': {
-    title: 'Who Owes Money',
+    title: 'Customer Balances',
     subtitle: 'Who owes us and who we owe. Open a name to take a payment or pay.',
     icon: Scale,
   },
@@ -216,7 +216,7 @@ function resolvePageMeta(pathname: string): PageMeta {
 
   return (
     pageMeta[pathname] ?? {
-      title: 'SHIP ERP',
+      title: 'SKY CARGO SERVICES',
       subtitle: 'Page coming soon',
       icon: LayoutDashboard,
     }
