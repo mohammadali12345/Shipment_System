@@ -1,4 +1,4 @@
-import { Landmark } from 'lucide-react'
+import { CheckCircle, Clock, Landmark, Plus, RefreshCw, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -10,9 +10,10 @@ import { Button } from '../../components/ui/Button'
 import { BusinessDateInput } from '../../components/forms/BusinessDateInput'
 import { SectionHeading } from '../../components/ui/Card'
 import { DataTable } from '../../components/ui/DataTable'
+import { EmptyState } from '../../components/ui/EmptyState'
 import { FormField, inputClassName, selectClassName, textareaClassName } from '../../components/ui/FormField'
 import { Modal } from '../../components/ui/Modal'
-import { StatCard } from '../../components/ui/StatCard'
+import { StatusBadge } from '../../components/ui/StatusBadge'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import {
   useCashCounts,
@@ -24,6 +25,133 @@ import {
 } from '../../hooks/queries/useCashControl'
 import { formatDateTime, formatMoney } from '../../lib/formatters'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
+import { cn } from '../../lib/cn'
+
+function countStatusBadge(status: CashCountRow['status']) {
+  const map = {
+    MATCHED: { label: 'Matched', variant: 'success' as const },
+    PENDING_APPROVAL: { label: 'Needs Approval', variant: 'warning' as const },
+    APPROVED: { label: 'Approved', variant: 'success' as const },
+    REJECTED: { label: 'Rejected', variant: 'danger' as const },
+  }
+  const v = map[status] ?? { label: status, variant: 'muted' as const }
+  return <StatusBadge label={v.label} variant={v.variant} />
+}
+
+function CashboxCard({
+  box,
+  canCount,
+  canFund,
+  onCount,
+  onMovement,
+}: {
+  box: CashSummaryRow
+  canCount: boolean
+  canFund: boolean
+  onCount: () => void
+  onMovement: (kind: CashMovementKind) => void
+}) {
+  const balance = parseFloat(box.balance)
+  const lastCountOk = box.lastCount?.status === 'MATCHED' || box.lastCount?.status === 'APPROVED'
+
+  return (
+    <div className="ui-card flex flex-col gap-0 overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-soft)] px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-finance-bg)]">
+            <Landmark className="size-4 text-[var(--accent-finance-fg)]" aria-hidden />
+          </span>
+          <div>
+            <p className="text-[13.5px] font-bold text-[var(--color-text-primary)]">{box.name}</p>
+            <p className="text-[11.5px] text-[var(--color-text-muted)]">{box.currency.code} · {box.currency.name}</p>
+          </div>
+        </div>
+        {box.pendingCounts > 0 && (
+          <StatusBadge label={`${box.pendingCounts} pending`} variant="warning" />
+        )}
+      </div>
+
+      {/* Balance */}
+      <div className="flex items-end justify-between gap-4 px-5 py-4">
+        <div>
+          <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-muted)]">Current balance</p>
+          <p className={cn(
+            'text-[1.75rem] font-bold tabular-nums leading-none tracking-tight',
+            balance < 0 ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-text-primary)]',
+          )}>
+            {formatMoney(box.balance, box.currency.code)}
+          </p>
+        </div>
+        {!box.hasOpeningBalance && (
+          <div className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--color-warning-bg)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--color-warning-text)]">
+            No opening balance
+          </div>
+        )}
+      </div>
+
+      {/* Last count */}
+      <div className="flex items-center gap-2 border-t border-[var(--color-border-soft)] px-5 py-2.5">
+        {box.lastCount ? (
+          <>
+            {lastCountOk
+              ? <CheckCircle className="size-3.5 shrink-0 text-[var(--color-success-text)]" aria-hidden />
+              : <Clock className="size-3.5 shrink-0 text-[var(--color-warning-text)]" aria-hidden />
+            }
+            <span className="flex-1 text-[12px] text-[var(--color-text-muted)]">
+              Last count {formatDateTime(box.lastCount.countedAt)}
+            </span>
+            {countStatusBadge(box.lastCount.status)}
+          </>
+        ) : (
+          <>
+            <Clock className="size-3.5 shrink-0 text-[var(--color-text-faint)]" aria-hidden />
+            <span className="text-[12px] text-[var(--color-text-faint)]">Never counted</span>
+          </>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-border-soft)] px-5 py-3">
+        <Link
+          to={`/cashboxes/daily?cashboxId=${box.id}`}
+          className="text-[12px] font-semibold text-[var(--color-brand-link)] hover:underline"
+        >
+          View daily
+        </Link>
+        <span className="text-[var(--color-text-faint)]">·</span>
+        <Link
+          to={`/accounts?highlight=${box.id}`}
+          className="text-[12px] font-semibold text-[var(--color-brand-link)] hover:underline"
+        >
+          Ledger
+        </Link>
+        {canCount && (
+          <>
+            <span className="text-[var(--color-text-faint)]">·</span>
+            <button
+              type="button"
+              className="text-[12px] font-semibold text-[var(--color-brand-link)] hover:underline"
+              onClick={onCount}
+            >
+              Count cash
+            </button>
+          </>
+        )}
+        {canFund && (
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button size="sm" variant="secondary" icon={<Plus className="size-3.5" />} onClick={() => onMovement('OWNER_INJECTION')}>
+              Put in
+            </Button>
+            <Button size="sm" variant="secondary" icon={<RefreshCw className="size-3.5" />} onClick={() => onMovement('OWNER_WITHDRAWAL')}>
+              Take out
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 const KIND_LABEL: Record<CashMovementKind, string> = {
   OPENING_BALANCE: 'Opening balance',
@@ -265,32 +393,47 @@ export function CashboxesPage() {
     <div className="page-container flex flex-col gap-6">
       <h1 className="sr-only">Cash</h1>
 
-      {canFund ? (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setMovementOpen({ kind: 'OPENING_BALANCE', boxId: boxes[0]?.id ?? '' })}>Opening balance</Button>
-          <Button variant="secondary" size="sm" onClick={() => setMovementOpen({ kind: 'OWNER_INJECTION', boxId: boxes[0]?.id ?? '' })}>Put money in</Button>
-          <Button variant="secondary" size="sm" onClick={() => setMovementOpen({ kind: 'OWNER_WITHDRAWAL', boxId: boxes[0]?.id ?? '' })}>Take money out</Button>
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-        {boxes.map((b) => (
-          <div key={b.id} className="flex flex-col gap-2">
-            <StatCard label={b.name} value={formatMoney(b.balance, b.currency.code)} icon={Landmark} accent="finance" />
-            <div className="flex flex-wrap items-center gap-2 px-1 text-[12px] text-[var(--color-text-secondary)]">
-              {b.lastCount ? (
-                <span>Last count {formatDateTime(b.lastCount.countedAt)} · {COUNT_STATUS_LABEL[b.lastCount.status]}</span>
-              ) : (
-                <span>Never counted</span>
-              )}
-              {b.pendingCounts > 0 ? <span className="font-semibold">{b.pendingCounts} waiting for approval</span> : null}
-              {canCount ? (
-                <button type="button" className="ml-auto font-semibold text-[var(--color-brand-link)] hover:underline" onClick={() => setCountBox(b)}>Count cash</button>
-              ) : null}
-              <Link to={`/accounts?highlight=${b.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">Ledger</Link>
-            </div>
+      {/* Total across all cashboxes */}
+      {boxes.length > 1 && (() => {
+        const totals = new Map<string, number>()
+        for (const b of boxes) {
+          totals.set(b.currency.code, (totals.get(b.currency.code) ?? 0) + parseFloat(b.balance))
+        }
+        return (
+          <div className="flex flex-wrap gap-3">
+            {Array.from(totals.entries()).map(([code, total]) => (
+              <div key={code} className="ui-card flex items-center gap-3 px-5 py-3.5">
+                <TrendingUp className="size-4 shrink-0 text-[var(--accent-finance-fg)]" aria-hidden />
+                <span className="text-[12.5px] font-semibold text-[var(--color-text-muted)]">Total cash on hand ({code})</span>
+                <span className="text-[1.125rem] font-bold tabular-nums text-[var(--color-text-primary)]">{formatMoney(total.toFixed(2), code)}</span>
+              </div>
+            ))}
+            {canFund && (
+              <Button variant="secondary" size="sm" onClick={() => setMovementOpen({ kind: 'OPENING_BALANCE', boxId: boxes[0]?.id ?? '' })}>
+                Set opening balance
+              </Button>
+            )}
           </div>
+        )
+      })()}
+
+      {/* Cashbox cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {boxes.map((b) => (
+          <CashboxCard
+            key={b.id}
+            box={b}
+            canCount={canCount}
+            canFund={canFund}
+            onCount={() => setCountBox(b)}
+            onMovement={(kind) => setMovementOpen({ kind, boxId: b.id })}
+          />
         ))}
+        {boxes.length === 0 && (
+          <div className="col-span-full">
+            <EmptyState icon={Landmark} title="No cashboxes" message="No cashboxes have been set up yet." />
+          </div>
+        )}
       </div>
 
       {waiting.length > 0 ? (
@@ -319,24 +462,41 @@ export function CashboxesPage() {
       ) : null}
 
       <section>
-        <SectionHeading label="Money put in and taken out" accent="finance" />
+        <SectionHeading label="Cash movements" accent="finance" />
         <DataTable>
           <table className="ui-table w-full min-w-[720px]">
             <thead>
-              <tr><th>No.</th><th>What</th><th>Cashbox</th><th className="col-numeric">Amount</th><th>Who / why</th><th>Date</th>{canReverse ? <th /> : null}</tr>
+              <tr>
+                <th>No.</th>
+                <th>Type</th>
+                <th>Cashbox</th>
+                <th className="col-numeric">Amount</th>
+                <th>Who / reason</th>
+                <th>Date</th>
+                <th>By</th>
+                {canReverse ? <th /> : null}
+              </tr>
             </thead>
             <tbody>
               {(movements.data?.data ?? []).length === 0 ? (
-                <tr><td colSpan={canReverse ? 7 : 6} className="text-center text-[var(--color-text-muted)]">Nothing recorded yet.</td></tr>
+                <tr>
+                  <td colSpan={canReverse ? 8 : 7}>
+                    <EmptyState icon={Landmark} title="No movements yet" message="Owner injections and withdrawals will appear here." />
+                  </td>
+                </tr>
               ) : (
                 (movements.data?.data ?? []).map((m: CashMovementRow) => (
-                  <tr key={m.id} className={m.reversedAt ? 'opacity-60' : undefined}>
-                    <td>{m.movementNumber}{m.reversedAt ? ' · Reversed' : ''}</td>
-                    <td>{KIND_LABEL[m.kind]}</td>
-                    <td>{m.account.label ?? 'Cashbox'}</td>
-                    <td className="col-numeric">{formatMoney(m.amount, m.currency.code)}</td>
-                    <td>{[m.person, m.reason].filter(Boolean).join(' — ')}</td>
-                    <td>{formatDateTime(m.occurredAt)}</td>
+                  <tr key={m.id} className={cn(m.reversedAt && 'opacity-60')}>
+                    <td>
+                      <span className="font-mono text-[12px]">{m.movementNumber}</span>
+                      {m.reversedAt ? <StatusBadge label="Reversed" variant="muted" className="ml-1.5" /> : null}
+                    </td>
+                    <td className="font-medium">{KIND_LABEL[m.kind]}</td>
+                    <td className="text-[var(--color-text-secondary)]">{m.account.label ?? 'Cashbox'}</td>
+                    <td className="col-numeric font-semibold tabular-nums">{formatMoney(m.amount, m.currency.code)}</td>
+                    <td className="text-[var(--color-text-secondary)]">{[m.person, m.reason].filter(Boolean).join(' — ')}</td>
+                    <td className="text-[var(--color-text-secondary)]">{formatDateTime(m.occurredAt)}</td>
+                    <td className="text-[var(--color-text-muted)]">{m.createdBy.name}</td>
                     {canReverse ? (
                       <td>
                         {m.reversedAt ? null : (
