@@ -12,7 +12,19 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import { apiErrorMessage } from '../../api/client'
+import { financeApi, type OfficeExpenseSummaryRow } from '../../api/finance'
 import { exportsApi } from '../../api/exports'
 import { Button } from '../../components/ui/Button'
 import { SectionHeading } from '../../components/ui/Card'
@@ -41,6 +53,87 @@ import { useAuth } from '../../app/providers/AuthProvider'
 import { useQuickIntent } from '../../lib/useQuickIntent'
 
 const PAGE_SIZE = 8
+
+/* ─── Office breakdown chart ────────────────────────────────────────────── */
+
+function buildOfficeChartData(rows: OfficeExpenseSummaryRow[]) {
+  const map = new Map<string, { expenseType: string; Turkey: number; Lebanon: number }>()
+  for (const r of rows) {
+    const key = r.expenseType || 'OTHER'
+    const entry = map.get(key) ?? { expenseType: key, Turkey: 0, Lebanon: 0 }
+    const val = parseFloat(r.total) || 0
+    if (r.office === 'TURKEY') entry.Turkey += val
+    else if (r.office === 'LEBANON') entry.Lebanon += val
+    map.set(key, entry)
+  }
+  return Array.from(map.values()).map((e) => ({
+    ...e,
+    expenseType: e.expenseType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+  }))
+}
+
+function OfficeBreakdownChart() {
+  const q = useQuery({
+    queryKey: ['finance', 'office-expenses', 'chart'],
+    queryFn: ({ signal }) => financeApi.officeExpenses({ signal }),
+    staleTime: 60_000,
+  })
+
+  const chartData = useMemo(() => buildOfficeChartData(q.data?.summary ?? []), [q.data])
+
+  if (!q.data || chartData.length === 0) return null
+
+  const fmt = (v: number) => {
+    if (Math.abs(v) >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
+    if (Math.abs(v) >= 1_000) return `${(v / 1_000).toFixed(0)}k`
+    return v.toFixed(0)
+  }
+
+  return (
+    <div className="ui-card overflow-hidden">
+      <div className="flex items-center justify-between gap-4 border-b border-[var(--color-border)] px-5 py-3.5">
+        <div>
+          <h2 className="text-[13px] font-bold text-[var(--color-text-primary)]">Turkey vs Lebanon Expenses</h2>
+          <p className="text-[11.5px] text-[var(--color-text-muted)]">Office breakdown by expense type (all time)</p>
+        </div>
+      </div>
+      <div className="p-4 pt-3">
+        <ResponsiveContainer width="100%" height={200}>
+          <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 4 }} barCategoryGap="24%">
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+            <XAxis
+              dataKey="expenseType"
+              tick={{ fontSize: 10.5, fill: 'var(--color-text-muted)' }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              tick={{ fontSize: 10.5, fill: 'var(--color-text-muted)' }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={fmt}
+              width={44}
+            />
+            <Tooltip
+              formatter={(value, name) => [fmt(Number(value ?? 0)), name]}
+              contentStyle={{
+                background: 'var(--color-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-md)',
+                fontSize: 12,
+                boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+              }}
+              labelStyle={{ fontWeight: 600, marginBottom: 4, color: 'var(--color-text-primary)' }}
+            />
+            <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} iconType="circle" iconSize={8} />
+            <Bar dataKey="Turkey" fill="#d97706" radius={[3, 3, 0, 0]} maxBarSize={24} />
+            <Bar dataKey="Lebanon" fill="#2563eb" radius={[3, 3, 0, 0]} maxBarSize={24} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  )
+}
 
 /** Navy feature surface for the single headline figure on this page. */
 function HeadlineFigure({
@@ -217,6 +310,8 @@ export function ExpensesPage() {
           <StatCard label="All Expenses" value={kpis.totalExpenses} icon={BookOpen} accent="finance" />
         </div>
       </section>
+
+      <OfficeBreakdownChart />
 
       <div className="flex justify-end">
         <Button
