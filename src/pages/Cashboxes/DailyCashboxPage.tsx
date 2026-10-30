@@ -25,7 +25,7 @@ type Day = NonNullable<ReturnType<typeof useDailyCashbox>['data']>[number]
 function entryTypeLabel(t: string) {
   const map: Record<string, string> = {
     COLLECTION: 'Collection', PAYMENT: 'Payment', TRANSFER: 'Transfer',
-    EXPENSE: 'Expense', COMMISSION: 'Commission', SHIPPING_CHARGE: 'Shipping Charge',
+    EXPENSE: 'Expense', COMMISSION: 'Turkey Money Transfer Fee', SHIPPING_CHARGE: 'Shipping Charge',
     GOODS_CHARGE: 'Goods Charge', REFUND: 'Refund', ADJUSTMENT: 'Adjustment',
     OPENING_BALANCE: 'Opening Balance',
   }

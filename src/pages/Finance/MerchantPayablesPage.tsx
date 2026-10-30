@@ -5,8 +5,12 @@ import { Link } from 'react-router-dom'
 import { financeApi } from '../../api/finance'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { DataTable } from '../../components/ui/DataTable'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { StatCard } from '../../components/ui/StatCard'
+import { StatusBadge } from '../../components/ui/StatusBadge'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { formatMoney } from '../../lib/formatters'
 import { cn } from '../../lib/cn'
 
@@ -20,18 +24,14 @@ function useMerchantPayables() {
 
 type PayableItem = NonNullable<ReturnType<typeof useMerchantPayables>['data']>[number]
 
-function statusBadge(status: string) {
-  const map: Record<string, { label: string; cls: string }> = {
-    PENDING: { label: 'Pending', cls: 'bg-[var(--color-warning-bg)] text-[var(--color-warning-text)]' },
-    PAID: { label: 'Paid', cls: 'bg-[var(--color-success-bg)] text-[var(--color-success-text)]' },
-    PARTIAL: { label: 'Partial', cls: 'bg-[var(--accent-sky-bg)] text-[var(--accent-sky-fg)]' },
+function paymentStatusBadge(status: string) {
+  const map: Record<string, { label: string; variant: 'warning' | 'success' | 'info' | 'muted' }> = {
+    PENDING: { label: 'Pending', variant: 'warning' },
+    PAID: { label: 'Paid', variant: 'success' },
+    PARTIAL: { label: 'Partial', variant: 'info' },
   }
-  const v = map[status] ?? { label: status, cls: 'bg-[var(--color-surface-muted)] text-[var(--color-text-muted)]' }
-  return (
-    <span className={cn('inline-block rounded-[var(--radius-xs)] px-1.5 py-0.5 text-[11px] font-semibold', v.cls)}>
-      {v.label}
-    </span>
-  )
+  const v = map[status] ?? { label: status, variant: 'muted' as const }
+  return <StatusBadge label={v.label} variant={v.variant} />
 }
 
 function MerchantRow({ row }: { row: PayableItem }) {
@@ -116,7 +116,7 @@ function MerchantRow({ row }: { row: PayableItem }) {
                       <td className="px-3 py-2 text-[var(--color-text-secondary)]">{c.receivingNumber}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{row.currency} {formatMoney(c.goodsValue)}</td>
                       <td className="px-3 py-2 text-right tabular-nums font-semibold">{row.currency} {formatMoney(c.fundedAmount)}</td>
-                      <td className="px-3 py-2 text-center">{statusBadge(c.paymentStatus)}</td>
+                      <td className="px-3 py-2 text-center">{paymentStatusBadge(c.paymentStatus)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -132,14 +132,24 @@ function MerchantRow({ row }: { row: PayableItem }) {
 export function MerchantPayablesPage() {
   const { can } = useAuth()
   const { data = [], isLoading } = useMerchantPayables()
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search, 200)
 
   if (!can('finance:read')) {
     return (
-      <div className="p-6 text-[var(--color-text-muted)]">
+      <div className="page-container text-[var(--color-text-muted)]">
         You do not have permission to view merchant payables.
       </div>
     )
   }
+
+  const filtered = debouncedSearch
+    ? data.filter(
+        (r) =>
+          r.merchantName.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+          r.merchantCode.toLowerCase().includes(debouncedSearch.toLowerCase()),
+      )
+    : data
 
   const totalByCurrency = data.reduce<Record<string, number>>((acc, row) => {
     const bal = parseFloat(row.balance)
@@ -150,14 +160,7 @@ export function MerchantPayablesPage() {
   }, {})
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div>
-        <h1 className="text-xl font-bold">Merchant Payables</h1>
-        <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
-          Amounts the company owes each merchant, with the customers whose goods created the obligation. Click a row to see per-receiving details.
-        </p>
-      </div>
-
+    <div className="page-container flex flex-col gap-5">
       <div className="flex flex-wrap gap-3">
         {Object.entries(totalByCurrency).map(([cur, total]) => (
           <StatCard
@@ -176,39 +179,41 @@ export function MerchantPayablesPage() {
       {isLoading ? (
         <TableSkeleton rows={6} cols={4} />
       ) : (
-        <DataTable>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[var(--color-border)]">
-                <th className="pl-3 pr-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Merchant
-                </th>
-                <th className="pr-4 py-2.5 text-right text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Balance
-                </th>
-                <th className="pr-4 py-2.5 text-right text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Receivings
-                </th>
-                <th className="pr-3 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Customers
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="py-8 text-center text-sm text-[var(--color-text-faint)]">
-                    <Store className="mx-auto mb-2 size-8 opacity-30" />
-                    No merchant payables found.
-                  </td>
+        <>
+          <FilterToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search merchant name or code…"
+          />
+          <DataTable>
+            <table className="ui-table w-full text-sm">
+              <thead>
+                <tr className="border-b border-[var(--color-border)]">
+                  <th className="pl-3 pr-4 py-2.5 text-left">Merchant</th>
+                  <th className="pr-4 py-2.5 text-right">Balance</th>
+                  <th className="pr-4 py-2.5 text-right">Receivings</th>
+                  <th className="pr-3 py-2.5 text-left">Customers</th>
                 </tr>
-              )}
-              {data.map((row) => (
-                <MerchantRow key={row.merchantId} row={row} />
-              ))}
-            </tbody>
-          </table>
-        </DataTable>
+              </thead>
+              <tbody>
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center">
+                      <EmptyState
+                        icon={Store}
+                        title="No merchant payables"
+                        message={search ? 'No merchants match your search.' : 'No outstanding payables found.'}
+                      />
+                    </td>
+                  </tr>
+                )}
+                {filtered.map((row) => (
+                  <MerchantRow key={row.merchantId} row={row} />
+                ))}
+              </tbody>
+            </table>
+          </DataTable>
+        </>
       )}
     </div>
   )
