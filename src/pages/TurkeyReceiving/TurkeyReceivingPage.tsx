@@ -185,7 +185,7 @@ export function TurkeyReceivingPage() {
                   {rows.map((r) => {
                     const st = mapApiStatus(apiReceivingStatusMap, r.status)
                     return (
-                      <tr key={r.id} className="border-b border-[var(--color-border)] transition-colors duration-200 hover:bg-[var(--color-surface-muted)]/60">
+                      <tr key={r.id} className="is-clickable border-b border-[var(--color-border)]" onClick={() => setViewReceivingId(r.id)}>
                         <td className="px-3 py-3 font-medium">{r.receivingNumber}</td>
                         <td className="px-3 py-3">{r.customer.name}</td>
                         <td className="px-3 py-3">{r.customer.code}</td>
@@ -197,11 +197,11 @@ export function TurkeyReceivingPage() {
                         <td className="px-3 py-3">{r.goodsPaymentStatus.replace(/_/g, ' ')}</td>
                         <td className="px-3 py-3">{formatDate(r.receivedAt)}</td>
                         <td className="px-3 py-3 text-[var(--color-text-secondary)]">{formatDate(r.createdAt)}</td>
-                        <td className="px-3 py-3">{r.shipment ? <Link to={`/shipments/${r.shipment.id}`} className="text-[var(--color-brand-link)]">{r.shipment.shipmentNumber}</Link> : can('shipments:write') ? <Button size="sm" onClick={() => handleCreateShipment(r)}>Create Shipment</Button> : '—'}</td>
+                        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>{r.shipment ? <Link to={`/shipments/${r.shipment.id}`} className="text-[var(--color-brand-link)]">{r.shipment.shipmentNumber}</Link> : can('shipments:write') ? <Button size="sm" onClick={() => handleCreateShipment(r)}>Create Shipment</Button> : '—'}</td>
                         <td className="px-3 py-3"><StatusBadge label={st.label} variant={st.variant} /></td>
                         <td className="px-3 py-3">
                           <ActionMenu open={menuId === r.id} onClose={() => setMenuId(null)} trigger={
-                            <button type="button" aria-label="Receiving actions" onClick={() => setMenuId(menuId === r.id ? null : r.id)} className="rounded-[var(--radius-md)] p-1.5 hover:bg-[var(--color-surface-muted)]">
+                            <button type="button" aria-label="Receiving actions" onClick={(e) => { e.stopPropagation(); setMenuId(menuId === r.id ? null : r.id) }} className="rounded-[var(--radius-md)] p-1.5 hover:bg-[var(--color-surface-muted)]">
                               <MoreHorizontal className="size-4 text-[var(--color-text-muted)]" />
                             </button>
                           } items={[

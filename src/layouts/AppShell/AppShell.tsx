@@ -106,8 +106,8 @@ const pageMeta: Record<string, PageMeta> = {
     icon: PackageCheck,
   },
   '/hand-over': {
-    title: 'Office Cash Transfers',
-    subtitle: 'Cash transferred between offices. Driver cash handover is managed on the driver profile.',
+    title: 'Driver Cash Handover',
+    subtitle: 'Cash drivers hold from deliveries, hand overs recorded, advances given, and earnings owed.',
     icon: HandCoins,
   },
   '/money': {
