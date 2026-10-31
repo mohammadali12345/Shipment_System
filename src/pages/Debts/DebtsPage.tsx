@@ -1,6 +1,6 @@
 import { Download, Scale } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { debtsApi } from '../../api/debts'
 import { exportsApi } from '../../api/exports'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
@@ -27,6 +27,7 @@ function entityLink(row: { accountType: string; partyId: string | null; accountI
 }
 
 export function DebtsPage() {
+  const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [accountType, setAccountType] = useState('all')
@@ -164,8 +165,8 @@ export function DebtsPage() {
               </tr>
             ) : (
               rows.map((r) => (
-                <tr key={r.accountId}>
-                  <td>
+                <tr key={r.accountId} className="is-clickable" onClick={() => navigate(entityLink(r))}>
+                  <td onClick={(e) => e.stopPropagation()}>
                     <Link to={entityLink(r)} className="font-medium text-[var(--color-accent)] hover:underline">
                       {r.party.name}
                     </Link>

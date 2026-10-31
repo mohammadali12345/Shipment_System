@@ -119,6 +119,8 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
   const appliedRestore = useRef(false)
   const [multiCustomer, setMultiCustomer] = useState(false)
   const [lines, setLines] = useState<ReceivingLineDraft[]>([])
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
+  const formRef = useRef<HTMLFormElement>(null)
 
   const [customerSearch, setCustomerSearch] = useState('')
   const [merchantSearch, setMerchantSearch] = useState('')
@@ -167,6 +169,10 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
   }, [open])
 
   useEffect(() => {
+    if (!open) setFormErrors({})
+  }, [open])
+
+  useEffect(() => {
     if (!open) {
       appliedRestore.current = false
       return
@@ -194,20 +200,27 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
 
   const setField = <K extends keyof ReceivingFormDraft>(key: K, value: ReceivingFormDraft[K]) => {
     setForm((f) => ({ ...f, [key]: value }))
+    setFormErrors((prev) => { const next = { ...prev }; delete next[key as string]; return next })
+  }
+
+  const scrollToFirstError = () => {
+    setTimeout(() => {
+      const el = formRef.current?.querySelector('[data-field-error], .field-error-in')
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 50)
   }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
 
-    if (!form.merchantId) {
-      showToast('Select a merchant.', 'error')
-      return
-    }
-
     if (!defaultGoodsCurrencyId) {
       showToast('No currency configured. Please try again later.', 'error')
       return
     }
+
+    const errors: Record<string, string> = {}
+
+    if (!form.merchantId) errors.merchantId = 'Select a merchant.'
 
     // Multi-customer validation
     if (multiCustomer) {
@@ -217,31 +230,47 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       }
       for (let i = 0; i < lines.length; i++) {
         const ln = lines[i]
-        if (!ln.customerId) { showToast(`Line ${i + 1}: select a customer.`, 'error'); return }
-        if (!ln.goodsTypeId) { showToast(`Line ${i + 1}: select a goods type.`, 'error'); return }
-        const wErr = weightInputError(ln.weightKg)
-        if (wErr) { showToast(`Line ${i + 1}: ${wErr}`, 'error'); return }
+        if (!ln.customerId) errors[`line_${i}_customerId`] = 'Select a customer.'
+        if (!ln.goodsTypeId) errors[`line_${i}_goodsTypeId`] = 'Select a goods type.'
+        if (ln.weightKg.trim()) {
+          const wErr = weightInputError(ln.weightKg)
+          if (wErr) errors[`line_${i}_weightKg`] = wErr
+        }
         if (!ln.noGoodsValue) {
           const g = goodsValueInput(ln.goodsInvoiceValue, false)
-          if (g.error) { showToast(`Line ${i + 1}: ${g.error}`, 'error'); return }
+          if (g.error) errors[`line_${i}_goodsInvoiceValue`] = g.error
         }
       }
     } else {
-      if (!form.customerId) {
-        showToast('Select a customer.', 'error')
-        return
+      if (!form.customerId) errors.customerId = 'Select a customer.'
+      if (form.weightKg.trim()) {
+        const weightError = weightInputError(form.weightKg)
+        if (weightError) errors.weightKg = weightError
       }
-      const weightError = weightInputError(form.weightKg)
-      if (weightError) { showToast(weightError, 'error'); return }
       const goods = goodsValueInput(form.goodsInvoiceValue, form.noGoodsValue === true)
-      if (goods.error) { showToast(goods.error, 'error'); return }
+      if (goods.error) errors.goodsInvoiceValue = goods.error
     }
 
-    const weightError = multiCustomer ? null : weightInputError(form.weightKg)
-    if (weightError) { showToast(weightError, 'error'); return }
+    const parcelsNum = Number(form.parcels)
+    if (!parcelsNum || parcelsNum < 1 || !Number.isInteger(parcelsNum)) {
+      errors.parcels = 'Enter a valid parcel count (1 or more).'
+    }
+
+    if (!multiCustomer) {
+      const piecesNum = Number(form.pieces)
+      if (!piecesNum || piecesNum < 1 || !Number.isInteger(piecesNum)) {
+        errors.pieces = 'Enter a valid piece count (1 or more).'
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors)
+      scrollToFirstError()
+      return
+    }
+
     const noGoodsValue = form.noGoodsValue === true
     const goods = multiCustomer ? { value: '0', error: null } : goodsValueInput(form.goodsInvoiceValue, noGoodsValue)
-    if (!multiCustomer && goods.error) { showToast(goods.error, 'error'); return }
 
     const paid = Number(form.goodsAmountPaid)
     const total = noGoodsValue ? 0 : Number(goods.value)
@@ -257,11 +286,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       ? `${receivedRaw}T12:00:00.000Z`
       : receivedRaw
 
-    const parcelsNum = Number(form.parcels)
-    if (!parcelsNum || parcelsNum < 1 || !Number.isInteger(parcelsNum)) {
-      showToast('Enter a valid parcel count (1 or more).', 'error')
-      return
-    }
+    const parcelsNum2 = Number(form.parcels)
 
     // Build lines for multi-customer
     let inputLines: ReceivingLineInput[] | undefined
@@ -275,7 +300,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
           goodsTypeId: ln.goodsTypeId || null,
           description: ln.description || undefined,
           pieces: Number(ln.pieces) || 1,
-          weightKg: parseWeightInput(ln.weightKg)!,
+          weightKg: parseWeightInput(ln.weightKg) ?? undefined,
           goodsInvoiceValue: lnNoGoods ? undefined : (lnGoods.value ?? undefined),
           noGoodsValue: lnNoGoods || undefined,
           goodsCurrencyId: ln.goodsCurrencyId || defaultGoodsCurrencyId,
@@ -286,14 +311,10 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
     const piecesNum = multiCustomer
       ? lines.reduce((sum, ln) => sum + (Number(ln.pieces) || 1), 0)
       : Number(form.pieces)
-    if (!multiCustomer && (!piecesNum || piecesNum < 1 || !Number.isInteger(piecesNum))) {
-      showToast('Enter a valid piece count (1 or more).', 'error')
-      return
-    }
 
     const totalWeightKg = multiCustomer
-      ? lines.reduce((sum, ln) => sum + Number(parseWeightInput(ln.weightKg) ?? '0'), 0).toFixed(3)
-      : parseWeightInput(form.weightKg)!
+      ? (lines.some((ln) => parseWeightInput(ln.weightKg)) ? lines.reduce((sum, ln) => sum + Number(parseWeightInput(ln.weightKg) ?? '0'), 0).toFixed(3) : undefined)
+      : (parseWeightInput(form.weightKg) ?? undefined)
 
     const headerCustomerId = multiCustomer ? lines[0].customerId : form.customerId
     const headerGoodsTypeId = multiCustomer ? (lines[0].goodsTypeId || form.goodsTypeId) : form.goodsTypeId
@@ -303,7 +324,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       merchantId: form.merchantId,
       goodsTypeId: headerGoodsTypeId,
       description: form.description.trim() || 'Goods received',
-      parcels: parcelsNum,
+      parcels: parcelsNum2,
       pieces: piecesNum,
       weightKg: totalWeightKg,
       goodsInvoiceValue: noGoodsValue ? undefined : goods.value,
@@ -389,7 +410,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
           </button>
         </div>
       )}
-      <form id="receive-goods-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form id="receive-goods-form" ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4">
         {/* Multi-customer toggle */}
         <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2">
           <div>
@@ -415,29 +436,36 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
 
         {!multiCustomer ? (
           <>
-            <EntitySearchSelect
-              label="Customer"
-              placeholder="Search code, name, or phone…"
-              valueId={form.customerId || null}
-              displayValue={
-                form.customerId && !customerSearch
-                  ? selectedCustomer
-                    ? `${selectedCustomer.code} · ${selectedCustomer.name}`
+            <div data-field-error={formErrors.customerId || undefined}>
+              <EntitySearchSelect
+                label="Customer"
+                placeholder="Search code, name, or phone…"
+                valueId={form.customerId || null}
+                displayValue={
+                  form.customerId && !customerSearch
+                    ? selectedCustomer
+                      ? `${selectedCustomer.code} · ${selectedCustomer.name}`
+                      : customerSearch
                     : customerSearch
-                  : customerSearch
-              }
-              onDisplayChange={setCustomerSearch}
-              onSelect={(opt) => {
-                setField('customerId', opt.id)
-                setCustomerSearch(`${opt.primary} · ${opt.secondary ?? ''}`)
-              }}
-              onClear={() => {
-                setField('customerId', '')
-                setCustomerSearch('')
-              }}
-              options={customerOptions}
-              loading={customersQuery.isFetching}
-            />
+                }
+                onDisplayChange={(v) => { setCustomerSearch(v); setFormErrors((p) => { const n = { ...p }; delete n.customerId; return n }) }}
+                onSelect={(opt) => {
+                  setField('customerId', opt.id)
+                  setCustomerSearch(`${opt.primary} · ${opt.secondary ?? ''}`)
+                }}
+                onClear={() => {
+                  setField('customerId', '')
+                  setCustomerSearch('')
+                }}
+                options={customerOptions}
+                loading={customersQuery.isFetching}
+              />
+              {formErrors.customerId && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[var(--color-danger)]">
+                  <span aria-hidden>⚠</span> {formErrors.customerId}
+                </p>
+              )}
+            </div>
             {selectedCustomer ? (
               <SelectedEntityPreview
                 title="Selected customer"
@@ -570,29 +598,36 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
             </button>
           </div>
         )}
-        <EntitySearchSelect
-          label="Merchant"
-          placeholder="Search code, name, or phone…"
-          valueId={form.merchantId || null}
-          displayValue={
-            form.merchantId && !merchantSearch
-              ? selectedMerchant
-                ? `${selectedMerchant.code} · ${selectedMerchant.name}`
+        <div data-field-error={formErrors.merchantId || undefined}>
+          <EntitySearchSelect
+            label="Merchant"
+            placeholder="Search code, name, or phone…"
+            valueId={form.merchantId || null}
+            displayValue={
+              form.merchantId && !merchantSearch
+                ? selectedMerchant
+                  ? `${selectedMerchant.code} · ${selectedMerchant.name}`
+                  : merchantSearch
                 : merchantSearch
-              : merchantSearch
-          }
-          onDisplayChange={setMerchantSearch}
-          onSelect={(opt) => {
-            setField('merchantId', opt.id)
-            setMerchantSearch(`${opt.primary} · ${opt.secondary ?? ''}`)
-          }}
-          onClear={() => {
-            setField('merchantId', '')
-            setMerchantSearch('')
-          }}
-          options={merchantOptions}
-          loading={merchantsQuery.isFetching}
-        />
+            }
+            onDisplayChange={(v) => { setMerchantSearch(v); setFormErrors((p) => { const n = { ...p }; delete n.merchantId; return n }) }}
+            onSelect={(opt) => {
+              setField('merchantId', opt.id)
+              setMerchantSearch(`${opt.primary} · ${opt.secondary ?? ''}`)
+            }}
+            onClear={() => {
+              setField('merchantId', '')
+              setMerchantSearch('')
+            }}
+            options={merchantOptions}
+            loading={merchantsQuery.isFetching}
+          />
+          {formErrors.merchantId && (
+            <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[var(--color-danger)]">
+              <span aria-hidden>⚠</span> {formErrors.merchantId}
+            </p>
+          )}
+        </div>
         {selectedMerchant ? (
           <SelectedEntityPreview
             title="Selected merchant"
@@ -639,37 +674,34 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
           />
         </FormField>
         <div className={`grid gap-3 ${multiCustomer ? 'grid-cols-1' : 'grid-cols-3'}`}>
-          <FormField label="Parcels" required>
+          <FormField label="Parcels" required error={formErrors.parcels}>
             <input
               name="parcels"
               type="number"
               min="1"
               className={inputClassName}
-              required
               value={form.parcels}
               onChange={(e) => setField('parcels', e.target.value)}
             />
           </FormField>
           {!multiCustomer ? (
             <>
-              <FormField label="Pieces" required>
+              <FormField label="Pieces" required error={formErrors.pieces}>
                 <input
                   name="pieces"
                   type="number"
                   min="1"
                   className={inputClassName}
-                  required
                   value={form.pieces}
                   onChange={(e) => setField('pieces', e.target.value)}
                 />
               </FormField>
-              <FormField label="Weight (KG)" required>
+              <FormField label="Weight (kg)" hint="Leave blank if not yet measured — record saves as Incomplete" error={formErrors.weightKg}>
                 <input
                   name="weightKg"
                   type="text"
                   inputMode="decimal"
                   className={inputClassName}
-                  required
                   placeholder="e.g. 8 or 0.01"
                   value={form.weightKg}
                   onChange={(e) => setField('weightKg', e.target.value)}
@@ -698,7 +730,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
         </FormField>
         {!multiCustomer ? (
           <>
-            <FormField label="Goods / Invoice Value ($)" required={!form.noGoodsValue} hint="Above zero. If the goods really have no value, tick the box below.">
+            <FormField label="Goods Purchased in Turkey ($)" required={!form.noGoodsValue} error={formErrors.goodsInvoiceValue} hint={!formErrors.goodsInvoiceValue ? "Above zero. If the goods really have no value, tick the box below." : undefined}>
               <input
                 name="goodsInvoiceValue"
                 type="text"

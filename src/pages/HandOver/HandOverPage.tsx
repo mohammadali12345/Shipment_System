@@ -7,10 +7,12 @@ import { useApp } from '../../app/providers/AppProvider'
 import { CashboxSelect } from '../../components/finance/CashboxSelect'
 import { ActionMenu } from '../../components/ui/ActionMenu'
 import { Button } from '../../components/ui/Button'
+import { SectionHeading } from '../../components/ui/Card'
 import { DataTable } from '../../components/ui/DataTable'
 import { EmptyState } from '../../components/ui/EmptyState'
-import { FormField, inputClassName } from '../../components/ui/FormField'
+import { FormField, inputClassName, selectClassName } from '../../components/ui/FormField'
 import { Modal } from '../../components/ui/Modal'
+import { Pagination } from '../../components/ui/Pagination'
 import { StatCard } from '../../components/ui/StatCard'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import {
@@ -64,7 +66,13 @@ export function HandOverPage() {
   const { can } = useAuth()
   const { showToast } = useApp()
   const overview = useDriverMoneyOverview()
-  const history = useHandovers({ page: 1, pageSize: 10 })
+
+  const [historyPage, setHistoryPage] = useState(1)
+  const [historyDriver, setHistoryDriver] = useState('')
+  const [historyFrom, setHistoryFrom] = useState('')
+  const [historyTo, setHistoryTo] = useState('')
+  const PAGE_SIZE = 25
+  const history = useHandovers({ page: historyPage, pageSize: PAGE_SIZE, driverId: historyDriver || undefined })
 
   const [handoverFor, setHandoverFor] = useState<DriverMoneyOverviewRow | null>(null)
   const [cashLeg, setCashLeg] = useState<{ kind: CashLegKind; row: DriverMoneyOverviewRow } | null>(null)
@@ -216,62 +224,131 @@ export function HandOverPage() {
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-bold text-[var(--color-text-primary)]">Recent hand overs</h2>
-        {(history.data?.data ?? []).length === 0 ? (
-          <p className="text-sm text-[var(--color-text-muted)]">No hand overs recorded yet.</p>
-        ) : (
-          <>
-          <ul className="flex flex-col gap-2 md:hidden" aria-label="Recent hand overs">
-            {history.data!.data.map((h) => (
-              <li key={h.id} className="ui-card p-3 text-[12.5px]">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold">{h.handoverNumber} · {h.driver.name}</p>
-                  <p className="text-[var(--color-text-muted)]">{formatDateTime(h.handedOverAt)}</p>
-                </div>
-                <p className="mt-1 tabular-nums">
-                  Received {formatMoney(h.amountReceived, h.currency.code)}
-                  {Number.parseFloat(h.shortageRecorded) > 0 ? ` · Missing ${formatMoney(h.shortageRecorded, h.currency.code)}` : ''}
-                  {Number.parseFloat(h.stillHolding) > 0 ? ` · Still holding ${formatMoney(h.stillHolding, h.currency.code)}` : ''}
-                </p>
-                <p className="text-[var(--color-text-muted)]">By {h.createdBy.name}</p>
-              </li>
-            ))}
-          </ul>
-          <DataTable className="hidden md:block">
-            <table className="ui-table w-full">
-              <thead>
-                <tr>
-                  <th>Number</th>
-                  <th>Date</th>
-                  <th>Driver</th>
-                  <th className="col-numeric">Received</th>
-                  <th className="col-numeric">Kept back</th>
-                  <th className="col-numeric">Missing</th>
-                  <th className="col-numeric">Still holding</th>
-                  <th>By</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.data!.data.map((h) => {
-                  const keptBack = (Number.parseFloat(h.earningsApplied) + Number.parseFloat(h.advanceApplied)).toFixed(2)
-                  return (
-                    <tr key={h.id} title={[h.deductionReason, h.shortageReason].filter(Boolean).join(' · ') || undefined}>
-                      <td>{h.handoverNumber}</td>
-                      <td>{formatDateTime(h.handedOverAt)}</td>
-                      <td>{h.driver.name}</td>
-                      <td className="col-numeric tabular-nums">{formatMoney(h.amountReceived, h.currency.code)}</td>
-                      <td className="col-numeric tabular-nums">{formatMoney(keptBack, h.currency.code)}</td>
-                      <td className="col-numeric tabular-nums">{formatMoney(h.shortageRecorded, h.currency.code)}</td>
-                      <td className="col-numeric tabular-nums">{formatMoney(h.stillHolding, h.currency.code)}</td>
-                      <td>{h.createdBy.name}</td>
+        <SectionHeading label="Hand-over history" accent="delivery" />
+
+        {/* Filters */}
+        <div className="flex flex-wrap items-end gap-3">
+          <FormField label="Driver" className="min-w-[180px]">
+            <select
+              className={selectClassName}
+              value={historyDriver}
+              onChange={(e) => { setHistoryDriver(e.target.value); setHistoryPage(1) }}
+            >
+              <option value="">All drivers</option>
+              {rows.map((r) => (
+                <option key={r.driver.id} value={r.driver.id}>{r.driver.name}</option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="From">
+            <input
+              type="date"
+              className={inputClassName}
+              value={historyFrom}
+              onChange={(e) => { setHistoryFrom(e.target.value); setHistoryPage(1) }}
+            />
+          </FormField>
+          <FormField label="To">
+            <input
+              type="date"
+              className={inputClassName}
+              value={historyTo}
+              onChange={(e) => { setHistoryTo(e.target.value); setHistoryPage(1) }}
+            />
+          </FormField>
+          {(historyDriver || historyFrom || historyTo) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => { setHistoryDriver(''); setHistoryFrom(''); setHistoryTo(''); setHistoryPage(1) }}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
+
+        {history.isLoading && !history.data ? (
+          <TableSkeleton rows={5} cols={7} />
+        ) : (() => {
+          const allRows = history.data?.data ?? []
+          const filtered = allRows.filter((h) => {
+            if (historyFrom && h.handedOverAt < historyFrom) return false
+            if (historyTo && h.handedOverAt.slice(0, 10) > historyTo) return false
+            return true
+          })
+          if (filtered.length === 0) {
+            return <EmptyState icon={HandCoins} title="No hand overs" message="No hand overs match the selected filters." />
+          }
+          return (
+            <>
+              <ul className="flex flex-col gap-2 md:hidden" aria-label="Hand-over history">
+                {filtered.map((h) => (
+                  <li key={h.id} className="ui-card p-3 text-[12.5px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold">{h.handoverNumber} · {h.driver.name}</p>
+                      <p className="text-[var(--color-text-muted)]">{formatDateTime(h.handedOverAt)}</p>
+                    </div>
+                    <p className="mt-1 tabular-nums">
+                      Received {formatMoney(h.amountReceived, h.currency.code)}
+                      {Number.parseFloat(h.shortageRecorded) > 0 ? ` · Missing ${formatMoney(h.shortageRecorded, h.currency.code)}` : ''}
+                      {Number.parseFloat(h.stillHolding) > 0 ? ` · Still holding ${formatMoney(h.stillHolding, h.currency.code)}` : ''}
+                    </p>
+                    <p className="text-[var(--color-text-muted)]">By {h.createdBy.name}</p>
+                  </li>
+                ))}
+              </ul>
+              <DataTable className="hidden md:block">
+                <table className="ui-table w-full">
+                  <thead>
+                    <tr>
+                      <th>Number</th>
+                      <th>Date</th>
+                      <th>Driver</th>
+                      <th className="col-numeric">Received</th>
+                      <th className="col-numeric">Kept back</th>
+                      <th className="col-numeric">Missing</th>
+                      <th className="col-numeric">Still holding</th>
+                      <th>By</th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </DataTable>
-          </>
-        )}
+                  </thead>
+                  <tbody>
+                    {filtered.map((h) => {
+                      const keptBack = (Number.parseFloat(h.earningsApplied) + Number.parseFloat(h.advanceApplied)).toFixed(2)
+                      const hasShortage = Number.parseFloat(h.shortageRecorded) > 0
+                      return (
+                        <tr key={h.id} title={[h.deductionReason, h.shortageReason].filter(Boolean).join(' · ') || undefined}>
+                          <td><span className="font-mono text-[12px]">{h.handoverNumber}</span></td>
+                          <td className="text-[var(--color-text-secondary)]">{formatDateTime(h.handedOverAt)}</td>
+                          <td className="font-medium">{h.driver.name}</td>
+                          <td className="col-numeric tabular-nums font-semibold">{formatMoney(h.amountReceived, h.currency.code)}</td>
+                          <td className="col-numeric tabular-nums text-[var(--color-text-secondary)]">{formatMoney(keptBack, h.currency.code)}</td>
+                          <td className="col-numeric tabular-nums">
+                            {hasShortage ? (
+                              <span className="font-semibold text-[var(--color-danger-text)]">{formatMoney(h.shortageRecorded, h.currency.code)}</span>
+                            ) : (
+                              <span className="text-[var(--color-text-muted)]">—</span>
+                            )}
+                          </td>
+                          <td className="col-numeric tabular-nums text-[var(--color-text-secondary)]">{formatMoney(h.stillHolding, h.currency.code)}</td>
+                          <td className="text-[var(--color-text-muted)]">{h.createdBy.name}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </DataTable>
+              {history.data?.pagination && history.data.pagination.totalPages > 1 && (
+                <Pagination
+                  page={historyPage}
+                  totalPages={history.data.pagination.totalPages}
+                  totalItems={history.data.pagination.total}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setHistoryPage}
+                />
+              )}
+            </>
+          )
+        })()}
       </section>
 
       <HandOverModal

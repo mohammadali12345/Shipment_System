@@ -123,7 +123,11 @@ export async function getReport(
       if (filters.currencyId) where.currencyId = filters.currencyId
       const expenses = await prisma.expense.findMany({
         where,
-        include: { currency: true },
+        include: {
+          currency: true,
+          categoryDef: { select: { name: true } },
+          createdBy: { select: { name: true } },
+        },
         orderBy: { expenseDate: 'desc' },
         skip: pagination.skip,
         take: pagination.take,
@@ -132,9 +136,15 @@ export async function getReport(
       return {
         data: expenses.map((e) => ({
           label: e.expenseNumber,
-          extra: e.description,
+          date: e.expenseDate.toISOString().slice(0, 10),
+          office: e.office,
+          expenseType: e.expenseType ?? 'VARIABLE',
+          category: e.categoryDef?.name ?? e.category,
+          description: e.description ?? '—',
           currency: e.currency.code,
           value: money(e.amount.toString()).toFixed(2),
+          reference: e.reference ?? '—',
+          recordedBy: e.createdBy?.name ?? '—',
         })),
         pagination: paginationMeta(pagination.page, pagination.pageSize, total),
       }

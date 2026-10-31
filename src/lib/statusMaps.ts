@@ -40,6 +40,7 @@ export const receivingStatusMap: Record<
   ReceivingStatus,
   { label: string; variant: StatusBadgeVariant }
 > = {
+  incomplete: { label: 'Incomplete', variant: 'warning' },
   received: { label: 'Received', variant: 'info' },
   'waiting-for-shipment': { label: 'Waiting for Shipment', variant: 'warning' },
   'shipment-created': { label: 'Shipment Created', variant: 'success' },

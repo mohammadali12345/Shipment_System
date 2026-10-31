@@ -1,12 +1,184 @@
 import type { LucideIcon } from 'lucide-react'
 import { BarChart3, Banknote, LayoutDashboard, Package, Settings, Truck, Users } from 'lucide-react'
 
+// ─── New sidebar group architecture ──────────────────────────────────────────
+
+export interface SidebarItem {
+  label: string
+  path: string
+  /** Extra paths that keep this item highlighted (detail pages). */
+  match?: string[]
+}
+
+export interface SidebarGroupDef {
+  id: string
+  label: string
+  icon: LucideIcon
+  /** When set, this is a single direct link — no expandable children. */
+  directPath?: string
+  items: SidebarItem[]
+  /** Roles that may see this group at all. Fine-grained filtering still happens via allowed(path). */
+  roles: string[]
+}
+
+export interface BuiltSidebarGroup {
+  id: string
+  label: string
+  icon: LucideIcon
+  directPath?: string
+  items: SidebarItem[]
+}
+
+const ADMIN_GROUP_IDS = new Set(['admin'])
+
+const SIDEBAR_GROUPS: SidebarGroupDef[] = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    icon: LayoutDashboard,
+    directPath: '/',
+    items: [],
+    roles: ['OWNER', 'ADMIN', 'FINANCE', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
+  },
+  {
+    id: 'shipping',
+    label: 'Shipping Operations',
+    icon: Package,
+    items: [
+      { label: 'Receivings', path: '/turkey-receiving' },
+      { label: 'Shipments', path: '/shipments', match: ['/shipments', '/shipments/new'] },
+      { label: 'Loads', path: '/loads' },
+      { label: 'Lebanon Arrival', path: '/lebanon-arrival' },
+    ],
+    roles: ['OWNER', 'ADMIN', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
+  },
+  {
+    id: 'deliveries',
+    label: 'Deliveries',
+    icon: Truck,
+    items: [
+      { label: 'Warehouse Distribution', path: '/warehouse-distribution' },
+      { label: 'Deliveries & Collections', path: '/deliveries' },
+      { label: 'Drivers', path: '/drivers' },
+    ],
+    roles: ['OWNER', 'ADMIN', 'LEBANON_OPERATIONS'],
+  },
+  {
+    id: 'people',
+    label: 'Customers & Merchants',
+    icon: Users,
+    items: [
+      { label: 'Customers', path: '/customers' },
+      { label: 'Merchants', path: '/merchants' },
+      { label: 'Merchant Payables', path: '/merchant-payables' },
+      { label: 'Customer Balances', path: '/debts' },
+    ],
+    roles: ['OWNER', 'ADMIN', 'FINANCE', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
+  },
+  {
+    id: 'finance',
+    label: 'Finance',
+    icon: Banknote,
+    items: [
+      { label: 'Financial Overview', path: '/money' },
+      { label: 'Payment History', path: '/accounts' },
+      { label: 'Cashboxes', path: '/cashboxes' },
+      { label: 'Daily Cashbox', path: '/cashboxes/daily' },
+      { label: 'Driver Cash Handover', path: '/hand-over' },
+      { label: 'Expenses', path: '/expenses' },
+      { label: 'Balance Checks', path: '/settlements' },
+      { label: 'Data Integrity', path: '/data-checks' },
+    ],
+    roles: ['OWNER', 'ADMIN', 'FINANCE', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    icon: BarChart3,
+    directPath: '/reports',
+    items: [],
+    roles: ['OWNER', 'ADMIN', 'FINANCE'],
+  },
+  {
+    id: 'admin',
+    label: 'Administration',
+    icon: Settings,
+    items: [
+      { label: 'Employees', path: '/employees' },
+      { label: 'Settings', path: '/settings' },
+      { label: 'Import Data', path: '/import-center' },
+      { label: 'Audit Log', path: '/audit' },
+      { label: 'System Flow', path: '/system-flow' },
+    ],
+    roles: ['OWNER', 'ADMIN', 'FINANCE', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
+  },
+]
+
+export function buildSidebarGroups(
+  role: string | undefined,
+  allowed: (path: string) => boolean,
+): { main: BuiltSidebarGroup[]; admin: BuiltSidebarGroup[] } {
+  const effectiveRole = role ?? 'OWNER'
+  const main: BuiltSidebarGroup[] = []
+  const admin: BuiltSidebarGroup[] = []
+
+  for (const group of SIDEBAR_GROUPS) {
+    if (!group.roles.includes(effectiveRole)) continue
+
+    if (group.directPath) {
+      if (!allowed(group.directPath)) continue
+      const built: BuiltSidebarGroup = {
+        id: group.id,
+        label: group.label,
+        icon: group.icon,
+        directPath: group.directPath,
+        items: [],
+      }
+      if (ADMIN_GROUP_IDS.has(group.id)) admin.push(built)
+      else main.push(built)
+    } else {
+      const visibleItems = group.items.filter((item) => allowed(item.path))
+      if (visibleItems.length === 0) continue
+      const built: BuiltSidebarGroup = {
+        id: group.id,
+        label: group.label,
+        icon: group.icon,
+        items: visibleItems,
+      }
+      if (ADMIN_GROUP_IDS.has(group.id)) admin.push(built)
+      else main.push(built)
+    }
+  }
+
+  return { main, admin }
+}
+
+/** Whether the current pathname belongs to this group (used for auto-expand + active highlight). */
+export function isGroupActive(group: BuiltSidebarGroup, pathname: string): boolean {
+  if (group.directPath) {
+    return group.directPath === '/'
+      ? pathname === '/'
+      : pathname === group.directPath || pathname.startsWith(group.directPath + '/')
+  }
+  return group.items.some((item) =>
+    isItemActive(item, pathname),
+  )
+}
+
+/** Whether a specific sidebar item is active. */
+export function isItemActive(item: SidebarItem, pathname: string): boolean {
+  const paths = [item.path, ...(item.match ?? [])]
+  return paths.some(
+    (p) => pathname === p || (p !== '/' && pathname.startsWith(p + '/')),
+  )
+}
+
+// ─── Legacy workspace types (kept for backward compat) ───────────────────────
+
 export interface NavItem {
   label: string
-  /** Where the menu entry opens: the first tab the user is allowed to see. */
   path: string
   icon: LucideIcon
-  /** The entry stays highlighted on any page of its workspace, including detail pages. */
   match?: string[]
 }
 
@@ -15,162 +187,10 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-export interface WorkspaceTab {
-  label: string
-  path: string
-  /** Other pages that belong to this tab. They show as small buttons under the tab bar. */
-  also?: Array<{ label: string; path: string }>
+/** @deprecated Use buildSidebarGroups instead. */
+export function buildNavigation(): NavGroup[] {
+  return [{ items: [] }]
 }
 
-export interface Workspace {
-  id: WorkspaceId
-  label: string
-  /** Used when the user cannot open the first tab, so the name still fits (e.g. "Tools"). */
-  altLabel?: string
-  icon: LucideIcon
-  tabs: WorkspaceTab[]
-}
-
-export type WorkspaceId = 'home' | 'shipping' | 'deliveries' | 'people' | 'money' | 'reports' | 'settings'
-
-/**
- * The whole app in seven sections. Each section is one menu entry with one row of tabs.
- * Every page keeps its own address, so old links, bookmarks and permissions keep working.
- */
-export const WORKSPACES: Record<WorkspaceId, Workspace> = {
-  home: {
-    id: 'home',
-    label: 'Home',
-    icon: LayoutDashboard,
-    tabs: [{ label: 'Home', path: '/' }],
-  },
-  shipping: {
-    id: 'shipping',
-    label: 'Shipping',
-    icon: Package,
-    tabs: [
-      { label: 'Receiving', path: '/turkey-receiving' },
-      { label: 'Shipments', path: '/shipments' },
-      { label: 'Loads', path: '/loads' },
-      { label: 'Arrival', path: '/lebanon-arrival' },
-    ],
-  },
-  deliveries: {
-    id: 'deliveries',
-    label: 'Deliveries',
-    icon: Truck,
-    tabs: [
-      { label: 'Deliveries', path: '/deliveries' },
-      { label: 'Distribution', path: '/warehouse-distribution' },
-      { label: 'Drivers', path: '/drivers' },
-    ],
-  },
-  people: {
-    id: 'people',
-    label: 'People',
-    icon: Users,
-    tabs: [
-      { label: 'Customers', path: '/customers' },
-      { label: 'Merchants', path: '/merchants' },
-      { label: 'Employees', path: '/employees' },
-    ],
-  },
-  money: {
-    id: 'money',
-    label: 'Money',
-    icon: Banknote,
-    tabs: [
-      { label: 'Overview', path: '/money' },
-      { label: 'Who Owes Money', path: '/debts' },
-      { label: 'Hand Over', path: '/hand-over' },
-      { label: 'Expenses', path: '/expenses' },
-      { label: 'Merchant Payables', path: '/merchant-payables' },
-      {
-        label: 'History',
-        path: '/accounts',
-        also: [
-          { label: 'Payment History', path: '/accounts' },
-          { label: 'Cash', path: '/cashboxes' },
-          { label: 'Daily Cashbox', path: '/cashboxes/daily' },
-          { label: 'Data checks', path: '/data-checks' },
-          { label: 'Check Balances', path: '/settlements' },
-        ],
-      },
-    ],
-  },
-  reports: {
-    id: 'reports',
-    label: 'Reports',
-    icon: BarChart3,
-    tabs: [{ label: 'Reports', path: '/reports' }],
-  },
-  settings: {
-    id: 'settings',
-    label: 'Settings',
-    altLabel: 'Tools',
-    icon: Settings,
-    tabs: [
-      { label: 'Settings', path: '/settings' },
-      { label: 'Import Data', path: '/import-center' },
-      { label: 'Audit log', path: '/audit' },
-      { label: 'How It Works', path: '/system-flow' },
-    ],
-  },
-}
-
-/** The menu order for each role. Sections the role cannot open are left out automatically. */
-const ORDER: Record<string, WorkspaceId[]> = {
-  OWNER: ['home', 'shipping', 'deliveries', 'people', 'money', 'reports', 'settings'],
-  FINANCE: ['home', 'money', 'people', 'reports', 'settings'],
-  TURKEY_OPERATIONS: ['home', 'shipping', 'people', 'money', 'settings'],
-  LEBANON_OPERATIONS: ['home', 'shipping', 'deliveries', 'money', 'people', 'settings'],
-  DRIVER: ['deliveries'],
-}
-ORDER.ADMIN = ORDER.OWNER
-
-/** Every page address that belongs to a workspace, including its detail pages (e.g. /shipments/123). */
-function workspacePaths(ws: Workspace): string[] {
-  return ws.tabs.flatMap((t) => [t.path, ...(t.also?.map((a) => a.path) ?? [])])
-}
-
-/** Which workspace a page belongs to. Detail pages belong to their list page's workspace. */
-export function workspaceForPath(pathname: string): Workspace | undefined {
-  const all = Object.values(WORKSPACES)
-  const exact = all.find((ws) => workspacePaths(ws).includes(pathname))
-  if (exact) return exact
-  return all.find((ws) => workspacePaths(ws).some((p) => p !== '/' && pathname.startsWith(`${p}/`)))
-}
-
-/**
- * Builds the menu for a role. `allowed(path)` says whether the user may open a page.
- * A section with one allowed tab is named after that tab, so nobody sees "Money" for a page of expenses only.
- */
-export function buildNavigation(role: string | undefined, allowed: (path: string) => boolean): NavGroup[] {
-  const order = ORDER[role ?? ''] ?? ORDER.OWNER
-  const items: NavItem[] = []
-
-  for (const id of order) {
-    const ws = WORKSPACES[id]
-    const open = ws.tabs.filter((t) => allowed(t.path))
-    if (open.length === 0) continue
-    const single = open.length === 1
-    const label = single && ws.id !== 'home' ? open[0].label : open[0].path === ws.tabs[0].path ? ws.label : (ws.altLabel ?? ws.label)
-    items.push({ label, path: open[0].path, icon: ws.icon, match: workspacePaths(ws) })
-  }
-
-  // Anything the user may open that no section lists (for example an extra permission) stays reachable.
-  const listed = new Set(items.flatMap((i) => i.match ?? []))
-  const missing = Object.values(WORKSPACES)
-    .flatMap((ws) => ws.tabs.map((t) => ({ ws, t })))
-    .filter(({ t }) => !listed.has(t.path) && allowed(t.path))
-  for (const { ws, t } of missing) items.push({ label: t.label, path: t.path, icon: ws.icon, match: [t.path] })
-
-  const settingsIndex = items.findIndex((i) => i.match?.includes('/settings') || i.match?.includes('/import-center'))
-  if (settingsIndex > 0) {
-    return [{ items: items.slice(0, settingsIndex) }, { items: items.slice(settingsIndex) }]
-  }
-  return [{ items }]
-}
-
-/** Kept for any code that still reads the full, unfiltered list. */
-export const navigation: NavGroup[] = buildNavigation('OWNER', () => true)
+/** @deprecated */
+export const navigation: NavGroup[] = []

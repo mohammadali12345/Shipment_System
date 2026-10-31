@@ -24,7 +24,7 @@ import { useMerchantPicker } from '../../hooks/queries/usePickerOptions'
 import { ReceivingDetailDrawer } from './ReceivingDetailDrawer'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { apiReceivingStatusMap, mapApiStatus, mapReceivingStatusToApi } from '../../lib/apiStatusMaps'
-import { formatDate, formatWeightKg } from '../../lib/formatters'
+import { formatDate, formatWeight, formatWeightKg } from '../../lib/formatters'
 import { receivingStatusMap } from '../../lib/statusMaps'
 import { ReceiveGoodsDrawer } from './ReceiveGoodsDrawer'
 import { useQuickIntent } from '../../lib/useQuickIntent'
@@ -84,6 +84,11 @@ export function TurkeyReceivingPage() {
   const handleCreateShipment = (row: (typeof rows)[number]) => {
     if (row.shipment) {
       showToast('A shipment already exists for this receiving.', 'info')
+      return
+    }
+    if (row.status === 'INCOMPLETE') {
+      showToast('This receiving is incomplete — confirm the weight before creating a shipment.', 'info')
+      setViewReceivingId(row.id)
       return
     }
     navigate('/shipments/new', {
@@ -146,8 +151,9 @@ export function TurkeyReceivingPage() {
         <Button icon={<Plus className="size-4" />} onClick={() => setDrawerOpen(true)}>Receive Goods</Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Received Today" value={summary?.receivedToday ?? 0} icon={PackageOpen} accent="ops" />
+        <StatCard label="Incomplete (No Weight)" value={summary?.incompleteCount ?? 0} icon={Scale} accent="warning" />
         <StatCard label="Waiting for Shipment" value={summary?.waitingForShipment ?? 0} icon={Clock} accent="warning" />
         <StatCard label="Total Parcels" value={summary?.totalParcels ?? 0} icon={Boxes} accent="ops" />
         <StatCard label="Total Weight" value={`${formatWeightKg(summary?.totalWeightKg)} KG`} icon={Scale} accent="system" />
@@ -176,7 +182,7 @@ export function TurkeyReceivingPage() {
               <table className="ui-table w-full min-w-[1100px] text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-[var(--color-border)]">
-                    {['Receiving #', 'Customer', 'Code', 'Merchant', 'Goods Type', 'Parcels', 'Weight', 'Goods value', 'Goods pay', 'Received', 'Created', 'Shipment', 'Status', ''].map((h) => (
+                    {['Receiving #', 'Parcel #', 'Customer', 'Code', 'Merchant', 'Goods Type', 'Parcels', 'Weight', 'Goods value', 'Goods pay', 'Received', 'Created', 'Shipment', 'Status', ''].map((h) => (
                       <th key={h} className="px-3 py-3">{h}</th>
                     ))}
                   </tr>
@@ -185,28 +191,38 @@ export function TurkeyReceivingPage() {
                   {rows.map((r) => {
                     const st = mapApiStatus(apiReceivingStatusMap, r.status)
                     return (
-                      <tr key={r.id} className="border-b border-[var(--color-border)] transition-colors duration-200 hover:bg-[var(--color-surface-muted)]/60">
+                      <tr key={r.id} className="is-clickable border-b border-[var(--color-border)]" onClick={() => setViewReceivingId(r.id)}>
                         <td className="px-3 py-3 font-medium">{r.receivingNumber}</td>
+                        <td className="px-3 py-3 tabular-nums text-[var(--color-text-secondary)]">#{r.customerParcelSeq}</td>
                         <td className="px-3 py-3">{r.customer.name}</td>
                         <td className="px-3 py-3">{r.customer.code}</td>
                         <td className="px-3 py-3">{r.merchant.name}</td>
                         <td className="px-3 py-3">{r.goodsType.name}</td>
                         <td className="px-3 py-3 tabular-nums">{r.parcels}</td>
-                        <td className="px-3 py-3 tabular-nums">{formatWeightKg(r.weightKg)} KG</td>
+                        <td className="px-3 py-3 tabular-nums">{formatWeight(r.weightKg)}</td>
                         <td className="px-3 py-3 tabular-nums">{r.goodsInvoiceValue} {r.goodsCurrency?.code ?? ''}</td>
                         <td className="px-3 py-3">{r.goodsPaymentStatus.replace(/_/g, ' ')}</td>
                         <td className="px-3 py-3">{formatDate(r.receivedAt)}</td>
                         <td className="px-3 py-3 text-[var(--color-text-secondary)]">{formatDate(r.createdAt)}</td>
-                        <td className="px-3 py-3">{r.shipment ? <Link to={`/shipments/${r.shipment.id}`} className="text-[var(--color-brand-link)]">{r.shipment.shipmentNumber}</Link> : can('shipments:write') ? <Button size="sm" onClick={() => handleCreateShipment(r)}>Create Shipment</Button> : '—'}</td>
+                        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                          {r.shipment ? (
+                            <Link to={`/shipments/${r.shipment.id}`} className="text-[var(--color-brand-link)]">{r.shipment.shipmentNumber}</Link>
+                          ) : r.status === 'INCOMPLETE' ? (
+                            can('receiving:write') ? <Button size="sm" variant="secondary" onClick={() => { setViewReceivingId(r.id) }}>Confirm Weight</Button> : '—'
+                          ) : can('shipments:write') ? (
+                            <Button size="sm" onClick={() => handleCreateShipment(r)}>Create Shipment</Button>
+                          ) : '—'}
+                        </td>
                         <td className="px-3 py-3"><StatusBadge label={st.label} variant={st.variant} /></td>
                         <td className="px-3 py-3">
                           <ActionMenu open={menuId === r.id} onClose={() => setMenuId(null)} trigger={
-                            <button type="button" aria-label="Receiving actions" onClick={() => setMenuId(menuId === r.id ? null : r.id)} className="rounded-[var(--radius-md)] p-1.5 hover:bg-[var(--color-surface-muted)]">
+                            <button type="button" aria-label="Receiving actions" onClick={(e) => { e.stopPropagation(); setMenuId(menuId === r.id ? null : r.id) }} className="rounded-[var(--radius-md)] p-1.5 hover:bg-[var(--color-surface-muted)]">
                               <MoreHorizontal className="size-4 text-[var(--color-text-muted)]" />
                             </button>
                           } items={[
                             { label: 'View', onClick: () => setViewReceivingId(r.id) },
-                            ...(!r.shipment ? [{ label: 'Create Shipment', onClick: () => handleCreateShipment(r) }] : []),
+                            ...(!r.shipment && r.status !== 'INCOMPLETE' ? [{ label: 'Create Shipment', onClick: () => handleCreateShipment(r) }] : []),
+                            ...(r.status === 'INCOMPLETE' && can('receiving:write') ? [{ label: 'Confirm Weight', onClick: () => setViewReceivingId(r.id) }] : []),
                             { label: 'Print Packing List', onClick: () => runDoc(() => documentsApi.packingListPdf(r.id, true), 'Packing list opened for print.') },
                           ]} />
                         </td>

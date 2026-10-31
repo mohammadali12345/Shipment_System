@@ -345,12 +345,12 @@ export async function financeRoutes(app: FastifyInstance) {
   })
 
   // ── Merchant payables (what the company owes merchants per customer) ────────
-  app.get('/merchant-payables', { preHandler: [app.authenticate, requirePermission('finance:read')] }, async () => {
+  app.get('/finance/merchant-payables', { preHandler: [app.authenticate, requirePermission('finance:read')] }, async () => {
     return serialize(await financeService.getMerchantPayables(app.prisma))
   })
 
   // ── Daily cashbox view ─────────────────────────────────────────────────────
-  app.get('/cashboxes/:accountId/daily', { preHandler: [app.authenticate, requirePermission('finance:read')] }, async (request) => {
+  app.get('/finance/cashboxes/:accountId/daily', { preHandler: [app.authenticate, requirePermission('finance:read')] }, async (request) => {
     const { accountId } = request.params as { accountId: string }
     const q = request.query as Record<string, string | undefined>
     return serialize(await financeService.getDailyCashbox(app.prisma, accountId, {
@@ -360,7 +360,7 @@ export async function financeRoutes(app: FastifyInstance) {
   })
 
   // ── Office expense report ─────────────────────────────────────────────────
-  app.get('/office-expenses', { preHandler: [app.authenticate, requirePermission('finance:sensitive')] }, async (request) => {
+  app.get('/finance/office-expenses', { preHandler: [app.authenticate, requirePermission('finance:sensitive')] }, async (request) => {
     const q = request.query as Record<string, string | undefined>
     return serialize(await financeService.getOfficeExpenseReport(app.prisma, {
       office: q.office as 'TURKEY' | 'LEBANON' | undefined,

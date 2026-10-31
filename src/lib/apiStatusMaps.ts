@@ -15,6 +15,7 @@ export const apiMerchantStatusMap: Record<string, StatusDisplay> = {
 }
 
 export const apiReceivingStatusMap: Record<string, StatusDisplay> = {
+  INCOMPLETE: { label: 'Incomplete', variant: 'warning' },
   RECEIVED: { label: 'Received', variant: 'info' },
   WAITING_FOR_SHIPMENT: { label: 'Waiting for Shipment', variant: 'warning' },
   SHIPMENT_CREATED: { label: 'Shipment Created', variant: 'success' },

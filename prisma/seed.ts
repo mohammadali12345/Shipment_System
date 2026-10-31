@@ -39,6 +39,7 @@ async function main() {
   await prisma.expense.deleteMany()
   await prisma.delivery.deleteMany()
   await prisma.shipment.deleteMany()
+  await prisma.receivingLine.deleteMany()
   await prisma.receiving.deleteMany()
   await prisma.load.deleteMany()
   await prisma.account.deleteMany()
@@ -413,6 +414,7 @@ async function main() {
         transferredAt: new Date(),
         createdById: financeUser.id,
         notes: 'Dev seed transfer',
+        receivedAmount: '1000.00',
         clientMutationId: 'seed-transfer-1',
       },
     })

@@ -1348,13 +1348,11 @@ export async function getMerchantPayables(prisma: PrismaClient) {
       .map(async (m) => {
         const { balance } = await getAccountBalance(prisma, m.account!.id)
         return {
-          id: m.id,
-          code: m.code,
-          name: m.name,
+          merchantId: m.id,
+          merchantCode: m.code,
+          merchantName: m.name,
           currency: m.account!.currency.code,
           balance: balance.toFixed(2),
-          // Positive balance means company owes the merchant; negative means merchant owes company.
-          owedToMerchant: balance.gt(0) ? balance.toFixed(2) : '0.00',
           customers: m.receivings.map((r) => ({
             customerId: r.customer.id,
             customerCode: r.customer.code,
@@ -1369,7 +1367,7 @@ export async function getMerchantPayables(prisma: PrismaClient) {
       }),
   )
 
-  return { data: result.filter((r) => r.customers.length > 0 || Number(r.balance) !== 0) }
+  return result.filter((r) => r.customers.length > 0 || Number(r.balance) !== 0)
 }
 
 // ── Daily cashbox ─────────────────────────────────────────────────────────────
@@ -1428,14 +1426,20 @@ export async function getDailyCashbox(
       inflow: data.debit.toFixed(2),
       outflow: data.credit.toFixed(2),
       closingBalance: runningBalance.toFixed(2),
-      transactions: data.entries.length,
+      entries: data.entries.map((e) => ({
+        id: e.id,
+        entryType: e.type,
+        amount: e.debit.gt(0) ? e.debit.toFixed(2) : `-${e.credit.toFixed(2)}`,
+        isInflow: e.debit.gt(0),
+        description: e.description,
+        referenceType: e.referenceType,
+        referenceId: e.referenceId,
+        createdAt: e.occurredAt.toISOString(),
+      })),
     })
   }
 
-  return {
-    account: { id: account.id, name: account.label ?? 'Cashbox', currency: account.currency.code },
-    days: result,
-  }
+  return result
 }
 
 // ── Office expense report ─────────────────────────────────────────────────────
@@ -1473,7 +1477,7 @@ export async function getOfficeExpenseReport(
 
   return {
     summary: Array.from(summaryMap.values()).map((s) => ({ ...s, total: s.total.toFixed(2) })),
-    data: expenses.map((e) => ({
+    detail: expenses.map((e) => ({
       id: e.id,
       expenseNumber: e.expenseNumber,
       office: e.office,

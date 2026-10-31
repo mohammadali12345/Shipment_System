@@ -62,6 +62,12 @@ export const deliveriesApi = {
       body: input,
     }),
 
+  bulkPlanDriver: (deliveryIds: string[], driverId: string | null) =>
+    apiRequest<{ data: ApiDeliveryListItem[] }>('/deliveries/bulk-plan-driver', {
+      method: 'POST',
+      body: { deliveryIds, driverId },
+    }),
+
   updateStatus: (deliveryId: string, input: UpdateDeliveryStatusInput) =>
     apiRequest<ApiDeliveryListItem>(`/deliveries/${deliveryId}/status`, {
       method: 'PATCH',
@@ -85,6 +91,8 @@ export interface WarehouseDistributionDelivery {
   id: string
   deliveryNumber: string | null
   driverId: string | null
+  plannedDriverId?: string | null
+  plannedDriver?: { id: string; name: string } | null
   deliveryStatus: string
   paymentStatus: string
   amountDue: string

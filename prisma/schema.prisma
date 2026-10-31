@@ -76,6 +76,7 @@ enum MerchantType {
 }
 
 enum ReceivingStatus {
+  INCOMPLETE
   RECEIVED
   WAITING_FOR_SHIPMENT
   SHIPMENT_CREATED
@@ -600,7 +601,8 @@ model Driver {
   accounts     Account[]
   handovers    Handover[]
   areas        DriverArea[]
-  deliveries   Delivery[]
+  deliveries         Delivery[] @relation("DeliveryDriver")
+  plannedDeliveries  Delivery[] @relation("DeliveryPlannedDriver")
   collections  Collection[]
   expenses     Expense[]
 
@@ -648,7 +650,7 @@ model ReceivingLine {
   /// Override description for this line; falls back to the parent receiving's description when null.
   description       String?
   pieces            Int        @default(1)
-  weightKg          Decimal    @map("weight_kg") @db.Decimal(12, 3)
+  weightKg          Decimal?   @map("weight_kg") @db.Decimal(12, 3)
   goodsInvoiceValue Decimal    @default(0) @map("goods_invoice_value") @db.Decimal(18, 2)
   noGoodsValue      Boolean    @default(false) @map("no_goods_value")
   goodsCurrencyId   String     @map("goods_currency_id") @db.Uuid
@@ -679,7 +681,7 @@ model Receiving {
   description           String
   parcels               Int
   pieces                Int
-  weightKg              Decimal            @map("weight_kg") @db.Decimal(12, 3)
+  weightKg              Decimal?           @map("weight_kg") @db.Decimal(12, 3)
   packageBagNumber      String?            @map("package_bag_number")
   referenceAirportNumber String?           @map("reference_airport_number")
   goodsInvoiceValue     Decimal            @map("goods_invoice_value") @db.Decimal(18, 2)
@@ -711,10 +713,13 @@ model Receiving {
   updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz
   clientMutationId      String?            @unique @map("client_mutation_id")
   version               Int                @default(1)
+  /// Per-customer sequential parcel number (1, 2, 3 …). Unique within a customer.
+  customerParcelSeq     Int                @map("customer_parcel_seq")
 
   shipment Shipment?
   lines    ReceivingLine[]
 
+  @@unique([customerId, customerParcelSeq])
   @@index([customerId])
   @@index([merchantId])
   @@index([status])
@@ -834,7 +839,9 @@ model Delivery {
   loadId                 String?        @map("load_id") @db.Uuid
   load                   Load?          @relation(fields: [loadId], references: [id])
   driverId               String?        @map("driver_id") @db.Uuid
-  driver                 Driver?        @relation(fields: [driverId], references: [id])
+  driver                 Driver?        @relation("DeliveryDriver", fields: [driverId], references: [id])
+  plannedDriverId        String?        @map("planned_driver_id") @db.Uuid
+  plannedDriver          Driver?        @relation("DeliveryPlannedDriver", fields: [plannedDriverId], references: [id])
   areaId                 String?        @map("area_id") @db.Uuid
   area                   Area?          @relation(fields: [areaId], references: [id])
   deliveryAddressSnapshot String?       @map("delivery_address_snapshot")
@@ -868,6 +875,7 @@ model Delivery {
   collections Collection[]
 
   @@index([driverId])
+  @@index([plannedDriverId])
   @@index([deliveryStatus])
   @@index([paymentStatus])
   @@map("deliveries")

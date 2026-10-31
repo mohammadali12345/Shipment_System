@@ -279,7 +279,7 @@ export async function exportReceivings(
     description: r.description,
     parcels: String(r.parcels),
     pieces: String(r.pieces),
-    weightKg: weight(r.weightKg.toString()).toFixed(3),
+    weightKg: r.weightKg != null ? weight(r.weightKg.toString()).toFixed(3) : '',
     packageBagNumber: r.packageBagNumber ?? '',
     referenceAirportNumber: r.referenceAirportNumber ?? '',
     receivedAt: formatDateTime(r.receivedAt),

@@ -1,11 +1,17 @@
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+}
+
 /** Display money from API decimal strings without float authority. */
 export function formatMoney(amount: string | number | null | undefined, currencyCode = 'USD'): string {
-  if (amount == null || amount === '') return `${currencyCode} 0.00`
+  const symbol = CURRENCY_SYMBOLS[currencyCode]
+  if (amount == null || amount === '') return symbol ? `${symbol}0.00` : `${currencyCode} 0.00`
   const raw = typeof amount === 'number' ? amount.toFixed(2) : amount
   const negative = raw.startsWith('-')
   const [whole, frac = '00'] = raw.replace('-', '').split('.')
   const formatted = Number(whole).toLocaleString('en-US')
   const decimals = frac.padEnd(2, '0').slice(0, 2)
+  if (symbol) return `${negative ? '-' : ''}${symbol}${formatted}.${decimals}`
   return `${negative ? '-' : ''}${currencyCode} ${formatted}.${decimals}`
 }
 
@@ -14,6 +20,14 @@ export function formatWeightKg(weight: string | number | null | undefined): stri
   const raw = typeof weight === 'number' ? weight.toFixed(3) : weight
   const [whole, frac = '000'] = raw.split('.')
   return `${Number(whole).toLocaleString('en-US')}.${frac.padEnd(3, '0').slice(0, 3)}`
+}
+
+/** Display weight with unit, or "Not measured" for null/zero. */
+export function formatWeight(weight: string | number | null | undefined): string {
+  if (weight == null || weight === '') return 'Not measured'
+  const num = typeof weight === 'number' ? weight : Number(weight)
+  if (!Number.isFinite(num) || num === 0) return 'Not measured'
+  return `${formatWeightKg(weight)} kg`
 }
 
 const BUSINESS_TIME_ZONE = 'Asia/Beirut'

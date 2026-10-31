@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
+import { receivingsApi } from '../../api/receivings'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { useApp } from '../../app/providers/AppProvider'
 import { CashboxSelect } from '../../components/finance/CashboxSelect'
@@ -13,9 +14,10 @@ import { useConfirmGoods, useConfirmReceivingWhatsapp, useCreateShipmentFromRece
 import { useGoodsCommission } from '../../hooks/queries/useMasterData'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
 import { apiReceivingStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
-import { compareDecimalStrings, formatDate, formatWeightKg } from '../../lib/formatters'
+import { compareDecimalStrings, formatDate, formatWeight, formatWeightKg } from '../../lib/formatters'
 import { addAmounts, subtractAmounts } from '../../lib/decimalMath'
 import { buildWhatsAppChatUrl } from '../../lib/whatsappShare'
+import { weightInputError } from '../../lib/weightInput'
 import { useCurrencies } from '../../hooks/queries/useMasterData'
 
 interface ReceivingDetailDrawerProps {
@@ -279,6 +281,9 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
   const [goodsOpen, setGoodsOpen] = useState(false)
   const [whatsappStep, setWhatsappStep] = useState<'idle' | 'sent'>('idle')
   const [lineShipmentModal, setLineShipmentModal] = useState<{ lineId: string; customerName: string } | null>(null)
+  const [confirmWeightInput, setConfirmWeightInput] = useState('')
+  const [confirmWeightError, setConfirmWeightError] = useState<string | null>(null)
+  const [confirmWeightLoading, setConfirmWeightLoading] = useState(false)
   const query = useReceiving(receivingId ?? undefined)
   const receiving = query.data
   const status = receiving ? mapApiStatus(apiReceivingStatusMap, receiving.status) : null
@@ -315,11 +320,12 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
             {status ? <StatusBadge label={status.label} variant={status.variant} /> : null}
           </div>
           <Row label="Customer" value={`${receiving.customer.code} · ${receiving.customer.name}`} />
+          <Row label="Customer parcel #" value={`#${receiving.customerParcelSeq}`} />
           <Row label="Merchant" value={receiving.merchant.name} />
           <Row label="Goods type" value={receiving.goodsType.name} />
           <Row label="Description" value={receiving.description || '—'} />
           <Row label="Parcels / pieces" value={`${receiving.parcels} / ${receiving.pieces}`} />
-          <Row label="Weight" value={`${formatWeightKg(receiving.weightKg)} KG`} />
+          <Row label="Weight" value={formatWeight(receiving.weightKg)} />
           <Row
             label="Goods invoice value"
             value={receiving.noGoodsValue ? 'No goods value' : `${receiving.goodsInvoiceValue} ${receiving.goodsCurrency?.code ?? ''}`}
@@ -369,6 +375,52 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
           <Row label="Received" value={formatDate(receiving.receivedAt)} />
           <Row label="Created" value={formatDate(receiving.createdAt)} />
           <Row label="Notes" value={receiving.notes || '—'} />
+          {/* Confirm weight for INCOMPLETE receivings */}
+          {can('receiving:write') && receiving.status === 'INCOMPLETE' ? (
+            <div className="flex flex-col gap-2 border-b border-[var(--color-border)] py-2.5">
+              <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-danger)] uppercase">
+                Weight not measured
+              </dt>
+              <dd className="text-[13px] text-[var(--color-text-muted)]">
+                This receiving is incomplete. Enter the measured weight to mark it as received and allow shipment creation.
+              </dd>
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <FormField label="Weight (kg)" required error={confirmWeightError ?? undefined}>
+                    <input
+                      className={inputClassName}
+                      inputMode="decimal"
+                      placeholder="e.g. 8.5"
+                      value={confirmWeightInput}
+                      onChange={(e) => { setConfirmWeightInput(e.target.value); setConfirmWeightError(null) }}
+                    />
+                  </FormField>
+                </div>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={confirmWeightLoading}
+                  onClick={async () => {
+                    const err = weightInputError(confirmWeightInput)
+                    if (err) { setConfirmWeightError(err); return }
+                    setConfirmWeightLoading(true)
+                    try {
+                      await receivingsApi.confirmWeight(receiving.id, confirmWeightInput)
+                      await query.refetch()
+                      showToast('Weight confirmed. Receiving is now ready.', 'success')
+                      setConfirmWeightInput('')
+                    } catch (e) {
+                      showToast(apiErrorMessage(e, 'Could not confirm weight.'), 'error')
+                    } finally {
+                      setConfirmWeightLoading(false)
+                    }
+                  }}
+                >
+                  Confirm
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {/* WhatsApp notification to customer */}
           {can('receiving:write') && receiving.customer.phone ? (
             <div className="flex flex-col gap-2 border-b border-[var(--color-border)] py-2.5">

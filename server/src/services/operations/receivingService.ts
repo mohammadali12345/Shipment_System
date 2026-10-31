@@ -4,7 +4,7 @@ import { nextNumber } from '../numberSequence.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { calculateShippingCharge, d, money, weight } from '../../utils/decimal.js'
-import { parseWeightInput, resolveGoodsValue } from '../../utils/validation.js'
+import { parseWeightInput, parseWeightInputOptional, resolveGoodsValue } from '../../utils/validation.js'
 import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExceptionRate } from './shippingRate.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 import { financialTransaction, lockRow } from '../finance/concurrency.js'
@@ -62,6 +62,10 @@ async function buildReceivingSummary(
     },
   })
 
+  const incompleteCount = await prisma.receiving.count({
+    where: { status: 'INCOMPLETE' },
+  })
+
   const startOfToday = new Date()
   startOfToday.setHours(0, 0, 0, 0)
   const endOfToday = new Date()
@@ -75,6 +79,7 @@ async function buildReceivingSummary(
 
   return {
     receivedToday,
+    incompleteCount,
     waitingForShipment,
     totalParcels: agg._sum.parcels ?? 0,
     totalWeightKg: weight(agg._sum.weightKg?.toString() ?? '0').toFixed(3),
@@ -101,7 +106,7 @@ export async function listReceivings(
       where,
       skip: input.skip,
       take: input.take,
-      orderBy: { receivedAt: 'desc' },
+      orderBy: { createdAt: 'desc' },
       include: {
         customer: true,
         merchant: true,
@@ -159,7 +164,8 @@ export type ReceivingLineInput = {
   goodsTypeId?: string | null
   description?: string | null
   pieces: number
-  weightKg: string
+  /** Weight in kg. Null or empty = not yet measured; the line weight will be null. */
+  weightKg?: string | null
   goodsInvoiceValue?: string
   noGoodsValue?: boolean
   goodsCurrencyId: string
@@ -174,7 +180,8 @@ export async function createReceiving(
     description: string
     parcels: number
     pieces: number
-    weightKg: string
+    /** Weight in kg. Null or empty = not yet measured; the receiving is saved as INCOMPLETE. */
+    weightKg?: string | null
     goodsInvoiceValue?: string
     noGoodsValue?: boolean
     goodsCurrencyId: string
@@ -193,7 +200,7 @@ export async function createReceiving(
     lines?: ReceivingLineInput[]
   },
 ) {
-  const cleanWeight = parseWeightInput(input.weightKg)
+  const cleanWeight = parseWeightInputOptional(input.weightKg ?? null)
   const noGoodsValue = input.noGoodsValue === true
   const cleanGoodsValue = resolveGoodsValue({ value: input.goodsInvoiceValue, noGoodsValue })
 
@@ -219,10 +226,20 @@ export async function createReceiving(
       if (existing) return existing
     }
 
+    // Lock the customer row so concurrent receivings for the same customer serialize here.
+    await lockRow(tx, 'customers', headerCustomerId)
+
+    // Assign next per-customer parcel sequence number.
+    const seqResult = await tx.$queryRaw<Array<{ max: number | null }>>`
+      SELECT MAX(customer_parcel_seq) AS max FROM receivings WHERE customer_id = ${headerCustomerId}::uuid
+    `
+    const customerParcelSeq = (seqResult[0]?.max ?? 0) + 1
+
     const receivingNumber = await nextNumber(tx, 'receiving', 'RCV-', 4)
     const receiving = await tx.receiving.create({
       data: {
         receivingNumber,
+        customerParcelSeq,
         customerId: headerCustomerId,
         merchantId: input.merchantId,
         goodsTypeId: linesToCreate[0].goodsTypeId ?? input.goodsTypeId,
@@ -241,7 +258,7 @@ export async function createReceiving(
         notes: input.notes,
         packageBagNumber: input.packageBagNumber,
         referenceAirportNumber: input.referenceAirportNumber,
-        status: 'RECEIVED',
+        status: cleanWeight == null ? 'INCOMPLETE' : 'RECEIVED',
         createdById: input.createdById,
         clientMutationId: input.clientMutationId,
       },
@@ -250,7 +267,7 @@ export async function createReceiving(
     // Create receiving lines
     for (let i = 0; i < linesToCreate.length; i++) {
       const line = linesToCreate[i]
-      const lineWeight = parseWeightInput(line.weightKg)
+      const lineWeight = parseWeightInputOptional(line.weightKg ?? null)
       const lineNoGoodsValue = line.noGoodsValue === true
       const lineGoodsValue = resolveGoodsValue({ value: line.goodsInvoiceValue, noGoodsValue: lineNoGoodsValue })
       await tx.receivingLine.create({
@@ -278,6 +295,38 @@ export async function createReceiving(
     })
 
     return receiving
+  })
+}
+
+/**
+ * Confirms the measured weight for an INCOMPLETE receiving, promoting it to RECEIVED.
+ * Once the weight is set the receiving can proceed to a shipment.
+ */
+export async function confirmReceivingWeight(
+  prisma: PrismaClient,
+  receivingId: string,
+  rawWeight: string,
+  updatedById: string,
+) {
+  const cleanWeight = parseWeightInput(rawWeight)
+  return prisma.$transaction(async (tx) => {
+    const receiving = await tx.receiving.findUnique({ where: { id: receivingId } })
+    if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)
+    if (receiving.status !== 'INCOMPLETE') {
+      throw new AppError('WEIGHT_ALREADY_SET', 'This receiving already has a confirmed weight.', 409)
+    }
+    const updated = await tx.receiving.update({
+      where: { id: receivingId },
+      data: { weightKg: cleanWeight, status: 'RECEIVED' },
+    })
+    await writeAudit(prisma, {
+      userId: updatedById,
+      action: 'UPDATE',
+      entityType: 'Receiving',
+      entityId: receivingId,
+      afterJson: updated,
+    })
+    return updated
   })
 }
 
@@ -318,6 +367,15 @@ export async function createShipmentFromReceiving(
       },
     })
     if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)
+
+    // Block shipment creation until the receiving is fully measured.
+    if (receiving.status === 'INCOMPLETE') {
+      throw new AppError(
+        'RECEIVING_INCOMPLETE',
+        'This receiving is incomplete — weight has not been measured yet. Update the receiving with the confirmed weight before creating a shipment.',
+        422,
+      )
+    }
 
     // Resolve which line we're creating a shipment for
     let line: (typeof receiving.lines)[0] | null = null
@@ -374,6 +432,9 @@ export async function createShipmentFromReceiving(
     }
     const ratePerKg = resolved.ratePerKg
 
+    if (line.weightKg == null) {
+      throw new AppError('RECEIVING_INCOMPLETE', 'This receiving line has no weight. Confirm the weight before creating a shipment.', 422)
+    }
     const w = weight(line.weightKg.toString())
     const calculated = calculateShippingCharge({
       weightKg: w,
@@ -486,7 +547,7 @@ export async function addReceivingLines(
     const created = []
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i]
-      const lineWeight = parseWeightInput(line.weightKg)
+      const lineWeight = parseWeightInputOptional(line.weightKg ?? null)
       const lineNoGoodsValue = line.noGoodsValue === true
       const lineGoodsValue = resolveGoodsValue({ value: line.goodsInvoiceValue, noGoodsValue: lineNoGoodsValue })
       const row = await tx.receivingLine.create({

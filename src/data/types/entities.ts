@@ -94,6 +94,7 @@ export type DeliveryStatus =
   | 'failed'
 
 export type ReceivingStatus =
+  | 'incomplete'
   | 'received'
   | 'waiting-for-shipment'
   | 'shipment-created'

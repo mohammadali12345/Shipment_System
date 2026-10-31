@@ -56,10 +56,10 @@ export function LoginPage() {
           </div>
           <div>
             <p className="text-lg font-extrabold tracking-[-0.01em] text-[var(--color-text-inverse)]">
-              SHIP ERP
+              SKY CARGO SERVICES
             </p>
             <p className="text-[10.5px] font-semibold tracking-[0.08em] text-[var(--color-sidebar-section)] uppercase">
-              Premium Management
+              AIR · SEA · LOGISTICS
             </p>
           </div>
         </div>
@@ -85,7 +85,7 @@ export function LoginPage() {
       <div className="flex min-w-0 flex-1 items-center justify-center p-6">
         <div className="ui-card panel-enter w-full max-w-md p-8 shadow-[var(--shadow-lg)]">
           <div className="mb-8 lg:hidden">
-            <p className="text-xl font-extrabold text-[var(--color-text-primary)]">SHIP ERP</p>
+            <p className="text-xl font-extrabold text-[var(--color-text-primary)]">SKY CARGO SERVICES</p>
             <p className="text-sm text-[var(--color-text-secondary)]">Sign in to continue</p>
           </div>
           <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">Welcome back</h1>

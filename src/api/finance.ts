@@ -12,7 +12,16 @@ export interface MerchantPayableItem {
   merchantCode: string
   currency: string
   balance: string
-  customers: Array<{ customerId: string; customerName: string; customerCode: string }>
+  customers: Array<{
+    customerId: string
+    customerName: string
+    customerCode: string
+    receivingId: string
+    receivingNumber: string
+    goodsValue: string
+    fundedAmount: string
+    paymentStatus: string
+  }>
 }
 
 export interface DailyCashboxEntry {
@@ -25,7 +34,10 @@ export interface DailyCashboxEntry {
     id: string
     entryType: string
     amount: string
+    isInflow: boolean
     description: string | null
+    referenceType: string | null
+    referenceId: string | null
     createdAt: string
   }>
 }

@@ -204,6 +204,7 @@ export type ListParams = {
 
 export interface ReceivingListSummary {
   receivedToday: number
+  incompleteCount: number
   waitingForShipment: number
   totalParcels: number
   totalWeightKg: string
@@ -240,6 +241,8 @@ export interface ApiReceivingListItem {
   createdAt?: string
   id: string
   receivingNumber: string
+  /** Sequential parcel number within this customer (1, 2, 3 …). */
+  customerParcelSeq: number
   customerId: string
   merchantId: string
   goodsTypeId: string
@@ -449,6 +452,7 @@ export interface ApiDeliveryListItem {
   customerId: string
   loadId?: string | null
   driverId?: string | null
+  plannedDriverId?: string | null
   areaId?: string | null
   deliveryAddressSnapshot?: string | null
   customerPhoneSnapshot?: string | null
@@ -466,6 +470,7 @@ export interface ApiDeliveryListItem {
   createdAt: string
   customer?: { id: string; code: string; name: string; phone: string }
   driver?: { id: string; code: string; name: string; phone?: string; status?: string } | null
+  plannedDriver?: { id: string; name: string } | null
   area?: ApiArea | null
   currency: ApiCurrency
   load?: { id: string; loadNumber: string; method: string; status: string; actualArrivalDate?: string | null } | null

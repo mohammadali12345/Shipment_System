@@ -355,11 +355,12 @@ export function ShipmentsPage() {
                     <tr
                       key={s.id}
                       className={cn(
-                        'border-b border-[var(--color-border)] transition-colors duration-200 hover:bg-[var(--color-surface-muted)]',
+                        'is-clickable border-b border-[var(--color-border)]',
                         selectedIds.has(s.id) && 'bg-[var(--color-info-bg)]/30',
                       )}
+                      onClick={() => navigate(`/shipments/${s.id}`)}
                     >
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           aria-label={`Select shipment ${s.shipmentNumber ?? ''}`.trim()}
@@ -396,7 +397,7 @@ export function ShipmentsPage() {
                               aria-label="Shipment actions"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                setMenuId(menuId === s.id ? null : s.id)
+                                setMenuId(prev => prev === s.id ? null : s.id)
                               }}
                               className="rounded-[var(--radius-md)] p-1 hover:bg-[var(--color-surface-muted)]"
                             >

@@ -232,7 +232,7 @@ export async function generatePackingListPdf(prisma: PrismaClient, receivingId: 
       line.goodsType?.name ?? receiving.goodsType.name,
       (line.description ?? receiving.description).slice(0, 40),
       String(line.pieces),
-      weight(line.weightKg.toString()).toFixed(3),
+      line.weightKg != null ? weight(line.weightKg.toString()).toFixed(3) : '—',
       line.shipment?.shipmentNumber ?? '—',
     ])
 
@@ -251,7 +251,7 @@ export async function generatePackingListPdf(prisma: PrismaClient, receivingId: 
 
     // Summary row for totals
     const totalPieces = receiving.lines.reduce((s, l) => s + l.pieces, 0)
-    const totalWeight = receiving.lines.reduce((s, l) => s.plus(l.weightKg.toString()), money(0))
+    const totalWeight = receiving.lines.reduce((s, l) => l.weightKg != null ? s.plus(l.weightKg.toString()) : s, money(0))
     doc.moveDown(0.5)
     doc.fontSize(9).text(
       `Total: ${receiving.parcels} parcel(s) · ${totalPieces} pieces · ${weight(totalWeight.toString()).toFixed(3)} kg`,
@@ -266,7 +266,7 @@ export async function generatePackingListPdf(prisma: PrismaClient, receivingId: 
       receiving.description.slice(0, 50),
       String(receiving.parcels),
       String(receiving.pieces),
-      weight(receiving.weightKg.toString()).toFixed(3),
+      receiving.weightKg != null ? weight(receiving.weightKg.toString()).toFixed(3) : '—',
       receiving.packageBagNumber ?? '—',
       receiving.shipment?.shipmentNumber ?? (receiving.lines[0]?.shipment?.shipmentNumber ?? '—'),
       receiving.notes ?? '',

@@ -1,10 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Anchor, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { DropdownMenu } from '../../components/ui/ActionMenu'
-import { buildNavigation } from '../../config/navigation'
+import {
+  buildSidebarGroups,
+  isGroupActive,
+  isItemActive,
+  type BuiltSidebarGroup,
+  type SidebarItem,
+} from '../../config/navigation'
 import { useCanOpen } from '../../config/useCanOpen'
 import { accentTokens, accentForPath } from '../../lib/accents'
 import { cn } from '../../lib/cn'
@@ -29,16 +35,236 @@ export function Sidebar({ onNavigate, className }: SidebarProps) {
   const { user, can, logout } = useAuth()
   const canOpen = useCanOpen()
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
 
   const collapsed = sidebarCollapsed && !onNavigate
 
-  // Each role gets its own short menu. See config/navigation.ts.
-  const visibleNavigation = useMemo(() => {
-    return buildNavigation(user?.role, canOpen)
-  }, [canOpen, user?.role])
+  const { main: mainGroups, admin: adminGroups } = useMemo(
+    () => buildSidebarGroups(user?.role, canOpen),
+    [canOpen, user?.role],
+  )
+  const allGroups = useMemo(() => [...mainGroups, ...adminGroups], [mainGroups, adminGroups])
 
-  const isItemActive = (item: { path: string; match?: string[] }, routerActive: boolean) =>
-    item.match ? item.match.some((p) => pathname === p || pathname.startsWith(`${p}/`)) : routerActive
+  // Auto-expand the group that contains the current path, preserve manually opened groups
+  useEffect(() => {
+    const activeGroup = allGroups.find((g) => isGroupActive(g, pathname) && g.items.length > 0)
+    if (activeGroup) {
+      setExpandedGroups((prev) => {
+        if (prev.has(activeGroup.id)) return prev
+        return new Set([...prev, activeGroup.id])
+      })
+    }
+  }, [pathname, allGroups])
+
+  const toggleGroup = (id: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const renderItem = (item: SidebarItem) => {
+    const accent = accentTokens(accentForPath(item.path))
+    const active = isItemActive(item, pathname)
+    return (
+      <NavLink
+        key={item.path}
+        to={item.path}
+        onClick={onNavigate}
+        className={cn(
+          'group relative flex items-center gap-2 overflow-hidden rounded-[var(--radius-md)] px-3 py-[7px]',
+          'transition-[background-color,color,transform] duration-[var(--motion-base)] ease-[var(--ease-hover)]',
+          active
+            ? 'bg-white/[0.08] text-[var(--color-text-inverse)]'
+            : 'text-[var(--color-sidebar-section)] hover:bg-white/[0.05] hover:text-[var(--color-text-inverse)] hover:translate-x-[2px] motion-reduce:hover:translate-x-0',
+        )}
+      >
+        {/* Accent rail */}
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute top-1/2 left-0 w-[3px] -translate-y-1/2 rounded-r-full',
+            'transition-[height,opacity] duration-[var(--motion-base)] ease-[var(--ease-spring)]',
+            active ? 'h-3.5 opacity-100' : 'h-0 opacity-0',
+          )}
+          style={{ background: accent.solid, boxShadow: `0 0 7px ${accent.glow}` }}
+        />
+        <span
+          className={cn(
+            'relative z-[1] truncate text-[12.5px]',
+            active ? 'font-semibold text-[var(--color-text-inverse)]' : 'font-medium',
+          )}
+        >
+          {item.label}
+        </span>
+      </NavLink>
+    )
+  }
+
+  const renderGroup = (group: BuiltSidebarGroup) => {
+    const isDirect = Boolean(group.directPath)
+    const groupActive = isGroupActive(group, pathname)
+    const isExpanded = expandedGroups.has(group.id)
+
+    if (isDirect && group.directPath) {
+      const accent = accentTokens(accentForPath(group.directPath))
+      return (
+        <NavLink
+          key={group.id}
+          to={group.directPath}
+          end={group.directPath === '/'}
+          onClick={onNavigate}
+          title={collapsed ? group.label : undefined}
+          className={({ isActive }) => {
+            const active = isActive || groupActive
+            return cn(
+              'group relative flex items-center gap-3 overflow-hidden rounded-[var(--radius-md)] py-2.5',
+              'transition-[background-color,color,transform] duration-[var(--motion-base)] ease-[var(--ease-hover)]',
+              collapsed ? 'justify-center px-2' : 'px-2.5',
+              active
+                ? 'text-[var(--color-text-inverse)]'
+                : 'text-[var(--color-text-sidebar)] hover:bg-[var(--color-sidebar-hover)] hover:text-[var(--color-text-inverse)] hover:translate-x-[3px] motion-reduce:hover:translate-x-0',
+            )
+          }}
+        >
+          {({ isActive }) => {
+            const active = isActive || groupActive
+            return (
+              <>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'pointer-events-none absolute inset-0 rounded-[var(--radius-md)] bg-[image:var(--color-sidebar-active-bg-strong)]',
+                    'transition-opacity duration-[var(--motion-base)]',
+                    active ? 'opacity-100' : 'opacity-0',
+                  )}
+                />
+                <span
+                  aria-hidden
+                  className={cn(
+                    'pointer-events-none absolute top-1/2 left-0 w-[3px] -translate-y-1/2 rounded-r-full',
+                    'transition-[height,opacity] duration-[var(--motion-base)] ease-[var(--ease-spring)]',
+                    active ? 'h-5 opacity-100' : 'h-0 opacity-0',
+                  )}
+                  style={{ background: accent.solid, boxShadow: `0 0 10px ${accent.glow}` }}
+                />
+                <span
+                  className={cn(
+                    'relative z-[1] inline-flex size-[30px] shrink-0 items-center justify-center rounded-[var(--radius-sm)]',
+                    'transition-[background-color,box-shadow,transform] duration-[var(--motion-base)] ease-[var(--ease-hover)]',
+                    active
+                      ? 'bg-white/[0.09] text-[var(--color-sidebar-icon-active)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]'
+                      : 'text-[var(--color-sidebar-icon)] group-hover:bg-white/[0.06] group-hover:text-[var(--color-text-inverse)]',
+                  )}
+                >
+                  <group.icon
+                    className="size-[18px] transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] group-hover:scale-110 motion-reduce:transform-none"
+                    strokeWidth={active ? 2.35 : 2}
+                  />
+                </span>
+                {!collapsed && (
+                  <span
+                    className={cn(
+                      'relative z-[1] truncate text-[13.5px]',
+                      active ? 'font-bold' : 'font-medium',
+                    )}
+                  >
+                    {group.label}
+                  </span>
+                )}
+              </>
+            )
+          }}
+        </NavLink>
+      )
+    }
+
+    // Expandable group
+    return (
+      <div key={group.id} className="flex flex-col gap-0">
+        <button
+          type="button"
+          title={collapsed ? group.label : undefined}
+          onClick={() => {
+            if (collapsed) return
+            toggleGroup(group.id)
+          }}
+          className={cn(
+            'group relative flex w-full items-center gap-3 overflow-hidden rounded-[var(--radius-md)] py-2.5',
+            'transition-[background-color,color] duration-[var(--motion-base)] ease-[var(--ease-hover)]',
+            collapsed ? 'justify-center px-2' : 'px-2.5',
+            'text-[var(--color-text-sidebar)] hover:bg-[var(--color-sidebar-hover)] hover:text-[var(--color-text-inverse)]',
+          )}
+        >
+          {/* Soft background when active but collapsed */}
+          {groupActive && collapsed && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 rounded-[var(--radius-md)] opacity-50 bg-[image:var(--color-sidebar-active-bg-strong)]"
+            />
+          )}
+          <span
+            className={cn(
+              'relative z-[1] inline-flex size-[30px] shrink-0 items-center justify-center rounded-[var(--radius-sm)]',
+              'transition-[background-color,box-shadow,transform] duration-[var(--motion-base)] ease-[var(--ease-hover)]',
+              groupActive
+                ? 'bg-white/[0.09] text-[var(--color-sidebar-icon-active)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]'
+                : 'text-[var(--color-sidebar-icon)] group-hover:bg-white/[0.06] group-hover:text-[var(--color-text-inverse)]',
+            )}
+          >
+            <group.icon
+              className="size-[18px] transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] group-hover:scale-110 motion-reduce:transform-none"
+              strokeWidth={groupActive ? 2.35 : 2}
+            />
+          </span>
+          {!collapsed && (
+            <>
+              <span
+                className={cn(
+                  'relative z-[1] flex-1 truncate text-left text-[13.5px]',
+                  groupActive ? 'font-bold text-[var(--color-text-inverse)]' : 'font-medium',
+                )}
+              >
+                {group.label}
+              </span>
+              <ChevronDown
+                className={cn(
+                  'relative z-[1] size-3.5 shrink-0 text-[var(--color-sidebar-icon)]',
+                  'transition-transform duration-200 ease-out motion-reduce:transform-none',
+                  isExpanded ? '-rotate-180' : 'rotate-0',
+                )}
+                strokeWidth={2.5}
+              />
+            </>
+          )}
+        </button>
+
+        {/* Animated expandable children */}
+        {!collapsed && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateRows: isExpanded ? '1fr' : '0fr',
+              transition: 'grid-template-rows 0.18s ease-out',
+            }}
+          >
+            <div style={{ overflow: 'hidden', minHeight: 0 }}>
+              <div className="relative flex flex-col gap-0.5 pl-[15px] pr-0 pb-1.5 pt-0.5">
+                {/* Vertical track line */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute top-0 bottom-2 left-[14px] w-px bg-white/[0.08]"
+                />
+                {group.items.map(renderItem)}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <aside
@@ -67,11 +293,11 @@ export function Sidebar({ onNavigate, className }: SidebarProps) {
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="text-[14.5px] leading-tight font-extrabold tracking-[-0.01em] text-[var(--color-text-inverse)]">
-                SHIP ERP
+              <p className="text-[13px] leading-tight font-extrabold tracking-[-0.01em] text-[var(--color-text-inverse)]">
+                SKY CARGO SERVICES
               </p>
-              <p className="text-[10.5px] font-semibold tracking-[0.06em] text-[var(--color-sidebar-section)] uppercase">
-                Turkey to Lebanon
+              <p className="text-[9.5px] font-semibold tracking-[0.09em] text-[var(--color-sidebar-section)] uppercase">
+                AIR · SEA · LOGISTICS
               </p>
             </div>
           )}
@@ -97,101 +323,19 @@ export function Sidebar({ onNavigate, className }: SidebarProps) {
 
       {/* Navigation */}
       <nav className="scrollbar-thin flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden py-1.5">
-        {visibleNavigation.map((group, groupIndex) => (
-          <div key={group.title ?? `group-${groupIndex}`} className="flex flex-col gap-0.5">
-            {group.title && !collapsed && (
-              <p className="px-3 pt-3.5 pb-1.5 text-[10px] font-bold tracking-[0.12em] text-[var(--color-sidebar-section)] uppercase">
-                {group.title}
+        {mainGroups.map(renderGroup)}
+
+        {adminGroups.length > 0 && (
+          <>
+            <div className="mx-1 my-2 h-px bg-[linear-gradient(90deg,transparent,var(--color-sidebar-divider)_18%,var(--color-sidebar-divider)_82%,transparent)]" />
+            {!collapsed && (
+              <p className="px-3 pb-1 text-[10px] font-bold tracking-[0.12em] text-[var(--color-sidebar-section)] uppercase">
+                Admin
               </p>
             )}
-            {group.title && collapsed && (
-              <div className="mx-auto my-2 h-px w-6 bg-[var(--color-sidebar-divider)]" />
-            )}
-
-            {group.items.map((item) => {
-              const accent = accentTokens(accentForPath(item.path))
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  end={item.path === '/'}
-                  onClick={onNavigate}
-                  title={collapsed ? item.label : undefined}
-                  className={({ isActive: routerActive }) => {
-                    const isActive = isItemActive(item, routerActive)
-                    return cn(
-                      'group relative flex items-center gap-3 overflow-hidden rounded-[var(--radius-md)] py-2.5',
-                      'transition-[background-color,color,transform] duration-[var(--motion-base)] ease-[var(--ease-hover)]',
-                      collapsed ? 'justify-center px-2' : 'px-2.5',
-                      isActive
-                        ? 'text-[var(--color-text-inverse)]'
-                        : cn(
-                            'text-[var(--color-text-sidebar)] hover:bg-[var(--color-sidebar-hover)]',
-                            'hover:text-[var(--color-text-inverse)]',
-                            !collapsed && 'hover:translate-x-[3px]',
-                            'motion-reduce:hover:translate-x-0',
-                          ),
-                    )
-                  }}
-                >
-                  {({ isActive: routerActive }) => {
-                    const isActive = isItemActive(item, routerActive)
-                    return (
-                    <>
-                      {/* Animated active background + accent rail */}
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'pointer-events-none absolute inset-0 rounded-[var(--radius-md)]',
-                          'bg-[image:var(--color-sidebar-active-bg-strong)]',
-                          'transition-opacity duration-[var(--motion-base)] ease-[var(--ease-out)]',
-                          isActive ? 'opacity-100' : 'opacity-0',
-                        )}
-                      />
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'pointer-events-none absolute top-1/2 left-0 w-[3px] -translate-y-1/2 rounded-r-full',
-                          'transition-[height,opacity] duration-[var(--motion-base)] ease-[var(--ease-spring)]',
-                          isActive ? 'h-5 opacity-100' : 'h-0 opacity-0',
-                        )}
-                        style={{ background: accent.solid, boxShadow: `0 0 10px ${accent.glow}` }}
-                      />
-
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'relative z-[1] inline-flex size-[30px] shrink-0 items-center justify-center rounded-[var(--radius-sm)]',
-                          'transition-[background-color,color,box-shadow,transform] duration-[var(--motion-base)] ease-[var(--ease-hover)]',
-                          isActive
-                            ? 'bg-white/[0.09] text-[var(--color-sidebar-icon-active)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]'
-                            : 'text-[var(--color-sidebar-icon)] group-hover:bg-white/[0.06] group-hover:text-[var(--color-text-inverse)]',
-                        )}
-                      >
-                        <item.icon
-                          className="size-[18px] transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] group-hover:scale-110 motion-reduce:transform-none"
-                          strokeWidth={isActive ? 2.35 : 2}
-                        />
-                      </span>
-
-                      {!collapsed && (
-                        <span
-                          className={cn(
-                            'relative z-[1] truncate text-[13.5px]',
-                            isActive ? 'font-bold' : 'font-medium',
-                          )}
-                        >
-                          {item.label}
-                        </span>
-                      )}
-                    </>
-                    )
-                  }}
-                </NavLink>
-              )
-            })}
-          </div>
-        ))}
+            {adminGroups.map(renderGroup)}
+          </>
+        )}
       </nav>
 
       {/* Account */}

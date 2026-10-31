@@ -157,7 +157,7 @@ export function SystemFlowPage() {
 
   // This page is read-only explanatory — no API mutations.
   useEffect(() => {
-    document.title = 'System Flow · Ship ERP'
+    document.title = 'System Flow · SKY CARGO SERVICES'
   }, [])
 
   return (

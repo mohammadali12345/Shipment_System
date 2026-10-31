@@ -7,6 +7,15 @@ import {
   Users,
   RefreshCw,
   Wallet,
+  TrendingUp,
+  TrendingDown,
+  Activity,
+  Truck,
+  MapPin,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  DollarSign,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -74,8 +83,12 @@ export function DashboardPage() {
   const updateLoadStatus = useUpdateDashboardLoadStatus()
   const {
     dashboardQuery,
+    operationalKpis,
+    financialMetrics,
     loads,
     collections,
+    accounts,
+    recentActivity,
     drawer,
     setDrawer,
     openLoadMenuId,
@@ -304,6 +317,128 @@ export function DashboardPage() {
           )}
         </Card>
 
+        {/* Financial KPIs ------------------------------------------------ */}
+        {financialMetrics.length > 0 && (
+          <section aria-label="Financial overview">
+            <SectionHeading label="This month — finances" accent="finance" />
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+              {financialMetrics.map((m, i) => {
+                const icons = [DollarSign, TrendingDown, TrendingUp, AlertCircle]
+                const accents: AccentFamily[] = ['finance', 'finance', 'finance', 'warning']
+                const Icon = icons[i] ?? DollarSign
+                const accent = accents[i] ?? 'finance'
+                return (
+                  <div key={m.label} className="ui-card p-4" style={cardAccentVars(accent)}>
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                        {m.label}
+                      </span>
+                      <Icon className="size-4 text-[var(--accent-finance-fg,var(--color-brand-link))]" style={{ color: accent === 'warning' ? 'var(--color-warning)' : undefined }} />
+                    </div>
+                    <p className="text-[15px] font-bold leading-snug text-[var(--color-text-primary)]">
+                      {m.value}
+                    </p>
+                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">{m.change}</p>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Operational pipeline ----------------------------------------- */}
+        <section aria-label="Operational pipeline">
+          <SectionHeading label="Shipment pipeline" accent="transport" />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            {operationalKpis.map((kpi) => {
+              const icons = { 'On the Way': Truck, Arrived: MapPin, 'Waiting for Delivery': Clock, Delivered: CheckCircle2 }
+              const accents: Record<string, AccentFamily> = { 'On the Way': 'transport', Arrived: 'ops', 'Waiting for Delivery': 'warning', Delivered: 'delivery' }
+              const Icon = icons[kpi.label as keyof typeof icons] ?? Package
+              const accent = (accents[kpi.label] ?? 'ops') as AccentFamily
+              return (
+                <button
+                  key={kpi.label}
+                  type="button"
+                  className="flex text-left"
+                  onClick={() => navigate('/shipments')}
+                >
+                  <StatCard label={kpi.label} value={kpi.value} icon={Icon} accent={accent} interactive />
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        {/* Outstanding accounts + activity ------------------------------- */}
+        <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {/* Outstanding accounts */}
+          {accounts.length > 0 && (
+            <Card className="overflow-hidden" style={cardAccentVars('warning')}>
+              <CardHeader
+                bordered
+                icon={AlertCircle}
+                accent="warning"
+                title="Outstanding Accounts"
+                subtitle="Customers with unpaid balances."
+                action={<PanelLink label="View All" onClick={() => navigate('/customers?balanceFilter=positive')} />}
+              />
+              <ul className="flex flex-col">
+                {accounts.map((account) => (
+                  <li key={account.accountId}>
+                    <button
+                      type="button"
+                      onClick={() => setDrawer({ type: 'account', account })}
+                      className={cn(
+                        'group flex w-full items-center gap-3 border-b border-[var(--color-border-soft)] px-4 py-2.5 text-left last:border-0',
+                        'transition-[background-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-out)]',
+                        'hover:bg-[var(--color-surface-hover)] hover:shadow-[inset_3px_0_0_var(--color-warning)]',
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="cell-primary truncate text-[13px]">{account.name}</p>
+                        <p className="cell-secondary truncate">{account.code}</p>
+                      </div>
+                      <span className="shrink-0 font-semibold text-[13px] text-[var(--color-warning)]">
+                        {formatMoney(account.balance, account.currencyCode)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {/* Recent activity */}
+          {recentActivity.length > 0 && (
+            <Card className="overflow-hidden" style={cardAccentVars('system')}>
+              <CardHeader
+                bordered
+                icon={Activity}
+                accent="system"
+                title="Recent Activity"
+                subtitle="Latest actions across the system."
+              />
+              <ul className="flex flex-col">
+                {recentActivity.slice(0, 6).map((item) => (
+                  <li key={item.id} className="flex items-start gap-3 border-b border-[var(--color-border-soft)] px-4 py-2.5 last:border-0">
+                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-muted)]">
+                      <Activity className="size-3 text-[var(--color-text-muted)]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12.5px] font-medium text-[var(--color-text-primary)]">
+                        {item.action}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                        {item.userName} · {formatDate(item.createdAt)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </section>
+
         {/* Delivery + finance detail panels ------------------------------ */}
         <section className="grid grid-cols-1 gap-5">
           <Card className="overflow-hidden" style={cardAccentVars('delivery')}>
@@ -376,14 +511,18 @@ export function DashboardPage() {
             ? drawer.load.loadNumber
             : drawer?.type === 'collection'
               ? drawer.collection.collectionNumber
-              : ''
+              : drawer?.type === 'account'
+                ? drawer.account.name
+                : ''
         }
         subtitle={
           drawer?.type === 'load'
             ? `${drawer.load.method} · ${drawer.load.departure ? formatDate(drawer.load.departure) : '—'}`
             : drawer?.type === 'collection'
               ? `Collection · ${formatMoney(drawer.collection.amount, drawer.collection.currencyCode)}`
-              : undefined
+              : drawer?.type === 'account'
+                ? `Outstanding: ${formatMoney(drawer.account.balance, drawer.account.currencyCode)}`
+                : undefined
         }
         footer={
           drawer?.type === 'load' ? (
@@ -458,6 +597,34 @@ export function DashboardPage() {
               </div>
             ))}
           </dl>
+        )}
+        {drawer?.type === 'account' && (
+          <div className="flex flex-col gap-4">
+            <dl className="flex flex-col gap-2.5 text-[13px]">
+              {[
+                ['Name', drawer.account.name],
+                ['Code', drawer.account.code],
+                ['Outstanding', formatMoney(drawer.account.balance, drawer.account.currencyCode)],
+                ['Currency', drawer.account.currencyCode],
+                ['Last Activity', drawer.account.lastActivityAt ? formatDate(drawer.account.lastActivityAt) : '—'],
+              ].map(([k, v]) => (
+                <div
+                  key={k}
+                  className="flex justify-between border-b border-[var(--color-border-soft)] pb-2"
+                >
+                  <dt className="text-[var(--color-text-muted)]">{k}</dt>
+                  <dd className={cn('font-semibold', k === 'Outstanding' ? 'text-[var(--color-warning)]' : 'text-[var(--color-text-primary)]')}>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <Button
+              className="w-full"
+              icon={<ArrowRight className="size-3.5" />}
+              onClick={() => navigate(`/customers`)}
+            >
+              View Customer Profile
+            </Button>
+          </div>
         )}
       </RightDrawer>
     </>

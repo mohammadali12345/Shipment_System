@@ -1,4 +1,4 @@
-import { MapPinned, PackageCheck, PlaneTakeoff, Truck } from 'lucide-react'
+import { MapPinned, MoreHorizontal, PackageCheck, PlaneTakeoff, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -262,10 +262,11 @@ export function LebanonArrivalPage() {
                     key={d.id}
                     className={cn(
                       'border-b border-[var(--color-border)]',
-                      selectedIds.has(d.id) && 'bg-[var(--color-info-bg)]/30',
+                      selectedIds.has(d.id) ? 'bg-[var(--color-info-bg)]/30' : 'is-clickable',
                     )}
+                    onClick={() => { if (shipmentId) navigate(`/shipments/${shipmentId}`) }}
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         aria-label="Select this delivery"
@@ -305,10 +306,11 @@ export function LebanonArrivalPage() {
                         trigger={
                           <button
                             type="button"
-                            onClick={() => setMenuId(menuId === d.id ? null : d.id)}
-                            className="text-[var(--color-text-muted)]"
+                            onClick={(e) => { e.stopPropagation(); setMenuId(menuId === d.id ? null : d.id) }}
+                            className="rounded-[var(--radius-md)] p-1.5 hover:bg-[var(--color-surface-muted)]"
+                            aria-label="Delivery actions"
                           >
-                            ⋯
+                            <MoreHorizontal className="size-4 text-[var(--color-text-muted)]" />
                           </button>
                         }
                         items={[
