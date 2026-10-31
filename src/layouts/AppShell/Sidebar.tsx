@@ -294,10 +294,10 @@ export function Sidebar({ onNavigate, className }: SidebarProps) {
           {!collapsed && (
             <div className="min-w-0">
               <p className="text-[13px] leading-tight font-extrabold tracking-[-0.01em] text-[var(--color-text-inverse)]">
-                SKY CARGO
+                SKY CARGO SERVICES
               </p>
               <p className="text-[9.5px] font-semibold tracking-[0.09em] text-[var(--color-sidebar-section)] uppercase">
-                SERVICES
+                AIR · SEA · LOGISTICS
               </p>
             </div>
           )}

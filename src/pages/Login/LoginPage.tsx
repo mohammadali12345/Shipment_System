@@ -56,10 +56,10 @@ export function LoginPage() {
           </div>
           <div>
             <p className="text-lg font-extrabold tracking-[-0.01em] text-[var(--color-text-inverse)]">
-              SKY CARGO
+              SKY CARGO SERVICES
             </p>
             <p className="text-[10.5px] font-semibold tracking-[0.08em] text-[var(--color-sidebar-section)] uppercase">
-              SERVICES
+              AIR · SEA · LOGISTICS
             </p>
           </div>
         </div>

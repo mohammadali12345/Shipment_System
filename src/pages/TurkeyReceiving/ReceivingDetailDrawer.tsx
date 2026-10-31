@@ -13,7 +13,7 @@ import { useConfirmGoods, useConfirmReceivingWhatsapp, useCreateShipmentFromRece
 import { useGoodsCommission } from '../../hooks/queries/useMasterData'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
 import { apiReceivingStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
-import { compareDecimalStrings, formatDate, formatWeightKg } from '../../lib/formatters'
+import { compareDecimalStrings, formatDate, formatWeight, formatWeightKg } from '../../lib/formatters'
 import { addAmounts, subtractAmounts } from '../../lib/decimalMath'
 import { buildWhatsAppChatUrl } from '../../lib/whatsappShare'
 import { useCurrencies } from '../../hooks/queries/useMasterData'
@@ -319,7 +319,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
           <Row label="Goods type" value={receiving.goodsType.name} />
           <Row label="Description" value={receiving.description || '—'} />
           <Row label="Parcels / pieces" value={`${receiving.parcels} / ${receiving.pieces}`} />
-          <Row label="Weight" value={`${formatWeightKg(receiving.weightKg)} KG`} />
+          <Row label="Weight" value={formatWeight(receiving.weightKg)} />
           <Row
             label="Goods invoice value"
             value={receiving.noGoodsValue ? 'No goods value' : `${receiving.goodsInvoiceValue} ${receiving.goodsCurrency?.code ?? ''}`}

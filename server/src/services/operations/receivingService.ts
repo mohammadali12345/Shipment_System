@@ -101,7 +101,7 @@ export async function listReceivings(
       where,
       skip: input.skip,
       take: input.take,
-      orderBy: { receivedAt: 'desc' },
+      orderBy: { createdAt: 'desc' },
       include: {
         customer: true,
         merchant: true,

@@ -51,22 +51,22 @@ function DraftSummary({ draft }: { draft: ApiInvoiceDraft }) {
             {s.goods ? (
               <p className="mt-1 text-[12px]">
                 {s.goods.state === 'COMPANY_FUNDED'
-                  ? `Goods ${s.goods.currency} ${s.goods.value}: customer paid ${s.goods.paidByCustomer}, we paid ${s.goods.fundedByCompany}, commission ${s.goods.commission} (${s.goods.commissionPercent}%). Customer owes ${formatMoney(s.goods.owed, c)} for goods.`
+                  ? `Goods Purchased in Turkey — ${s.goods.currency} ${s.goods.value}: customer paid ${s.goods.paidByCustomer}, paid on your behalf ${s.goods.fundedByCompany}, commission ${s.goods.commission} (${s.goods.commissionPercent}%). Balance due for goods: ${formatMoney(s.goods.owed, c)}.`
                   : s.goods.state === 'CUSTOMER_PAID_DIRECT'
-                    ? `Goods ${s.goods.currency} ${s.goods.value}: paid by the customer to the merchant. Nothing owed to us.`
-                    : `Goods ${s.goods.currency} ${s.goods.value}: goods payment not confirmed yet, not counted.`}
+                    ? `Goods Purchased in Turkey — ${s.goods.currency} ${s.goods.value}: paid directly by customer. Nothing owed.`
+                    : `Goods Purchased in Turkey — ${s.goods.currency} ${s.goods.value}: payment not yet confirmed, not included in totals.`}
               </p>
             ) : null}
           </li>
         ))}
       </ul>
       <div className="rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] p-3">
-        {row('Shipping total', formatMoney(t.shippingTotal, c))}
-        {Number(t.goodsOwed) > 0 ? row('Goods total (we paid + commission)', formatMoney(t.goodsOwed, c)) : null}
-        {row('Invoice total', formatMoney(t.grandTotal, c), true)}
-        {Number(t.paidRecorded) > 0 ? row('Payments recorded on these shipments', `-${formatMoney(t.paidRecorded, c)}`) : null}
-        {estimated !== '0.00' ? row('Estimated from payments on the account (display only)', `-${formatMoney(estimated, c)}`) : null}
-        {row('Remaining to collect', formatMoney(t.remaining, c), true)}
+        {row('Shipping Total', formatMoney(t.shippingTotal, c))}
+        {Number(t.goodsOwed) > 0 ? row('Goods Purchased in Turkey', formatMoney(t.goodsOwed, c)) : null}
+        {row('Amount Due', formatMoney(t.grandTotal, c), true)}
+        {Number(t.paidRecorded) > 0 ? row('Amount Paid', `-${formatMoney(t.paidRecorded, c)}`) : null}
+        {estimated !== '0.00' ? row('Estimated payments (display only)', `-${formatMoney(estimated, c)}`) : null}
+        {row('Balance Due', formatMoney(t.remaining, c), true)}
       </div>
       {draft.remarks.map((r) => (
         <p key={r} className="text-[12px] text-[var(--color-text-muted)]">{r}</p>

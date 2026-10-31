@@ -24,7 +24,7 @@ import { useMerchantPicker } from '../../hooks/queries/usePickerOptions'
 import { ReceivingDetailDrawer } from './ReceivingDetailDrawer'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { apiReceivingStatusMap, mapApiStatus, mapReceivingStatusToApi } from '../../lib/apiStatusMaps'
-import { formatDate, formatWeightKg } from '../../lib/formatters'
+import { formatDate, formatWeight, formatWeightKg } from '../../lib/formatters'
 import { receivingStatusMap } from '../../lib/statusMaps'
 import { ReceiveGoodsDrawer } from './ReceiveGoodsDrawer'
 import { useQuickIntent } from '../../lib/useQuickIntent'
@@ -192,7 +192,7 @@ export function TurkeyReceivingPage() {
                         <td className="px-3 py-3">{r.merchant.name}</td>
                         <td className="px-3 py-3">{r.goodsType.name}</td>
                         <td className="px-3 py-3 tabular-nums">{r.parcels}</td>
-                        <td className="px-3 py-3 tabular-nums">{formatWeightKg(r.weightKg)} KG</td>
+                        <td className="px-3 py-3 tabular-nums">{formatWeight(r.weightKg)}</td>
                         <td className="px-3 py-3 tabular-nums">{r.goodsInvoiceValue} {r.goodsCurrency?.code ?? ''}</td>
                         <td className="px-3 py-3">{r.goodsPaymentStatus.replace(/_/g, ' ')}</td>
                         <td className="px-3 py-3">{formatDate(r.receivedAt)}</td>
