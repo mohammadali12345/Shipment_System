@@ -177,12 +177,12 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   // ---- goods bought in Turkey
   const goodsLines = snapshot.shipments.filter((s) => s.goods)
   if (goodsLines.length > 0) {
-    sectionTitle('Goods bought in Turkey', 'Money we paid the merchant for you comes back to us. It is not a fee. Only the transfer fee is our charge.')
+    sectionTitle('Goods Purchased in Turkey', 'The amount paid on your behalf is not a fee — it is money returned to us. Only the commission is our charge.')
     table(
       [
         { header: 'Shipment', width: 80 }, { header: 'Goods value', width: 80, align: 'right' },
-        { header: 'You paid', width: 80, align: 'right' }, { header: 'We paid for you', width: 88, align: 'right' },
-        { header: 'Transfer Fee', width: 80, align: 'right' }, { header: 'You owe us', width: 107, align: 'right' },
+        { header: 'You paid', width: 80, align: 'right' }, { header: 'Paid on your behalf', width: 88, align: 'right' },
+        { header: 'Commission', width: 80, align: 'right' }, { header: 'Balance due', width: 107, align: 'right' },
       ],
       goodsLines.map((s) => {
         const g = s.goods!
@@ -209,8 +209,8 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
     ...(hasDiscount ? [{ label: 'Shipping total (before discount)', value: amount(shippingBeforeDiscount.toFixed(2)) }] : [{ label: 'Shipping total', value: amount(t.shippingTotal), bold: true }]),
     ...(hasGoodsOwed
       ? [
-          { label: 'Goods we paid for you (Turkey)', value: amount(t.goodsFunded) },
-          ...(money(t.commission).gt(0) ? [{ label: 'Turkey Money Transfer Fee', value: amount(t.commission) }] : []),
+          { label: 'Goods Purchased in Turkey (paid on your behalf)', value: amount(t.goodsFunded) },
+          ...(money(t.commission).gt(0) ? [{ label: 'Commission', value: amount(t.commission) }] : []),
           { label: 'Goods total', value: amount(t.goodsOwed), bold: true },
         ]
       : []),
@@ -220,7 +220,7 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
     ...(money(t.paidEstimatedShipping).plus(t.paidEstimatedGoods).gt(0)
       ? [{ label: 'Estimated from payments on your account', value: `-${amount(money(t.paidEstimatedShipping).plus(t.paidEstimatedGoods).toFixed(2))}` }]
       : []),
-    { label: 'Remaining to collect', value: `${cur} ${amount(t.remaining)}`, bold: true, rule: true },
+    { label: 'Balance Due', value: `${cur} ${amount(t.remaining)}`, bold: true, rule: true },
   ]
   ensure(totalRows.length * 15 + 30)
   const tx = M + 250
