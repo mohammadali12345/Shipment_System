@@ -204,6 +204,7 @@ export function WarehouseDistributionPage() {
                         <th className="col-numeric px-4 py-2.5">Parcels</th>
                         <th className="col-numeric px-4 py-2.5">Weight</th>
                         <th className="col-numeric px-4 py-2.5">Amount Due</th>
+                        {!group.driverId && <th className="px-4 py-2.5">Planned Driver</th>}
                         <th className="px-4 py-2.5">Status</th>
                       </tr>
                     </thead>
@@ -238,6 +239,15 @@ export function WarehouseDistributionPage() {
                             <td className="col-numeric px-4 py-2.5 tabular-nums font-semibold">
                               {formatMoney(d.amountDue, d.currency.code)}
                             </td>
+                            {!group.driverId && (
+                              <td className="px-4 py-2.5">
+                                {d.plannedDriver ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-warning-text)]">
+                                    {d.plannedDriver.name}
+                                  </span>
+                                ) : '—'}
+                              </td>
+                            )}
                             <td className="px-4 py-2.5">
                               <StatusBadge label={st.label} variant={st.variant} />
                             </td>

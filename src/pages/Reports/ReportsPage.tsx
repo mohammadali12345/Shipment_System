@@ -20,7 +20,10 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -221,6 +224,128 @@ function LoadProfitChart({ rows }: { rows: ReportRow[] }) {
           <Bar dataKey="Profit" fill="var(--color-success-text, #16a34a)" radius={[3, 3, 0, 0]} maxBarSize={24} />
         </BarChart>
       </ResponsiveContainer>
+    </div>
+  )
+}
+
+// ---- Air vs Sea Pie Chart ---------------------------------------------------
+function AirVsSeaChart({ rows }: { rows: ReportRow[] }) {
+  if (rows.length === 0) return null
+  const total = rows.reduce((s, r) => s + (parseInt(String(r.value ?? '0'), 10) || 0), 0)
+  if (total === 0) return null
+  const chartData = rows.map((r) => ({
+    name: String(r.label ?? ''),
+    value: parseInt(String(r.value ?? '0'), 10) || 0,
+  }))
+  const COLORS = ['#2563eb', '#0891b2']
+  return (
+    <div className="border-b border-[var(--color-border)] p-4 pb-2">
+      <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Shipment Split</p>
+      <div className="flex flex-wrap items-center gap-6">
+        <ResponsiveContainer width={200} height={160}>
+          <PieChart>
+            <Pie
+              data={chartData}
+              cx="50%"
+              cy="50%"
+              innerRadius={48}
+              outerRadius={72}
+              paddingAngle={3}
+              dataKey="value"
+            >
+              {chartData.map((_, i) => (
+                <Cell key={i} fill={COLORS[i % COLORS.length]} />
+              ))}
+            </Pie>
+            <Tooltip
+              contentStyle={{
+                background: 'var(--color-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-md)',
+                fontSize: 12,
+              }}
+              formatter={(v) => [`${Number(v ?? 0)} (${((Number(v ?? 0) / total) * 100).toFixed(1)}%)`, '']}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="flex flex-col gap-3">
+          {chartData.map((d, i) => (
+            <div key={d.name} className="flex items-center gap-2">
+              <span className="size-3 shrink-0 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
+              <span className="text-[13px] font-semibold text-[var(--color-text-primary)]">{d.value.toLocaleString()}</span>
+              <span className="text-[12px] text-[var(--color-text-muted)]">{d.name}</span>
+              <span className="ml-1 text-[11px] font-bold text-[var(--color-text-faint)]">
+                {((d.value / total) * 100).toFixed(1)}%
+              </span>
+            </div>
+          ))}
+          <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">Total: {total.toLocaleString()} shipments</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---- Customer Balances Bar Chart --------------------------------------------
+function CustomerBalancesChart({ rows }: { rows: ReportRow[] }) {
+  if (rows.length === 0) return null
+  const top = [...rows]
+    .sort((a, b) => parseFloat(String(b.value ?? '0')) - parseFloat(String(a.value ?? '0')))
+    .slice(0, 10)
+  const currency = String(top[0]?.currency ?? '')
+  const chartData = top.map((r) => ({
+    name: String(r.label ?? '').slice(0, 22),
+    Balance: parseFloat(String(r.value ?? '0')) || 0,
+  }))
+  return (
+    <div className="border-b border-[var(--color-border)] p-4 pb-2">
+      <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+        Top Outstanding {currency ? `(${currency})` : ''}
+      </p>
+      <ResponsiveContainer width="100%" height={Math.max(160, top.length * 28)}>
+        <BarChart data={chartData} layout="vertical" margin={{ top: 2, right: 48, left: 8, bottom: 2 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
+          <XAxis
+            type="number"
+            tick={{ fontSize: 10, fill: 'var(--color-text-muted)' }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v))}
+          />
+          <YAxis
+            type="category"
+            dataKey="name"
+            width={110}
+            tick={{ fontSize: 11, fill: 'var(--color-text-secondary)' }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <Tooltip
+            contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
+            formatter={(v) => [formatMoney(Number(v ?? 0).toFixed(2), currency), 'Balance']}
+          />
+          <Bar dataKey="Balance" fill="#d97706" radius={[0, 3, 3, 0]} maxBarSize={18} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+// ---- Monthly Shipping Stats -------------------------------------------------
+function MonthlyShippingStats({ rows }: { rows: ReportRow[] }) {
+  if (rows.length === 0) return null
+  return (
+    <div className="border-b border-[var(--color-border)] p-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
+        {rows.map((r) => (
+          <div key={String(r.label)} className="ui-card p-3">
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{r.label}</p>
+            <p className="text-[22px] font-bold tabular-nums text-[var(--color-text-primary)]">
+              {Number(r.value).toLocaleString()}
+            </p>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -455,6 +580,9 @@ export function ReportsPage() {
             <>
               {selectedReport === 'monthly-profit' && <MonthlyProfitChart rows={reportData} />}
               {selectedReport === 'load-profit' && <LoadProfitChart rows={reportData} />}
+              {selectedReport === 'air-vs-sea' && <AirVsSeaChart rows={reportData} />}
+              {selectedReport === 'customer-balances' && <CustomerBalancesChart rows={reportData} />}
+              {selectedReport === 'monthly-shipping' && <MonthlyShippingStats rows={reportData} />}
               <DataTable animateKey={tableKey}>
                 <table className="ui-table w-full min-w-[480px] text-left text-[13px]">
                   <thead>

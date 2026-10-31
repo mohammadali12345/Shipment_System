@@ -62,6 +62,10 @@ async function buildReceivingSummary(
     },
   })
 
+  const incompleteCount = await prisma.receiving.count({
+    where: { status: 'INCOMPLETE' },
+  })
+
   const startOfToday = new Date()
   startOfToday.setHours(0, 0, 0, 0)
   const endOfToday = new Date()
@@ -75,6 +79,7 @@ async function buildReceivingSummary(
 
   return {
     receivedToday,
+    incompleteCount,
     waitingForShipment,
     totalParcels: agg._sum.parcels ?? 0,
     totalWeightKg: weight(agg._sum.weightKg?.toString() ?? '0').toFixed(3),

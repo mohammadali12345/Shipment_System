@@ -86,6 +86,11 @@ export function TurkeyReceivingPage() {
       showToast('A shipment already exists for this receiving.', 'info')
       return
     }
+    if (row.status === 'INCOMPLETE') {
+      showToast('This receiving is incomplete — confirm the weight before creating a shipment.', 'info')
+      setViewReceivingId(row.id)
+      return
+    }
     navigate('/shipments/new', {
       state: { receivingId: row.id, customerId: row.customerId },
     })
@@ -146,8 +151,9 @@ export function TurkeyReceivingPage() {
         <Button icon={<Plus className="size-4" />} onClick={() => setDrawerOpen(true)}>Receive Goods</Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Received Today" value={summary?.receivedToday ?? 0} icon={PackageOpen} accent="ops" />
+        <StatCard label="Incomplete (No Weight)" value={summary?.incompleteCount ?? 0} icon={Scale} accent="warning" />
         <StatCard label="Waiting for Shipment" value={summary?.waitingForShipment ?? 0} icon={Clock} accent="warning" />
         <StatCard label="Total Parcels" value={summary?.totalParcels ?? 0} icon={Boxes} accent="ops" />
         <StatCard label="Total Weight" value={`${formatWeightKg(summary?.totalWeightKg)} KG`} icon={Scale} accent="system" />
@@ -198,7 +204,15 @@ export function TurkeyReceivingPage() {
                         <td className="px-3 py-3">{r.goodsPaymentStatus.replace(/_/g, ' ')}</td>
                         <td className="px-3 py-3">{formatDate(r.receivedAt)}</td>
                         <td className="px-3 py-3 text-[var(--color-text-secondary)]">{formatDate(r.createdAt)}</td>
-                        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>{r.shipment ? <Link to={`/shipments/${r.shipment.id}`} className="text-[var(--color-brand-link)]">{r.shipment.shipmentNumber}</Link> : can('shipments:write') ? <Button size="sm" onClick={() => handleCreateShipment(r)}>Create Shipment</Button> : '—'}</td>
+                        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                          {r.shipment ? (
+                            <Link to={`/shipments/${r.shipment.id}`} className="text-[var(--color-brand-link)]">{r.shipment.shipmentNumber}</Link>
+                          ) : r.status === 'INCOMPLETE' ? (
+                            can('receiving:write') ? <Button size="sm" variant="secondary" onClick={() => { setViewReceivingId(r.id) }}>Confirm Weight</Button> : '—'
+                          ) : can('shipments:write') ? (
+                            <Button size="sm" onClick={() => handleCreateShipment(r)}>Create Shipment</Button>
+                          ) : '—'}
+                        </td>
                         <td className="px-3 py-3"><StatusBadge label={st.label} variant={st.variant} /></td>
                         <td className="px-3 py-3">
                           <ActionMenu open={menuId === r.id} onClose={() => setMenuId(null)} trigger={
@@ -207,7 +221,8 @@ export function TurkeyReceivingPage() {
                             </button>
                           } items={[
                             { label: 'View', onClick: () => setViewReceivingId(r.id) },
-                            ...(!r.shipment ? [{ label: 'Create Shipment', onClick: () => handleCreateShipment(r) }] : []),
+                            ...(!r.shipment && r.status !== 'INCOMPLETE' ? [{ label: 'Create Shipment', onClick: () => handleCreateShipment(r) }] : []),
+                            ...(r.status === 'INCOMPLETE' && can('receiving:write') ? [{ label: 'Confirm Weight', onClick: () => setViewReceivingId(r.id) }] : []),
                             { label: 'Print Packing List', onClick: () => runDoc(() => documentsApi.packingListPdf(r.id, true), 'Packing list opened for print.') },
                           ]} />
                         </td>

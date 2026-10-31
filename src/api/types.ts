@@ -204,6 +204,7 @@ export type ListParams = {
 
 export interface ReceivingListSummary {
   receivedToday: number
+  incompleteCount: number
   waitingForShipment: number
   totalParcels: number
   totalWeightKg: string
