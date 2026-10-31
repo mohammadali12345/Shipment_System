@@ -601,7 +601,8 @@ model Driver {
   accounts     Account[]
   handovers    Handover[]
   areas        DriverArea[]
-  deliveries   Delivery[]
+  deliveries         Delivery[] @relation("DeliveryDriver")
+  plannedDeliveries  Delivery[] @relation("DeliveryPlannedDriver")
   collections  Collection[]
   expenses     Expense[]
 
@@ -838,7 +839,9 @@ model Delivery {
   loadId                 String?        @map("load_id") @db.Uuid
   load                   Load?          @relation(fields: [loadId], references: [id])
   driverId               String?        @map("driver_id") @db.Uuid
-  driver                 Driver?        @relation(fields: [driverId], references: [id])
+  driver                 Driver?        @relation("DeliveryDriver", fields: [driverId], references: [id])
+  plannedDriverId        String?        @map("planned_driver_id") @db.Uuid
+  plannedDriver          Driver?        @relation("DeliveryPlannedDriver", fields: [plannedDriverId], references: [id])
   areaId                 String?        @map("area_id") @db.Uuid
   area                   Area?          @relation(fields: [areaId], references: [id])
   deliveryAddressSnapshot String?       @map("delivery_address_snapshot")
@@ -872,6 +875,7 @@ model Delivery {
   collections Collection[]
 
   @@index([driverId])
+  @@index([plannedDriverId])
   @@index([deliveryStatus])
   @@index([paymentStatus])
   @@map("deliveries")

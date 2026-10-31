@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiErrorMessage } from '../../api/client'
 import { useApp } from '../../app/providers/AppProvider'
 import { Modal } from '../../components/ui/Modal'
-import { useAssignDriver } from '../../hooks/queries/useDeliveries'
+import { useAssignDriver, usePlanDriver } from '../../hooks/queries/useDeliveries'
 import { isRuleCancelled, useCustomerRuleGuard } from '../customers/useCustomerRuleGuard'
 import { useAllDrivers } from '../../hooks/queries/usePickerOptions'
 import { useAreas } from '../../hooks/queries/useMasterData'
@@ -14,6 +14,8 @@ interface AssignDriverModalProps {
   deliveryIds: string[]
   suggestedAreaId?: string
   onAssigned?: () => void
+  /** 'plan' = pre-assign driver without status change (load not yet ready). Default: 'assign'. */
+  mode?: 'assign' | 'plan'
 }
 
 export function AssignDriverModal({
@@ -22,9 +24,12 @@ export function AssignDriverModal({
   deliveryIds,
   suggestedAreaId,
   onAssigned,
+  mode = 'assign',
 }: AssignDriverModalProps) {
   const { showToast } = useApp()
   const assignDriver = useAssignDriver()
+  const planDriver = usePlanDriver()
+  const isPlan = mode === 'plan'
   const { run: runGuarded, dialog: ruleDialog } = useCustomerRuleGuard()
   const { data: areas = [] } = useAreas()
   const { data: allDrivers = [], isLoading } = useAllDrivers({ status: 'ACTIVE' })
@@ -52,15 +57,19 @@ export function AssignDriverModal({
   const handleAssign = async () => {
     if (!selectedDriverId || deliveryIds.length === 0) return
     try {
-      await runGuarded((overrideReason) =>
-        assignDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId, overrideReason }),
-      )
+      if (isPlan) {
+        await planDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId })
+      } else {
+        await runGuarded((overrideReason) =>
+          assignDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId, overrideReason }),
+        )
+      }
       onAssigned?.()
       onClose()
       setSelectedDriverId(null)
     } catch (error) {
       if (isRuleCancelled(error)) return
-      showToast(apiErrorMessage(error, 'Failed to assign driver.'), 'error')
+      showToast(apiErrorMessage(error, isPlan ? 'Failed to plan driver.' : 'Failed to assign driver.'), 'error')
     }
   }
 
@@ -70,11 +79,13 @@ export function AssignDriverModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Assign Driver"
+      title={isPlan ? 'Plan Driver (Pre-assign)' : 'Assign Driver'}
       description={
-        areaName
-          ? `Assign ${deliveryIds.length} shipment(s). Suggested for area: ${areaName}`
-          : `Assign ${deliveryIds.length} shipment(s) to a driver.`
+        isPlan
+          ? `Pre-assign a driver to ${deliveryIds.length} delivery(s). The load is not yet ready — status stays Ready until dispatch.`
+          : areaName
+            ? `Assign ${deliveryIds.length} shipment(s). Suggested for area: ${areaName}`
+            : `Assign ${deliveryIds.length} shipment(s) to a driver.`
       }
       className="max-w-lg"
       footer={
@@ -82,18 +93,18 @@ export function AssignDriverModal({
           <button
             type="button"
             onClick={onClose}
-            disabled={assignDriver.isPending}
+            disabled={assignDriver.isPending || planDriver.isPending}
             className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-4 py-2 text-[13px] font-semibold disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="button"
-            disabled={!selectedDriverId || assignDriver.isPending}
+            disabled={!selectedDriverId || assignDriver.isPending || planDriver.isPending}
             onClick={handleAssign}
             className="rounded-[var(--radius-md)] bg-[var(--color-action)] px-4 py-2 text-[13px] font-semibold text-[var(--color-text-inverse)] disabled:opacity-50"
           >
-            {assignDriver.isPending ? 'Assigning…' : 'Assign Driver'}
+            {(assignDriver.isPending || planDriver.isPending) ? (isPlan ? 'Planning…' : 'Assigning…') : (isPlan ? 'Plan Driver' : 'Assign Driver')}
           </button>
         </>
       }

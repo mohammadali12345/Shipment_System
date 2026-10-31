@@ -90,6 +90,7 @@ export function DeliveriesCollectionsPage() {
   const [page, setPage] = useState(1)
   const [collectionsPage, setCollectionsPage] = useState(1)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [planOpen, setPlanOpen] = useState(false)
   const [collectionOpen, setCollectionOpen] = useState(false)
   const [collectionTarget, setCollectionTarget] = useState<ApiDeliveryListItem | null>(null)
   const [menuId, setMenuId] = useState<string | null>(null)
@@ -340,6 +341,13 @@ export function DeliveriesCollectionsPage() {
           setAssignOpen(true)
         },
       })
+      items.push({
+        label: d.plannedDriverId ? 'Change Planned Driver' : 'Plan Driver (Pre-assign)',
+        onClick: () => {
+          setSelectedIds(new Set([d.id]))
+          setPlanOpen(true)
+        },
+      })
     }
     if (d.deliveryStatus === 'ASSIGNED' || d.deliveryStatus === 'DELAYED' || d.deliveryStatus === 'RESCHEDULED') {
       items.push({
@@ -487,6 +495,9 @@ export function DeliveriesCollectionsPage() {
                 <Button size="sm" onClick={() => setAssignOpen(true)} disabled={selectedIds.size === 0}>
                   Assign Driver
                 </Button>
+                <Button variant="secondary" size="sm" onClick={() => setPlanOpen(true)} disabled={selectedIds.size === 0}>
+                  Plan Driver
+                </Button>
                 <Button variant="secondary" size="sm" disabled={docLoading} onClick={printDriverSheet}>
                   Print Delivery Sheet
                 </Button>
@@ -626,7 +637,15 @@ export function DeliveriesCollectionsPage() {
                           </td>
                           <td className="px-3 py-3">{d.customer?.name ?? '—'}</td>
                           <td className="px-3 py-3">{d.area?.name ?? '—'}</td>
-                          <td className="px-3 py-3">{d.driver?.name ?? '—'}</td>
+                          <td className="px-3 py-3">
+                            {d.driver?.name ?? (
+                              d.plannedDriver ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-warning-text)]">
+                                  Planned: {d.plannedDriver.name}
+                                </span>
+                              ) : '—'
+                            )}
+                          </td>
                           <td className="px-3 py-3">{d.shipment?.parcels ?? '—'}</td>
                           <td className="px-3 py-3 text-[var(--color-text-secondary)]">{formatDate(d.createdAt)}</td>
                           <td className="px-3 py-3">{formatMoney(d.amountDue, currencyCode)}</td>
@@ -763,6 +782,20 @@ export function DeliveriesCollectionsPage() {
           suggestedAreaId={suggestedAreaId}
           onAssigned={() => {
             showToast('Driver assigned.', 'success')
+            setSelectedIds(new Set())
+          }}
+        />
+      )}
+
+      {canWriteDeliveries && !isDriver && (
+        <AssignDriverModal
+          mode="plan"
+          open={planOpen}
+          onClose={() => setPlanOpen(false)}
+          deliveryIds={[...selectedIds]}
+          suggestedAreaId={suggestedAreaId}
+          onAssigned={() => {
+            showToast('Driver planned.', 'success')
             setSelectedIds(new Set())
           }}
         />

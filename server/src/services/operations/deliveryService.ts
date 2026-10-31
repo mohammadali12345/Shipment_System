@@ -119,6 +119,7 @@ async function buildDeliverySummary(prisma: PrismaClient, where: Prisma.Delivery
 const deliveryInclude = {
   customer: { select: { id: true, code: true, name: true, phone: true } },
   driver: { select: { id: true, code: true, name: true, phone: true, status: true } },
+  plannedDriver: { select: { id: true, name: true } },
   area: true,
   currency: true,
   load: { select: { id: true, loadNumber: true, method: true, status: true, actualArrivalDate: true } },
@@ -331,6 +332,50 @@ export async function bulkAssignDriver(
 
     return updated
   })
+}
+
+/**
+ * Pre-assign a driver to READY deliveries before the load is marked Ready for Delivery.
+ * Sets plannedDriverId only — does NOT change deliveryStatus or driverId.
+ * Pass driverId: null to clear a planned assignment.
+ */
+export async function bulkPlanDriver(
+  prisma: PrismaClient,
+  input: { deliveryIds: string[]; driverId: string | null; userId: string },
+) {
+  if (input.driverId) await assertActiveDriver(prisma, input.driverId)
+
+  await lockRows(prisma, 'deliveries', input.deliveryIds)
+  const deliveries = await prisma.delivery.findMany({ where: { id: { in: input.deliveryIds } } })
+  if (deliveries.length !== input.deliveryIds.length) {
+    throw new AppError('DELIVERY_NOT_FOUND', 'One or more deliveries not found.', 404)
+  }
+
+  const updated = []
+  for (const delivery of deliveries) {
+    if (!['READY'].includes(delivery.deliveryStatus)) {
+      throw new AppError(
+        'DELIVERY_NOT_PLANNABLE',
+        `Delivery ${delivery.deliveryNumber ?? delivery.id} can only be pre-assigned when it is Ready.`,
+        422,
+      )
+    }
+    const row = await prisma.delivery.update({
+      where: { id: delivery.id },
+      data: { plannedDriverId: input.driverId },
+    })
+    updated.push(row)
+    await writeAudit(prisma, {
+      userId: input.userId,
+      action: 'ASSIGNMENT',
+      entityType: 'Delivery',
+      entityId: delivery.id,
+      beforeJson: { plannedDriverId: delivery.plannedDriverId },
+      afterJson: { plannedDriverId: row.plannedDriverId },
+    })
+  }
+
+  return updated
 }
 
 export async function updateDeliveryStatus(

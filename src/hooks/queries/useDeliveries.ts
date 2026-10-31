@@ -48,6 +48,17 @@ export function useAssignDriver() {
   })
 }
 
+export function usePlanDriver() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ deliveryIds, driverId }: { deliveryIds: string[]; driverId: string | null }) =>
+      deliveriesApi.bulkPlanDriver(deliveryIds, driverId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['deliveries'] })
+    },
+  })
+}
+
 export function useSetDriverEarning() {
   const queryClient = useQueryClient()
   return useMutation({

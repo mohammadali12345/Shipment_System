@@ -54,6 +54,19 @@ export async function deliveryRoutes(app: FastifyInstance) {
     return serialize({ data: deliveries })
   })
 
+  app.post('/bulk-plan-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
+    const body = z.object({
+      deliveryIds: z.array(z.string().uuid()).min(1).max(200),
+      driverId: z.string().uuid().nullable(),
+    }).parse(request.body)
+    const deliveries = await deliveryService.bulkPlanDriver(app.prisma, {
+      deliveryIds: body.deliveryIds,
+      driverId: body.driverId,
+      userId: request.authUser!.id,
+    })
+    return serialize({ data: deliveries })
+  })
+
   // Warehouse distribution view: deliveries grouped by driver, sorted by driver name → area → customer.
   // Must be registered BEFORE /:id to prevent Fastify matching the literal string as an id param.
   app.get('/warehouse-distribution', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
@@ -69,6 +82,7 @@ export async function deliveryRoutes(app: FastifyInstance) {
       where,
       include: {
         driver: { select: { id: true, name: true } },
+        plannedDriver: { select: { id: true, name: true } },
         customer: { select: { id: true, code: true, name: true, phone: true } },
         area: { select: { id: true, name: true } },
         shipment: {
