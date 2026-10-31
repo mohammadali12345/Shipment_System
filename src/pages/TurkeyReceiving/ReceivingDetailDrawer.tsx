@@ -315,6 +315,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
             {status ? <StatusBadge label={status.label} variant={status.variant} /> : null}
           </div>
           <Row label="Customer" value={`${receiving.customer.code} · ${receiving.customer.name}`} />
+          <Row label="Customer parcel #" value={`#${receiving.customerParcelSeq}`} />
           <Row label="Merchant" value={receiving.merchant.name} />
           <Row label="Goods type" value={receiving.goodsType.name} />
           <Row label="Description" value={receiving.description || '—'} />

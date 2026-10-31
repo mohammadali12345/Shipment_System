@@ -176,7 +176,7 @@ export function TurkeyReceivingPage() {
               <table className="ui-table w-full min-w-[1100px] text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-[var(--color-border)]">
-                    {['Receiving #', 'Customer', 'Code', 'Merchant', 'Goods Type', 'Parcels', 'Weight', 'Goods value', 'Goods pay', 'Received', 'Created', 'Shipment', 'Status', ''].map((h) => (
+                    {['Receiving #', 'Parcel #', 'Customer', 'Code', 'Merchant', 'Goods Type', 'Parcels', 'Weight', 'Goods value', 'Goods pay', 'Received', 'Created', 'Shipment', 'Status', ''].map((h) => (
                       <th key={h} className="px-3 py-3">{h}</th>
                     ))}
                   </tr>
@@ -187,6 +187,7 @@ export function TurkeyReceivingPage() {
                     return (
                       <tr key={r.id} className="is-clickable border-b border-[var(--color-border)]" onClick={() => setViewReceivingId(r.id)}>
                         <td className="px-3 py-3 font-medium">{r.receivingNumber}</td>
+                        <td className="px-3 py-3 tabular-nums text-[var(--color-text-secondary)]">#{r.customerParcelSeq}</td>
                         <td className="px-3 py-3">{r.customer.name}</td>
                         <td className="px-3 py-3">{r.customer.code}</td>
                         <td className="px-3 py-3">{r.merchant.name}</td>

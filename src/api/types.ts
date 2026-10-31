@@ -240,6 +240,8 @@ export interface ApiReceivingListItem {
   createdAt?: string
   id: string
   receivingNumber: string
+  /** Sequential parcel number within this customer (1, 2, 3 …). */
+  customerParcelSeq: number
   customerId: string
   merchantId: string
   goodsTypeId: string

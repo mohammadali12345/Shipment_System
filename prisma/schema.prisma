@@ -711,10 +711,13 @@ model Receiving {
   updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz
   clientMutationId      String?            @unique @map("client_mutation_id")
   version               Int                @default(1)
+  /// Per-customer sequential parcel number (1, 2, 3 …). Unique within a customer.
+  customerParcelSeq     Int                @map("customer_parcel_seq")
 
   shipment Shipment?
   lines    ReceivingLine[]
 
+  @@unique([customerId, customerParcelSeq])
   @@index([customerId])
   @@index([merchantId])
   @@index([status])

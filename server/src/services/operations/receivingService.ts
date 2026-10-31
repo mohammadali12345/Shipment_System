@@ -219,10 +219,20 @@ export async function createReceiving(
       if (existing) return existing
     }
 
+    // Lock the customer row so concurrent receivings for the same customer serialize here.
+    await lockRow(tx, 'customers', headerCustomerId)
+
+    // Assign next per-customer parcel sequence number.
+    const seqResult = await tx.$queryRaw<Array<{ max: number | null }>>`
+      SELECT MAX(customer_parcel_seq) AS max FROM receivings WHERE customer_id = ${headerCustomerId}::uuid
+    `
+    const customerParcelSeq = (seqResult[0]?.max ?? 0) + 1
+
     const receivingNumber = await nextNumber(tx, 'receiving', 'RCV-', 4)
     const receiving = await tx.receiving.create({
       data: {
         receivingNumber,
+        customerParcelSeq,
         customerId: headerCustomerId,
         merchantId: input.merchantId,
         goodsTypeId: linesToCreate[0].goodsTypeId ?? input.goodsTypeId,
