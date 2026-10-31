@@ -21,7 +21,7 @@ const createReceivingSchema = z.object({
   ),
   parcels: zWholeNumber({ min: 1, max: 100000, label: 'Parcels' }),
   pieces: zWholeNumber({ min: 1, max: 1000000, label: 'Pieces' }),
-  weightKg: z.string().min(1).max(30),
+  weightKg: z.string().max(30).optional(),
   goodsInvoiceValue: z.string().max(30).optional(),
   noGoodsValue: z.boolean().optional(),
   goodsCurrencyId: z.string().uuid(),
@@ -41,7 +41,7 @@ const createReceivingSchema = z.object({
     goodsTypeId: z.string().uuid().nullable().optional(),
     description: zOptionalText(500, 'The description'),
     pieces: zWholeNumber({ min: 1, max: 1000000, label: 'Pieces' }),
-    weightKg: z.string().min(1).max(30),
+    weightKg: z.string().max(30).optional(),
     goodsInvoiceValue: z.string().max(30).optional(),
     noGoodsValue: z.boolean().optional(),
     goodsCurrencyId: z.string().uuid(),
@@ -68,7 +68,7 @@ const receivingLineSchema = z.object({
   goodsTypeId: z.string().uuid().nullable().optional(),
   description: zOptionalText(500, 'The description'),
   pieces: zWholeNumber({ min: 1, max: 1000000, label: 'Pieces' }),
-  weightKg: z.string().min(1).max(30),
+  weightKg: z.string().max(30).optional(),
   goodsInvoiceValue: z.string().max(30).optional(),
   noGoodsValue: z.boolean().optional(),
   goodsCurrencyId: z.string().uuid(),
@@ -122,6 +122,13 @@ export async function receivingRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string }
     const body = z.object({ lines: z.array(receivingLineSchema).min(1).max(50) }).parse(request.body)
     return serialize(await receivingService.addReceivingLines(app.prisma, id, body.lines, request.authUser!.id))
+  })
+
+  // Confirms the weight for an INCOMPLETE receiving, promoting it to RECEIVED.
+  app.patch('/:id/confirm-weight', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ weightKg: z.string().min(1).max(30) }).parse(request.body)
+    return serialize(await receivingService.confirmReceivingWeight(app.prisma, id, body.weightKg, request.authUser!.id))
   })
 
   // Marks that the Turkey staff has sent a WhatsApp notification to the customer.

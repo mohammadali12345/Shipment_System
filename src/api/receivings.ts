@@ -14,7 +14,8 @@ export interface ReceivingLineInput {
   goodsTypeId?: string | null
   description?: string
   pieces: number
-  weightKg: string
+  /** Omit if weight not yet measured. */
+  weightKg?: string
   goodsInvoiceValue?: string
   noGoodsValue?: boolean
   goodsCurrencyId: string
@@ -27,7 +28,8 @@ export interface CreateReceivingInput {
   description: string
   parcels: number
   pieces: number
-  weightKg: string
+  /** Leave blank/omit if weight not yet measured; the record will be saved as INCOMPLETE. */
+  weightKg?: string
   /** Leave out only together with noGoodsValue. */
   goodsInvoiceValue?: string
   noGoodsValue?: boolean
@@ -108,6 +110,12 @@ export const receivingsApi = {
     apiRequest<{ id: string; shipmentNumber: string }>(`/receivings/${id}/create-shipment`, {
       method: 'POST',
       body: { ...input, clientMutationId: input.clientMutationId ?? newClientMutationId() },
+    }),
+
+  confirmWeight: (id: string, weightKg: string) =>
+    apiRequest<{ id: string; weightKg: string; status: string }>(`/receivings/${id}/confirm-weight`, {
+      method: 'PATCH',
+      body: { weightKg },
     }),
 
   confirmWhatsapp: (id: string) =>

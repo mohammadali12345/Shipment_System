@@ -232,8 +232,10 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
         const ln = lines[i]
         if (!ln.customerId) errors[`line_${i}_customerId`] = 'Select a customer.'
         if (!ln.goodsTypeId) errors[`line_${i}_goodsTypeId`] = 'Select a goods type.'
-        const wErr = weightInputError(ln.weightKg)
-        if (wErr) errors[`line_${i}_weightKg`] = wErr
+        if (ln.weightKg.trim()) {
+          const wErr = weightInputError(ln.weightKg)
+          if (wErr) errors[`line_${i}_weightKg`] = wErr
+        }
         if (!ln.noGoodsValue) {
           const g = goodsValueInput(ln.goodsInvoiceValue, false)
           if (g.error) errors[`line_${i}_goodsInvoiceValue`] = g.error
@@ -241,8 +243,10 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       }
     } else {
       if (!form.customerId) errors.customerId = 'Select a customer.'
-      const weightError = weightInputError(form.weightKg)
-      if (weightError) errors.weightKg = weightError
+      if (form.weightKg.trim()) {
+        const weightError = weightInputError(form.weightKg)
+        if (weightError) errors.weightKg = weightError
+      }
       const goods = goodsValueInput(form.goodsInvoiceValue, form.noGoodsValue === true)
       if (goods.error) errors.goodsInvoiceValue = goods.error
     }
@@ -296,7 +300,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
           goodsTypeId: ln.goodsTypeId || null,
           description: ln.description || undefined,
           pieces: Number(ln.pieces) || 1,
-          weightKg: parseWeightInput(ln.weightKg)!,
+          weightKg: parseWeightInput(ln.weightKg) ?? undefined,
           goodsInvoiceValue: lnNoGoods ? undefined : (lnGoods.value ?? undefined),
           noGoodsValue: lnNoGoods || undefined,
           goodsCurrencyId: ln.goodsCurrencyId || defaultGoodsCurrencyId,
@@ -309,8 +313,8 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       : Number(form.pieces)
 
     const totalWeightKg = multiCustomer
-      ? lines.reduce((sum, ln) => sum + Number(parseWeightInput(ln.weightKg) ?? '0'), 0).toFixed(3)
-      : parseWeightInput(form.weightKg)!
+      ? (lines.some((ln) => parseWeightInput(ln.weightKg)) ? lines.reduce((sum, ln) => sum + Number(parseWeightInput(ln.weightKg) ?? '0'), 0).toFixed(3) : undefined)
+      : (parseWeightInput(form.weightKg) ?? undefined)
 
     const headerCustomerId = multiCustomer ? lines[0].customerId : form.customerId
     const headerGoodsTypeId = multiCustomer ? (lines[0].goodsTypeId || form.goodsTypeId) : form.goodsTypeId
@@ -692,7 +696,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
                   onChange={(e) => setField('pieces', e.target.value)}
                 />
               </FormField>
-              <FormField label="Weight" required error={formErrors.weightKg}>
+              <FormField label="Weight (kg)" hint="Leave blank if not yet measured — record saves as Incomplete" error={formErrors.weightKg}>
                 <input
                   name="weightKg"
                   type="text"

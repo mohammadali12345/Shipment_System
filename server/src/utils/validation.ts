@@ -54,6 +54,15 @@ export function resolveGoodsValue(input: { value: string | undefined | null; noG
   return parsed
 }
 
+/**
+ * Like parseWeightInput but returns null when empty — for partial (INCOMPLETE) receivings
+ * where the weight has not been measured yet.
+ */
+export function parseWeightInputOptional(raw: string | null | undefined): string | null {
+  if (raw == null || raw.trim() === '') return null
+  return parseWeightInput(raw)
+}
+
 /** Zod: a weight in kg, normalized to 3 decimals. */
 export function zWeightKg() {
   return z.string().transform((val, ctx) => {

@@ -76,6 +76,7 @@ enum MerchantType {
 }
 
 enum ReceivingStatus {
+  INCOMPLETE
   RECEIVED
   WAITING_FOR_SHIPMENT
   SHIPMENT_CREATED
@@ -648,7 +649,7 @@ model ReceivingLine {
   /// Override description for this line; falls back to the parent receiving's description when null.
   description       String?
   pieces            Int        @default(1)
-  weightKg          Decimal    @map("weight_kg") @db.Decimal(12, 3)
+  weightKg          Decimal?   @map("weight_kg") @db.Decimal(12, 3)
   goodsInvoiceValue Decimal    @default(0) @map("goods_invoice_value") @db.Decimal(18, 2)
   noGoodsValue      Boolean    @default(false) @map("no_goods_value")
   goodsCurrencyId   String     @map("goods_currency_id") @db.Uuid
@@ -679,7 +680,7 @@ model Receiving {
   description           String
   parcels               Int
   pieces                Int
-  weightKg              Decimal            @map("weight_kg") @db.Decimal(12, 3)
+  weightKg              Decimal?           @map("weight_kg") @db.Decimal(12, 3)
   packageBagNumber      String?            @map("package_bag_number")
   referenceAirportNumber String?           @map("reference_airport_number")
   goodsInvoiceValue     Decimal            @map("goods_invoice_value") @db.Decimal(18, 2)
