@@ -25,12 +25,12 @@ function useMerchantPayables() {
 type PayableItem = NonNullable<ReturnType<typeof useMerchantPayables>['data']>[number]
 
 function paymentStatusBadge(status: string) {
-  const map: Record<string, { label: string; variant: 'warning' | 'success' | 'info' | 'muted' }> = {
+  const map: Record<string, { label: string; variant: 'warning' | 'success' | 'info' | 'neutral' }> = {
     PENDING: { label: 'Pending', variant: 'warning' },
     PAID: { label: 'Paid', variant: 'success' },
     PARTIAL: { label: 'Partial', variant: 'info' },
   }
-  const v = map[status] ?? { label: status, variant: 'muted' as const }
+  const v = map[status] ?? { label: status, variant: 'neutral' as const }
   return <StatusBadge label={v.label} variant={v.variant} />
 }
 

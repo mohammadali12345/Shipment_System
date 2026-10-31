@@ -489,7 +489,7 @@ export function CashboxesPage() {
                   <tr key={m.id} className={cn(m.reversedAt && 'opacity-60')}>
                     <td>
                       <span className="font-mono text-[12px]">{m.movementNumber}</span>
-                      {m.reversedAt ? <StatusBadge label="Reversed" variant="muted" className="ml-1.5" /> : null}
+                      {m.reversedAt ? <StatusBadge label="Reversed" variant="neutral" className="ml-1.5" /> : null}
                     </td>
                     <td className="font-medium">{KIND_LABEL[m.kind]}</td>
                     <td className="text-[var(--color-text-secondary)]">{m.account.label ?? 'Cashbox'}</td>

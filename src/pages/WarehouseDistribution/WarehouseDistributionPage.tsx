@@ -5,7 +5,6 @@ import { useLoads } from '../../hooks/queries/useLoads'
 import { useDrivers } from '../../hooks/queries/useMasterData'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { documentsApi } from '../../api/documents'
-import { useApp } from '../../app/providers/AppProvider'
 import { Button } from '../../components/ui/Button'
 import { FilterSelect } from '../../components/ui/FilterSelect'
 import { StatCard } from '../../components/ui/StatCard'
@@ -18,7 +17,6 @@ import { apiDeliveryStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
 
 export function WarehouseDistributionPage() {
   const navigate = useNavigate()
-  const { showToast } = useApp()
   const [driverId, setDriverId] = useState('')
   const [loadId, setLoadId] = useState('')
   const { run: runDoc, loading: docLoading } = useAsyncAction()

@@ -17,8 +17,6 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -46,10 +44,6 @@ type Tone = 'neutral' | 'good' | 'bad' | 'warn'
 
 function sumLines(lines: MoneyLine[]): number {
   return lines.reduce((s, l) => s + parseFloat(l.amount || '0'), 0)
-}
-
-function primaryCurrency(lines: MoneyLine[]): string {
-  return lines[0]?.code ?? 'USD'
 }
 
 function profitTone(lines: MoneyLine[]): Tone {
