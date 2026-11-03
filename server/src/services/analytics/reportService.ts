@@ -28,6 +28,7 @@ function assertReportAccess(permissions: Permission[], reportKey: string) {
     'expenses',
     'outstanding',
     'merchant-activity',
+    'merchant-detail',
     'regional-expenses',
     'monthly-profit',
   ]
@@ -431,6 +432,116 @@ export async function getReport(
           extra: String(await prisma.shipment.count({ where: { merchantId: m.id } })),
         })),
       )
+      return { data, pagination: paginationMeta(1, data.length, data.length) }
+    }
+
+    case 'turkey-receivings': {
+      const where: Prisma.ReceivingWhereInput = {}
+      if (filters.dateFrom || filters.dateTo) {
+        where.receivedAt = {}
+        if (filters.dateFrom) where.receivedAt.gte = filters.dateFrom
+        if (filters.dateTo) where.receivedAt.lte = filters.dateTo
+      }
+      const receivings = await prisma.receiving.findMany({
+        where,
+        include: {
+          merchant: { select: { name: true } },
+          customer: { select: { name: true, code: true } },
+          goodsType: { select: { name: true } },
+          goodsCurrency: { select: { code: true } },
+        },
+        orderBy: { receivedAt: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take,
+      })
+      const total = await prisma.receiving.count({ where })
+      const data = receivings.map((r) => ({
+        label: r.receivingNumber,
+        date: r.receivedAt.toISOString().slice(0, 10),
+        customer: r.customer.name,
+        merchant: r.merchant.name,
+        category: r.goodsType.name,
+        parcels: String(r.parcels),
+        weight: r.weightKg != null ? money(r.weightKg.toString()).toFixed(2) : '—',
+        status: r.status,
+        goodsValue: money(r.goodsInvoiceValue.toString()).toFixed(2),
+        currency: r.goodsCurrency.code,
+      }))
+      return { data, pagination: paginationMeta(pagination.page, pagination.pageSize, total) }
+    }
+
+    case 'lebanon-deliveries': {
+      const where: Prisma.DeliveryWhereInput = {}
+      if (filters.dateFrom || filters.dateTo) {
+        const range: Prisma.DateTimeFilter = {}
+        if (filters.dateFrom) range.gte = filters.dateFrom
+        if (filters.dateTo) range.lte = filters.dateTo
+        where.OR = [{ deliveredAt: range }, { createdAt: range }]
+      }
+      if (filters.driverId) where.driverId = filters.driverId
+      const deliveries = await prisma.delivery.findMany({
+        where,
+        include: {
+          customer: { select: { name: true, code: true } },
+          driver: { select: { name: true } },
+          currency: { select: { code: true } },
+          shipment: { select: { shipmentNumber: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take,
+      })
+      const total = await prisma.delivery.count({ where })
+      const data = deliveries.map((d) => ({
+        label: d.shipment.shipmentNumber,
+        customer: d.customer.name,
+        driver: d.driver?.name ?? '—',
+        amountDue: money(d.amountDue.toString()).toFixed(2),
+        amountCollected: money(d.amountCollected.toString()).toFixed(2),
+        currency: d.currency.code,
+        status: d.deliveryStatus,
+        paymentStatus: d.paymentStatus,
+        deliveredAt: d.deliveredAt?.toISOString().slice(0, 10) ?? '—',
+      }))
+      return { data, pagination: paginationMeta(pagination.page, pagination.pageSize, total) }
+    }
+
+    case 'merchant-detail': {
+      const merchants = await prisma.merchant.findMany({
+        include: { account: { include: { currency: true } } },
+      })
+      const balances = await getAccountBalancesBatch(
+        prisma,
+        merchants.filter((m) => m.account).map((m) => m.account!.id),
+      )
+
+      const receivingWhere: Prisma.ReceivingWhereInput = {}
+      if (filters.dateFrom || filters.dateTo) {
+        receivingWhere.receivedAt = {}
+        if (filters.dateFrom) receivingWhere.receivedAt.gte = filters.dateFrom
+        if (filters.dateTo) receivingWhere.receivedAt.lte = filters.dateTo
+      }
+
+      const receivingGroups = await prisma.receiving.groupBy({
+        by: ['merchantId'],
+        where: receivingWhere,
+        _count: { id: true },
+        _sum: { parcels: true, goodsInvoiceValue: true },
+      })
+      const countByMerchant = new Map(receivingGroups.map((r) => [r.merchantId, r._count.id]))
+      const parcelsByMerchant = new Map(receivingGroups.map((r) => [r.merchantId, r._sum.parcels ?? 0]))
+      const goodsValueByMerchant = new Map(receivingGroups.map((r) => [r.merchantId, r._sum.goodsInvoiceValue?.toString() ?? '0']))
+
+      const data = merchants.map((m) => ({
+        label: m.name,
+        merchant: m.name,
+        currency: m.account?.currency.code ?? 'USD',
+        receivings: String(countByMerchant.get(m.id) ?? 0),
+        parcels: String(parcelsByMerchant.get(m.id) ?? 0),
+        goodsValue: money(goodsValueByMerchant.get(m.id) ?? '0').toFixed(2),
+        value: m.account ? (balances.get(m.account.id)?.balance ?? '0.00') : '0.00',
+      }))
+      data.sort((a, b) => parseFloat(b.value) - parseFloat(a.value))
       return { data, pagination: paginationMeta(1, data.length, data.length) }
     }
 

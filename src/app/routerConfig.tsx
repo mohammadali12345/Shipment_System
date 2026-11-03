@@ -41,7 +41,8 @@ const MerchantPayablesPage = lazy(() =>
 const DailyCashboxPage = lazy(() =>
   import('../pages/Cashboxes/DailyCashboxPage').then((m) => ({ default: m.DailyCashboxPage })),
 )
-const ReportsPage = lazy(() => import('../pages/Reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+const ReportsOverviewPage = lazy(() => import('../pages/Reports/ReportsOverviewPage').then((m) => ({ default: m.ReportsOverviewPage })))
+const ReportDetailPage = lazy(() => import('../pages/Reports/ReportDetailPage').then((m) => ({ default: m.ReportDetailPage })))
 const SettingsPage = lazy(() => import('../pages/Settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const ImportCenterPage = lazy(() =>
   import('../pages/Import/ImportCenterPage').then((m) => ({ default: m.ImportCenterPage })),
@@ -118,7 +119,8 @@ export const router = createBrowserRouter([
       { path: 'employees', element: suspense(<EmployeesPage />) },
       { path: 'merchants', element: suspense(<MerchantsPage />) },
       { path: 'merchants/:id', element: suspense(<MerchantProfilePage />) },
-      { path: 'reports', element: suspense(<ReportsPage />) },
+      { path: 'reports', element: suspense(<ReportsOverviewPage />) },
+      { path: 'reports/:reportKey', element: suspense(<ReportDetailPage />) },
       { path: 'settings', element: suspense(<SettingsPage />) },
       { path: 'import-center', element: suspense(<ImportCenterPage />) },
       { path: 'audit', element: suspense(<AuditPage />) },
