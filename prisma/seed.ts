@@ -178,11 +178,14 @@ async function main() {
   }
 
   const shipments = []
+  const customerParcelSeqMap = new Map<string, number>()
   for (let i = 0; i < 25; i++) {
     const customer = customers[i % customers.length]
     const merchant = merchants[i % merchants.length]
     const receivingNumber = await nextNum('receiving', 'RCV-', 4)
     const weight = (10 + i * 2.5).toFixed(3)
+    const customerSeq = (customerParcelSeqMap.get(customer.id) ?? 0) + 1
+    customerParcelSeqMap.set(customer.id, customerSeq)
     const receiving = await prisma.receiving.create({
       data: {
         receivingNumber,
@@ -199,6 +202,7 @@ async function main() {
         receivedAt: new Date(Date.now() - i * 86400000),
         status: 'RECEIVED',
         createdById: turkeyOps.id,
+        customerParcelSeq: customerSeq,
       },
     })
 

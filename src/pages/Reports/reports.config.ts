@@ -256,7 +256,7 @@ export const CATEGORY_META: Record<ReportCategory, { label: string; accent: Acce
   },
 }
 
-export const CATEGORY_ORDER: ReportCategory[] = ['operations', 'turkey', 'lebanon', 'finance', 'merchant', 'delivery']
+export const CATEGORY_ORDER: ReportCategory[] = ['operations', 'turkey', 'lebanon', 'finance', 'merchant']
 
 export function canViewReport(
   can: (p: Permission) => boolean,
