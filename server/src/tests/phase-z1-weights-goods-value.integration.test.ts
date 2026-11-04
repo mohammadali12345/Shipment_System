@@ -138,11 +138,14 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Weights and goods value
   })
 
   it('the database repeats the rules, so no other path can store a bad value or weight', async () => {
+    let pSeq = 0
     const insert = (over: Record<string, string | number | boolean>) =>
       prisma.receiving.create({
         data: {
           receivingNumber: uid('RCV'), customerId, merchantId, goodsTypeId: w.goodsType, description: 'x', parcels: 1, pieces: 1,
-          weightKg: '1', goodsInvoiceValue: '10', goodsCurrencyId: w.usd, receivedAt: new Date(), createdById: w.turkey, ...over,
+          weightKg: '1', goodsInvoiceValue: '10', goodsCurrencyId: w.usd, receivedAt: new Date(), createdById: w.turkey,
+          customerParcelSeq: ++pSeq,
+          ...over,
         } as never,
       })
     await expect(insert({ goodsInvoiceValue: '0' })).rejects.toThrow(/receivings_goods_value_rule/)

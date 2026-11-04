@@ -50,6 +50,7 @@ describe.skipIf(!runIntegration)('full workflow (PostgreSQL)', () => {
         receivedAt: new Date(),
         status: 'RECEIVED',
         createdById: turkeyOps.id,
+        customerParcelSeq: 1,
       },
     })
 

@@ -32,6 +32,7 @@ describe.skipIf(!runIntegration)('decimal persistence (PostgreSQL)', () => {
     const lbpAmount = money('999999.99')
     const tryAmount = money('4567.89')
 
+    const existingCount = await prisma.receiving.count({ where: { customerId: customer.id } })
     const receiving = await prisma.receiving.create({
       data: {
         receivingNumber,
@@ -48,6 +49,7 @@ describe.skipIf(!runIntegration)('decimal persistence (PostgreSQL)', () => {
         receivedAt: new Date(),
         status: 'RECEIVED',
         createdById: turkeyOps.id,
+        customerParcelSeq: existingCount + 1,
       },
     })
 
