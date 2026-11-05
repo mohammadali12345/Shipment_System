@@ -3,6 +3,7 @@ import { apiToken, e2ePassword } from './credentials'
 
 const ownerEmail = process.env.E2E_OWNER_EMAIL ?? 'owner@dev.shiperp.local'
 const ownerPassword = e2ePassword()
+const apiBase = `${process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5175'}/api`.replace(/\/$/, '')
 
 async function login(page: import('@playwright/test').Page) {
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -201,7 +202,7 @@ test.describe('Offline continuity', () => {
       .poll(async () => {
         const token = await apiToken(page)
         const searchRes = await page.request.get(
-          `http://127.0.0.1:5175/api/customers?search=${encodeURIComponent(uniqueName)}`,
+          `${apiBase}/customers?search=${encodeURIComponent(uniqueName)}`,
           { headers: { authorization: `Bearer ${token}` } },
         )
         const body = (await searchRes.json()) as { data: Array<{ name: string }> }
@@ -264,7 +265,7 @@ test.describe('Offline continuity', () => {
 
     const token = await apiToken(page)
     const custRes = await page.request.get(
-      `http://127.0.0.1:5175/api/customers?search=${encodeURIComponent(uniqueName)}`,
+      `${apiBase}/customers?search=${encodeURIComponent(uniqueName)}`,
       { headers: { authorization: `Bearer ${token}` } },
     )
     const custBody = (await custRes.json()) as { data: Array<{ id: string; name: string }> }
@@ -272,7 +273,7 @@ test.describe('Offline continuity', () => {
     expect(customer).toBeTruthy()
 
     const rcvRes = await page.request.get(
-      `http://127.0.0.1:5175/api/receivings?page=1&pageSize=20&customerId=${customer!.id}`,
+      `${apiBase}/receivings?page=1&pageSize=20&customerId=${customer!.id}`,
       { headers: { authorization: `Bearer ${token}` } },
     )
     expect(rcvRes.ok()).toBeTruthy()
@@ -338,7 +339,7 @@ test.describe('Offline continuity', () => {
 
     let receivingPostedWithTemp = false
     await unblockApi(page)
-    await page.route('http://127.0.0.1:5175/api/customers', async (route) => {
+    await page.route(`${apiBase}/customers`, async (route) => {
       if (route.request().method() === 'POST') {
         await route.fulfill({
           status: 500,
@@ -349,7 +350,7 @@ test.describe('Offline continuity', () => {
       }
       await route.continue()
     })
-    await page.route('http://127.0.0.1:5175/api/receivings', async (route) => {
+    await page.route(`${apiBase}/receivings`, async (route) => {
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON() as { customerId?: string }
         if (typeof body.customerId === 'string' && body.customerId.startsWith('local:')) {
@@ -372,8 +373,8 @@ test.describe('Offline continuity', () => {
     ).toBeTruthy()
     expect(mid.some((q) => q.operation === 'RECEIVING_CREATE' && ['PENDING', 'FAILED'].includes(q.status))).toBeTruthy()
 
-    await page.unroute('http://127.0.0.1:5175/api/customers')
-    await page.unroute('http://127.0.0.1:5175/api/receivings')
+    await page.unroute(`${apiBase}/customers`)
+    await page.unroute(`${apiBase}/receivings`)
     await syncNow(page)
     await syncNow(page)
 
@@ -412,7 +413,7 @@ test.describe('Offline continuity', () => {
       .poll(async () => {
         const token = await apiToken(fresh)
         const searchRes = await fresh.request.get(
-          `http://127.0.0.1:5175/api/customers?search=${encodeURIComponent(uniqueName)}`,
+          `${apiBase}/customers?search=${encodeURIComponent(uniqueName)}`,
           { headers: { authorization: `Bearer ${token}` } },
         )
         const body = (await searchRes.json()) as { data: Array<{ name: string }> }
@@ -448,7 +449,7 @@ test.describe('Offline continuity', () => {
     await page1.waitForTimeout(2000)
 
     const searchRes = await page1.request.get(
-      `http://127.0.0.1:5175/api/customers?search=${encodeURIComponent(uniqueName)}`,
+      `${apiBase}/customers?search=${encodeURIComponent(uniqueName)}`,
       { headers: { authorization: `Bearer ${token}` } },
     )
     const body = (await searchRes.json()) as { data: Array<{ name: string }> }

@@ -27,8 +27,7 @@ test.describe('System Flow', () => {
 
     await login(page)
 
-    await page.getByRole('link', { name: 'Settings', exact: true }).click()
-    await page.getByRole('link', { name: 'How It Works', exact: true }).click()
+    await page.goto('/system-flow')
     await expect(page).toHaveURL(/\/system-flow/)
     await expect(page.getByTestId('system-flow-page')).toBeVisible()
     await expect(page.getByTestId('flow-canvas')).toBeVisible()
