@@ -38,7 +38,8 @@ async function enableOfflineQueue(page: import('@playwright/test').Page) {
 const isApiCall = (u: URL) => u.pathname.startsWith('/api/')
 
 async function blockApi(page: import('@playwright/test').Page) {
-  const allowAuth = (url: string) => url.includes('/api/auth/me') || url.includes('/api/auth/login')
+  const allowAuth = (url: string) =>
+    url.includes('/api/auth/me') || url.includes('/api/auth/login') || url.includes('/api/gate/status')
   await page.route('**/health', (route) => route.abort('failed'))
   await page.route(isApiCall, async (route) => {
     if (allowAuth(route.request().url())) await route.continue()
