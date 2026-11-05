@@ -3,7 +3,7 @@
  * with garbage in every field a screen can send (wrong types, signs, huge numbers, huge text, nulls, empty values,
  * bad ids, bad dates). The answer must be a clear 4xx (or a normal result), never a crash. Isolated database only.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../app.js'
 import { TEST_PASSWORD } from './testPassword.js'
@@ -91,6 +91,10 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Malformed requests neve
   let token = ''
 
   beforeAll(async () => {
+    // Fake timers prevent @fastify/rate-limit's 1-minute interval from keeping the
+    // event loop alive after app.close(), which would cause vitest to hang on exit.
+    // Date is left real so JWT expiry checks use correct timestamps.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
     app = await buildApp()
     await app.ready()
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'admin@dev.shiperp.local', password: TEST_PASSWORD } })
@@ -98,6 +102,7 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Malformed requests neve
   })
   afterAll(async () => {
     await app.close()
+    vi.useRealTimers()
   })
 
   const pathFor = (url: string, id: string) => url.replace(/:[A-Za-z]+/g, id)
