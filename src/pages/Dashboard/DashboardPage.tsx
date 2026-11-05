@@ -133,6 +133,7 @@ export function DashboardPage() {
 
   return (
     <>
+      <h1 className="sr-only">Home</h1>
       <div className="page-container flex flex-col gap-5 sm:gap-6">
         {/* What is waiting for this person today ------------------------- */}
         <TodayPanel>
