@@ -99,7 +99,9 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Malformed requests neve
   afterAll(async () => {
     await app.close()
     // Prisma's native engine keeps UV handles alive after $disconnect().
-    // Force-exit this fork worker; test results have already been reported via IPC.
+    // Drain the microtask / Promise queue so vitest can send its final IPC
+    // "done" message to the parent, then force-exit this fork worker.
+    await new Promise<void>(r => setTimeout(r, 100))
     process.exit(0)
   })
 
