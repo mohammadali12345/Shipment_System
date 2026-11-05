@@ -2,7 +2,7 @@
  * The staging gate (first lock): until the shared password is entered, the API answers nothing under /api except the
  * gate's own routes; the cookie is signed, expires, and cannot be forged. Uses a bare server, no database.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import argon2 from 'argon2'
 import Fastify, { type FastifyInstance } from 'fastify'
 import cookie from '@fastify/cookie'
@@ -28,10 +28,16 @@ describe('staging gate', () => {
   let hash = ''
   let app: FastifyInstance
   beforeAll(async () => {
+    // Fake timers prevent @fastify/rate-limit's 1-minute interval from keeping the
+    // event loop alive after app.close(), which would cause vitest to hang on exit.
+    vi.useFakeTimers()
     hash = await argon2.hash(GATE_PASSWORD)
     app = await build(true, hash)
   })
-  afterAll(() => app.close())
+  afterAll(async () => {
+    await app.close()
+    vi.useRealTimers()
+  })
 
   const unlock = (password: unknown) => app.inject({ method: 'POST', url: '/api/gate/unlock', payload: { password } })
   const cookieOf = (res: Awaited<ReturnType<typeof unlock>>) => `gate=${res.cookies.find((c) => c.name === 'gate')?.value}`
