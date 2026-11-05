@@ -7,7 +7,7 @@
     "dev": "npx prisma generate --schema ../prisma/schema.prisma && tsx watch src/index.ts",
     "build": "prisma generate --schema ../prisma/schema.prisma && tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "test": "vitest run",
+    "test": "vitest run --forceExit",
     "data-checks": "tsx src/scripts/data-checks.ts",
     "test:watch": "vitest",
     "inspect:workbooks": "tsx scripts/inspect-client-workbooks.ts",
