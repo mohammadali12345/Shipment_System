@@ -178,6 +178,9 @@ function validationMessage(error: ApiError): string | null {
 
 export function apiErrorMessage(error: unknown, fallback = 'Something went wrong.'): string {
   if (error instanceof ApiError) {
+    if (error.status >= 500) {
+      return 'The server is not responding. Please try again in a moment.'
+    }
     switch (error.code) {
       case 'FORBIDDEN':
         return 'You do not have permission to perform this action.'

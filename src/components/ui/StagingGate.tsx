@@ -18,32 +18,25 @@ export function StagingGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
 
   const check = useCallback(async () => {
-    // Only a system that has told us it is a gated staging system is ever held back; everywhere else (a developer
-    // computer, the normal system, or an offline browser) the app opens at once.
-    const knownStaging = (() => {
-      try {
-        return localStorage.getItem(KNOWN_KEY) === '1'
-      } catch {
-        return false
-      }
-    })()
     try {
       const res = await fetch(`${getApiBaseUrl()}/gate/status`, { credentials: 'include' })
-      if (res.status === 404) return setState('open') // an older server without a gate: nothing to enter
+      if (res.status === 404) return setState('open') // older server without a gate
       if (res.ok) {
         const data = (await res.json()) as { required?: boolean; open?: boolean }
         try {
           if (data.required) localStorage.setItem(KNOWN_KEY, '1')
           else localStorage.removeItem(KNOWN_KEY)
         } catch {
-          /* private mode: fine */
+          /* private mode */
         }
         return setState(!data.required || data.open ? 'open' : 'locked')
       }
-      // The hosting service answers 502/503/504 while it is asleep or starting.
-      return setState(knownStaging || [502, 503, 504].includes(res.status) ? 'waking' : 'open')
+      // Any non-ok response (429, 503, 502, 500 …): cannot confirm whether the gate is needed.
+      // Stay in waking state and keep polling — never open the gate based on an error response.
+      setState('waking')
     } catch {
-      setState(knownStaging ? 'waking' : 'open')
+      // Network error or DNS failure — still cannot confirm whether a gate is needed.
+      setState('waking')
     }
   }, [])
 

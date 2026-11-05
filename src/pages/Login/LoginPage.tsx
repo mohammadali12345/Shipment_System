@@ -32,7 +32,7 @@ export function LoginPage() {
       showToast('Signed in successfully.', 'success')
       navigate(from, { replace: true })
     } catch (error) {
-      showToast(apiErrorMessage(error, 'Invalid email or password.'), 'error')
+      showToast(apiErrorMessage(error, 'Sign in failed. Please try again.'), 'error')
     } finally {
       setSubmitting(false)
     }
