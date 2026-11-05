@@ -176,6 +176,7 @@ jobs:
           STAGING_HOST: staging.example.test
           GATE_USER: ci
           GATE_PASSWORD_HASH: ci-only
+          STAGING_GATE_PASSWORD_HASH: ci-only
         run: docker compose -f docker-compose.staging.yml config --quiet
       - name: Build the staging images (not published anywhere)
         run: |

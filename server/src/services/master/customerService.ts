@@ -543,9 +543,15 @@ export async function createCustomer(
       error && typeof error === 'object' && 'code' in error
         ? String((error as { code: unknown }).code)
         : ''
-    if (input.clientMutationId && code === 'P2002') {
-      const existing = await prisma.customer.findUnique({ where: { clientMutationId: input.clientMutationId } })
-      if (existing) return existing
+    // P2002 = unique key conflict; P2034 = write conflict / deadlock. Both mean another
+    // concurrent transaction created the same record. That transaction may not have committed yet,
+    // so we retry findUnique with exponential back-off until it becomes visible.
+    if (input.clientMutationId && (code === 'P2002' || code === 'P2034')) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 50 * attempt))
+        const existing = await prisma.customer.findUnique({ where: { clientMutationId: input.clientMutationId } })
+        if (existing) return existing
+      }
     }
     throw error
   }
