@@ -54,10 +54,17 @@ test.describe('Staging gate screen', () => {
     await expect(page.getByRole('heading', { name: 'Staging access' })).toBeVisible({ timeout: 30_000 })
   })
 
-  test('on a normal system an unreachable server never blocks the app', async ({ page }) => {
-    await page.route((u) => u.pathname === '/api/gate/status', (route) => route.abort('failed'))
+  test('an unreachable server shows waking state; it opens the app once the server responds', async ({ page }) => {
+    // Previously the app would fail-open on a network error (security regression). Now it
+    // shows "waking up" until the server responds, then opens once it says no gate is needed.
+    let calls = 0
+    await page.route((u) => u.pathname === '/api/gate/status', (route) => {
+      calls++
+      return calls === 1 ? route.abort('failed') : route.fulfill({ json: { required: false } })
+    })
     await page.goto('/login')
-    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+    await expect(page.getByText(/waking up/i)).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible({ timeout: 15_000 })
   })
 
   test('when the server says no gate is needed, the app opens at once', async ({ page }) => {
