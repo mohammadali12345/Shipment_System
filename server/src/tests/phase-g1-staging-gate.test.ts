@@ -28,9 +28,10 @@ describe('staging gate', () => {
   let hash = ''
   let app: FastifyInstance
   beforeAll(async () => {
-    // Fake timers prevent @fastify/rate-limit's 1-minute interval from keeping the
-    // event loop alive after app.close(), which would cause vitest to hang on exit.
-    vi.useFakeTimers()
+    // Fake only setInterval/setTimeout so @fastify/rate-limit's 1-minute timer does
+    // not keep the event loop alive after app.close(). setImmediate and Date are
+    // left real so Fastify's routing pipeline and timestamp-based logic still work.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
     hash = await argon2.hash(GATE_PASSWORD)
     app = await build(true, hash)
   })
