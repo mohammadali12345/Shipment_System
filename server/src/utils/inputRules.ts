@@ -165,7 +165,7 @@ export function zPercent() {
 /** Whole number inside a range (parcels, pieces, days...). */
 export function zWholeNumber(options: { min?: number; max: number; label?: string }) {
   const min = options.min ?? 0
-  return z.number({ invalid_type_error: `${options.label ?? 'The number'} must be a whole number.` })
+  return z.number({ error: `${options.label ?? 'The number'} must be a whole number.` })
     .int(`${options.label ?? 'The number'} must be a whole number.`)
     .min(min, `${options.label ?? 'The number'} cannot be less than ${min}.`)
     .max(options.max, `${options.label ?? 'The number'} cannot be more than ${options.max}.`)

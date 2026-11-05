@@ -17,7 +17,8 @@ export default async function globalSetup(config: FullConfig) {
     throw new Error(`Refused: ${baseURL} looks like the real application (ports 5173 and 3001 are the real one). Start the isolated stack (scripts/start-isolated-stack.ps1) and use http://127.0.0.1:5175.`)
   }
   const dbUrl = process.env.DATABASE_URL
-  if (dbUrl) {
+  // CI starts its own throw-away database on the usual port 5432, so the port rule only applies on a developer machine.
+  if (dbUrl && process.env.CI !== 'true') {
     const m = /@[^:/]+:(\d+)\/([^?]+)/.exec(dbUrl)
     if (!m || m[1] !== '5433' || !m[2].endsWith('_test')) throw new Error('Refused: DATABASE_URL is not the isolated test database (port 5433, name ending _test).')
   }

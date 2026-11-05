@@ -75,7 +75,7 @@ export async function importRoutes(app: FastifyInstance) {
     const { jobId } = request.params as { jobId: string }
     const body = z
       .object({
-        columnMapping: z.record(z.string()).optional(),
+        columnMapping: z.record(z.string(), z.string()).optional(),
         preferDayFirst: z.boolean().optional(),
       })
       .parse(request.body ?? {})
