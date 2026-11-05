@@ -2,7 +2,7 @@
  * The staging gate (first lock): until the shared password is entered, the API answers nothing under /api except the
  * gate's own routes; the cookie is signed, expires, and cannot be forged. Uses a bare server, no database.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import argon2 from 'argon2'
 import Fastify, { type FastifyInstance } from 'fastify'
 import cookie from '@fastify/cookie'
@@ -28,17 +28,10 @@ describe('staging gate', () => {
   let hash = ''
   let app: FastifyInstance
   beforeAll(async () => {
-    // Fake only setInterval/setTimeout so @fastify/rate-limit's 1-minute timer does
-    // not keep the event loop alive after app.close(). setImmediate and Date are
-    // left real so Fastify's routing pipeline and timestamp-based logic still work.
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
     hash = await argon2.hash(GATE_PASSWORD)
     app = await build(true, hash)
   })
-  afterAll(async () => {
-    await app.close()
-    vi.useRealTimers()
-  })
+  afterAll(() => app.close())
 
   const unlock = (password: unknown) => app.inject({ method: 'POST', url: '/api/gate/unlock', payload: { password } })
   const cookieOf = (res: Awaited<ReturnType<typeof unlock>>) => `gate=${res.cookies.find((c) => c.name === 'gate')?.value}`
