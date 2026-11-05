@@ -17,7 +17,7 @@ else if (existsSync(_localEnv)) loadEnv({ path: _localEnv })
  * Integration tests create and change records, so they may only ever run against the isolated
  * test database. This checks the REAL connection (not just the URL text) and refuses otherwise.
  */
-export default async function globalSetup() {
+export async function setup() {
   if (process.env.RUN_DB_INTEGRATION !== '1') return
   const url = process.env.DATABASE_URL ?? ''
   let urlName = ''
@@ -48,4 +48,11 @@ export default async function globalSetup() {
   } finally {
     await prisma.$disconnect()
   }
+}
+
+export async function teardown() {
+  if (process.env.RUN_DB_INTEGRATION !== '1') return
+  // Prisma's native query engine keeps UV handles alive after $disconnect().
+  // Force-exit the main process once all fork results have been reported via IPC.
+  process.exit(process.exitCode ?? 0)
 }
