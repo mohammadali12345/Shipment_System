@@ -57,8 +57,10 @@ test.describe('Staging gate screen', () => {
   test('an unreachable server shows waking state; it opens the app once the server responds', async ({ page }) => {
     // Previously the app would fail-open on a network error (security regression). Now it
     // shows "waking up" until the server responds, then opens once it says no gate is needed.
+    // Uses a glob string matcher (not a function) to match abort + stateful handler behaviour
+    // reliably, consistent with staging-hardening.spec.ts which passes for the same scenario.
     let calls = 0
-    await page.route((u) => u.pathname === '/api/gate/status', (route) => {
+    await page.route('**/api/gate/status', (route) => {
       calls++
       return calls === 1 ? route.abort('failed') : route.fulfill({ json: { required: false } })
     })
