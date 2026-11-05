@@ -96,7 +96,12 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Malformed requests neve
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'admin@dev.shiperp.local', password: TEST_PASSWORD } })
     token = (res.json() as { token: string }).token
   })
-  afterAll(() => app.close())
+  afterAll(async () => {
+    await app.close()
+    // Prisma's native engine keeps UV handles alive after $disconnect().
+    // Force-exit this fork worker; test results have already been reported via IPC.
+    process.exit(0)
+  })
 
   const pathFor = (url: string, id: string) => url.replace(/:[A-Za-z]+/g, id)
   const auth = { authorization: `Bearer ${token}` }
