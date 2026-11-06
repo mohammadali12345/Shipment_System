@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { listImportJobs } from '../../api/imports'
 import { Button } from '../../components/ui/Button'
+import { SectionHeading } from '../../components/ui/Card'
 import { DataTable } from '../../components/ui/DataTable'
 import { EmptyState } from '../../components/ui/EmptyState'
+import { IconChip } from '../../components/ui/IconChip'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { ImportEntityModal, type ImportEntityTypeKey } from '../../components/import/ImportEntityModal'
@@ -45,9 +47,9 @@ export function ImportCenterPage() {
             key={t.key}
             type="button"
             onClick={() => setActiveType(t.key)}
-            className="ui-card flex flex-col items-start gap-2 p-4 text-left transition hover:border-[var(--color-brand-link)]"
+            className="ui-card flex flex-col items-start gap-3 p-4 text-left transition-[transform,box-shadow,border-color] duration-[var(--motion-base)] ease-[var(--ease-hover)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] motion-reduce:hover:translate-y-0"
           >
-            <Upload className="size-5 text-[var(--color-brand-link)]" />
+            <IconChip icon={Upload} family="system" size="md" motion="lift" />
             <span className="font-semibold">{t.label}</span>
             <span className="text-[12px] text-[var(--color-text-muted)]">{t.description}</span>
           </button>
@@ -55,7 +57,7 @@ export function ImportCenterPage() {
       </div>
 
       <div className="ui-card p-4">
-        <h2 className="mb-3 text-[15px] font-semibold">Import history</h2>
+        <SectionHeading label="Import history" accent="system" className="mb-3" />
         {jobsQuery.isLoading && <TableSkeleton rows={4} />}
         {jobsQuery.isError && (
           <p className="text-sm text-[var(--color-danger-text)]">{apiErrorMessage(jobsQuery.error)}</p>
