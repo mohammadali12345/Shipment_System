@@ -1,4 +1,4 @@
-import { Download, Scale, TrendingUp, TrendingDown, Users } from 'lucide-react'
+import { Download, TrendingUp, TrendingDown, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { debtsApi } from '../../api/debts'
