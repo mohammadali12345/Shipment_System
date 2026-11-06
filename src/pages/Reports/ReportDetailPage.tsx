@@ -192,7 +192,7 @@ function MonthlyProfitChart({ rows }: { rows: Row[] }) {
   }))
   return (
     <div className="ui-card overflow-hidden">
-      <p className="px-5 pt-4 pb-3 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+      <p className="px-5 pt-4 pb-3 section-eyebrow">
         Monthly overview {currency ? `(${currency})` : ''}
       </p>
       <ResponsiveContainer width="100%" height={260}>
@@ -227,7 +227,7 @@ function ProfitAreaChart({ rows }: { rows: Row[] }) {
   }))
   return (
     <div className="ui-card overflow-hidden">
-      <p className="px-5 pt-4 pb-3 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+      <p className="px-5 pt-4 pb-3 section-eyebrow">
         Financial trend {currency ? `(${currency})` : ''}
       </p>
       <ResponsiveContainer width="100%" height={240}>
@@ -268,7 +268,7 @@ function LoadProfitChart({ rows }: { rows: Row[] }) {
   }))
   return (
     <div className="ui-card overflow-hidden">
-      <p className="px-5 pt-4 pb-3 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+      <p className="px-5 pt-4 pb-3 section-eyebrow">
         Load performance {currency ? `(${currency})` : ''} — top 20
       </p>
       <ResponsiveContainer width="100%" height={240}>
@@ -300,7 +300,7 @@ function AirVsSeaChart({ rows }: { rows: Row[] }) {
   const COLORS = ['#2563eb', '#0891b2']
   return (
     <div className="ui-card p-5">
-      <p className="mb-4 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Shipment split</p>
+      <p className="mb-4 section-eyebrow">Shipment split</p>
       <div className="flex flex-wrap items-center gap-8">
         <ResponsiveContainer width={200} height={180}>
           <PieChart>
@@ -339,7 +339,7 @@ function HorizontalBarChart({ rows, title, valueKey = 'value' }: { rows: Row[]; 
   }))
   return (
     <div className="ui-card overflow-hidden">
-      <p className="px-5 pt-4 pb-3 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+      <p className="px-5 pt-4 pb-3 section-eyebrow">
         {title} {currency ? `(${currency})` : ''}
       </p>
       <ResponsiveContainer width="100%" height={Math.max(200, top.length * 32)}>
@@ -373,7 +373,7 @@ function RegionalExpensesChart({ rows }: { rows: Row[] }) {
         }))
         return (
           <div key={office} className="ui-card p-5">
-            <p className="mb-4 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+            <p className="mb-4 section-eyebrow">
               {office === 'TURKEY' ? 'Turkey' : 'Lebanon'} Office
             </p>
             {chartData.length === 0 ? (
@@ -424,7 +424,7 @@ function TurkeyStatusChart({ rows }: { rows: Row[] }) {
   const total = rows.length
   return (
     <div className="ui-card p-5">
-      <p className="mb-4 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Receiving status</p>
+      <p className="mb-4 section-eyebrow">Receiving status</p>
       <div className="flex flex-wrap items-center gap-8">
         <ResponsiveContainer width={180} height={160}>
           <PieChart>
@@ -472,7 +472,7 @@ function LebanonDeliveriesChart({ rows }: { rows: Row[] }) {
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <div className="ui-card p-5">
-        <p className="mb-4 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Delivery status</p>
+        <p className="mb-4 section-eyebrow">Delivery status</p>
         <div className="flex flex-wrap items-center gap-6">
           <ResponsiveContainer width={160} height={160}>
             <PieChart>
@@ -494,7 +494,7 @@ function LebanonDeliveriesChart({ rows }: { rows: Row[] }) {
         </div>
       </div>
       <div className="ui-card p-5">
-        <p className="mb-4 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Collection summary</p>
+        <p className="mb-4 section-eyebrow">Collection summary</p>
         <div className="flex flex-col gap-4">
           <div>
             <p className="text-[11px] text-[var(--color-text-muted)]">Amount due</p>
@@ -535,7 +535,7 @@ function MerchantDetailChart({ rows }: { rows: Row[] }) {
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <div className="ui-card overflow-hidden">
-        <p className="px-5 pt-4 pb-3 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+        <p className="px-5 pt-4 pb-3 section-eyebrow">
           Top payables {currency ? `(${currency})` : ''}
         </p>
         <ResponsiveContainer width="100%" height={Math.max(200, top.length * 32)}>
@@ -551,7 +551,7 @@ function MerchantDetailChart({ rows }: { rows: Row[] }) {
         </ResponsiveContainer>
       </div>
       <div className="ui-card overflow-hidden">
-        <p className="px-5 pt-4 pb-3 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Parcels by merchant</p>
+        <p className="px-5 pt-4 pb-3 section-eyebrow">Parcels by merchant</p>
         <ResponsiveContainer width="100%" height={Math.max(200, top.length * 32)}>
           <BarChart data={chartData} layout="vertical" margin={{ top: 2, right: 56, left: 8, bottom: 2 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />

@@ -155,7 +155,7 @@ function MonthlyProfitChart({ rows }: { rows: ReportRow[] }) {
   return (
     <div className="border-b border-[var(--color-border)] p-4 pb-2">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+        <p className="section-eyebrow">
           Monthly Overview {currency ? `(${currency})` : ''}
         </p>
       </div>
@@ -209,7 +209,7 @@ function LoadProfitChart({ rows }: { rows: ReportRow[] }) {
 
   return (
     <div className="border-b border-[var(--color-border)] p-4 pb-2">
-      <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Load Performance</p>
+      <p className="mb-2 section-eyebrow">Load Performance</p>
       <ResponsiveContainer width="100%" height={180}>
         <BarChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 4 }} barCategoryGap="25%">
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
@@ -240,7 +240,7 @@ function AirVsSeaChart({ rows }: { rows: ReportRow[] }) {
   const COLORS = ['#2563eb', '#0891b2']
   return (
     <div className="border-b border-[var(--color-border)] p-4 pb-2">
-      <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Shipment Split</p>
+      <p className="mb-2 section-eyebrow">Shipment Split</p>
       <div className="flex flex-wrap items-center gap-6">
         <ResponsiveContainer width={200} height={160}>
           <PieChart>
@@ -299,7 +299,7 @@ function CustomerBalancesChart({ rows }: { rows: ReportRow[] }) {
   }))
   return (
     <div className="border-b border-[var(--color-border)] p-4 pb-2">
-      <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+      <p className="mb-2 section-eyebrow">
         Top Outstanding {currency ? `(${currency})` : ''}
       </p>
       <ResponsiveContainer width="100%" height={Math.max(160, top.length * 28)}>
