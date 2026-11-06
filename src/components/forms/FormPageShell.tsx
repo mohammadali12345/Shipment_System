@@ -46,7 +46,7 @@ export function FormSection({
   return (
     <section className="flex min-w-0 w-full max-w-full flex-col gap-4 border-b border-[var(--color-border-soft)] pb-6 last:border-0 last:pb-0">
       <div>
-        <h2 className="text-[14px] font-bold uppercase tracking-[0.06em] text-[var(--color-text-muted)]">{title}</h2>
+        <h2 className="section-eyebrow">{title}</h2>
         {description ? (
           <p className="mt-1 text-[12px] text-[var(--color-text-secondary)]">{description}</p>
         ) : null}
