@@ -15,6 +15,7 @@ import {
   type ModuleAccess,
 } from '../../auth/permissionModules'
 import { Button } from '../../components/ui/Button'
+import { SectionHeading } from '../../components/ui/Card'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
 import { DataTable } from '../../components/ui/DataTable'
 import { FormField, inputClassName, selectClassName } from '../../components/ui/FormField'
@@ -103,7 +104,7 @@ function RecordPolicyCard() {
 
   return (
     <div className="ui-card ui-card-accent mt-5 max-w-4xl p-6">
-      <h3 className="text-[15px] font-bold">Who may archive and delete records</h3>
+      <SectionHeading label="Who may archive and delete records" accent="system" />
       <p className="mb-4 text-[12px] text-[var(--color-text-muted)]">
         Applies to customers, merchants, employees and drivers. Archiving hides a record and keeps its history. Deleting is only possible
         when a record has no history at all.
@@ -284,7 +285,7 @@ export function UsersAccessSection() {
       <div className="ui-card ui-card-accent max-w-4xl p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-[15px] font-bold">Users & Access</h3>
+            <SectionHeading label="Users & Access" accent="ops" />
             <p className="text-[12px] text-[var(--color-text-muted)]">
               Only the Admin creates logins, sets roles and rights, resets passwords and turns accounts on or off. Passwords are stored hashed only and shown once when you create or reset them.
             </p>

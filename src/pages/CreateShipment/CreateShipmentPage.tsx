@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../app/providers/AppProvider'
 import { apiErrorMessage } from '../../api/client'
+import { SectionHeading } from '../../components/ui/Card'
 import { FormField, inputClassName } from '../../components/ui/FormField'
 import { EntitySearchSelect } from '../../components/forms/EntitySearchSelect'
 import { useCustomer, useCustomers } from '../../hooks/queries/useCustomers'
@@ -281,7 +282,7 @@ export function CreateShipmentPage() {
       {ruleDialog}
       <div className="flex w-full max-w-[720px] flex-col gap-5">
         <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
-          <h3 className="text-[15px] font-bold text-[var(--color-text-primary)]">Customer</h3>
+          <SectionHeading label="Customer" accent="ops" />
           <p className="mt-1 text-[13px] text-[var(--color-text-secondary)]">
             Search by name, code, or phone. Rates and area fill from the customer profile.
           </p>
@@ -351,7 +352,7 @@ export function CreateShipmentPage() {
         </section>
 
         <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
-          <h3 className="text-[15px] font-bold text-[var(--color-text-primary)]">Shipment Details</h3>
+          <SectionHeading label="Shipment Details" accent="transport" />
           <div className="mt-4 flex gap-2">
             {(['Air', 'Sea'] as const).map((m) => {
               const Icon = m === 'Air' ? PlaneTakeoff : Anchor
@@ -410,7 +411,7 @@ export function CreateShipmentPage() {
         </section>
 
         <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
-          <h3 className="text-[15px] font-bold text-[var(--color-text-primary)]">Package Details</h3>
+          <SectionHeading label="Package Details" accent="ops" />
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <FormField label="Parcels">
               <input
@@ -447,7 +448,7 @@ export function CreateShipmentPage() {
         </section>
 
         <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
-          <h3 className="text-[15px] font-bold text-[var(--color-text-primary)]">Goods & date</h3>
+          <SectionHeading label="Goods & date" accent="delivery" />
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Goods / description">
               <input
@@ -502,7 +503,7 @@ export function CreateShipmentPage() {
 
       <aside className="w-full shrink-0 lg:w-80">
         <div className="sticky top-5 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
-          <h3 className="text-[15px] font-bold text-[var(--color-text-primary)]">Summary</h3>
+          <SectionHeading label="Summary" accent="success" />
           <dl className="mt-4 flex flex-col gap-2 text-[13px]">
             <div className="flex justify-between">
               <dt className="text-[var(--color-text-muted)]">Method</dt>
