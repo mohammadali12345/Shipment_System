@@ -8,6 +8,7 @@ import { useApp } from '../../app/providers/AppProvider'
 import { ApiError, apiErrorMessage } from '../../api/client'
 import { ActionMenu } from '../../components/ui/ActionMenu'
 import { Button } from '../../components/ui/Button'
+import { SectionHeading } from '../../components/ui/Card'
 import { DocumentCode } from '../../components/ui/DocumentCode'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Modal } from '../../components/ui/Modal'
@@ -189,7 +190,7 @@ export function ShipmentDetailPage() {
       <NextStepCard shipment={shipment} />
 
       <DetailCard>
-        <h3 className="text-[14px] font-bold uppercase tracking-[0.06em] text-[var(--color-text-muted)]">Journey</h3>
+        <SectionHeading label="Journey" accent="transport" />
         <div className="mt-4 overflow-x-auto pb-2">
           <ShipmentJourneyTimeline
             status={shipment.status}
@@ -202,7 +203,7 @@ export function ShipmentDetailPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <DetailCard>
-          <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Links</h3>
+          <SectionHeading label="Links" accent="ops" />
           <dl className="mt-3 grid gap-3 text-[13px]">
             <div>
               <dt className="text-[var(--color-text-muted)]">Merchant</dt>
@@ -240,7 +241,7 @@ export function ShipmentDetailPage() {
         </DetailCard>
 
         <DetailCard>
-          <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Customer contact</h3>
+          <SectionHeading label="Customer contact" accent="delivery" />
           {customer ? (
             <div className="mt-3 flex flex-col gap-1 text-[13px]">
               <p className="font-semibold">{customer.phone}</p>

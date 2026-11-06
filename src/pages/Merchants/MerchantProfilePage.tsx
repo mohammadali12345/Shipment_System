@@ -16,7 +16,9 @@ import { Button } from '../../components/ui/Button'
 import { DocumentCode } from '../../components/ui/DocumentCode'
 import { DetailCard } from '../../components/forms/SelectedEntityPreview'
 import { EmptyState } from '../../components/ui/EmptyState'
+import { IconChip } from '../../components/ui/IconChip'
 import { Modal } from '../../components/ui/Modal'
+import { SectionHeading } from '../../components/ui/Card'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { DetailsSkeleton } from '../../components/ui/Skeleton'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
@@ -138,7 +140,7 @@ export function MerchantProfilePage() {
 
       <DetailCard interactive>
         <div className="flex flex-wrap items-start gap-3">
-          <Store className="size-8 text-[var(--color-text-faint)]" />
+          <IconChip icon={Store} family="ops" size="lg" motion="lift" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <DocumentCode code={merchant.code} size="lg" />
@@ -187,7 +189,7 @@ export function MerchantProfilePage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <DetailCard>
-          <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Recent shipments</h3>
+          <SectionHeading label="Recent shipments" accent="transport" />
           {shipments.length === 0 ? (
             <p className="mt-3 text-[13px] text-[var(--color-text-muted)]">No shipments linked yet.</p>
           ) : (
@@ -204,7 +206,7 @@ export function MerchantProfilePage() {
           )}
         </DetailCard>
         <DetailCard>
-          <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Recent receivings</h3>
+          <SectionHeading label="Recent receivings" accent="ops" />
           {receivings.length === 0 ? (
             <p className="mt-3 text-[13px] text-[var(--color-text-muted)]">No receivings linked yet.</p>
           ) : (
@@ -223,7 +225,7 @@ export function MerchantProfilePage() {
       </div>
 
       <DetailCard>
-        <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Payment history</h3>
+        <SectionHeading label="Payment history" accent="finance" />
         {ledgerEntries.length === 0 ? (
           <p className="mt-3 text-[13px] text-[var(--color-text-muted)]">No payments or charges yet.</p>
         ) : (

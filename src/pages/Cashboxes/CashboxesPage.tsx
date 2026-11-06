@@ -10,6 +10,8 @@ import { Button } from '../../components/ui/Button'
 import { BusinessDateInput } from '../../components/forms/BusinessDateInput'
 import { SectionHeading } from '../../components/ui/Card'
 import { DataTable } from '../../components/ui/DataTable'
+import { IconChip } from '../../components/ui/IconChip'
+import { StatCard } from '../../components/ui/StatCard'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { FormField, inputClassName, selectClassName, textareaClassName } from '../../components/ui/FormField'
 import { Modal } from '../../components/ui/Modal'
@@ -59,9 +61,7 @@ function CashboxCard({
       {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-soft)] px-5 py-4">
         <div className="flex items-center gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-finance-bg)]">
-            <Landmark className="size-4 text-[var(--accent-finance-fg)]" aria-hidden />
-          </span>
+          <IconChip icon={Landmark} family="finance" size="sm" motion="lift" />
           <div>
             <p className="text-[13.5px] font-bold text-[var(--color-text-primary)]">{box.name}</p>
             <p className="text-[11.5px] text-[var(--color-text-muted)]">{box.currency.code} · {box.currency.name}</p>
@@ -400,18 +400,22 @@ export function CashboxesPage() {
           totals.set(b.currency.code, (totals.get(b.currency.code) ?? 0) + parseFloat(b.balance))
         }
         return (
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-end gap-3">
             {Array.from(totals.entries()).map(([code, total]) => (
-              <div key={code} className="ui-card flex items-center gap-3 px-5 py-3.5">
-                <TrendingUp className="size-4 shrink-0 text-[var(--accent-finance-fg)]" aria-hidden />
-                <span className="text-[12.5px] font-semibold text-[var(--color-text-muted)]">Total cash on hand ({code})</span>
-                <span className="text-[1.125rem] font-bold tabular-nums text-[var(--color-text-primary)]">{formatMoney(total.toFixed(2), code)}</span>
-              </div>
+              <StatCard
+                key={code}
+                label={`Total cash on hand (${code})`}
+                value={formatMoney(total.toFixed(2), code)}
+                icon={TrendingUp}
+                accent="finance"
+              />
             ))}
             {canFund && (
-              <Button variant="secondary" size="sm" onClick={() => setMovementOpen({ kind: 'OPENING_BALANCE', boxId: boxes[0]?.id ?? '' })}>
-                Set opening balance
-              </Button>
+              <div className="pb-1">
+                <Button variant="secondary" size="sm" onClick={() => setMovementOpen({ kind: 'OPENING_BALANCE', boxId: boxes[0]?.id ?? '' })}>
+                  Set opening balance
+                </Button>
+              </div>
             )}
           </div>
         )
