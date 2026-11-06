@@ -6,6 +6,7 @@ import type { ApiLoadListItem } from '../../api/types'
 import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { Button } from '../../components/ui/Button'
+import { SectionHeading } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Segmented } from '../../components/ui/Segmented'
 import { MethodChip } from '../../components/ui/ShipmentVisuals'
@@ -152,7 +153,7 @@ export function ArrivalLoads() {
     <section className="ui-card overflow-hidden" aria-label="Loads">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
         <div>
-          <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Loads</h3>
+          <SectionHeading label="Loads" accent="transport" />
           <p className="text-[12.5px] text-[var(--color-text-muted)]">
             Mark a load as arrived to make a delivery for each shipment and add the shipping charge to each customer.
           </p>

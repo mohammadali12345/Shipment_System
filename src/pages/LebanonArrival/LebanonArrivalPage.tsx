@@ -14,6 +14,7 @@ import { FilterSelect } from '../../components/ui/FilterSelect'
 import { FilterToolbar, useActiveFilterCount } from '../../components/ui/FilterToolbar'
 import { Pagination } from '../../components/ui/Pagination'
 import { TableSkeleton } from '../../components/ui/Skeleton'
+import { SectionHeading } from '../../components/ui/Card'
 import { StatCard } from '../../components/ui/StatCard'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { ActionMenu } from '../../components/ui/ActionMenu'
@@ -193,8 +194,8 @@ export function LebanonArrivalPage() {
       <ArrivalLoads />
 
       <div>
-        <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Arrived Shipments</h3>
-        <p className="text-[12.5px] text-[var(--color-text-muted)]">Give each delivery to a driver. Shipments show here after their load is marked as arrived.</p>
+        <SectionHeading label="Arrived Shipments" accent="delivery" />
+        <p className="mt-2 text-[12.5px] text-[var(--color-text-muted)]">Give each delivery to a driver. Shipments show here after their load is marked as arrived.</p>
       </div>
 
       <DataTableShell>

@@ -21,6 +21,7 @@ import { FilterSelect } from '../../components/ui/FilterSelect'
 import { FilterToolbar, useActiveFilterCount } from '../../components/ui/FilterToolbar'
 import { Modal } from '../../components/ui/Modal'
 import { Pagination } from '../../components/ui/Pagination'
+import { SectionHeading } from '../../components/ui/Card'
 import { StatCard } from '../../components/ui/StatCard'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { DriverJobsSkeleton, TableSkeleton } from '../../components/ui/Skeleton'
@@ -704,7 +705,7 @@ export function DeliveriesCollectionsPage() {
       {canReadCollections && !isDriver && (
         <section className="ui-card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] px-4 py-3">
-            <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Recent Payments Received</h3>
+            <SectionHeading label="Recent Payments Received" accent="finance" />
             <Button variant="secondary" size="sm" disabled={docLoading} onClick={() => runDoc(() => exportsApi.collections(), 'Payments export downloaded.')}>
               Export Payments
             </Button>

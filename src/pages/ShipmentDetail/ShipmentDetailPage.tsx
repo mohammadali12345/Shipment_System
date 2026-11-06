@@ -260,7 +260,7 @@ export function ShipmentDetailPage() {
 
       {delivery ? (
         <DetailCard>
-          <h3 className="text-[14px] font-bold text-[var(--color-text-primary)]">Delivery</h3>
+          <SectionHeading label="Delivery" accent="delivery" />
           <p className="mt-2 text-[13px] text-[var(--color-text-secondary)]">
             {delivery.deliveryNumber ?? delivery.id} · Driver: {delivery.driver?.name ?? 'Unassigned'}
           </p>
