@@ -480,7 +480,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
         ) : (
           /* Multi-customer: per-line customer/goods entries */
           <div className="flex flex-col gap-2">
-            <p className="text-[12px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Customer lines</p>
+            <p className="section-eyebrow" style={{ '--section-accent': 'var(--accent-ops-solid)' } as React.CSSProperties}>Customer lines</p>
             {lines.map((line, idx) => {
               const lineCustomers = customers
               const lineCustomerOptions = lineCustomers.map((c) => ({
