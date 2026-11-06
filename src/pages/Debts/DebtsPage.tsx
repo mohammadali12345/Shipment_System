@@ -1,4 +1,4 @@
-import { Download, Scale } from 'lucide-react'
+import { Download, Scale, TrendingUp, TrendingDown, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { debtsApi } from '../../api/debts'
@@ -98,9 +98,9 @@ export function DebtsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="People with a balance" value={String(kpis.open)} icon={Scale} accent="finance" />
-        <StatCard label="Owes us" value={String(kpis.owesUs)} icon={Scale} accent="ops" />
-        <StatCard label="We owe" value={String(kpis.weOwe)} icon={Scale} accent="warning" />
+        <StatCard label="People with a balance" value={String(kpis.open)} icon={Users} accent="finance" />
+        <StatCard label="Owes us" value={String(kpis.owesUs)} icon={TrendingUp} accent="ops" />
+        <StatCard label="We owe" value={String(kpis.weOwe)} icon={TrendingDown} accent="warning" />
       </div>
 
       <FilterToolbar
