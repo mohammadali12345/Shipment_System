@@ -32,7 +32,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { LifecycleRail, LOAD_LIFECYCLE, MethodChip } from '../../components/ui/ShipmentVisuals'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { TodayPanel } from '../../components/dashboard/TodayPanel'
-import { StatCard } from '../../components/ui/StatCard'
+import { FinancialStatCard, StatCard } from '../../components/ui/StatCard'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { quickActionsFor } from '../../lib/quickActions'
 import { useUpdateDashboardLoadStatus } from '../../hooks/queries/useDashboard'
@@ -325,22 +325,18 @@ export function DashboardPage() {
             <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
               {financialMetrics.map((m, i) => {
                 const icons = [DollarSign, TrendingDown, TrendingUp, AlertCircle]
-                const accents: AccentFamily[] = ['finance', 'finance', 'finance', 'warning']
+                const changeVariants = ['positive', 'negative', 'neutral', 'neutral'] as const
                 const Icon = icons[i] ?? DollarSign
-                const accent = accents[i] ?? 'finance'
                 return (
-                  <div key={m.label} className="ui-card p-4" style={cardAccentVars(accent)}>
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                        {m.label}
-                      </span>
-                      <Icon className="size-4 text-[var(--accent-finance-fg,var(--color-brand-link))]" style={{ color: accent === 'warning' ? 'var(--color-warning)' : undefined }} />
-                    </div>
-                    <p className="text-[15px] font-bold leading-snug text-[var(--color-text-primary)]">
-                      {m.value}
-                    </p>
-                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">{m.change}</p>
-                  </div>
+                  <FinancialStatCard
+                    key={m.label}
+                    label={m.label}
+                    value={m.value}
+                    change={m.change}
+                    changeVariant={changeVariants[i] ?? 'neutral'}
+                    variant={i === 0 ? 'highlight' : 'default'}
+                    icon={Icon}
+                  />
                 )
               })}
             </div>
@@ -420,21 +416,38 @@ export function DashboardPage() {
                 subtitle="Latest actions across the system."
               />
               <ul className="flex flex-col">
-                {recentActivity.slice(0, 6).map((item) => (
-                  <li key={item.id} className="flex items-start gap-3 border-b border-[var(--color-border-soft)] px-4 py-2.5 last:border-0">
-                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-muted)]">
-                      <Activity className="size-3 text-[var(--color-text-muted)]" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12.5px] font-medium text-[var(--color-text-primary)]">
-                        {item.action}
-                      </p>
-                      <p className="truncate text-[11px] text-[var(--color-text-muted)]">
-                        {item.userName} · {formatDate(item.createdAt)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
+                {recentActivity.slice(0, 6).map((item) => {
+                  const entityAccent: AccentFamily =
+                    item.entityType === 'load' ? 'transport'
+                    : item.entityType === 'shipment' ? 'ops'
+                    : item.entityType === 'delivery' || item.entityType === 'collection' ? 'delivery'
+                    : item.entityType === 'payment' || item.entityType === 'expense' || item.entityType === 'cashbox' ? 'finance'
+                    : 'system'
+                  return (
+                    <li key={item.id} className="flex items-start gap-3 border-b border-[var(--color-border-soft)] px-4 py-2.5 last:border-0">
+                      <span
+                        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border"
+                        style={{
+                          backgroundColor: `var(--accent-${entityAccent}-bg)`,
+                          borderColor: `var(--accent-${entityAccent}-border)`,
+                        }}
+                      >
+                        <span
+                          className="size-1.5 rounded-full"
+                          style={{ backgroundColor: `var(--accent-${entityAccent}-solid)` }}
+                        />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-medium text-[var(--color-text-primary)]">
+                          {item.action}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                          {item.userName} · {formatDate(item.createdAt)}
+                        </p>
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             </Card>
           )}

@@ -185,11 +185,11 @@ function MonthlyProfitChart({ rows }: { rows: ReportRow[] }) {
             }}
           />
           <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
-          <Bar dataKey="Income" fill="#2563eb" radius={[3, 3, 0, 0]} maxBarSize={24} />
-          <Bar dataKey="Turkey Exp." fill="#d97706" radius={[3, 3, 0, 0]} maxBarSize={24} />
-          <Bar dataKey="Lebanon Exp." fill="#b45309" radius={[3, 3, 0, 0]} maxBarSize={24} />
-          <Bar dataKey="Other Exp." fill="#7c3aed" radius={[3, 3, 0, 0]} maxBarSize={24} />
-          <Bar dataKey="Net Profit" fill="#16a34a" radius={[3, 3, 0, 0]} maxBarSize={24} />
+          <Bar dataKey="Income" fill="var(--accent-ops-solid)" radius={[3, 3, 0, 0]} maxBarSize={24} />
+          <Bar dataKey="Turkey Exp." fill="var(--accent-warning-solid)" radius={[3, 3, 0, 0]} maxBarSize={24} />
+          <Bar dataKey="Lebanon Exp." fill="var(--accent-transport-solid)" radius={[3, 3, 0, 0]} maxBarSize={24} />
+          <Bar dataKey="Other Exp." fill="var(--accent-delivery-solid)" radius={[3, 3, 0, 0]} maxBarSize={24} />
+          <Bar dataKey="Net Profit" fill="var(--accent-success-solid)" radius={[3, 3, 0, 0]} maxBarSize={24} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -324,7 +324,7 @@ function CustomerBalancesChart({ rows }: { rows: ReportRow[] }) {
             contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
             formatter={(v) => [formatMoney(Number(v ?? 0).toFixed(2), currency), 'Balance']}
           />
-          <Bar dataKey="Balance" fill="#d97706" radius={[0, 3, 3, 0]} maxBarSize={18} />
+          <Bar dataKey="Balance" fill="var(--accent-finance-solid)" radius={[0, 3, 3, 0]} maxBarSize={18} />
         </BarChart>
       </ResponsiveContainer>
     </div>

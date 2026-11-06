@@ -32,9 +32,11 @@ import { apiErrorMessage } from '../../api/client'
 import { AnimatedMoney } from '../../components/ui/AnimatedNumber'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
+import { IconChip } from '../../components/ui/IconChip'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useReport } from '../../hooks/queries/useReports'
+import { cardAccentVars, type AccentFamily } from '../../lib/accents'
 import { cn } from '../../lib/cn'
 import { formatDate, formatMoney } from '../../lib/formatters'
 
@@ -66,6 +68,7 @@ function KpiCard({
   tone = 'neutral',
   hint,
   to,
+  accent = 'finance',
 }: {
   label: string
   icon: LucideIcon
@@ -73,6 +76,7 @@ function KpiCard({
   tone?: Tone
   hint?: string
   to: string
+  accent?: AccentFamily
 }) {
   const valueColor =
     tone === 'good' ? 'text-[var(--color-success-text)]'
@@ -82,13 +86,12 @@ function KpiCard({
   return (
     <Link
       to={to}
-      className="group ui-card flex flex-col gap-2.5 p-4 transition-shadow duration-150 hover:shadow-md"
+      className="group ui-card ui-card-metric ui-card-accent ui-card-interactive flex flex-col gap-2.5 p-4"
+      style={cardAccentVars(accent)}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-surface-inset)]">
-            <Icon className="size-4 text-[var(--color-text-muted)]" aria-hidden />
-          </span>
+          <IconChip icon={Icon} family={accent} size="sm" motion="lift" />
           <span className="text-[12px] font-semibold text-[var(--color-text-muted)]">{label}</span>
         </div>
         <ArrowUpRight className="size-3.5 text-[var(--color-text-faint)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" />
@@ -207,7 +210,7 @@ function MonthlyTrendChart({ rows }: { rows: ReportRow[] }) {
             />
             <Bar dataKey="Income" fill="var(--accent-finance-solid)" radius={[3, 3, 0, 0]} maxBarSize={22} />
             <Bar dataKey="Expenses" fill="var(--color-warning-text)" radius={[3, 3, 0, 0]} maxBarSize={22} />
-            <Bar dataKey="Profit" fill="#2563eb" radius={[3, 3, 0, 0]} maxBarSize={22} />
+            <Bar dataKey="Profit" fill="var(--accent-ops-solid)" radius={[3, 3, 0, 0]} maxBarSize={22} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -263,9 +266,9 @@ function CashPositionBars({ items }: { items: MoneyOverview['cash'] }) {
 /* ─── Flow tile ─────────────────────────────────────────────────────────── */
 
 function FlowTile({
-  label, icon: Icon, lines, to, hint, tone, cta,
+  label, icon: Icon, lines, to, hint, tone, cta, accent = 'ops',
 }: {
-  label: string; icon: LucideIcon; lines: MoneyLine[]; to: string; hint?: string; tone?: Tone; cta: string
+  label: string; icon: LucideIcon; lines: MoneyLine[]; to: string; hint?: string; tone?: Tone; cta: string; accent?: AccentFamily
 }) {
   const valueColor =
     tone === 'good' ? 'text-[var(--color-success-text)]'
@@ -275,11 +278,13 @@ function FlowTile({
   return (
     <Link
       to={to}
-      className="ui-card group flex min-w-0 flex-col gap-2 p-4 transition-shadow duration-150 hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--color-brand-link)]"
+      className="ui-card ui-card-accent ui-card-interactive group flex min-w-0 flex-col gap-2.5 p-4 focus-visible:outline-2 focus-visible:outline-[var(--color-brand-link)]"
+      style={cardAccentVars(accent)}
     >
-      <p className="flex items-center gap-2 text-[12px] font-semibold text-[var(--color-text-muted)]">
-        <Icon className="size-3.5 shrink-0" aria-hidden /> {label}
-      </p>
+      <div className="flex items-center gap-2">
+        <IconChip icon={Icon} family={accent} size="sm" />
+        <p className="text-[12px] font-semibold text-[var(--color-text-muted)]">{label}</p>
+      </div>
       {lines.length === 0 ? (
         <p className="text-[1.1rem] font-bold tabular-nums text-[var(--color-text-faint)]">Nothing</p>
       ) : (
@@ -308,10 +313,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="text-[12px] font-bold tracking-[0.06em] text-[var(--color-text-muted)] uppercase">
-          {title}
-        </h2>
-        {hint ? <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">{hint}</p> : null}
+        <h2 className="section-eyebrow">{title}</h2>
+        {hint ? <p className="mt-1 text-[12px] text-[var(--color-text-faint)]">{hint}</p> : null}
       </div>
       {children}
     </section>
@@ -411,6 +414,7 @@ export function MoneyOverviewPage() {
           icon={Users}
           lines={d.customersOwe.totals}
           to="/debts"
+          accent="warning"
           hint={
             d.customersOwe.count > 0
               ? `${d.customersOwe.count} customer${d.customersOwe.count !== 1 ? 's' : ''}`
@@ -423,6 +427,7 @@ export function MoneyOverviewPage() {
           lines={d.merchantsOwed.totals}
           tone="bad"
           to="/merchant-payables"
+          accent="danger"
           hint={
             d.merchantsOwed.count > 0
               ? `${d.merchantsOwed.count} merchant${d.merchantsOwed.count !== 1 ? 's' : ''}`
@@ -434,6 +439,7 @@ export function MoneyOverviewPage() {
           icon={Banknote}
           lines={cashTotals}
           to="/cashboxes"
+          accent="finance"
           hint={`${d.cash.length} cashbox${d.cash.length !== 1 ? 'es' : ''}`}
         />
         <KpiCard
@@ -442,6 +448,7 @@ export function MoneyOverviewPage() {
           lines={d.thisMonth.profit}
           tone={profitTone(d.thisMonth.profit)}
           to="/reports"
+          accent="success"
           hint={d.thisMonth.profit.length === 0 ? 'No data yet this month' : undefined}
         />
       </div>
@@ -468,8 +475,8 @@ export function MoneyOverviewPage() {
         hint="Shipping money received minus operating costs. Goods money belongs to merchants and is not income."
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <FlowTile label="Money in (shipping)" icon={TrendingUp} to="/reports" cta="See report" lines={d.thisMonth.moneyIn} />
-          <FlowTile label="Operating costs" icon={TrendingDown} to="/expenses" cta="See costs" lines={d.thisMonth.costs} />
+          <FlowTile label="Money in (shipping)" icon={TrendingUp} to="/reports" cta="See report" lines={d.thisMonth.moneyIn} accent="finance" />
+          <FlowTile label="Operating costs" icon={TrendingDown} to="/expenses" cta="See costs" lines={d.thisMonth.costs} accent="warning" />
           <FlowTile
             label="Net profit"
             icon={TrendingUp}
@@ -478,6 +485,7 @@ export function MoneyOverviewPage() {
             lines={d.thisMonth.profit}
             tone={profitTone(d.thisMonth.profit)}
             hint={d.thisMonth.profit.length === 0 ? 'No activity yet this month' : undefined}
+            accent="success"
           />
         </div>
         {d.thisMonth.goodsMoneyReceived.length > 0 ? (
@@ -493,17 +501,17 @@ export function MoneyOverviewPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <FlowTile
             label="Customers owe" icon={Users} to="/debts" cta="See who owes"
-            lines={d.customersOwe.totals}
+            lines={d.customersOwe.totals} accent="warning"
             hint={d.customersOwe.count > 0 ? `${d.customersOwe.count} customer${d.customersOwe.count !== 1 ? 's' : ''}` : 'No customer owes anything'}
           />
           <FlowTile
             label="Cash with drivers" icon={Truck} to="/hand-over" cta="Hand over money"
-            lines={d.drivers.holding}
+            lines={d.drivers.holding} accent="transport"
             hint={d.drivers.missing.length > 0 ? 'Some money recorded as missing' : 'Customer cash not yet handed in'}
           />
           <FlowTile
             label="Advances not paid back" icon={HandCoins} to="/employees" cta="See advances"
-            lines={d.advancesNotPaidBack}
+            lines={d.advancesNotPaidBack} accent="ops"
           />
         </div>
       </Section>
@@ -512,17 +520,17 @@ export function MoneyOverviewPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <FlowTile
             label="We owe merchants" icon={Store} to="/merchant-payables" cta="Pay a merchant"
-            lines={d.merchantsOwed.totals}
+            lines={d.merchantsOwed.totals} accent="danger"
             hint={d.merchantsOwed.count > 0 ? `${d.merchantsOwed.count} merchant${d.merchantsOwed.count !== 1 ? 's' : ''}` : 'We owe no merchant'}
           />
           <FlowTile
             label="Driver earnings owed" icon={Coins} to="/hand-over" cta="Pay earnings"
-            lines={d.drivers.weOwe}
+            lines={d.drivers.weOwe} accent="delivery"
             hint="Delivery earnings not yet paid to drivers"
           />
           <FlowTile
             label="Customer credit" icon={Wallet} to="/accounts" cta="See payment history"
-            lines={d.customerCredit.totals}
+            lines={d.customerCredit.totals} accent="ops"
             hint={d.customerCredit.count > 0 ? `${d.customerCredit.count} customer${d.customerCredit.count !== 1 ? 's' : ''} paid in advance` : 'No customer has a credit balance'}
           />
         </div>

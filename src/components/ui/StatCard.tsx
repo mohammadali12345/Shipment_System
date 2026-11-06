@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { cardAccentVars, type AccentFamily } from '../../lib/accents'
 import { IconChip } from './IconChip'
+import { Sparkline } from './Sparkline'
 
 /** Legacy colour names kept so existing call sites stay valid. */
 type IconVariant = 'blue' | 'green' | 'yellow'
@@ -33,6 +34,8 @@ interface StatCardProps {
   hint?: string
   interactive?: boolean
   selected?: boolean
+  /** Optional 7-day trend data. Renders a mini sparkline in the card background. */
+  trend?: number[]
   className?: string
 }
 
@@ -45,6 +48,7 @@ export function StatCard({
   hint,
   interactive = false,
   selected = false,
+  trend,
   className,
 }: StatCardProps) {
   const family = accent ?? legacyFamily[iconVariant]
@@ -59,8 +63,16 @@ export function StatCard({
       )}
       style={cardAccentVars(family)}
     >
+      {trend && trend.length >= 2 && (
+        <Sparkline
+          data={trend}
+          accent={family}
+          height={52}
+          className="pointer-events-none absolute right-0 bottom-0 w-[55%] opacity-45"
+        />
+      )}
       <IconChip icon={Icon} family={family} size="lg" motion="lift" />
-      <div className="flex w-full min-w-0 flex-1 flex-col gap-1.5">
+      <div className="relative flex w-full min-w-0 flex-1 flex-col gap-1.5">
         <p className="metric-label line-clamp-2 min-[560px]:truncate">{label}</p>
         {/* Long values (money with a currency prefix) step down a size so the
             figure stays on one line inside a narrow KPI column. */}
@@ -80,6 +92,8 @@ interface FinancialStatCardProps {
   changeVariant: 'positive' | 'negative' | 'neutral'
   variant?: 'default' | 'highlight'
   icon?: LucideIcon
+  /** Optional trend data — renders a sparkline at the bottom of the card. */
+  trend?: number[]
   className?: string
 }
 
@@ -90,6 +104,7 @@ export function FinancialStatCard({
   changeVariant,
   variant = 'default',
   icon: Icon,
+  trend,
   className,
 }: FinancialStatCardProps) {
   const isHighlight = variant === 'highlight'
@@ -110,7 +125,7 @@ export function FinancialStatCard({
   return (
     <div
       className={cn(
-        'group flex flex-1 flex-col justify-between gap-3 p-4 sm:p-[1.125rem]',
+        'group relative flex flex-1 flex-col justify-between gap-3 overflow-hidden p-4 sm:p-[1.125rem]',
         isHighlight
           ? 'ui-card-dark'
           : 'ui-card ui-card-metric ui-card-accent ui-card-interactive',
@@ -118,6 +133,14 @@ export function FinancialStatCard({
       )}
       style={cardAccentVars('finance')}
     >
+      {trend && trend.length >= 2 && (
+        <Sparkline
+          data={trend}
+          accent={isHighlight ? 'ops' : 'finance'}
+          height={44}
+          className="pointer-events-none absolute inset-x-0 bottom-0 opacity-55"
+        />
+      )}
       <div className="flex min-w-0 items-center gap-2.5">
         {Icon &&
           (isHighlight ? (
@@ -133,7 +156,7 @@ export function FinancialStatCard({
           {label}
         </p>
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="relative flex flex-col gap-2">
         <p
           className={cn(
             'truncate text-[1.5rem] leading-none font-bold tabular-nums tracking-[-0.03em]',

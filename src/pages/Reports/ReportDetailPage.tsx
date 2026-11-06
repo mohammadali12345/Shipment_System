@@ -203,10 +203,10 @@ function MonthlyProfitChart({ rows }: { rows: Row[] }) {
             tickFormatter={(v: number) => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
           <Tooltip formatter={(value) => [fmt(Number(value ?? 0)), '']} contentStyle={ttStyle} />
           <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8, paddingBottom: 8 }} />
-          <Bar dataKey="Income" fill="#2563eb" radius={[3, 3, 0, 0]} maxBarSize={22} />
-          <Bar dataKey="Turkey Exp." fill="#d97706" radius={[3, 3, 0, 0]} maxBarSize={22} />
-          <Bar dataKey="Lebanon Exp." fill="#b45309" radius={[3, 3, 0, 0]} maxBarSize={22} />
-          <Bar dataKey="Profit" fill="#16a34a" radius={[3, 3, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="Income" fill="var(--accent-ops-solid)" radius={[3, 3, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="Turkey Exp." fill="var(--accent-warning-solid)" radius={[3, 3, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="Lebanon Exp." fill="var(--accent-transport-solid)" radius={[3, 3, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="Profit" fill="var(--accent-success-solid)" radius={[3, 3, 0, 0]} maxBarSize={22} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -234,12 +234,12 @@ function ProfitAreaChart({ rows }: { rows: Row[] }) {
         <AreaChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
           <defs>
             <linearGradient id="gradRevenue" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#2563eb" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="var(--accent-ops-solid)" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="var(--accent-ops-solid)" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="gradProfit" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#16a34a" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#16a34a" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="var(--accent-success-solid)" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="var(--accent-success-solid)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
@@ -248,8 +248,8 @@ function ProfitAreaChart({ rows }: { rows: Row[] }) {
             tickFormatter={(v: number) => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
           <Tooltip formatter={(value) => [fmt(Number(value ?? 0)), '']} contentStyle={ttStyle} />
           <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8, paddingBottom: 8 }} />
-          <Area type="monotone" dataKey="Revenue" stroke="#2563eb" fill="url(#gradRevenue)" strokeWidth={2} dot={false} />
-          <Area type="monotone" dataKey="Profit" stroke="#16a34a" fill="url(#gradProfit)" strokeWidth={2} dot={false} />
+          <Area type="monotone" dataKey="Revenue" stroke="var(--accent-ops-solid)" fill="url(#gradRevenue)" strokeWidth={2} dot={false} />
+          <Area type="monotone" dataKey="Profit" stroke="var(--accent-success-solid)" fill="url(#gradProfit)" strokeWidth={2} dot={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -279,9 +279,9 @@ function LoadProfitChart({ rows }: { rows: Row[] }) {
             tickFormatter={(v: number) => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
           <Tooltip contentStyle={ttStyle} />
           <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8, paddingBottom: 8 }} />
-          <Bar dataKey="Revenue" fill="#1e40af" radius={[3, 3, 0, 0]} maxBarSize={20} />
-          <Bar dataKey="Expenses" fill="#d97706" radius={[3, 3, 0, 0]} maxBarSize={20} />
-          <Bar dataKey="Profit" fill="#16a34a" radius={[3, 3, 0, 0]} maxBarSize={20} />
+          <Bar dataKey="Revenue" fill="var(--accent-ops-solid)" radius={[3, 3, 0, 0]} maxBarSize={20} />
+          <Bar dataKey="Expenses" fill="var(--accent-warning-solid)" radius={[3, 3, 0, 0]} maxBarSize={20} />
+          <Bar dataKey="Profit" fill="var(--accent-success-solid)" radius={[3, 3, 0, 0]} maxBarSize={20} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -350,7 +350,7 @@ function HorizontalBarChart({ rows, title, valueKey = 'value' }: { rows: Row[]; 
           <YAxis type="category" dataKey="name" width={140}
             tick={{ fontSize: 11, fill: 'var(--color-text-secondary)' }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={ttStyle} formatter={(v) => [fmtMoney(Number(v ?? 0), currency), 'Balance']} />
-          <Bar dataKey="Balance" fill="#d97706" radius={[0, 3, 3, 0]} maxBarSize={20} />
+          <Bar dataKey="Balance" fill="var(--accent-finance-solid)" radius={[0, 3, 3, 0]} maxBarSize={20} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -546,7 +546,7 @@ function MerchantDetailChart({ rows }: { rows: Row[] }) {
             <YAxis type="category" dataKey="name" width={120}
               tick={{ fontSize: 11, fill: 'var(--color-text-secondary)' }} axisLine={false} tickLine={false} />
             <Tooltip contentStyle={ttStyle} formatter={(v) => [fmtMoney(Number(v ?? 0), currency), 'Payable']} />
-            <Bar dataKey="Payable" fill="#2563eb" radius={[0, 3, 3, 0]} maxBarSize={20} />
+            <Bar dataKey="Payable" fill="var(--accent-ops-solid)" radius={[0, 3, 3, 0]} maxBarSize={20} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -559,7 +559,7 @@ function MerchantDetailChart({ rows }: { rows: Row[] }) {
             <YAxis type="category" dataKey="name" width={120}
               tick={{ fontSize: 11, fill: 'var(--color-text-secondary)' }} axisLine={false} tickLine={false} />
             <Tooltip contentStyle={ttStyle} />
-            <Bar dataKey="Parcels" fill="#0891b2" radius={[0, 3, 3, 0]} maxBarSize={20} />
+            <Bar dataKey="Parcels" fill="var(--accent-transport-solid)" radius={[0, 3, 3, 0]} maxBarSize={20} />
           </BarChart>
         </ResponsiveContainer>
       </div>

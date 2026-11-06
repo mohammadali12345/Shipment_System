@@ -166,8 +166,8 @@ function CashFlowChart({ data }: { data: Day[] }) {
                 <stop offset="95%" stopColor="var(--accent-finance-solid)" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="outflowGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="#ef4444" stopOpacity={0.02} />
+                <stop offset="5%" stopColor="var(--accent-danger-solid)" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="var(--accent-danger-solid)" stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
@@ -211,7 +211,7 @@ function CashFlowChart({ data }: { data: Day[] }) {
             <Area
               type="monotone"
               dataKey="Outflow"
-              stroke="#ef4444"
+              stroke="var(--accent-danger-solid)"
               strokeWidth={2}
               fill="url(#outflowGrad)"
               dot={false}

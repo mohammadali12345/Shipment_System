@@ -126,8 +126,8 @@ function OfficeBreakdownChart() {
               labelStyle={{ fontWeight: 600, marginBottom: 4, color: 'var(--color-text-primary)' }}
             />
             <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} iconType="circle" iconSize={8} />
-            <Bar dataKey="Turkey" fill="#d97706" radius={[3, 3, 0, 0]} maxBarSize={24} />
-            <Bar dataKey="Lebanon" fill="#2563eb" radius={[3, 3, 0, 0]} maxBarSize={24} />
+            <Bar dataKey="Turkey" fill="var(--accent-warning-solid)" radius={[3, 3, 0, 0]} maxBarSize={24} />
+            <Bar dataKey="Lebanon" fill="var(--accent-ops-solid)" radius={[3, 3, 0, 0]} maxBarSize={24} />
           </BarChart>
         </ResponsiveContainer>
       </div>
