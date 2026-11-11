@@ -9,6 +9,7 @@ import { formatMoney } from '../../lib/formatters'
 import { Segmented } from '../ui/Segmented'
 import { AnimatedNumber } from '../ui/AnimatedNumber'
 import { MoneyTrendChart } from './MoneyTrendChart'
+import { cardAccentVars, type AccentFamily } from '../../lib/accents'
 
 type Focus = 'both' | 'turkey' | 'lebanon'
 
@@ -32,10 +33,11 @@ function Tile({
 }) {
   const body = (
     <>
-      <p className="text-[12px] font-semibold text-[var(--color-text-muted)]">{label}</p>
+      {attention ? <span className="absolute top-3 right-3 size-2 rounded-full bg-[var(--color-warning-dot)] shadow-[0_0_0_4px_var(--color-warning-bg)]" aria-hidden /> : null}
+      <p className="pr-4 text-[12px] font-semibold text-[var(--color-text-muted)]">{label}</p>
       <p
         className={cn(
-          'mt-1 text-[1.5rem] leading-none font-bold tabular-nums',
+          'font-display mt-1.5 text-[1.6rem] leading-none font-extrabold tracking-[-0.02em] tabular-nums',
           attention ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)]',
           typeof value === 'string' && value.length > 14 && 'text-[1.05rem] leading-snug',
         )}
@@ -51,11 +53,12 @@ function Tile({
     </>
   )
   const className = cn(
-    'ui-card group block min-w-0 p-3.5',
+    'group relative block min-w-0 overflow-hidden rounded-[var(--radius-md)] border p-3.5',
+    'transition-[box-shadow,transform,border-color,background-color] duration-[var(--motion-base)] ease-[var(--ease-hover)]',
     attention
-      ? 'border-l-[3px]! border-l-[var(--color-warning-dot)]! bg-[var(--color-warning-bg)]!'
-      : 'bg-[var(--color-surface)]/70!',
-    to && 'transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-[var(--shadow-card)] motion-reduce:transform-none',
+      ? 'border-[var(--color-warning-border)] bg-[linear-gradient(135deg,var(--color-warning-bg),var(--color-surface)_75%)]'
+      : 'border-[var(--color-border-soft)] bg-[var(--color-surface-inset)]',
+    to && 'hover:-translate-y-0.5 hover:border-[var(--color-border-accent)] hover:shadow-[var(--shadow-card-hover)] motion-reduce:transform-none',
   )
   return to ? (
     <Link to={to} className={className}>{body}</Link>
@@ -64,11 +67,11 @@ function Tile({
   )
 }
 
-function Section({ title, done, children }: { title: string; done?: string; children: React.ReactNode }) {
+function Section({ title, done, children, accent = 'ops' }: { title: string; done?: string; children: React.ReactNode; accent?: AccentFamily }) {
   return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-        <h2 className="text-[13px] font-bold tracking-wide text-[var(--color-text-secondary)] uppercase">{title}</h2>
+    <section className="ui-card flex flex-col gap-3 p-4 sm:p-5" style={cardAccentVars(accent)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="section-eyebrow">{title}</h2>
         {done ? <p className="text-[12px] text-[var(--color-text-muted)]">{done}</p> : null}
       </div>
       <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">{children}</div>
@@ -77,7 +80,7 @@ function Section({ title, done, children }: { title: string; done?: string; chil
 }
 
 /** The first thing each employee sees: what is waiting for them today, with a link to do it. */
-export function TodayPanel({ children }: { children?: React.ReactNode }) {
+export function TodayPanel({ children, hideTrend = false }: { children?: React.ReactNode; hideTrend?: boolean }) {
   const { user } = useAuth()
   const [focus, setFocus] = useState<Focus>('both')
   const query = useQuery({
@@ -100,7 +103,7 @@ export function TodayPanel({ children }: { children?: React.ReactNode }) {
     <div className="flex flex-col gap-5" data-testid="today-panel">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-[18px] font-bold text-[var(--color-text-primary)]">
+          <h2 className="font-display text-[20px] font-extrabold tracking-[-0.02em] text-[var(--color-text-primary)]">
             {firstName ? `Today, ${firstName}` : 'Today'}
           </h2>
           <p className="text-[13px] text-[var(--color-text-secondary)]">What is waiting for you. Each box opens the page where you do it.</p>
@@ -122,7 +125,7 @@ export function TodayPanel({ children }: { children?: React.ReactNode }) {
       {children}
 
       {showTurkey && data.turkey ? (
-        <Section title="Turkey office" done={`Done today: ${data.turkey.doneToday.goodsReceived} goods received · ${data.turkey.doneToday.shipmentsCreated} shipments created`}>
+        <Section accent="transport" title="Turkey office" done={`Done today: ${data.turkey.doneToday.goodsReceived} goods received · ${data.turkey.doneToday.shipmentsCreated} shipments created`}>
           <Tile label="Goods waiting for a shipment" value={data.turkey.receivingsWaiting} to="/turkey-receiving" attention={data.turkey.receivingsWaiting > 0} />
           <Tile label="Shipments waiting for a load" value={data.turkey.shipmentsWaitingForLoad} to="/shipments" attention={data.turkey.shipmentsWaitingForLoad > 0} />
           <Tile label="Loads being prepared" value={data.turkey.loadsBeingPrepared} to="/loads" attention={data.turkey.loadsBeingPrepared > 0} />
@@ -133,6 +136,7 @@ export function TodayPanel({ children }: { children?: React.ReactNode }) {
 
       {showLebanon && data.lebanon ? (
         <Section
+          accent="delivery"
           title="Lebanon office"
           done={`Done today: ${data.lebanon.doneToday.deliveriesDelivered} delivered · ${data.lebanon.doneToday.paymentsReceived.length ? data.lebanon.doneToday.paymentsReceived.map((v) => formatMoney(v.amount, v.code)).join(' + ') : 'no payments'} received · ${data.lebanon.doneToday.handOvers} hand over${data.lebanon.doneToday.handOvers === 1 ? '' : 's'}`}
         >
@@ -155,8 +159,8 @@ export function TodayPanel({ children }: { children?: React.ReactNode }) {
       ) : null}
 
       {data.money && focus === 'both' ? (
-        <Section title="Money">
-          <div className="col-span-full"><MoneyTrendChart trend={data.money.trend} /></div>
+        <Section accent="finance" title="Money">
+          {hideTrend ? null : <div className="col-span-full"><MoneyTrendChart trend={data.money.trend} /></div>}
           <Tile label="Customers owe us" value={lines(data.money.customersOweUs)} to="/debts" attention={data.money.customersOweUs.length > 0} />
           <Tile label="We owe merchants" value={lines(data.money.weOweMerchants)} to="/debts" attention={data.money.weOweMerchants.length > 0} />
           {data.drivers ? <Tile label="We owe drivers (earnings)" value={lines(data.drivers.weOweDrivers)} to="/hand-over" attention={data.drivers.weOweDrivers.length > 0} /> : null}
@@ -167,7 +171,7 @@ export function TodayPanel({ children }: { children?: React.ReactNode }) {
       ) : null}
 
       {data.todayFinance && focus === 'both' ? (
-        <Section title="Today's finances">
+        <Section accent="finance" title="Today's finances">
           <Tile label="Income today (collected)" value={lines(data.todayFinance.income)} to="/accounts" attention={data.todayFinance.income.length > 0} />
           <Tile label="Expenses today" value={lines(data.todayFinance.expenses)} to="/expenses" attention={data.todayFinance.expenses.length > 0} />
           {data.todayFinance.net.map((n) => (

@@ -93,7 +93,7 @@ export function RightDrawer({ open, onClose, title, subtitle, children, footer, 
       >
         <div className="flex shrink-0 items-start justify-between border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 px-4 py-3 sm:px-5 sm:py-4">
           <div className="min-w-0 pr-3">
-            <h2 id="drawer-title" className="truncate text-[var(--type-section-title)] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]">
+            <h2 id="drawer-title" className="truncate text-[length:var(--type-section-title)] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]">
               {title}
             </h2>
             {subtitle && (

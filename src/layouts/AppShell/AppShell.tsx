@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import {
   BarChart3,
@@ -28,6 +28,11 @@ import { PageContent } from '../../components/ui/PageContent'
 import { accentForPath, type AccentFamily } from '../../lib/accents'
 import { Sidebar } from './Sidebar'
 import { TopHeader } from './TopHeader'
+import { ModuleTabs } from './ModuleTabs'
+import { MobileBottomNav } from './MobileBottomNav'
+import { buildSidebarGroups, findNavContext } from '../../config/navigation'
+import { useCanOpen } from '../../config/useCanOpen'
+import { useCardSpotlight } from '../../hooks/useCardSpotlight'
 import { formatTodayLong } from '../../lib/formatters'
 import { CommandPaletteProvider } from '../../components/search/CommandPalette'
 import { DriverShell } from '../DriverShell'
@@ -233,6 +238,9 @@ export function AppShell() {
 function OfficeShell() {
   const location = useLocation()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const { user } = useAuth()
+  const canOpen = useCanOpen()
+  useCardSpotlight()
 
   useEffect(() => {
     if (!mobileNavOpen) return
@@ -243,13 +251,19 @@ function OfficeShell() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mobileNavOpen])
 
+  const groups = useMemo(() => {
+    const built = buildSidebarGroups(user?.role, canOpen)
+    return [...built.main, ...built.admin]
+  }, [user?.role, canOpen])
+  const nav = findNavContext(groups, location.pathname)
+
   const meta = resolvePageMeta(location.pathname)
   const accent: AccentFamily = accentForPath(location.pathname)
 
   return (
     <CommandPaletteProvider>
     <div className="app-canvas h-full min-h-screen">
-      <div className="hidden shrink-0 lg:block">
+      <div className="sticky top-0 hidden h-screen shrink-0 p-3 pr-0 lg:block">
         <Sidebar />
       </div>
 
@@ -257,11 +271,11 @@ function OfficeShell() {
         <div className="fixed inset-0 z-40 lg:hidden">
           <button
             type="button"
-            className="backdrop-enter absolute inset-0 bg-[rgba(7,13,31,0.6)] backdrop-blur-[2px]"
+            className="backdrop-enter absolute inset-0 bg-[rgba(5,11,28,0.55)] backdrop-blur-[3px]"
             aria-label="Close menu"
             onClick={() => setMobileNavOpen(false)}
           />
-          <div className="drawer-left-enter relative z-50 h-full w-[min(85vw,320px)] max-w-[320px] shadow-[12px_0_40px_-12px_rgba(7,13,31,0.5)]">
+          <div className="drawer-left-enter relative z-50 h-full w-[min(86vw,320px)] max-w-[320px]">
             <Sidebar onNavigate={() => setMobileNavOpen(false)} className="h-full w-full" />
           </div>
         </div>
@@ -273,15 +287,18 @@ function OfficeShell() {
           subtitle={meta.subtitle}
           icon={meta.icon}
           accent={accent}
+          section={nav.group && nav.group.directPath !== '/' ? nav.group.label : nav.group ? 'Overview' : undefined}
+          tabs={nav.group && nav.group.items.length > 1 ? <ModuleTabs items={nav.group.items} activePath={nav.item?.path ?? null} /> : null}
           displayDate={formatTodayLong()}
           onMenuClick={() => setMobileNavOpen(true)}
         />
-        <main className="relative min-w-0 flex-1 overflow-y-auto">
+        <main className="sc-main relative min-w-0 flex-1">
           <PageContent>
             <Outlet />
           </PageContent>
         </main>
       </div>
+      <MobileBottomNav groups={groups} onMenu={() => setMobileNavOpen(true)} />
     </div>
     </CommandPaletteProvider>
   )

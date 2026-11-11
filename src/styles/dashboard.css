@@ -1,0 +1,251 @@
+/* ==========================================================================
+   SKY CARGO — Control Tower dashboard
+   ========================================================================== */
+
+/* Hero ------------------------------------------------------------------ */
+.ct-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--radius-2xl);
+  background: var(--hero-gradient);
+  color: #f3f7ff;
+  border: 1px solid rgba(143, 176, 255, 0.28);
+  box-shadow: 0 30px 60px -32px rgba(16, 40, 120, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.ct-hero::before {
+  /* fine radar grid */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 28px 28px;
+  mask-image: radial-gradient(ellipse 80% 90% at 70% 30%, #000 20%, transparent 75%);
+}
+.ct-hero::after {
+  /* slow light sweep */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.08) 50%, transparent 65%);
+  background-size: 250% 100%;
+  animation: ct-sweep 9s var(--ease-in-out) infinite;
+}
+@keyframes ct-sweep {
+  0%, 45% { background-position: 130% 0; }
+  100% { background-position: -130% 0; }
+}
+
+.ct-glass {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.ct-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 38px;
+  padding: 0 0.85rem 0 0.4rem;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f3f7ff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-base) var(--ease-spring),
+    border-color var(--motion-fast) var(--ease-out);
+  white-space: nowrap;
+}
+.ct-dock-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+}
+.ct-dock-btn .ct-dock-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Route corridor -------------------------------------------------------- */
+.ct-route-path {
+  stroke-dasharray: 6 8;
+  animation: ct-route-flow 2.2s linear infinite;
+}
+@keyframes ct-route-flow {
+  to { stroke-dashoffset: -28; }
+}
+.ct-plane {
+  offset-rotate: auto;
+  animation: ct-fly 7s var(--ease-in-out) infinite;
+}
+.ct-ship {
+  offset-rotate: auto;
+  animation: ct-fly 14s linear infinite;
+}
+@keyframes ct-fly {
+  0% { offset-distance: 0%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+.ct-pulse {
+  animation: ct-pulse 2.4s var(--ease-out) infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+@keyframes ct-pulse {
+  0% { transform: scale(0.6); opacity: 0.8; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+/* Station track */
+.ct-station {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 12px;
+  border-radius: 14px;
+  text-align: left;
+  color: #f3f7ff;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-base) var(--ease-spring),
+    box-shadow var(--motion-base) var(--ease-out);
+}
+.ct-station:hover,
+.ct-station:focus-visible {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.32);
+  transform: translateY(-3px);
+  box-shadow: 0 16px 30px -18px rgba(0, 0, 0, 0.6);
+}
+.ct-station-bar {
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.ct-station-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8fb0ff, #2dd4e6);
+  transform-origin: left;
+  animation: step-fill 900ms var(--ease-out) both;
+}
+.ct-station-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ct-dot, #8fb0ff);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08), 0 0 12px var(--ct-dot, #8fb0ff);
+}
+.ct-connector {
+  position: absolute;
+  top: 22px;
+  right: -12px;
+  width: 12px;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05));
+}
+
+/* Ring gauge ---------------------------------------------------------- */
+.ct-ring-arc {
+  transition: stroke-dashoffset 1100ms var(--ease-out);
+}
+
+/* Chart cards --------------------------------------------------------- */
+.ct-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.ct-chart .recharts-cartesian-grid line {
+  stroke: var(--chart-grid);
+}
+.ct-chart .recharts-text {
+  fill: var(--chart-axis);
+  font-size: 11px;
+  font-weight: 500;
+}
+.ct-chart .recharts-tooltip-cursor {
+  fill: var(--color-surface-selected);
+}
+.ct-chart-tooltip {
+  min-width: 170px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-dropdown);
+  font-size: 12px;
+}
+
+/* Load board card */
+.ct-load-card {
+  position: relative;
+  overflow: hidden;
+}
+.ct-load-card .ct-load-glow {
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 140px;
+  height: 140px;
+  border-radius: 999px;
+  background: radial-gradient(circle, var(--card-accent-glow, rgba(47, 99, 255, 0.18)), transparent 70%);
+  pointer-events: none;
+  transition: transform var(--motion-slow) var(--ease-out);
+}
+.ct-load-card:hover .ct-load-glow {
+  transform: scale(1.35);
+}
+
+/* Section reveal: cards rise in one after another as the page opens. */
+.ct-rise > * {
+  animation: page-enter 520ms var(--ease-enter) both;
+}
+.ct-rise > *:nth-child(1) { animation-delay: 40ms; }
+.ct-rise > *:nth-child(2) { animation-delay: 100ms; }
+.ct-rise > *:nth-child(3) { animation-delay: 160ms; }
+.ct-rise > *:nth-child(4) { animation-delay: 220ms; }
+.ct-rise > *:nth-child(5) { animation-delay: 280ms; }
+.ct-rise > *:nth-child(n + 6) { animation-delay: 320ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-hero::after,
+  .ct-route-path,
+  .ct-plane,
+  .ct-ship,
+  .ct-pulse,
+  .ct-station-bar > span,
+  .ct-rise > * {
+    animation: none;
+  }
+  .ct-ring-arc {
+    transition: none;
+  }
+  .ct-plane,
+  .ct-ship {
+    offset-distance: 55%;
+  }
+}

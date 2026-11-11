@@ -117,7 +117,18 @@ export function chipVars(family: AccentFamily, strong = false): CSSProperties {
     '--chip-border': a.border,
     '--chip-solid': a.solid,
     '--chip-glow': a.glow,
+    '--chip-grad': accentGradient(family),
   } as CSSProperties
+}
+
+/** Two-tone gradient for solid icon tiles and highlight fills. */
+export function accentGradient(family: AccentFamily): string {
+  if (family === 'ops' || family === 'transport' || family === 'delivery' || family === 'finance' || family === 'system') {
+    return `var(--accent-${family}-grad)`
+  }
+  if (family === 'warning') return 'var(--accent-warning-grad)'
+  if (family === 'success') return 'var(--accent-finance-grad)'
+  return `linear-gradient(135deg, ${accentTokens(family).solid}, ${accentTokens(family).solid})`
 }
 
 /** CSS custom properties consumed by `.ui-card-accent` / `.ui-card-metric`. */

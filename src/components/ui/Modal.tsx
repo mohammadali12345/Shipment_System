@@ -69,7 +69,7 @@ export function Modal({
       >
         <div className="panel-head flex shrink-0 items-start justify-between rounded-none px-5 py-4">
           <div className="min-w-0 pr-4">
-            <h2 id="modal-title" className="text-[var(--type-section-title)] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]">
+            <h2 id="modal-title" className="text-[length:var(--type-section-title)] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]">
               {title}
             </h2>
             {description && (

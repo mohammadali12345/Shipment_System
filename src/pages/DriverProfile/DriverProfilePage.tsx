@@ -425,7 +425,7 @@ export function DriverProfilePage() {
               </div>
               <div>
                 <span className="flex items-baseline gap-2">
-                  <span className="text-[var(--type-kpi)] leading-none font-bold tabular-nums tracking-[-0.03em] text-[var(--color-text-inverse)]">
+                  <span className="text-[length:var(--type-kpi)] leading-none font-bold tabular-nums tracking-[-0.03em] text-[var(--color-text-inverse)]">
                     {amountOnly(accountBalance.balance, accountBalance.currency.code)}
                   </span>
                   <span className="inline-flex h-4 shrink-0 items-center rounded-[var(--radius-xs)] bg-white/10 px-[5px] text-[9.5px] font-bold tracking-[0.06em] text-[var(--color-brand-accent)] uppercase">

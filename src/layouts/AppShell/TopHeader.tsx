@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Bell, Calendar, ChevronDown, Info, Menu, Search } from 'lucide-react'
+import { AlertTriangle, Bell, Calendar, ChevronDown, ChevronRight, Info, Menu, Search } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { searchApi } from '../../api/search'
@@ -21,6 +21,10 @@ interface TopHeaderProps {
   title: string
   subtitle: string
   displayDate: string
+  /** Module (sidebar group) name shown above the title. */
+  section?: string
+  /** Sibling pages of the current module, shown as tabs under the title. */
+  tabs?: ReactNode
   /** Module icon + accent family for the current route. */
   icon?: LucideIcon
   accent?: AccentFamily
@@ -34,6 +38,8 @@ export function TopHeader({
   displayDate,
   icon,
   accent = 'ops',
+  section,
+  tabs,
   onMenuClick,
   className,
 }: TopHeaderProps) {
@@ -59,12 +65,12 @@ export function TopHeader({
   return (
     <header
       className={cn(
-        'sticky top-0 z-30 flex min-w-0 shrink-0 flex-col gap-3 border-b border-[var(--color-border)] px-4 py-3.5',
-        'bg-[var(--color-surface-glass)] shadow-[var(--shadow-header)] backdrop-blur-xl',
-        'sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4 lg:px-7',
+        'sticky top-0 z-30 min-w-0 shrink-0 px-[var(--page-padding)] pt-3 lg:pt-4',
         className,
       )}
     >
+      <div className="sc-commandbar flex min-w-0 flex-col gap-3 rounded-[var(--radius-xl)] px-3 py-3 sm:px-4 lg:px-5">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       {/* Page identity */}
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {onMenuClick && (
@@ -77,28 +83,35 @@ export function TopHeader({
             <Menu className="size-4" />
           </IconButton>
         )}
-        {icon && <IconChip icon={icon} family={accent} size="lg" motion="none" />}
+        {icon && <IconChip icon={icon} family={accent} size="lg" motion="none" className="icon-chip-solid hidden sm:inline-flex" />}
         <div className="min-w-0 flex-1">
-          <h1 className="page-title truncate text-[1.25rem] sm:text-[1.5rem] lg:text-[var(--type-page-title)]">
+          {section ? (
+            <p className="sc-crumb whitespace-nowrap">
+              <span className="hidden md:inline">SKY CARGO</span>
+              <ChevronRight className="hidden size-3 md:inline" aria-hidden />
+              <span className="truncate text-[var(--color-brand-link)]">{section}</span>
+            </p>
+          ) : null}
+          <h1 className="page-title truncate text-[1.2rem] sm:text-[1.4rem] lg:text-[length:var(--type-page-title)]">
             {title}
           </h1>
-          <p className="page-subtitle mt-0.5 line-clamp-1 text-[11.5px]">{subtitle}</p>
+          <p className="page-subtitle mt-0.5 hidden truncate text-[12px] sm:block">{subtitle}</p>
         </div>
       </div>
 
       {/* Control cluster */}
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
         {/* Grouped utility actions */}
-        <div className="flex items-center gap-0.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-0.5 shadow-[var(--shadow-xs)]">
+        <div className="flex items-center gap-0.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-xs)]">
           <button
             type="button"
             onClick={openPalette}
             aria-label="Search and quick actions (Ctrl+K)"
-            className="inline-flex h-[var(--control-height-sm)] items-center gap-2 rounded-[var(--radius-sm)] px-2 text-[12px] font-semibold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text-primary)]"
+            className="inline-flex h-[var(--control-height-sm)] items-center gap-2 rounded-[var(--radius-sm)] px-2.5 text-[12px] font-semibold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text-primary)] 2xl:min-w-[220px]"
           >
             <Search className="size-4" aria-hidden />
-            <span className="hidden xl:inline">Search</span>
-            <kbd className="hidden rounded border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-1 text-[10px] font-semibold text-[var(--color-text-faint)] xl:inline">Ctrl K</kbd>
+            <span className="hidden flex-1 text-left font-medium text-[var(--color-text-faint)] 2xl:inline">Search shipments, people…</span>
+            <kbd className="hidden rounded border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-1 text-[10px] font-semibold text-[var(--color-text-faint)] 2xl:inline">Ctrl K</kbd>
           </button>
 
           <span className="h-4 w-px bg-[var(--color-border)]" aria-hidden />
@@ -220,7 +233,7 @@ export function TopHeader({
             aria-expanded={profileOpen}
             aria-label="User menu"
           >
-            <span className="flex size-[26px] items-center justify-center rounded-[var(--radius-sm)] bg-[linear-gradient(145deg,var(--navy-600),var(--navy-800))] text-[10.5px] font-extrabold text-[var(--color-brand-accent)]">
+            <span className="flex size-[28px] items-center justify-center rounded-[var(--radius-sm)] bg-[image:var(--brand-gradient)] text-[10.5px] font-extrabold text-white">
               {(user?.name ?? 'U')
                 .split(/\s+/)
                 .slice(0, 2)
@@ -238,6 +251,9 @@ export function TopHeader({
             <ChevronDown className="size-3.5 shrink-0 text-[var(--color-text-faint)] transition-transform duration-[var(--motion-base)] ease-[var(--ease-out)] group-hover:translate-y-px motion-reduce:transform-none" />
           </button>
         </DropdownMenu>
+      </div>
+      </div>
+      {tabs}
       </div>
     </header>
   )

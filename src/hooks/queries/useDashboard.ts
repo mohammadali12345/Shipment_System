@@ -10,6 +10,15 @@ export function useDashboard() {
   })
 }
 
+export function useDashboardAnalytics(days: 7 | 30 | 90) {
+  return useQuery({
+    queryKey: [...queryKeys.dashboard, 'analytics', days],
+    queryFn: ({ signal }) => dashboardApi.analytics(days, signal),
+    refetchInterval: 120_000,
+    placeholderData: (prev) => prev,
+  })
+}
+
 export function useInvalidateDashboard() {
   const queryClient = useQueryClient()
   return () => queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })

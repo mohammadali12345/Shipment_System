@@ -1,5 +1,28 @@
 import type { LucideIcon } from 'lucide-react'
 import { BarChart3, Banknote, LayoutDashboard, Package, Settings, Truck, Users } from 'lucide-react'
+import type { AccentFamily } from '../lib/accents'
+
+/** Colour family of each sidebar group's icon tile. */
+export const GROUP_ACCENT: Record<string, AccentFamily> = {
+  dashboard: 'ops',
+  shipping: 'transport',
+  deliveries: 'delivery',
+  people: 'ops',
+  finance: 'finance',
+  reports: 'warning',
+  admin: 'system',
+}
+
+/** Short labels for the mobile bottom bar. */
+export const GROUP_SHORT_LABEL: Record<string, string> = {
+  dashboard: 'Home',
+  shipping: 'Shipping',
+  deliveries: 'Delivery',
+  people: 'People',
+  finance: 'Finance',
+  reports: 'Reports',
+  admin: 'Admin',
+}
 
 // ─── New sidebar group architecture ──────────────────────────────────────────
 
@@ -163,6 +186,23 @@ export function isGroupActive(group: BuiltSidebarGroup, pathname: string): boole
   return group.items.some((item) =>
     isItemActive(item, pathname),
   )
+}
+
+/** The group and item for a pathname, for breadcrumbs and module tabs. */
+export function findNavContext(
+  groups: BuiltSidebarGroup[],
+  pathname: string,
+): { group: BuiltSidebarGroup | null; item: SidebarItem | null } {
+  for (const group of groups) {
+    if (!isGroupActive(group, pathname)) continue
+    // Most specific match wins (/cashboxes/daily over /cashboxes).
+    const item =
+      group.items
+        .filter((i) => isItemActive(i, pathname))
+        .sort((a, b) => b.path.length - a.path.length)[0] ?? null
+    return { group, item }
+  }
+  return { group: null, item: null }
 }
 
 /** Whether a specific sidebar item is active. */

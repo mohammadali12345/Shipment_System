@@ -6,7 +6,7 @@ const sizeClass: Record<MoneySize, string> = {
   sm: 'text-[12px]',
   md: 'text-[13px]',
   lg: 'text-[18px] tracking-[-0.02em]',
-  xl: 'text-[var(--type-kpi)] leading-none tracking-[-0.03em]',
+  xl: 'text-[length:var(--type-kpi)] leading-none tracking-[-0.03em]',
 }
 
 interface MoneyProps {

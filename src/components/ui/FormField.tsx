@@ -26,7 +26,7 @@ export function FormField({ label, required, error, hint, children, className }:
     <div className={cn('flex min-w-0 w-full max-w-full flex-col gap-1.5', className)}>
       <label
         htmlFor={isValidElement(children) ? controlId : undefined}
-        className="text-[var(--type-label)] font-semibold tracking-[0.01em] text-[var(--color-text-secondary)]"
+        className="text-[length:var(--type-label)] font-semibold tracking-[0.01em] text-[var(--color-text-secondary)]"
       >
         {label}
         {required && <span className="text-[var(--color-danger)]"> *</span>}
