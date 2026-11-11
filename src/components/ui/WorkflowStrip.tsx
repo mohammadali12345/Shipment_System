@@ -22,7 +22,7 @@ export function WorkflowStrip({ steps, note, className, 'data-testid': testId }:
   const currentIndex = steps.findIndex((s) => s.current)
   return (
     <section className={cn('ui-card sc-flow p-3 sm:p-4', className)} aria-label="Where this step fits" data-testid={testId}>
-      <ol className="grid grid-cols-1 gap-2 sm:grid-flow-col sm:auto-cols-fr">
+      <ol className="grid grid-flow-col auto-cols-[minmax(220px,1fr)] gap-2 overflow-x-auto [scrollbar-width:none] sm:auto-cols-fr sm:overflow-visible">
         {steps.map((s, i) => {
           const state = i < currentIndex ? 'done' : s.current ? 'current' : 'next'
           const body = (
