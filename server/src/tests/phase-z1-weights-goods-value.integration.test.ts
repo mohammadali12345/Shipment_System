@@ -153,8 +153,13 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Weights and goods value
     await expect(insert({ goodsInvoiceValue: '-1' })).rejects.toThrow()
     await expect(insert({ weightKg: '0' })).rejects.toThrow(/receivings_weight_positive/)
     await expect(insert({ weightKg: '-1' })).rejects.toThrow()
-    await expect(insert({ goodsInvoiceValue: '0', noGoodsValue: true })).resolves.toBeTruthy()
-    await expect(insert({ weightKg: '0.001' })).resolves.toBeTruthy()
+    const okNoValue = await insert({ goodsInvoiceValue: '0', noGoodsValue: true })
+    const okTiny = await insert({ weightKg: '0.001' })
+    expect(okNoValue).toBeTruthy()
+    expect(okTiny).toBeTruthy()
+    // These two rows were written straight to the table (no receiving lines), only to prove the database rules.
+    // Remove them so the global "every receiving has a line" invariant (phase-item7) stays true whatever the test order.
+    await prisma.receiving.deleteMany({ where: { id: { in: [okNoValue.id, okTiny.id] } } })
   })
 
   it('weights are added exactly, never with floating point and never cut to 2 decimals', async () => {

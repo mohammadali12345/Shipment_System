@@ -30,7 +30,8 @@ export function EditMerchantDrawer({ open, onClose, merchant, submitting, onSubm
     setAddress(merchant.address ?? '')
     setNotes(merchant.notes ?? '')
     setTypeLabel(merchantTypeLabel(merchant.merchantType))
-  }, [open, merchant])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, merchant?.id]) // only on open or a different record: a background refresh must not wipe typing
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

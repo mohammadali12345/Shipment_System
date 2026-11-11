@@ -64,9 +64,13 @@ export function EditCustomerDrawer({
 }: EditCustomerDrawerProps) {
   const [form, setForm] = useState<CustomerFormValues>(() => customerToForm(customer))
 
+  // Fill the form when the drawer opens or a different customer is chosen, never on a background refresh of the
+  // same customer: otherwise a refetch while someone is typing would silently wipe their edits.
+  const customerId = customer.id
   useEffect(() => {
     if (open) setForm(customerToForm(customer))
-  }, [open, customer])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, customerId])
 
   const debouncedPhone = useDebouncedValue(form.phone, 400)
   const debouncedName = useDebouncedValue(form.name, 400)

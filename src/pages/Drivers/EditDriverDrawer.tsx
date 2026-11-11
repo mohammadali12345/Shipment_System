@@ -33,7 +33,8 @@ export function EditDriverDrawer({ open, onClose, driver, submitting, onSubmit }
     setPhone(driver.phone)
     setAreaIds(driver.areas?.map((a) => a.area.id) ?? [])
     setDefaultDeliveryEarning(driver.defaultDeliveryEarning ?? '')
-  }, [open, driver])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, driver?.id]) // only on open or a different record: a background refresh must not wipe typing
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()

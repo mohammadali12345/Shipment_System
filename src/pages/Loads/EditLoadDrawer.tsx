@@ -49,7 +49,8 @@ export function EditLoadDrawer({ open, onClose, load, onSubmit, submitting }: Ed
     setArrival(toDateInput(load.estimatedArrivalDate))
     setCapacityKg(load.capacityKg ?? '')
     setNotes(load.notes ?? '')
-  }, [open, load])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, load?.id]) // only on open or a different record: a background refresh must not wipe typing
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
