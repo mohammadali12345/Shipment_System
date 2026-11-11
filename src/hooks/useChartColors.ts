@@ -37,7 +37,6 @@ export function useChartColors(): ChartColors {
     const root = document.documentElement
     const obs = new MutationObserver(() => setColors(read()))
     obs.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
-    setColors(read())
     return () => obs.disconnect()
   }, [])
   return colors

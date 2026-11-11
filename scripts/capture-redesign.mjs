@@ -10,7 +10,9 @@ import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const BASE = 'http://127.0.0.1:5175'
+const BASE = process.env.CAPTURE_BASE ?? 'http://127.0.0.1:5175'
+// Only the isolated test screens (5175) or a local rehearsal copy (5176) — never the real app.
+if (!['http://127.0.0.1:5175', 'http://127.0.0.1:5176'].includes(BASE)) throw new Error(`Refused: ${BASE} is not an isolated stack.`)
 const arg = (name, fallback) => {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`))
   return hit ? hit.slice(name.length + 3) : fallback

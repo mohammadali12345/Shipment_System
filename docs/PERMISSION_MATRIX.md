@@ -30,7 +30,7 @@ Reserved for Admin (cannot be granted): `users:manage`, `security:manage`. Admin
 | `deliveries:read` | yes | yes |  |  | yes | yes |
 | `deliveries:write` | yes | yes |  |  | yes | yes |
 | `deliveries:assign` | yes | yes |  |  | yes |  |
-| `collections:read` | yes | yes |  |  | yes | yes |
+| `collections:read` | yes | yes | yes |  | yes | yes |
 | `collections:write` | yes | yes |  |  | yes | yes |
 | `accounts:read` | yes | yes | yes |  |  |  |
 | `accounts:write` | yes | yes | yes |  |  |  |
@@ -56,7 +56,7 @@ Reserved for Admin (cannot be granted): `users:manage`, `security:manage`. Admin
 | `audit:read` | yes |  |  |  |  |  |
 | `records:archive` | yes | yes |  |  |  |  |
 | `records:delete` | yes | yes |  |  |  |  |
-| `invoices:read` | yes | yes |  |  |  |  |
+| `invoices:read` | yes | yes | yes |  |  |  |
 | `invoices:write` | yes | yes |  |  |  |  |
 | `invoices:void` | yes |  |  |  |  |  |
 | `imports:read` | yes | yes | yes | yes |  |  |
@@ -66,7 +66,7 @@ Reserved for Admin (cannot be granted): `users:manage`, `security:manage`. Admin
 | `exports:read` | yes | yes | yes | yes | yes |  |
 | `system-flow:read` | yes | yes | yes | yes | yes |  |
 
-## API routes (168)
+## API routes (185)
 
 Auth = needs a signed-in user. Open = no sign-in needed.
 
@@ -105,6 +105,7 @@ Auth = needs a signed-in user. Open = no sign-in needed.
 | GET | `/api/customers` | Auth | `customers:read` |
 | POST | `/api/customers` | Auth | `customers:write` |
 | GET | `/api/dashboard/alerts` | Auth | any signed-in user |
+| GET | `/api/dashboard/analytics` | Auth | any signed-in user |
 | GET | `/api/dashboard/today` | Auth | any signed-in user |
 | GET | `/api/dashboard` | Auth | any signed-in user |
 | GET | `/api/debts` | Auth | `accounts:read` |
@@ -113,6 +114,8 @@ Auth = needs a signed-in user. Open = no sign-in needed.
 | PATCH | `/api/deliveries/:id/status` | Auth | `deliveries:write` |
 | GET | `/api/deliveries/:id` | Auth | `deliveries:read` |
 | POST | `/api/deliveries/bulk-assign-driver` | Auth | `deliveries:assign` |
+| POST | `/api/deliveries/bulk-plan-driver` | Auth | `deliveries:assign` |
+| GET | `/api/deliveries/warehouse-distribution` | Auth | `deliveries:read` |
 | GET | `/api/deliveries` | Auth | `deliveries:read` |
 | GET | `/api/documents/accounts/:id/statement` | Auth | `accounts:read` |
 | GET | `/api/documents/collections/:id/receipt` | Auth | `collections:read` |
@@ -154,7 +157,13 @@ Auth = needs a signed-in user. Open = no sign-in needed.
 | GET | `/api/exports/shipments` | Auth | `shipments:read` |
 | GET | `/api/finance/approval-limits` | Auth | `finance:read` |
 | PUT | `/api/finance/approval-limits` | Auth | `security:manage` |
+| GET | `/api/finance/cashboxes/:accountId/daily` | Auth | `finance:read` |
 | GET | `/api/finance/data-checks` | Auth | `finance:sensitive` |
+| GET | `/api/finance/merchant-payables` | Auth | `finance:read` |
+| GET | `/api/finance/office-expenses` | Auth | `finance:sensitive` |
+| POST | `/api/gate/lock` | Open |  |
+| GET | `/api/gate/status` | Open |  |
+| POST | `/api/gate/unlock` | Open |  |
 | GET | `/api/goods-commission` | Auth | any signed-in user |
 | GET | `/api/goods-types` | Auth | `receiving:read` |
 | GET | `/api/handovers/overview` | Auth | `handovers:read` |
@@ -193,7 +202,10 @@ Auth = needs a signed-in user. Open = no sign-in needed.
 | POST | `/api/payments` | Auth | `finance:write` |
 | GET | `/api/pricing-rules` | Auth | `shipments:read` |
 | POST | `/api/receivings/:id/confirm-goods` | Auth | `receiving:write` |
+| PATCH | `/api/receivings/:id/confirm-weight` | Auth | `receiving:write` |
+| POST | `/api/receivings/:id/confirm-whatsapp` | Auth | `receiving:write` |
 | POST | `/api/receivings/:id/create-shipment` | Auth | `shipments:write` |
+| POST | `/api/receivings/:id/lines` | Auth | `receiving:write` |
 | GET | `/api/receivings/:id` | Auth | `receiving:read` |
 | GET | `/api/receivings` | Auth | `receiving:read` |
 | POST | `/api/receivings` | Auth | `receiving:write` |
@@ -207,6 +219,10 @@ Auth = needs a signed-in user. Open = no sign-in needed.
 | PATCH | `/api/settings/areas/:id` | Auth | `settings:write` |
 | POST | `/api/settings/areas` | Auth | `settings:write` |
 | PATCH | `/api/settings/currencies/:id` | Auth | `settings:write` |
+| DELETE | `/api/settings/customer-pricing-exceptions/:id` | Auth | `settings:write` |
+| PATCH | `/api/settings/customer-pricing-exceptions/:id` | Auth | `settings:write` |
+| GET | `/api/settings/customer-pricing-exceptions` | Auth | `settings:read` |
+| POST | `/api/settings/customer-pricing-exceptions` | Auth | `settings:write` |
 | PATCH | `/api/settings/expense-categories/:id` | Auth | `settings:write` |
 | POST | `/api/settings/expense-categories` | Auth | `settings:write` |
 | PATCH | `/api/settings/general/:key` | Auth | `settings:write` |
@@ -214,6 +230,7 @@ Auth = needs a signed-in user. Open = no sign-in needed.
 | POST | `/api/settings/goods-types` | Auth | `settings:write` |
 | PATCH | `/api/settings/number-sequences/:id` | Auth | `settings:write` |
 | PATCH | `/api/settings/pricing-rules/:id` | Auth | `settings:write` |
+| POST | `/api/settings/pricing-rules` | Auth | `settings:write` |
 | GET | `/api/settings` | Auth | `settings:read` |
 | GET | `/api/settlements` | Auth | `settlements:read` |
 | POST | `/api/settlements` | Auth | `settlements:write` |

@@ -33,6 +33,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {
   'POST /api/auth/change-password': 'the caller changes their own password',
   'GET /api/dashboard/alerts': "alerts are filtered by the caller's permissions",
   'GET /api/dashboard/today': "home figures are filtered by the caller's permissions",
+  'GET /api/dashboard/analytics': 'chart history: shipments block needs shipments:read, money block needs finance:sensitive; drivers get nothing',
   'GET /api/dashboard': "finance block follows the caller's permissions; drivers see only their own jobs",
   'GET /api/cashboxes': 'checked inside: only roles that record money and never drivers',
   'GET /api/currencies': 'every form needs the currency codes',

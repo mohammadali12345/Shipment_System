@@ -431,6 +431,18 @@ export function DashboardPage() {
                 </div>
                 <MoneyFlowChart days={activeCurrency.days} currency={activeCurrency.code} />
               </Panel>
+            ) : analytics.money ? (
+              <Panel
+                className="xl:col-span-8"
+                title="Money flow"
+                subtitle={`Shipping money received vs costs · last ${range} days`}
+                icon={TrendingUp}
+                accent="finance"
+                testId="money-flow"
+                bodyClassName="flex items-center justify-center px-5 pb-6"
+              >
+                <EmptyState accent="finance" icon={TrendingUp} title="No money recorded yet" message="Payments received and costs will draw here, day by day, per currency." />
+              </Panel>
             ) : analytics.shipments ? (
               <Panel
                 className="xl:col-span-8"
@@ -481,7 +493,7 @@ export function DashboardPage() {
               </Panel>
             ) : null}
 
-            {analytics.money && activeCurrency && analytics.shipments ? (
+            {analytics.money && analytics.shipments ? (
               <Panel
                 className="xl:col-span-8"
                 title="Shipment flow"
