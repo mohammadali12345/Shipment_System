@@ -216,7 +216,7 @@ export function EmployeesPage() {
           <HeadlineFigure label="Advances Not Paid Back" value={kpis.outstanding} icon={HandCoins} />
           <StatCard label="Total Employees" value={kpis.total} icon={Users} accent="finance" />
           <StatCard label="People With Advances" value={kpis.openAdvances} icon={Wallet} accent="warning" />
-          <StatCard label="Active Employees" value={kpis.active} icon={BadgeCheck} accent="success" />
+          <StatCard label="Active Employees" value={kpis.active} icon={BadgeCheck} accent="success" share={kpis.total > 0 ? kpis.active / kpis.total : undefined} shareLabel="Share of employees that are active" />
         </div>
       </section>
 

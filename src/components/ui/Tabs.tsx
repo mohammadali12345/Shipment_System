@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 
 export interface TabItem<T extends string = string> {
@@ -14,60 +14,62 @@ interface TabsProps<T extends string> {
   className?: string
 }
 
+/**
+ * Status rail: a recessed track with a lit tile that slides to the active tab.
+ * Counts sit in small badges; the active badge takes the brand gradient.
+ */
 export function Tabs<T extends string>({ items, value, onChange, className }: TabsProps<T>) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [ind, setInd] = useState<{ x: number; w: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      const active = el.querySelector<HTMLElement>('[aria-selected="true"]')
+      setInd(active ? { x: active.offsetLeft, w: active.offsetWidth } : null)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [value, items])
+
   return (
-    <div
-      className={cn(
-        'scrollbar-thin relative flex gap-0.5 overflow-x-auto border-b border-[var(--color-border)]',
-        className,
-      )}
-      role="tablist"
-    >
-      {items.map((item) => {
-        const active = item.value === value
-        return (
-          <button
-            key={item.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(item.value)}
-            className={cn(
-              'group relative shrink-0 px-3.5 py-2.5 text-[13px] font-semibold whitespace-nowrap',
-              'transition-[color,background-color] duration-[var(--motion-fast)] ease-[var(--ease-out)]',
-              'rounded-t-[var(--radius-sm)]',
-              'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-primary)]',
-              active
-                ? 'text-[var(--accent-ops-fg)]'
-                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text-primary)]',
-            )}
-          >
-            {item.label}
-            {item.count !== undefined && (
-              <span
-                className={cn(
-                  'ml-1.5 inline-flex min-w-[18px] justify-center rounded-[var(--radius-xs)] px-1 py-px text-[10px] font-bold tabular-nums',
-                  'transition-colors duration-[var(--motion-fast)]',
-                  active
-                    ? 'bg-[var(--accent-ops-bg)] text-[var(--accent-ops-fg)]'
-                    : 'bg-[var(--color-neutral-bg)] text-[var(--color-text-muted)]',
-                )}
-              >
-                {item.count}
-              </span>
-            )}
-            <span
+    <div className={cn('min-w-0', className)}>
+      <div ref={ref} className="sc-tabs sc-status-tabs" role="tablist">
+        {ind ? (
+          <span aria-hidden className="sc-tab-indicator" style={{ width: ind.w, transform: `translateX(${ind.x - 4}px)`, left: 4 }} />
+        ) : null}
+        {items.map((item) => {
+          const active = item.value === value
+          return (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onChange(item.value)}
               className={cn(
-                'absolute inset-x-2 -bottom-px h-[2px] rounded-full',
-                'bg-[linear-gradient(90deg,var(--accent-ops-solid),var(--accent-transport-solid))]',
-                'transition-[transform,opacity] duration-[var(--motion-base)] ease-[var(--ease-spring)]',
-                active ? 'scale-x-100 opacity-100' : 'scale-x-[0.4] opacity-0',
+                'sc-tab focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-primary)]',
+                active && 'is-active',
               )}
-              aria-hidden
-            />
-          </button>
-        )
-      })}
+            >
+              {item.label}
+              {item.count !== undefined && (
+                <span
+                  className={cn(
+                    'inline-flex min-w-[20px] justify-center rounded-full px-1.5 py-px text-[10.5px] font-bold tabular-nums transition-colors duration-[var(--motion-fast)]',
+                    active ? 'bg-[image:var(--brand-gradient)] text-white' : 'bg-[var(--color-surface)] text-[var(--color-text-muted)] ring-1 ring-[var(--color-border)]',
+                  )}
+                >
+                  {item.count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

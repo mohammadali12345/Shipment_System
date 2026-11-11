@@ -139,7 +139,7 @@ export function MerchantsPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Merchants" value={kpis.total} icon={Store} accent="ops" />
-        <StatCard label="Active Suppliers" value={kpis.active} icon={Handshake} accent="success" />
+        <StatCard label="Active Suppliers" value={kpis.active} icon={Handshake} accent="success" share={kpis.total > 0 ? kpis.active / kpis.total : undefined} shareLabel="Share of merchants that are active" />
         <StatCard label="Money We Owe" value={kpis.payable} icon={Wallet} accent="finance" />
         <StatCard label="Linked Shipments" value={kpis.shipments} icon={Package} accent="transport" />
       </div>

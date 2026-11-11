@@ -16,6 +16,8 @@ import { Pagination } from '../../components/ui/Pagination'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { SectionHeading } from '../../components/ui/Card'
 import { StatCard } from '../../components/ui/StatCard'
+import { WorkflowStrip } from '../../components/ui/WorkflowStrip'
+import { useCanOpen } from '../../config/useCanOpen'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { ActionMenu } from '../../components/ui/ActionMenu'
 import { useDeliveries } from '../../hooks/queries/useDeliveries'
@@ -61,6 +63,7 @@ export function LebanonArrivalPage() {
 
   const debouncedSearch = useDebouncedValue(search, 300)
 
+  const canOpen = useCanOpen()
   const deliveriesQuery = useDeliveries({
     view: 'arrival',
     page,
@@ -184,6 +187,15 @@ export function LebanonArrivalPage() {
 
   return (
     <div className="page-container flex flex-col gap-5">
+      <WorkflowStrip
+        steps={[
+          { key: 'way', label: 'On the way', hint: 'Air or sea', count: kpis.coming, to: canOpen('/loads') ? '/loads' : null },
+          { key: 'check', label: 'Check in', hint: 'Count parcels on arrival', count: kpis.waiting, current: true },
+          { key: 'unload', label: 'Unload and get ready', hint: 'Ready for delivery' },
+          { key: 'dist', label: 'Hand to drivers', hint: 'At the depot', to: canOpen('/warehouse-distribution') ? '/warehouse-distribution' : null },
+        ]}
+        note="Shipping is charged to customers when a load arrives. Drivers can only take deliveries once the load is Ready for Delivery."
+      />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Loads on the Way" value={kpis.coming} icon={PlaneTakeoff} accent="transport" />
         <StatCard label="Waiting to Check In" value={kpis.waiting} icon={MapPinned} accent="warning" />

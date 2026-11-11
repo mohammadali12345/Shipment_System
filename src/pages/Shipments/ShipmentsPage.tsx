@@ -1,4 +1,4 @@
-import { ArrowRight, Download, Eye, MoreHorizontal, Package, PackageOpen, Pencil, PlaneTakeoff, Plus, Scale } from 'lucide-react'
+import { Download, Eye, MoreHorizontal, Package, PackageOpen, Pencil, PlaneTakeoff, Plus, Scale } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../../app/providers/AppProvider'
@@ -15,6 +15,11 @@ import { FilterSelect } from '../../components/ui/FilterSelect'
 import { FilterToolbar, useActiveFilterCount } from '../../components/ui/FilterToolbar'
 import { Pagination } from '../../components/ui/Pagination'
 import { StatCard } from '../../components/ui/StatCard'
+import { ModuleInsight } from '../../components/ui/ModuleInsight'
+import { WorkflowStrip } from '../../components/ui/WorkflowStrip'
+import { useDashboardAnalytics } from '../../hooks/queries/useDashboard'
+import { useCanOpen } from '../../config/useCanOpen'
+import { shipmentSegments, sumRows } from '../../lib/moduleStats'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -58,6 +63,10 @@ export function ShipmentsPage() {
   const [menuId, setMenuId] = useState<string | null>(null)
 
   const debouncedSearch = useDebouncedValue(search, 300)
+
+  const canOpen = useCanOpen()
+  const statsQuery = useDashboardAnalytics(30)
+  const byStatus = statsQuery.data?.shipments?.byStatus
 
   const shipmentsQuery = useShipments({
     page,
@@ -202,6 +211,29 @@ export function ShipmentsPage() {
 
   return (
     <div className="page-container flex flex-col gap-5">
+      {byStatus ? (
+        <ModuleInsight
+          title="Shipment journey"
+          subtitle="Every shipment by stage · click a stage to filter"
+          icon={Package}
+          accent="ops"
+          total={sumRows(byStatus)}
+          totalLabel="shipments on record"
+          segments={shipmentSegments(byStatus, {
+            active: statusFilter,
+            hideEmpty: true,
+            onPick: (st) => {
+              setStatusFilter(st)
+              setPage(1)
+            },
+          })}
+          metrics={[
+            { label: 'Open by air', value: statsQuery.data?.shipments?.byMethod.find((m) => m.method === 'AIR')?.count ?? 0 },
+            { label: 'Open by sea', value: statsQuery.data?.shipments?.byMethod.find((m) => m.method === 'SEA')?.count ?? 0 },
+            { label: 'Delivered', value: sumRows(byStatus, 'DELIVERED'), tone: 'success' },
+          ]}
+        />
+      ) : null}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Shipments" value={kpis.total} icon={Package} accent="ops" />
         <StatCard label="Unassigned" value={kpis.unassigned} icon={PackageOpen} accent="warning" />
@@ -214,30 +246,20 @@ export function ShipmentsPage() {
         />
       </div>
 
-      <section
-        className="ui-card flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-        aria-label="How to create a shipment"
+      <WorkflowStrip
+        steps={[
+          { key: 'receive', label: 'Receive goods', hint: 'Weigh and record in Turkey', to: canOpen('/turkey-receiving') ? '/turkey-receiving' : null },
+          { key: 'create', label: 'Create shipment', hint: 'From a receiving', count: can('receiving:read') ? goodsWaiting : null, current: true },
+          { key: 'load', label: 'Put on a load', hint: 'Air or sea', count: byStatus ? sumRows(byStatus, 'RECEIVED', 'WAITING_FOR_LOAD') : null, to: canOpen('/loads') ? '/loads' : null },
+          { key: 'arrive', label: 'Arrive in Lebanon', hint: 'Check in and unload', to: canOpen('/lebanon-arrival') ? '/lebanon-arrival' : null },
+        ]}
+        note={
+          goodsWaiting > 0
+            ? `${goodsWaiting} ${goodsWaiting === 1 ? 'receiving is' : 'receivings are'} waiting for a shipment. Open the receiving and choose Create Shipment. Use New Shipment only for goods that were not received first.`
+            : 'Shipments start from goods received in Turkey. Use New Shipment only for goods that were not received first.'
+        }
         data-testid="shipment-howto"
-      >
-        <div className="min-w-0">
-          <p className="text-[13.5px] font-semibold text-[var(--color-text-primary)]">
-            {goodsWaiting > 0
-              ? `${goodsWaiting} ${goodsWaiting === 1 ? 'receiving is' : 'receivings are'} waiting for a shipment`
-              : 'Shipments start from goods received in Turkey'}
-          </p>
-          <p className="text-[12.5px] text-[var(--color-text-muted)]">
-            Receive goods, then open the receiving and choose Create Shipment. Use New Shipment only for goods that were not received first.
-          </p>
-        </div>
-        {can('receiving:read') ? (
-          <Link
-            to="/turkey-receiving"
-            className="inline-flex items-center gap-1 text-[13px] font-bold text-[var(--color-brand-link)] hover:underline"
-          >
-            {goodsWaiting > 0 ? 'Create from received goods' : 'Go to Receiving'} <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        ) : null}
-      </section>
+      />
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button

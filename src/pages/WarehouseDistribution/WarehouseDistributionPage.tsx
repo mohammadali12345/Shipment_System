@@ -8,6 +8,8 @@ import { documentsApi } from '../../api/documents'
 import { Button } from '../../components/ui/Button'
 import { FilterSelect } from '../../components/ui/FilterSelect'
 import { StatCard } from '../../components/ui/StatCard'
+import { WorkflowStrip } from '../../components/ui/WorkflowStrip'
+import { useCanOpen } from '../../config/useCanOpen'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -25,6 +27,7 @@ export function WarehouseDistributionPage() {
     driverId: driverId || undefined,
     loadId: loadId || undefined,
   })
+  const canOpen = useCanOpen()
   const driversQuery = useDrivers({ page: 1, pageSize: 100 })
   const loadsQuery = useLoads({ page: 1, pageSize: 100 })
 
@@ -68,6 +71,13 @@ export function WarehouseDistributionPage() {
 
   return (
     <div className="page-container flex flex-col gap-5">
+      <WorkflowStrip
+        steps={[
+          { key: 'arrive', label: 'Loads arrive', hint: 'Checked in and unloaded', to: canOpen('/lebanon-arrival') ? '/lebanon-arrival' : null },
+          { key: 'dist', label: 'Hand to drivers', hint: 'Parcels grouped by driver', count: totalDeliveries, current: true },
+          { key: 'deliver', label: 'Deliver and collect', hint: 'Driver takes the payment', to: canOpen('/deliveries') ? '/deliveries' : null },
+        ]}
+      />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Driver Groups" value={groups.length} icon={Users} accent="delivery" />
         <StatCard label="Total Deliveries" value={totalDeliveries} icon={Truck} accent="delivery" />

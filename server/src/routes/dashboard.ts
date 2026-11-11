@@ -27,7 +27,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
   // Read-only chart history (shipments per day, method mix, money per currency). Blocks are null without permission.
   app.get('/analytics', { preHandler: [app.authenticate] }, async (request) => {
     const u = request.authUser!
-    if (u.role === 'DRIVER') return serialize({ days: [], shipments: null, money: null })
+    if (u.role === 'DRIVER') return serialize({ days: [], shipments: null, money: null, loads: null, receivings: null, deliveries: null, expensesThisMonth: null })
     const raw = Number((request.query as { days?: string } | undefined)?.days ?? 30)
     const span = [7, 30, 90].includes(raw) ? raw : 30
     return serialize(await cachedSummary(`analytics:${span}:${who(u)}`, ttl, () => getDashboardAnalytics(app.prisma, u.permissions, span)))

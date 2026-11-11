@@ -23,6 +23,11 @@ import { Modal } from '../../components/ui/Modal'
 import { Pagination } from '../../components/ui/Pagination'
 import { SectionHeading } from '../../components/ui/Card'
 import { StatCard } from '../../components/ui/StatCard'
+import { ModuleInsight } from '../../components/ui/ModuleInsight'
+import { WorkflowStrip } from '../../components/ui/WorkflowStrip'
+import { useDashboardAnalytics } from '../../hooks/queries/useDashboard'
+import { useCanOpen } from '../../config/useCanOpen'
+import { apiStatus, countFor, deliverySegments, sumRows, uiStatus } from '../../lib/moduleStats'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { DriverJobsSkeleton, TableSkeleton } from '../../components/ui/Skeleton'
 import { TabPanel, Tabs } from '../../components/ui/Tabs'
@@ -123,6 +128,10 @@ export function DeliveriesCollectionsPage() {
       : tab !== 'all'
         ? mapDeliveryStatusToApi(tab)
         : undefined
+
+  const canOpen = useCanOpen()
+  const statsQuery = useDashboardAnalytics(30)
+  const delRows = statsQuery.data?.deliveries?.byStatus
 
   const deliveriesQuery = useDeliveries({
     page: isDriver ? 1 : page,
@@ -447,17 +456,49 @@ export function DeliveriesCollectionsPage() {
       ) : null}
       {isDriver ? <MyMoneyStrip /> : null}
       {!isDriver ? (
+      <>
+        <WorkflowStrip
+          steps={[
+            { key: 'arrive', label: 'Loads arrive', hint: 'Check in and unload', to: canOpen('/lebanon-arrival') ? '/lebanon-arrival' : null },
+            { key: 'dist', label: 'Hand to drivers', hint: 'At the depot', to: canOpen('/warehouse-distribution') ? '/warehouse-distribution' : null },
+            { key: 'deliver', label: 'Deliver and collect', hint: 'Driver takes the payment', count: delRows ? sumRows(delRows, 'READY', 'ASSIGNED', 'OUT_FOR_DELIVERY') : null, current: true },
+            { key: 'handover', label: 'Hand over cash', hint: 'Driver brings the money', to: canOpen('/hand-over') ? '/hand-over' : null },
+          ]}
+        />
+      {delRows ? (
+        <ModuleInsight
+          title="Delivery board"
+          subtitle="Every delivery by state · click to filter"
+          icon={Truck}
+          accent="delivery"
+          total={sumRows(delRows)}
+          totalLabel="deliveries on record"
+          segments={deliverySegments(delRows, {
+            active: apiStatus(tab),
+            hideEmpty: true,
+            onPick: (st) => {
+              setTab(uiStatus(st) as DeliveryTab)
+              setPage(1)
+            },
+          })}
+          metrics={[
+            { label: 'Need attention (failed or delayed)', value: sumRows(delRows, 'FAILED', 'DELAYED'), tone: sumRows(delRows, 'FAILED', 'DELAYED') > 0 ? 'danger' : 'default' },
+            { label: 'Delivered (all time)', value: sumRows(delRows, 'DELIVERED'), tone: 'success' },
+          ]}
+        />
+      ) : null}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Ready for Delivery" value={kpis.ready} icon={Package} accent="ops" />
         <StatCard label="Out for Delivery" value={kpis.outForDelivery} icon={Truck} accent="delivery" />
         <StatCard label="Delivered Today" value={kpis.delivered} icon={PackageCheck} accent="success" />
         <StatCard label="Still To Collect" value={kpis.collectionOutstanding} icon={Wallet} accent="finance" />
       </div>
+      </>
       ) : null}
 
       {!isDriver ? (
       <Tabs
-        items={TABS}
+        items={TABS.map((t) => ({ ...t, count: countFor(delRows, t.value) }))}
         value={tab}
         onChange={(v) => {
           setTab(v)

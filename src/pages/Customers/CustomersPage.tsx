@@ -215,8 +215,8 @@ export function CustomersPage() {
     <div className="page-container flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Customers" value={kpis.total} icon={Users} accent="ops" />
-        <StatCard label="Active Customers" value={kpis.active} icon={UserCheck} accent="success" />
-        <StatCard label="Customers Who Owe" value={kpis.outstandingCustomers} icon={Wallet} accent="warning" />
+        <StatCard label="Active Customers" value={kpis.active} icon={UserCheck} accent="success" share={kpis.total > 0 ? kpis.active / kpis.total : undefined} shareLabel="Share of customers that are active" />
+        <StatCard label="Customers Who Owe" value={kpis.outstandingCustomers} icon={Wallet} accent="warning" share={kpis.total > 0 ? kpis.outstandingCustomers / kpis.total : undefined} shareLabel="Share of customers with a balance due" />
         <StatCard label="Active Shipments" value={kpis.activeShipments} icon={Package} accent="transport" />
       </div>
 

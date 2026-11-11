@@ -228,9 +228,9 @@ export function DriversPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active Drivers" value={kpis.active} icon={UserCheck} accent="delivery" />
+        <StatCard label="Active Drivers" value={kpis.active} icon={UserCheck} accent="delivery" share={kpis.total > 0 ? kpis.active / kpis.total : undefined} shareLabel="Share of drivers that are active" />
         <StatCard label="Assigned Deliveries" value={kpis.assignedDeliveries} icon={ClipboardList} accent="ops" />
-        <StatCard label="Out for Delivery" value={kpis.outForDelivery} icon={Truck} accent="transport" />
+        <StatCard label="Out for Delivery" value={kpis.outForDelivery} icon={Truck} accent="transport" share={(kpis.assignedDeliveries + kpis.outForDelivery) > 0 ? kpis.outForDelivery / (kpis.assignedDeliveries + kpis.outForDelivery) : undefined} shareLabel="Share of drivers' jobs that are on the road" />
         <StatCard label="Total Drivers" value={kpis.total} icon={Users} accent="system" />
       </div>
 

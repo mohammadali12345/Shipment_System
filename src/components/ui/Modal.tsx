@@ -67,9 +67,9 @@ export function Modal({
           className,
         )}
       >
-        <div className="panel-head flex shrink-0 items-start justify-between rounded-none px-5 py-4">
+        <div className="sc-overlay-head flex shrink-0 items-start justify-between border-b border-[var(--color-border)] px-5 pt-5 pb-4">
           <div className="min-w-0 pr-4">
-            <h2 id="modal-title" className="text-[length:var(--type-section-title)] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]">
+            <h2 id="modal-title" className="font-display text-[1.1rem] font-extrabold tracking-[-0.02em] text-[var(--color-text-primary)]">
               {title}
             </h2>
             {description && (
@@ -89,7 +89,7 @@ export function Modal({
         </div>
         <div className="dialog-stagger min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
-          <div className="flex min-w-0 shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface-inset)] px-5 py-3.5">
+          <div className="flex min-w-0 shrink-0 flex-wrap justify-end gap-2 sc-overlay-foot border-t border-[var(--color-border)] px-5 py-3.5">
             {footer}
           </div>
         )}

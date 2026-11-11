@@ -30,6 +30,12 @@ export interface DashboardAnalytics {
       days: Array<{ date: string; moneyIn: string; costs: string }>
     }>
   } | null
+  /** Status breakdowns for the module overview bands. Counts only; each needs its module's read permission. */
+  loads: { byStatus: Array<{ status: string; count: number }>; byMethod: Array<{ method: 'AIR' | 'SEA'; count: number }> } | null
+  receivings: { byStatus: Array<{ status: string; count: number }> } | null
+  deliveries: { byStatus: Array<{ status: string; count: number }> } | null
+  /** Expenses dated this calendar month (business time zone), not reversed, per office and currency. */
+  expensesThisMonth: Array<{ office: string; code: string; amount: string; count: number }> | null
 }
 
 export async function getDashboardAnalytics(
@@ -120,6 +126,41 @@ export async function getDashboardAnalytics(
       })()
     : Promise.resolve(null)
 
-  const [shipments, money_] = await Promise.all([shipmentsP, moneyP])
-  return { days, shipments, money: money_ }
+  const loadsP = can('loads:read')
+    ? Promise.all([
+        prisma.load.groupBy({ by: ['status'], _count: { _all: true } }),
+        prisma.load.groupBy({ by: ['method'], _count: { _all: true }, where: { status: { not: 'CLOSED' } } }),
+      ]).then(([st, me]) => ({
+        byStatus: st.map((r) => ({ status: r.status, count: r._count._all })),
+        byMethod: me.map((r) => ({ method: r.method, count: r._count._all })),
+      }))
+    : Promise.resolve(null)
+
+  const receivingsP = can('receiving:read')
+    ? prisma.receiving.groupBy({ by: ['status'], _count: { _all: true } }).then((rows) => ({
+        byStatus: rows.map((r) => ({ status: r.status, count: r._count._all })),
+      }))
+    : Promise.resolve(null)
+
+  const deliveriesP = can('deliveries:read')
+    ? prisma.delivery.groupBy({ by: ['deliveryStatus'], _count: { _all: true } }).then((rows) => ({
+        byStatus: rows.map((r) => ({ status: r.deliveryStatus, count: r._count._all })),
+      }))
+    : Promise.resolve(null)
+
+  const monthStart = `${businessDay(new Date()).slice(0, 7)}-01`
+  const expensesP = can('expenses:read')
+    ? prisma.$queryRaw<Array<{ office: string; code: string; amount: string; n: number }>>`
+        SELECT e.office::text AS office, c.code, SUM(e.amount)::text AS amount, COUNT(*)::int AS n
+        FROM expenses e JOIN currencies c ON c.id = e.currency_id
+        WHERE e.reversed_at IS NULL AND e.expense_date >= ${monthStart}::date
+        GROUP BY 1, 2 ORDER BY 1, 2`.then((rows) =>
+        rows.map((r) => ({ office: r.office, code: r.code, amount: money(r.amount).toFixed(2), count: Number(r.n) })),
+      )
+    : Promise.resolve(null)
+
+  const [shipments, money_, loads, receivings, deliveries, expensesThisMonth] = await Promise.all([
+    shipmentsP, moneyP, loadsP, receivingsP, deliveriesP, expensesP,
+  ])
+  return { days, shipments, money: money_, loads, receivings, deliveries, expensesThisMonth }
 }

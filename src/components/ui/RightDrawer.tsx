@@ -44,7 +44,7 @@ export function DrawerFooterActions({
         type="submit"
         form={submitFormId}
         disabled={pending}
-        className="min-w-0 flex-1 rounded-[var(--radius-md)] bg-[var(--color-action)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-text-inverse)] shadow-[var(--shadow-xs)] transition-[opacity,box-shadow] duration-200 hover:shadow-[var(--shadow-sm)] disabled:opacity-60 sm:flex-none sm:min-w-[7.5rem]"
+        className="sc-sheen min-w-0 flex-1 rounded-[var(--radius-md)] bg-[linear-gradient(180deg,var(--action-from),var(--action-to))] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-on-action)] shadow-[0_8px_18px_-10px_var(--action-glow)] transition-[opacity,box-shadow,transform] duration-200 hover:-translate-y-px disabled:opacity-60 sm:flex-none sm:min-w-[7.5rem]"
       >
         {pending ? pendingLabel : submitLabel}
       </button>
@@ -91,9 +91,9 @@ export function RightDrawer({ open, onClose, title, subtitle, children, footer, 
           width === 'wide' && 'is-wide',
         )}
       >
-        <div className="flex shrink-0 items-start justify-between border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 px-4 py-3 sm:px-5 sm:py-4">
+        <div className="sc-overlay-head flex shrink-0 items-start justify-between border-b border-[var(--color-border)] px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4">
           <div className="min-w-0 pr-3">
-            <h2 id="drawer-title" className="truncate text-[length:var(--type-section-title)] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]">
+            <h2 id="drawer-title" className="font-display truncate text-[1.15rem] font-extrabold tracking-[-0.02em] text-[var(--color-text-primary)]">
               {title}
             </h2>
             {subtitle && (
@@ -109,9 +109,9 @@ export function RightDrawer({ open, onClose, title, subtitle, children, footer, 
             <X className="size-4" />
           </button>
         </div>
-        <div className="ui-drawer-body scrollbar-thin px-4 py-4 sm:px-5">{children}</div>
+        <div className="ui-drawer-body scrollbar-thin px-4 py-5 sm:px-6">{children}</div>
         {footer && (
-          <div className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 sm:px-5 sm:py-3.5">
+          <div className="sc-overlay-foot shrink-0 border-t border-[var(--color-border)] px-4 py-3 sm:px-6 sm:py-3.5">
             {footer}
           </div>
         )}

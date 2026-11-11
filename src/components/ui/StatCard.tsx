@@ -3,6 +3,8 @@ import { cn } from '../../lib/cn'
 import { cardAccentVars, type AccentFamily } from '../../lib/accents'
 import { IconChip } from './IconChip'
 import { Sparkline } from './Sparkline'
+import { AnimatedNumber } from './AnimatedNumber'
+import { RingGauge } from '../dashboard/RingGauge'
 
 /** Legacy colour names kept so existing call sites stay valid. */
 type IconVariant = 'blue' | 'green' | 'yellow'
@@ -15,12 +17,10 @@ const legacyFamily: Record<IconVariant, AccentFamily> = {
 
 /** Steps the figure down in size so it always fits a narrow KPI column. */
 function valueSizeClass(value: string): string {
-  // Two cards sit side by side on a phone, so figures are one step smaller there.
-  // `!` is needed: the shared .metric-value rule is not inside Tailwind's layers and would win otherwise.
   if (value.length <= 7) return ''
-  if (value.length <= 10) return 'text-[1.2rem]! min-[560px]:text-[1.5rem]!'
-  if (value.length <= 13) return 'text-[1.05rem]! min-[560px]:text-[1.25rem]!'
-  return 'text-[0.95rem]! min-[560px]:text-[1.0625rem]!'
+  if (value.length <= 10) return 'text-[1.3rem]! min-[560px]:text-[1.6rem]!'
+  if (value.length <= 13) return 'text-[1.1rem]! min-[560px]:text-[1.3rem]!'
+  return 'text-[0.98rem]! min-[560px]:text-[1.1rem]!'
 }
 
 interface StatCardProps {
@@ -34,11 +34,18 @@ interface StatCardProps {
   hint?: string
   interactive?: boolean
   selected?: boolean
-  /** Optional 7-day trend data. Renders a mini sparkline in the card background. */
+  /** Optional trend data (real history only). Renders a sparkline along the bottom. */
   trend?: number[]
+  /** Optional 0–1 share (real ratio only). Renders a ring next to the value. */
+  share?: number
+  shareLabel?: string
   className?: string
 }
 
+/**
+ * KPI tile: gradient module icon, display-weight figure that counts up,
+ * a lit accent line that brightens on hover, optional ring or trend.
+ */
 export function StatCard({
   label,
   value,
@@ -49,39 +56,48 @@ export function StatCard({
   interactive = false,
   selected = false,
   trend,
+  share,
+  shareLabel,
   className,
 }: StatCardProps) {
   const family = accent ?? legacyFamily[iconVariant]
+  const text = String(value)
 
   return (
     <div
       className={cn(
-        'group ui-card ui-card-metric ui-card-accent flex flex-1 flex-col gap-3 p-4 sm:p-5',
-        interactive && 'ui-card-interactive',
+        'group ui-card ui-card-metric sc-kpi relative flex min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4 sm:p-5',
+        interactive && 'ui-card-interactive cursor-pointer',
         selected && 'ui-card-selected',
         className,
       )}
       style={cardAccentVars(family)}
     >
+      <span className="sc-kpi-line" aria-hidden />
       {trend && trend.length >= 2 && (
         <Sparkline
           data={trend}
           accent={family}
-          height={52}
-          className="pointer-events-none absolute right-0 bottom-0 w-[55%] opacity-35"
+          height={46}
+          className="pointer-events-none absolute right-0 bottom-0 w-[60%] opacity-50"
         />
       )}
-      {/* Row: icon left + label right */}
-      <div className="flex items-center justify-between gap-3">
-        <IconChip icon={Icon} family={family} size="lg" motion="lift" />
+      <div className="flex min-w-0 items-center gap-2.5">
+        <IconChip icon={Icon} family={family} size="md" motion="lift" solid />
+        <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[var(--color-text-secondary)]">{label}</p>
       </div>
-      {/* Value + label stacked */}
-      <div className="relative flex min-w-0 flex-col gap-1">
-        <p className={cn('metric-value truncate', valueSizeClass(String(value)))}>{value}</p>
-        <p className="metric-label line-clamp-2 truncate">{label}</p>
-        {hint && (
-          <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-[var(--color-text-faint)]">{hint}</p>
-        )}
+      <div className="relative flex min-w-0 items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className={cn('metric-value truncate', valueSizeClass(text))}>
+            {typeof value === 'number' ? <AnimatedNumber value={value} /> : value}
+          </p>
+          {hint && <p className="mt-1.5 line-clamp-1 text-[11.5px] font-medium text-[var(--color-text-muted)]">{hint}</p>}
+        </div>
+        {typeof share === 'number' && Number.isFinite(share) ? (
+          <RingGauge value={share} size={50} stroke={5} label={shareLabel ?? `${Math.round(share * 100)}%`}>
+            <span className="text-[10.5px] font-bold text-[var(--color-text-primary)] tabular-nums">{Math.round(share * 100)}%</span>
+          </RingGauge>
+        ) : null}
       </div>
     </div>
   )
@@ -94,7 +110,6 @@ interface FinancialStatCardProps {
   changeVariant: 'positive' | 'negative' | 'neutral'
   variant?: 'default' | 'highlight'
   icon?: LucideIcon
-  /** Optional trend data — renders a sparkline at the bottom of the card. */
   trend?: number[]
   className?: string
 }
@@ -110,71 +125,37 @@ export function FinancialStatCard({
   className,
 }: FinancialStatCardProps) {
   const isHighlight = variant === 'highlight'
-
   const changeStyles =
     changeVariant === 'negative'
-      ? isHighlight
-        ? 'bg-[rgba(239,68,68,0.18)] text-[#fca5a5] border-[rgba(239,68,68,0.3)]'
-        : 'bg-[var(--color-danger-bg)] text-[var(--color-danger-text)] border-[var(--color-danger-border)]'
+      ? 'bg-[var(--color-danger-bg)] text-[var(--color-danger-text)]'
       : changeVariant === 'neutral'
         ? isHighlight
-          ? 'bg-white/10 text-[var(--color-text-inverse)] border-white/15'
-          : 'bg-[var(--color-neutral-bg)] text-[var(--color-neutral-text)] border-[var(--color-neutral-border)]'
-        : isHighlight
-          ? 'bg-[rgba(16,185,129,0.18)] text-[#6ee7b7] border-[rgba(16,185,129,0.3)]'
-          : 'bg-[var(--color-success-bg)] text-[var(--color-success-text)] border-[var(--color-success-border)]'
+          ? 'bg-white/12 text-white'
+          : 'bg-[var(--color-neutral-bg)] text-[var(--color-neutral-text)]'
+        : 'bg-[var(--color-success-bg)] text-[var(--color-success-text)]'
 
   return (
     <div
       className={cn(
-        'group relative flex flex-1 flex-col justify-between gap-3 overflow-hidden p-4 sm:p-[1.125rem]',
-        isHighlight
-          ? 'ui-card-dark'
-          : 'ui-card ui-card-metric ui-card-accent ui-card-interactive',
+        'group relative flex flex-1 flex-col justify-between gap-3 overflow-hidden p-4 sm:p-5',
+        isHighlight ? 'ui-card-dark text-white' : 'ui-card ui-card-metric sc-kpi ui-card-interactive',
         className,
       )}
       style={cardAccentVars('finance')}
     >
+      {!isHighlight && <span className="sc-kpi-line" aria-hidden />}
       {trend && trend.length >= 2 && (
-        <Sparkline
-          data={trend}
-          accent={isHighlight ? 'ops' : 'finance'}
-          height={44}
-          className="pointer-events-none absolute inset-x-0 bottom-0 opacity-55"
-        />
+        <Sparkline data={trend} accent={isHighlight ? 'ops' : 'finance'} height={44} className="pointer-events-none absolute inset-x-0 bottom-0 opacity-55" />
       )}
       <div className="flex min-w-0 items-center gap-2.5">
-        {Icon &&
-          (isHighlight ? (
-            <span className="inline-flex size-[26px] shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-white/10 text-[var(--color-brand-accent)] ring-1 ring-white/15 ring-inset">
-              <Icon className="size-3.5" strokeWidth={2.25} />
-            </span>
-          ) : (
-            <IconChip icon={Icon} family="finance" size="sm" motion="lift" />
-          ))}
-        <p
-          className={cn('metric-label truncate', isHighlight && 'text-[var(--color-brand-accent)]')}
-        >
-          {label}
-        </p>
+        {Icon && <IconChip icon={Icon} family="finance" size="sm" motion="lift" solid />}
+        <p className={cn('truncate text-[12.5px] font-semibold', isHighlight ? 'text-[#c7d6f5]' : 'text-[var(--color-text-secondary)]')}>{label}</p>
       </div>
       <div className="relative flex flex-col gap-2">
-        <p
-          className={cn(
-            'truncate text-[1.5rem] leading-none font-bold tabular-nums tracking-[-0.03em]',
-            isHighlight ? 'text-[var(--color-text-inverse)]' : 'text-[var(--color-text-primary)]',
-          )}
-        >
+        <p className={cn('font-display truncate text-[1.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums', isHighlight ? 'text-white' : 'text-[var(--color-text-primary)]')}>
           {value}
         </p>
-        <span
-          className={cn(
-            'w-fit max-w-full truncate rounded-[var(--radius-xs)] border px-1.5 py-0.5 text-[10px] font-bold',
-            changeStyles,
-          )}
-        >
-          {change}
-        </span>
+        <span className={cn('w-fit max-w-full truncate rounded-full px-2 py-0.5 text-[10.5px] font-bold', changeStyles)}>{change}</span>
       </div>
     </div>
   )

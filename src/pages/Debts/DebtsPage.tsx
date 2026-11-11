@@ -99,8 +99,8 @@ export function DebtsPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="People with a balance" value={String(kpis.open)} icon={Users} accent="finance" />
-        <StatCard label="Owes us" value={String(kpis.owesUs)} icon={TrendingUp} accent="ops" />
-        <StatCard label="We owe" value={String(kpis.weOwe)} icon={TrendingDown} accent="warning" />
+        <StatCard label="Owes us" value={kpis.owesUs} icon={TrendingUp} accent="ops" share={kpis.open > 0 ? kpis.owesUs / kpis.open : undefined} shareLabel="Share of open balances that owe us" />
+        <StatCard label="We owe" value={kpis.weOwe} icon={TrendingDown} accent="warning" share={kpis.open > 0 ? kpis.weOwe / kpis.open : undefined} shareLabel="Share of open balances we owe" />
       </div>
 
       <FilterToolbar

@@ -56,6 +56,6 @@ export function DataTableShell({
   className?: string
 }) {
   return (
-    <div className={cn('ui-card min-w-0 w-full max-w-full overflow-hidden', className)}>{children}</div>
+    <div className={cn('ui-card sc-table-shell min-w-0 w-full max-w-full overflow-hidden', className)}>{children}</div>
   )
 }

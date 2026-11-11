@@ -16,6 +16,11 @@ import { FilterToolbar, useActiveFilterCount } from '../../components/ui/FilterT
 import { Pagination } from '../../components/ui/Pagination'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { StatCard } from '../../components/ui/StatCard'
+import { ModuleInsight } from '../../components/ui/ModuleInsight'
+import { WorkflowStrip } from '../../components/ui/WorkflowStrip'
+import { useDashboardAnalytics } from '../../hooks/queries/useDashboard'
+import { useCanOpen } from '../../config/useCanOpen'
+import { apiStatus, receivingSegments, sumRows, uiStatus } from '../../lib/moduleStats'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useReceivings } from '../../hooks/queries/useReceivings'
 import { useGoodsTypes } from '../../hooks/queries/useMasterData'
@@ -52,6 +57,10 @@ export function TurkeyReceivingPage() {
   const [viewReceivingId, setViewReceivingId] = useState<string | null>(null)
 
   const debouncedSearch = useDebouncedValue(search, 300)
+
+  const canOpen = useCanOpen()
+  const statsQuery = useDashboardAnalytics(30)
+  const recRows = statsQuery.data?.receivings?.byStatus
 
   const receivingsQuery = useReceivings({
     page,
@@ -151,6 +160,36 @@ export function TurkeyReceivingPage() {
         <Button icon={<Plus className="size-4" />} onClick={() => setDrawerOpen(true)}>Receive Goods</Button>
       </div>
 
+      <WorkflowStrip
+        steps={[
+          { key: 'receive', label: 'Receive goods', hint: 'Weigh, count and photograph', count: summary?.incompleteCount ?? null, current: true },
+          { key: 'create', label: 'Create shipment', hint: 'From each receiving', count: summary?.waitingForShipment ?? null, to: canOpen('/shipments') ? '/shipments' : null },
+          { key: 'load', label: 'Put on a load', hint: 'Air or sea', to: canOpen('/loads') ? '/loads' : null },
+        ]}
+        note="A receiving without a weight is incomplete and cannot become a shipment yet."
+      />
+      {recRows ? (
+        <ModuleInsight
+          title="Turkey warehouse"
+          subtitle="Every receiving by state · click to filter"
+          icon={PackageOpen}
+          accent="ops"
+          total={sumRows(recRows)}
+          totalLabel="receivings on record"
+          segments={receivingSegments(recRows, {
+            active: apiStatus(statusFilter),
+            hideEmpty: true,
+            onPick: (st) => {
+              setStatusFilter(uiStatus(st))
+              setPage(1)
+            },
+          })}
+          metrics={[
+            { label: 'Still in the warehouse', value: sumRows(recRows, 'INCOMPLETE', 'RECEIVED', 'WAITING_FOR_SHIPMENT'), tone: 'warning' },
+            { label: 'Shipped or on a load', value: sumRows(recRows, 'SHIPMENT_CREATED', 'ASSIGNED_TO_LOAD'), tone: 'success' },
+          ]}
+        />
+      ) : null}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Received Today" value={summary?.receivedToday ?? 0} icon={PackageOpen} accent="ops" />
         <StatCard label="Incomplete (No Weight)" value={summary?.incompleteCount ?? 0} icon={Scale} accent="warning" />

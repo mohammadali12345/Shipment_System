@@ -17,6 +17,10 @@ export interface DashboardAnalytics {
       days: Array<{ date: string; moneyIn: string; costs: string }>
     }>
   } | null
+  loads: { byStatus: Array<{ status: string; count: number }>; byMethod: Array<{ method: 'AIR' | 'SEA'; count: number }> } | null
+  receivings: { byStatus: Array<{ status: string; count: number }> } | null
+  deliveries: { byStatus: Array<{ status: string; count: number }> } | null
+  expensesThisMonth: Array<{ office: string; code: string; amount: string; count: number }> | null
 }
 
 export const dashboardApi = {

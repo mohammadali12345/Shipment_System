@@ -36,7 +36,7 @@ export function FilterToolbar({
     <div
       className={cn(
         'flex min-w-0 flex-col gap-3',
-        embedded ? 'p-0' : 'ui-card p-3 sm:p-3.5',
+        embedded ? 'p-0' : 'ui-card sc-filter-card p-3 sm:p-4',
         !embedded &&
           'transition-[border-color,box-shadow] duration-[var(--motion-base)] ease-[var(--ease-out)]',
         !embedded &&

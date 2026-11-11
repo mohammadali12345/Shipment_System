@@ -36,6 +36,8 @@ import { IconChip } from '../../components/ui/IconChip'
 import { Money } from '../../components/ui/Money'
 import { Pagination } from '../../components/ui/Pagination'
 import { StatCard } from '../../components/ui/StatCard'
+import { ModuleInsight } from '../../components/ui/ModuleInsight'
+import { useDashboardAnalytics } from '../../hooks/queries/useDashboard'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { useExpenses } from '../../hooks/queries/useExpenses'
@@ -236,6 +238,12 @@ export function ExpensesPage() {
   const pagination = expensesQuery.data?.pagination
   const totalPages = pagination?.totalPages ?? 1
 
+  const statsQuery = useDashboardAnalytics(30)
+  const monthRows = statsQuery.data?.expensesThisMonth
+  const officeTotal = (office: string) =>
+    (monthRows ?? []).filter((r) => r.office === office).map((r) => formatMoney(r.amount, r.code)).join(' · ') || 'None'
+  const officeCount = (office: string) => (monthRows ?? []).filter((r) => r.office === office).reduce((n, r) => n + r.count, 0)
+
   const kpis = useMemo(
     () => ({
       totalsByCurrency: formatMultiCurrency(summary?.totalsByCurrency ?? []),
@@ -293,6 +301,26 @@ export function ExpensesPage() {
 
   return (
     <div className="page-container flex flex-col gap-5">
+      {monthRows ? (
+        <ModuleInsight
+          title="Spending this month"
+          subtitle="Expenses dated this month, not reversed, by office"
+          icon={CreditCard}
+          accent="finance"
+          total={officeCount('TURKEY') + officeCount('LEBANON') + officeCount('COMPANY')}
+          totalLabel="expenses recorded this month"
+          segments={[
+            { key: 'TURKEY', label: 'Turkey office', value: officeCount('TURKEY'), color: 'var(--chart-2)' },
+            { key: 'LEBANON', label: 'Lebanon office', value: officeCount('LEBANON'), color: 'var(--chart-3)' },
+            { key: 'COMPANY', label: 'Company', value: officeCount('COMPANY'), color: 'var(--chart-1)' },
+          ]}
+          metrics={[
+            { label: 'Turkey office', value: officeTotal('TURKEY') },
+            { label: 'Lebanon office', value: officeTotal('LEBANON') },
+            { label: 'Company', value: officeTotal('COMPANY') },
+          ]}
+        />
+      ) : null}
       <section>
         <SectionHeading
           label="Expense Summary"

@@ -12,6 +12,9 @@ import { FilterToolbar, useActiveFilterCount } from '../../components/ui/FilterT
 import { Pagination } from '../../components/ui/Pagination'
 import { Segmented } from '../../components/ui/Segmented'
 import { StatCard } from '../../components/ui/StatCard'
+import { ModuleInsight } from '../../components/ui/ModuleInsight'
+import { useDashboardAnalytics } from '../../hooks/queries/useDashboard'
+import { apiStatus, countFor, loadSegments, sumRows, uiStatus } from '../../lib/moduleStats'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { LifecycleRail, LOAD_LIFECYCLE, MethodChip } from '../../components/ui/ShipmentVisuals'
 import { TableSkeleton } from '../../components/ui/Skeleton'
@@ -58,6 +61,9 @@ export function LoadsPage() {
   const [menuId, setMenuId] = useState<string | null>(null)
 
   const debouncedSearch = useDebouncedValue(search, 300)
+
+  const statsQuery = useDashboardAnalytics(30)
+  const loadRows = statsQuery.data?.loads?.byStatus
 
   const loadsQuery = useLoads({
     page,
@@ -110,6 +116,29 @@ export function LoadsPage() {
 
   return (
     <div className="page-container flex flex-col gap-5">
+      {loadRows ? (
+        <ModuleInsight
+          title="Load pipeline"
+          subtitle="Every load by stage · click a stage to filter"
+          icon={PlaneTakeoff}
+          accent="transport"
+          total={sumRows(loadRows)}
+          totalLabel="loads on record"
+          segments={loadSegments(loadRows, {
+            active: apiStatus(statusPill),
+            hideEmpty: true,
+            onPick: (st) => {
+              setStatusPill(uiStatus(st) as LoadStatus | 'all')
+              setPage(1)
+            },
+          })}
+          metrics={[
+            { label: 'Being prepared or loaded', value: sumRows(loadRows, 'PREPARING', 'LOADING'), tone: 'warning' },
+            { label: 'In transit', value: sumRows(loadRows, 'ON_THE_WAY') },
+            { label: 'In Lebanon, not closed', value: sumRows(loadRows, 'ARRIVED', 'UNLOADING', 'READY_FOR_DELIVERY') },
+          ]}
+        />
+      ) : null}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Loads" value={kpis.total} icon={Package} accent="transport" />
         <StatCard label="Air Loads" value={kpis.air} icon={PlaneTakeoff} accent="transport" />
@@ -158,7 +187,7 @@ export function LoadsPage() {
       </div>
 
       <Tabs
-        items={STATUS_TABS}
+        items={STATUS_TABS.map((t) => ({ ...t, count: countFor(loadRows, t.value) }))}
         value={statusPill}
         onChange={(value) => {
           setStatusPill(value)

@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { AreaChart, Area, ResponsiveContainer } from 'recharts'
 import type { AccentFamily } from '../../lib/accents'
+import { useChartColors } from '../../hooks/useChartColors'
 
 const PALETTE: Record<AccentFamily, string> = {
   ops:       '#4f46e5',
@@ -31,7 +32,9 @@ export function Sparkline({
 }) {
   const uid = useId()
   const gradId = `sp-${uid.replace(/:/g, '')}`
-  const stroke = PALETTE[accent] ?? PALETTE.ops
+  const c = useChartColors()
+  const themed: Partial<Record<AccentFamily, string>> = { ops: c['chart-1'], transport: c['chart-2'], delivery: c['chart-3'], finance: c['chart-4'], warning: c['chart-5'], danger: c['chart-6'] }
+  const stroke = themed[accent] ?? PALETTE[accent] ?? PALETTE.ops
   const points = data.map((v, i) => ({ i, v }))
 
   return (
