@@ -1,6 +1,6 @@
 # SKY CARGO — Operational data clean-up plan
 
-Status (11/11/2026): **prepared and rehearsed on a disposable copy only. No real, staging or production database has been cleared.**
+Status (11/11/2026): **prepared and rehearsed twice on disposable copies only. No real, staging or production database has been cleared, and the current local working database was not cleared either.**
 
 Goal: the client starts on a system that is fully configured (users, roles, permissions, settings, reference data, cashboxes, schema) but has **no operational records** (no customers, merchants, shipments, money, …).
 
@@ -10,6 +10,7 @@ Goal: the client starts on a system that is fully configured (users, roles, perm
 |---|---|
 | `scripts/cleanup/clear-operational-data.sql` | The clean-up itself. One transaction. Refuses unless the connected database name equals the approved name. Fingerprints every kept table before, re-checks after, and rolls back on any difference. |
 | `scripts/cleanup/run-cleanup.ps1` | The only supported way to run it. Exact confirmation phrase, backup, **backup proven by restore**, clean-up, before/after report. |
+| `scripts/cleanup/report-test-config.sql` | **Read-only** report (runs in a READ ONLY transaction) of kept configuration that looks test-made: test users, fuzz goods types/areas/expense categories, test or unnamed cashboxes, company settings, pricing. Run it before go-live and review the list by hand. |
 
 ## 2. What is removed and what is kept
 
@@ -57,6 +58,16 @@ Number sequences are reset to 0 (first new customer `C-001`, shipment `SHP-00001
 | **users / currencies / areas / goods types / pricing / settings / migrations** | 42 / 3 / 13 / 11 / 2 / 3 / 30 | **identical** |
 
 - App check on the cleared copy: dashboard, "today" and the new analytics services return clean zeros; the redesigned UI was opened on it (temporary local stack, API 3004 / screens 5176, since stopped) — every panel shows its empty state, no errors.
+
+### 3.1 Second rehearsal (fresh copy of today's data)
+Copy restored from a new dump of the isolated test DB, then the full runner: backup verified by restore (39 tables identical), all checks passed, committed. Customers 512→0, shipments 388→0, loads 313→0, ledger 3,187→0, invoices 24→0, audit 8,120→0; users 108, reference data, cashboxes (95) and 30 migrations unchanged. Report: `backups/ship_erp_cleanup_rehearsal_operational_clear_20261111-160903.report.txt`.
+
+### 3.2 Test-only configuration found by the read-only report (isolated test DB)
+These are **kept** by the clean-up (they are configuration), so they must be reviewed before go-live in the target database:
+- Goods types, areas and expense categories named `-1`, `1`, `1e999`, `99999999999999999999999999999.999999` (fuzz tests), and expense categories `PHASE-T-…` (tests). → deactivate in Settings.
+- ~93 cashboxes named `PHASE-Y…-Test cashbox-…`. → there is no screen to remove cashboxes; decide whether to add an approved list to the clean-up (needs your OK).
+- ~100 test users (`@t.local`, `@example.com`, `phase-…`) plus the 6 `@dev.shiperp.local` development accounts. → in a client database, keep only real people; rotate passwords (already an open decision, C-1).
+- Company name setting is `SHIP ERP`. → change to `SKY CARGO SERVICES` in Settings → General.
 
 ## 4. Procedure for the approved environment (when you approve it separately)
 
