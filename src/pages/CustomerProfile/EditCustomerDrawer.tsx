@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ApiCustomerDetail, ApiArea, CustomerStatus, PaymentRule } from '../../api/types'
 import { DrawerFooterActions, RightDrawer } from '../../components/ui/RightDrawer'
 import { useCustomerDuplicateCheck } from '../../hooks/queries/useCustomers'
@@ -66,9 +66,18 @@ export function EditCustomerDrawer({
 
   // Fill the form when the drawer opens or a different customer is chosen, never on a background refresh of the
   // same customer: otherwise a refetch while someone is typing would silently wipe their edits.
+  // The first fill happens in useState above; re-filling right after mount could overwrite what was typed in
+  // the first moments, so only re-fill when the drawer re-opens or switches to another customer.
   const customerId = customer.id
+  const filledFor = useRef(open ? customerId : null)
   useEffect(() => {
-    if (open) setForm(customerToForm(customer))
+    if (!open) {
+      filledFor.current = null
+      return
+    }
+    if (filledFor.current === customerId) return
+    filledFor.current = customerId
+    setForm(customerToForm(customer))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, customerId])
 

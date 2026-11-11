@@ -561,7 +561,7 @@ export function ReportsPage() {
           visible={showFilters && supportsFilters}
         />
 
-        <TabPanel tabKey={tableKey}>
+        <TabPanel tabKey={`${category}-${selectedReport}`}>
           {reportQuery.isLoading ? (
             <div className="p-4"><TableSkeleton rows={8} cols={4} /></div>
           ) : reportQuery.isError ? (

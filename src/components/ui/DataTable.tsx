@@ -32,9 +32,23 @@ export function DataTable({ children, className, animateKey }: DataTableProps) {
     }
   }, [measure, animateKey, children])
 
+  // Replay the entrance animation when the filter/page key changes WITHOUT re-mounting the table:
+  // re-mounting would also tear down any drawer or menu the table owns (and lose what the person typed).
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false
+      return
+    }
+    const el = ref.current
+    if (!el) return
+    el.classList.remove('table-enter')
+    void el.offsetWidth
+    el.classList.add('table-enter')
+  }, [animateKey])
+
   return (
     <div
-      key={animateKey}
       ref={ref}
       className={cn(
         'table-enter table-scroll scrollbar-thin min-w-0 w-full max-w-full overflow-x-auto',

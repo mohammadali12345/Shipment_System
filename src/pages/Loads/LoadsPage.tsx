@@ -195,7 +195,7 @@ export function LoadsPage() {
         }}
       />
 
-      <TabPanel tabKey={tableKey}>
+      <TabPanel tabKey={`${methodTab}-${statusPill}`}>
         <div className="ui-card overflow-hidden" style={cardAccentVars('transport')}>
           <div className="border-b border-[var(--color-border)] bg-[var(--color-surface-inset)] p-4">
             <FilterToolbar
