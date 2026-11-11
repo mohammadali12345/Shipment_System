@@ -61,7 +61,11 @@ const SIZES = {
 }
 
 const wantRoutes = arg('routes', '')
-const routes = wantRoutes ? ALL_ROUTES.filter(([, p]) => wantRoutes.split(',').includes(p)) : ALL_ROUTES
+const slug = (p) => p.replace(/^\//, '').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'detail').replace(/\//g, '-') || 'dashboard'
+const routes = wantRoutes
+  ? wantRoutes.split(',').map((p) => ALL_ROUTES.find(([, r]) => r === p) ?? [slug(p), p])
+  : ALL_ROUTES
+const withLogin = arg('login', '0') === '1'
 const sizes = arg('sizes', 'desktop,mobile').split(',')
 const themes = arg('themes', 'light,dark').split(',')
 const outDir = arg('out', 'docs/redesign/screenshots')
@@ -76,6 +80,23 @@ page.on('pageerror', (e) => errors.push(`${page.url()} :: ${e.message}`))
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(`${page.url()} :: console ${m.text()}`)
 })
+
+if (withLogin) {
+  for (const theme of themes) {
+    for (const sizeName of sizes) {
+      await page.evaluate((t) => localStorage.setItem('ship-erp-theme', t), theme).catch(() => {})
+      await page.setViewportSize(SIZES[sizeName])
+      await page.goto(`${BASE}/login`)
+      await page.evaluate((t) => localStorage.setItem('ship-erp-theme', t), theme)
+      await page.reload()
+      await page.waitForTimeout(1200)
+      const file = path.join(outDir, `login-${sizeName}-${theme}.png`)
+      await page.screenshot({ path: file, fullPage: false })
+      process.stdout.write(`saved ${file}
+`)
+    }
+  }
+}
 
 await page.goto(`${BASE}/login`)
 await page.getByPlaceholder('you@company.local').fill(email)
