@@ -834,7 +834,7 @@ export function SettingsPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-var(--header-height))] min-w-0 w-full max-w-full flex-col lg:flex-row">
-      <nav className="hidden w-[236px] shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface-inset)] p-4 lg:block">
+      <nav className="ui-card sticky top-[150px] my-[var(--page-padding)] ml-[var(--page-padding)] hidden h-fit w-[248px] shrink-0 self-start p-3 lg:block">
         <p className="section-eyebrow mb-3 px-1" style={{ '--section-accent': 'var(--accent-system-solid)' } as React.CSSProperties}>
           Settings
         </p>

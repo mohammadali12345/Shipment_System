@@ -170,7 +170,7 @@ function CashFlowChart({ data }: { data: Day[] }) {
                 <stop offset="95%" stopColor="var(--accent-danger-solid)" stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="date"
               tick={{ fontSize: 10.5, fill: 'var(--color-text-muted)' }}

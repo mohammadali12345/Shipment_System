@@ -50,12 +50,11 @@ export function FilterToolbar({
           value={search}
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
-          className="w-full sm:max-w-xs sm:flex-1 lg:max-w-md"
+          className="w-full sm:max-w-sm sm:flex-1 lg:max-w-md"
         />
         <div className="flex flex-wrap items-center gap-2">
           {filters && (
             <>
-              <div className="hidden flex-wrap items-end gap-3 lg:flex">{filters}</div>
               <Button
                 variant="secondary"
                 size="sm"
@@ -85,6 +84,7 @@ export function FilterToolbar({
           {actions}
         </div>
       </div>
+      {filters ? <div className="sc-filter-row hidden flex-wrap items-end gap-3 lg:flex">{filters}</div> : null}
 
       {mobileFiltersOpen && filters && (
         <div className="fixed inset-0 z-50 lg:hidden">

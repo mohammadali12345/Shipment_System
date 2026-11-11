@@ -84,7 +84,7 @@ export function ImportCenterPage() {
                     <td>{job.fileName}</td>
                     <td>{job.entityType}</td>
                     <td>
-                      <StatusBadge label={job.status} variant={STATUS_VARIANT[job.status] ?? 'neutral'} />
+                      <StatusBadge label={job.status.charAt(0) + job.status.slice(1).toLowerCase().replace(/_/g, ' ')} variant={STATUS_VARIANT[job.status] ?? 'neutral'} />
                     </td>
                     <td className="col-numeric">{job.insertedRows}</td>
                     <td className="col-numeric">{job.skippedRows}</td>

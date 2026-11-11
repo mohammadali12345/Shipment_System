@@ -22,6 +22,8 @@ import {
   Banknote,
   Scale,
   Landmark,
+  Upload,
+  CalendarDays,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { PageContent } from '../../components/ui/PageContent'
@@ -140,6 +142,21 @@ const pageMeta: Record<string, PageMeta> = {
     subtitle: 'Cash in each cashbox. To move money between them, use Payment History.',
     icon: Landmark,
   },
+  '/cashboxes/daily': {
+    title: 'Daily Cashbox',
+    subtitle: 'Money in and out of one cashbox, day by day.',
+    icon: CalendarDays,
+  },
+  '/merchant-payables': {
+    title: 'Merchant Payables',
+    subtitle: 'What we owe each merchant for goods, and what was paid.',
+    icon: Store,
+  },
+  '/import-center': {
+    title: 'Import Data',
+    subtitle: 'Bring customers, merchants, goods, shipments and loads in from spreadsheets.',
+    icon: Upload,
+  },
   '/accounts': {
     title: 'Payment History',
     subtitle: 'Every payment, charge and cash movement, by person.',
@@ -209,6 +226,13 @@ function resolvePageMeta(pathname: string): PageMeta {
       subtitle:
         'What is on this load, its shipments and its costs.',
       icon: PlaneTakeoff,
+    }
+  }
+  if (pathname.startsWith('/reports/') && pathname !== '/reports') {
+    return {
+      title: 'Report',
+      subtitle: 'Filter, read and download this report.',
+      icon: BarChart3,
     }
   }
   if (pathname.startsWith('/drivers/') && pathname !== '/drivers') {

@@ -73,18 +73,18 @@ function CashboxCard({
       </div>
 
       {/* Balance */}
-      <div className="flex items-end justify-between gap-4 px-5 py-4">
-        <div>
-          <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-muted)]">Current balance</p>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-5 py-4">
+        <div className="min-w-0">
+          <p className="mb-1 text-[12px] font-semibold text-[var(--color-text-muted)]">Current balance</p>
           <p className={cn(
-            'text-[1.75rem] font-bold tabular-nums leading-none tracking-tight',
+            'font-display truncate text-[1.6rem] font-extrabold tabular-nums leading-none tracking-[-0.03em]',
             balance < 0 ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-text-primary)]',
           )}>
             {formatMoney(box.balance, box.currency.code)}
           </p>
         </div>
         {!box.hasOpeningBalance && (
-          <div className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--color-warning-bg)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--color-warning-text)]">
+          <div className="shrink-0 rounded-full bg-[var(--color-warning-bg)] px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-[var(--color-warning-text)]">
             No opening balance
           </div>
         )}

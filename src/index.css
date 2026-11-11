@@ -70,7 +70,7 @@ body {
   mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
   z-index: 0;
 }
-.app-canvas > :not(.fixed) {
+.app-canvas > :not(.fixed):not(.absolute) {
   position: relative;
   z-index: 1;
 }
@@ -172,20 +172,23 @@ body {
 
 /* Accent-edge card: a 3px colored rail on the leading edge */
 .ui-card-accent::before {
+  /* Lit line along the top (was a left rail): same language as the KPI tiles. */
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-  background: linear-gradient(
-    180deg,
-    var(--card-accent, var(--accent-ops-solid)),
-    color-mix(in oklab, var(--card-accent, var(--accent-ops-solid)) 45%, transparent)
-  );
-  transition: width var(--motion-base) var(--ease-out);
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 2px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, transparent, var(--card-accent, var(--accent-ops-solid)), transparent);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--ease-out), left var(--motion-slow) var(--ease-out), right var(--motion-slow) var(--ease-out);
 }
 .ui-card-accent:hover::before {
-  width: 4px;
+  opacity: 1;
+  left: 0;
+  right: 0;
 }
 
 /* Inset / recessed panel — for grouped sub-content inside cards */
@@ -205,6 +208,9 @@ body {
 
 /* Dark navy feature surface — for the most important financial figure */
 .ui-card-dark {
+  /* Accent text on the deep feature surface must stay readable in both themes. */
+  --color-brand-accent: #8fe7f3;
+  --color-text-secondary: #c7d6f5;
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-lg);
@@ -1323,11 +1329,9 @@ tr:focus-within .row-actions,
 }
 
 .metric-label {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.055em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .metric-value {

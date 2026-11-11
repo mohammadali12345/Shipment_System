@@ -415,3 +415,14 @@ a.sc-flow-step:hover {
     background: linear-gradient(90deg, var(--color-border-strong), var(--color-border));
   }
 }
+
+/* Filter row under the search bar: even columns that wrap. */
+.sc-filter-row {
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--color-border);
+}
+.sc-filter-row > * {
+  flex: 1 1 180px;
+  min-width: 160px;
+  max-width: 300px;
+}

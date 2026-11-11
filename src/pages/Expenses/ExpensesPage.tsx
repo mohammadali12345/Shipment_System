@@ -102,7 +102,7 @@ function OfficeBreakdownChart() {
       <div className="p-4 pt-3">
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 4 }} barCategoryGap="24%">
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="expenseType"
               tick={{ fontSize: 10.5, fill: 'var(--color-text-muted)' }}

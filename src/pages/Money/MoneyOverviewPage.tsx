@@ -174,7 +174,7 @@ function MonthlyTrendChart({ rows }: { rows: ReportRow[] }) {
       <div className="p-4 pt-3">
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 4 }} barCategoryGap="22%">
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+            <CartesianGrid strokeDasharray="3 6" stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="month"
               tick={{ fontSize: 10.5, fill: 'var(--color-text-muted)' }}
@@ -208,9 +208,9 @@ function MonthlyTrendChart({ rows }: { rows: ReportRow[] }) {
               iconType="circle"
               iconSize={8}
             />
-            <Bar dataKey="Income" fill="var(--accent-finance-solid)" radius={[3, 3, 0, 0]} maxBarSize={22} />
-            <Bar dataKey="Expenses" fill="var(--color-warning-text)" radius={[3, 3, 0, 0]} maxBarSize={22} />
-            <Bar dataKey="Profit" fill="var(--accent-ops-solid)" radius={[3, 3, 0, 0]} maxBarSize={22} />
+            <Bar dataKey="Income" fill="var(--chart-4)" radius={[5, 5, 1, 1]} maxBarSize={22} />
+            <Bar dataKey="Expenses" fill="var(--chart-cost)" radius={[5, 5, 1, 1]} maxBarSize={22} />
+            <Bar dataKey="Profit" fill="var(--chart-1)" radius={[5, 5, 1, 1]} maxBarSize={22} />
           </BarChart>
         </ResponsiveContainer>
       </div>

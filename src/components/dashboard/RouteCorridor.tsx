@@ -7,10 +7,10 @@ const SEA = 'M44 136 C 170 178, 350 178, 476 136'
  * Turkey → Lebanon corridor. The upper arc is the air lane, the lower curve the sea lane.
  * Aircraft / vessel markers travel their lane only when that lane has shipments in it.
  */
-export function RouteCorridor({ air, sea }: { air: number | null; sea: number | null }) {
+export function RouteCorridor({ air, sea, decorative = false }: { air: number | null; sea: number | null; decorative?: boolean }) {
   const animate = !prefersReducedMotion()
   return (
-    <svg viewBox="0 0 520 190" className="h-auto w-full" role="img" aria-label={`Turkey to Lebanon corridor: ${air ?? 0} air and ${sea ?? 0} sea shipments active`}>
+    <svg viewBox="0 0 520 190" className="h-auto w-full" role="img" aria-label={decorative ? 'Turkey to Lebanon air and sea lanes' : `Turkey to Lebanon corridor: ${air ?? 0} air and ${sea ?? 0} sea shipments active`}>
       <defs>
         <linearGradient id="ct-air" x1="0" x2="1">
           <stop offset="0" stopColor="#8fb0ff" stopOpacity="0.2" />
@@ -36,14 +36,14 @@ export function RouteCorridor({ air, sea }: { air: number | null; sea: number | 
 
       {/* lane labels */}
       <text x="260" y="20" textAnchor="middle" fill="#cfe0ff" fontSize="11" fontWeight="700" letterSpacing="1.4">
-        AIR · {air ?? '—'}
+        {decorative ? 'AIR LANE' : `AIR · ${air ?? '—'}`}
       </text>
       <text x="260" y="186" textAnchor="middle" fill="#a7eef7" fontSize="11" fontWeight="700" letterSpacing="1.4">
-        SEA · {sea ?? '—'}
+        {decorative ? 'SEA LANE' : `SEA · ${sea ?? '—'}`}
       </text>
 
       {/* aircraft */}
-      {(air ?? 0) > 0 ? (
+      {decorative || (air ?? 0) > 0 ? (
         <g>
           <g transform="translate(-9 -9)">
             <path d="M9 1 L11 7 L17 9 L11 11 L9 17 L8 11 L3 13 L4 9 L3 5 L8 7 Z" fill="#fff" transform="rotate(90 9 9)" />
@@ -54,7 +54,7 @@ export function RouteCorridor({ air, sea }: { air: number | null; sea: number | 
       ) : null}
 
       {/* vessel */}
-      {(sea ?? 0) > 0 ? (
+      {decorative || (sea ?? 0) > 0 ? (
         <g>
           <g transform="translate(-10 -7)">
             <path d="M1 7 L19 7 L16 12 L4 12 Z" fill="#7ee6f3" />

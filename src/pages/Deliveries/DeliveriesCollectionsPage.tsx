@@ -26,6 +26,8 @@ import { StatCard } from '../../components/ui/StatCard'
 import { ModuleInsight } from '../../components/ui/ModuleInsight'
 import { WorkflowStrip } from '../../components/ui/WorkflowStrip'
 import { useDashboardAnalytics } from '../../hooks/queries/useDashboard'
+import { useQuery } from '@tanstack/react-query'
+import { todayApi } from '../../api/today'
 import { useCanOpen } from '../../config/useCanOpen'
 import { apiStatus, countFor, deliverySegments, sumRows, uiStatus } from '../../lib/moduleStats'
 import { StatusBadge } from '../../components/ui/StatusBadge'
@@ -130,6 +132,8 @@ export function DeliveriesCollectionsPage() {
         : undefined
 
   const canOpen = useCanOpen()
+  const todayQuery = useQuery({ queryKey: ['dashboard', 'today'], queryFn: ({ signal }) => todayApi.get(signal), refetchInterval: 60_000 })
+  const deliveredTodayReal = todayQuery.data?.lebanon?.doneToday.deliveriesDelivered
   const statsQuery = useDashboardAnalytics(30)
   const delRows = statsQuery.data?.deliveries?.byStatus
 
@@ -193,8 +197,11 @@ export function DeliveriesCollectionsPage() {
     return {
       ready: summary?.ready ?? 0,
       outForDelivery: summary?.outForDelivery ?? 0,
+      // "Today" only when the server really gives today's figure; otherwise the honest all-time count.
+      deliveredIsToday: extended?.deliveredToday !== undefined || deliveredTodayReal !== undefined,
       delivered:
         extended?.deliveredToday ??
+        deliveredTodayReal ??
         deliveredSummaryQuery.data?.pagination?.total ??
         0,
       collectionOutstanding,
@@ -204,6 +211,7 @@ export function DeliveriesCollectionsPage() {
     unpaidSummaryQuery.data?.pagination?.total,
     partialSummaryQuery.data?.pagination?.total,
     deliveredSummaryQuery.data?.pagination?.total,
+    deliveredTodayReal,
   ])
 
   const collections = collectionsQuery.data?.data ?? []
@@ -490,7 +498,7 @@ export function DeliveriesCollectionsPage() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Ready for Delivery" value={kpis.ready} icon={Package} accent="ops" />
         <StatCard label="Out for Delivery" value={kpis.outForDelivery} icon={Truck} accent="delivery" />
-        <StatCard label="Delivered Today" value={kpis.delivered} icon={PackageCheck} accent="success" />
+        <StatCard label={kpis.deliveredIsToday ? 'Delivered Today' : 'Delivered'} value={kpis.delivered} icon={PackageCheck} accent="success" />
         <StatCard label="Still To Collect" value={kpis.collectionOutstanding} icon={Wallet} accent="finance" />
       </div>
       </>

@@ -197,7 +197,7 @@ function MonthlyProfitChart({ rows }: { rows: Row[] }) {
       </p>
       <ResponsiveContainer width="100%" height={260}>
         <BarChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 4 }} barCategoryGap="20%">
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} axisLine={false} tickLine={false} width={56}
             tickFormatter={(v: number) => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
@@ -242,7 +242,7 @@ function ProfitAreaChart({ rows }: { rows: Row[] }) {
               <stop offset="95%" stopColor="var(--accent-success-solid)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} axisLine={false} tickLine={false} width={56}
             tickFormatter={(v: number) => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
@@ -273,7 +273,7 @@ function LoadProfitChart({ rows }: { rows: Row[] }) {
       </p>
       <ResponsiveContainer width="100%" height={240}>
         <BarChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 4 }} barCategoryGap="25%">
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="load" tick={{ fontSize: 10, fill: 'var(--color-text-muted)' }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} axisLine={false} tickLine={false} width={52}
             tickFormatter={(v: number) => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
@@ -297,7 +297,7 @@ function AirVsSeaChart({ rows }: { rows: Row[] }) {
     name: strVal(r, 'label'),
     value: parseInt(strVal(r, 'value'), 10) || 0,
   }))
-  const COLORS = ['#2563eb', '#0891b2']
+  const COLORS = ['var(--chart-1)', 'var(--chart-2)']
   return (
     <div className="ui-card p-5">
       <p className="mb-4 section-eyebrow">Shipment split</p>
@@ -360,7 +360,7 @@ function HorizontalBarChart({ rows, title, valueKey = 'value' }: { rows: Row[]; 
 // ── Chart: Regional expenses dual donut ───────────────────────────────────────
 function RegionalExpensesChart({ rows }: { rows: Row[] }) {
   if (rows.length === 0) return null
-  const COLORS = ['#2563eb', '#d97706', '#7c3aed', '#16a34a', '#dc2626', '#0891b2']
+  const COLORS = ['var(--chart-1)', 'var(--chart-5)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-6)', 'var(--chart-2)']
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       {['TURKEY', 'LEBANON'].map((office) => {
@@ -420,7 +420,7 @@ function TurkeyStatusChart({ rows }: { rows: Row[] }) {
     statusCounts.set(s, (statusCounts.get(s) ?? 0) + 1)
   }
   const chartData = [...statusCounts.entries()].map(([name, value]) => ({ name, value }))
-  const COLORS: Record<string, string> = { RECEIVED: '#16a34a', INCOMPLETE: '#d97706', SHIPPED: '#2563eb' }
+  const COLORS: Record<string, string> = { RECEIVED: 'var(--chart-4)', INCOMPLETE: 'var(--chart-5)', SHIPPED: 'var(--chart-1)' }
   const total = rows.length
   return (
     <div className="ui-card p-5">
@@ -429,7 +429,7 @@ function TurkeyStatusChart({ rows }: { rows: Row[] }) {
         <ResponsiveContainer width={180} height={160}>
           <PieChart>
             <Pie data={chartData} cx="50%" cy="50%" innerRadius={44} outerRadius={72} paddingAngle={3} dataKey="value">
-              {chartData.map((d, i) => <Cell key={i} fill={COLORS[d.name] ?? '#94a3b8'} />)}
+              {chartData.map((d, i) => <Cell key={i} fill={COLORS[d.name] ?? 'var(--chart-axis)'} />)}
             </Pie>
             <Tooltip contentStyle={ttStyle} formatter={(v) => [`${Number(v)} (${((Number(v) / total) * 100).toFixed(0)}%)`, '']} />
           </PieChart>
@@ -437,7 +437,7 @@ function TurkeyStatusChart({ rows }: { rows: Row[] }) {
         <div className="flex flex-col gap-3">
           {chartData.map((d) => (
             <div key={d.name} className="flex items-center gap-3">
-              <span className="size-3 shrink-0 rounded-full" style={{ background: COLORS[d.name] ?? '#94a3b8' }} />
+              <span className="size-3 shrink-0 rounded-full" style={{ background: COLORS[d.name] ?? 'var(--chart-axis)' }} />
               <div>
                 <p className="text-[15px] font-bold tabular-nums text-[var(--color-text-primary)]">{d.value}</p>
                 <p className="text-[11px] text-[var(--color-text-muted)]">{d.name} · {((d.value / total) * 100).toFixed(0)}%</p>
@@ -460,8 +460,8 @@ function LebanonDeliveriesChart({ rows }: { rows: Row[] }) {
   }
   const chartData = [...statusCounts.entries()].map(([name, value]) => ({ name, value }))
   const STATUS_COLORS: Record<string, string> = {
-    DELIVERED: '#16a34a', READY: '#2563eb', OUT_FOR_DELIVERY: '#0891b2',
-    EXCEPTION: '#d97706', FAILED: '#dc2626', CANCELLED: '#94a3b8',
+    DELIVERED: 'var(--chart-4)', READY: 'var(--chart-1)', OUT_FOR_DELIVERY: 'var(--chart-2)',
+    EXCEPTION: 'var(--chart-5)', FAILED: 'var(--chart-6)', CANCELLED: 'var(--chart-axis)',
   }
   const total = rows.length
   const currency = strVal(rows[0], 'currency')
@@ -477,7 +477,7 @@ function LebanonDeliveriesChart({ rows }: { rows: Row[] }) {
           <ResponsiveContainer width={160} height={160}>
             <PieChart>
               <Pie data={chartData} cx="50%" cy="50%" innerRadius={44} outerRadius={72} paddingAngle={3} dataKey="value">
-                {chartData.map((d, i) => <Cell key={i} fill={STATUS_COLORS[d.name] ?? '#94a3b8'} />)}
+                {chartData.map((d, i) => <Cell key={i} fill={STATUS_COLORS[d.name] ?? 'var(--chart-axis)'} />)}
               </Pie>
               <Tooltip contentStyle={ttStyle} formatter={(v) => [`${Number(v)} (${((Number(v) / total) * 100).toFixed(0)}%)`, '']} />
             </PieChart>
@@ -485,7 +485,7 @@ function LebanonDeliveriesChart({ rows }: { rows: Row[] }) {
           <div className="flex flex-col gap-2">
             {chartData.map((d) => (
               <div key={d.name} className="flex items-center gap-2">
-                <span className="size-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLORS[d.name] ?? '#94a3b8' }} />
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLORS[d.name] ?? 'var(--chart-axis)' }} />
                 <span className="text-[11px] text-[var(--color-text-secondary)]">{d.name.replace(/_/g, ' ')}</span>
                 <span className="ml-auto pl-3 text-[11px] font-bold tabular-nums">{d.value}</span>
               </div>
@@ -502,7 +502,7 @@ function LebanonDeliveriesChart({ rows }: { rows: Row[] }) {
           </div>
           <div>
             <p className="text-[11px] text-[var(--color-text-muted)]">Collected</p>
-            <p className="text-[22px] font-bold tabular-nums text-[var(--color-delivery-text,#16a34a)]">{fmtMoney(totalCollected, currency)}</p>
+            <p className="text-[22px] font-bold tabular-nums text-[var(--color-success-text)]">{fmtMoney(totalCollected, currency)}</p>
           </div>
           <div>
             <div className="flex items-center justify-between text-[12px] text-[var(--color-text-muted)] mb-1">
@@ -511,7 +511,7 @@ function LebanonDeliveriesChart({ rows }: { rows: Row[] }) {
             </div>
             <div className="h-2 rounded-full bg-[var(--color-surface-muted)] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#16a34a]"
+                className="h-full rounded-full bg-[var(--chart-4)]"
                 style={{ width: `${Math.min(collectionRate, 100)}%`, transition: 'width 0.6s ease' }}
               />
             </div>
@@ -600,7 +600,7 @@ function ReportKpiRow({ reportKey, rows }: { reportKey: string; rows: Row[] }) {
               <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{cur}</p>
               <p className="text-[13px] text-[var(--color-text-secondary)]">Income: <span className="font-semibold text-[var(--color-text-primary)]">{fmtMoney(rev, cur)}</span></p>
               <p className="text-[13px] text-[var(--color-text-secondary)]">Expenses: <span className="font-semibold text-[var(--color-text-primary)]">{fmtMoney(exp, cur)}</span></p>
-              <p className={cn('text-[14px] font-bold mt-1', pft >= 0 ? 'text-[#16a34a]' : 'text-[var(--color-danger-text)]')}>
+              <p className={cn('text-[14px] font-bold mt-1', pft >= 0 ? 'text-[var(--color-success-text)]' : 'text-[var(--color-danger-text)]')}>
                 Profit: {fmtMoney(pft, cur)}
               </p>
             </div>
