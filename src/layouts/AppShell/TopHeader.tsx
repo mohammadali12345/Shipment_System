@@ -59,9 +59,9 @@ export function TopHeader({
   return (
     <header
       className={cn(
-        'sticky top-0 z-30 flex min-w-0 shrink-0 flex-col gap-3 border-b border-[var(--color-border)] px-4 py-3',
+        'sticky top-0 z-30 flex min-w-0 shrink-0 flex-col gap-3 border-b border-[var(--color-border)] px-4 py-3.5',
         'bg-[var(--color-surface-glass)] shadow-[var(--shadow-header)] backdrop-blur-xl',
-        'sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-3 lg:px-7',
+        'sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4 lg:px-7',
         className,
       )}
     >
@@ -79,10 +79,10 @@ export function TopHeader({
         )}
         {icon && <IconChip icon={icon} family={accent} size="lg" motion="none" />}
         <div className="min-w-0 flex-1">
-          <h1 className="page-title truncate text-[1.3125rem] sm:text-[var(--type-page-title)]">
+          <h1 className="page-title truncate text-[1.25rem] sm:text-[1.5rem] lg:text-[var(--type-page-title)]">
             {title}
           </h1>
-          <p className="page-subtitle mt-0.5 line-clamp-2 sm:line-clamp-1">{subtitle}</p>
+          <p className="page-subtitle mt-0.5 line-clamp-1 text-[11.5px]">{subtitle}</p>
         </div>
       </div>
 

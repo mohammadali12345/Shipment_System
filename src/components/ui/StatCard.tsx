@@ -56,7 +56,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        'group ui-card ui-card-metric ui-card-accent flex flex-1 flex-col items-start gap-2.5 p-3.5 min-[560px]:flex-row min-[560px]:items-center min-[560px]:gap-4 sm:p-[1.125rem]',
+        'group ui-card ui-card-metric ui-card-accent flex flex-1 flex-col gap-3 p-4 sm:p-5',
         interactive && 'ui-card-interactive',
         selected && 'ui-card-selected',
         className,
@@ -68,17 +68,19 @@ export function StatCard({
           data={trend}
           accent={family}
           height={52}
-          className="pointer-events-none absolute right-0 bottom-0 w-[55%] opacity-45"
+          className="pointer-events-none absolute right-0 bottom-0 w-[55%] opacity-35"
         />
       )}
-      <IconChip icon={Icon} family={family} size="lg" motion="lift" />
-      <div className="relative flex w-full min-w-0 flex-1 flex-col gap-1.5">
-        <p className="metric-label line-clamp-2 min-[560px]:truncate">{label}</p>
-        {/* Long values (money with a currency prefix) step down a size so the
-            figure stays on one line inside a narrow KPI column. */}
+      {/* Row: icon left + label right */}
+      <div className="flex items-center justify-between gap-3">
+        <IconChip icon={Icon} family={family} size="lg" motion="lift" />
+      </div>
+      {/* Value + label stacked */}
+      <div className="relative flex min-w-0 flex-col gap-1">
         <p className={cn('metric-value truncate', valueSizeClass(String(value)))}>{value}</p>
+        <p className="metric-label line-clamp-2 truncate">{label}</p>
         {hint && (
-          <p className="line-clamp-2 text-[11px] font-medium text-[var(--color-text-faint)] min-[560px]:truncate">{hint}</p>
+          <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-[var(--color-text-faint)]">{hint}</p>
         )}
       </div>
     </div>

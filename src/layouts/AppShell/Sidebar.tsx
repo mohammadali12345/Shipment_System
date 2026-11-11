@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Anchor, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Anchor, ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
+import { useCommandPalette } from '../../components/search/CommandPalette'
 import { DropdownMenu } from '../../components/ui/ActionMenu'
 import {
   buildSidebarGroups,
@@ -34,6 +35,7 @@ export function Sidebar({ onNavigate, className }: SidebarProps) {
   const { sidebarCollapsed, toggleSidebar } = useApp()
   const { user, can, logout } = useAuth()
   const canOpen = useCanOpen()
+  const { openPalette } = useCommandPalette()
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
 
@@ -320,6 +322,41 @@ export function Sidebar({ onNavigate, className }: SidebarProps) {
       </div>
 
       <div className="mx-1 h-px bg-[linear-gradient(90deg,transparent,var(--color-sidebar-divider)_18%,var(--color-sidebar-divider)_82%,transparent)]" />
+
+      {/* Search bar */}
+      {!collapsed && (
+        <button
+          type="button"
+          onClick={openPalette}
+          className={cn(
+            'group flex w-full items-center gap-2 rounded-[var(--radius-md)] px-3 py-2',
+            'border border-white/[0.07] bg-white/[0.04]',
+            'text-[var(--color-sidebar-section)] text-[12.5px]',
+            'transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-hover)]',
+            'hover:border-white/[0.12] hover:bg-white/[0.07] hover:text-[var(--color-text-inverse)]',
+          )}
+          aria-label="Search (Ctrl K)"
+        >
+          <Search className="size-3.5 shrink-0" strokeWidth={2} />
+          <span className="flex-1 text-left">Search...</span>
+          <kbd className="rounded border border-white/[0.1] bg-white/[0.06] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--color-sidebar-section)]">⌘K</kbd>
+        </button>
+      )}
+      {collapsed && (
+        <button
+          type="button"
+          onClick={openPalette}
+          title="Search (Ctrl K)"
+          className={cn(
+            'flex h-8 w-full items-center justify-center rounded-[var(--radius-md)]',
+            'text-[var(--color-sidebar-icon)]',
+            'transition-[background-color,color] duration-[var(--motion-fast)]',
+            'hover:bg-[var(--color-sidebar-hover)] hover:text-[var(--color-text-inverse)]',
+          )}
+        >
+          <Search className="size-4" strokeWidth={2} />
+        </button>
+      )}
 
       {/* Navigation */}
       <nav className="scrollbar-thin flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden py-1.5">

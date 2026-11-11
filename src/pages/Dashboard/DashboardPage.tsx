@@ -10,10 +10,6 @@ import {
   TrendingUp,
   TrendingDown,
   Activity,
-  Truck,
-  MapPin,
-  Clock,
-  CheckCircle2,
   AlertCircle,
   DollarSign,
 } from 'lucide-react'
@@ -32,7 +28,8 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { LifecycleRail, LOAD_LIFECYCLE, MethodChip } from '../../components/ui/ShipmentVisuals'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { TodayPanel } from '../../components/dashboard/TodayPanel'
-import { FinancialStatCard, StatCard } from '../../components/ui/StatCard'
+import { PipelineChart } from '../../components/dashboard/PipelineChart'
+import { FinancialStatCard } from '../../components/ui/StatCard'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { quickActionsFor } from '../../lib/quickActions'
 import { useUpdateDashboardLoadStatus } from '../../hooks/queries/useDashboard'
@@ -135,37 +132,91 @@ export function DashboardPage() {
     <>
       <h1 className="sr-only">Home</h1>
       <div className="page-container flex flex-col gap-5 sm:gap-6">
+
+        {/* Compact KPI stats strip ---------------------------------------- */}
+        {dashboardQuery.data && (
+          <div
+            className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4"
+            data-testid="home-glance"
+            aria-label="At a glance"
+          >
+            {can('customers:read') && (
+              <button
+                type="button"
+                onClick={() => navigate('/customers')}
+                className="group relative flex items-center gap-3.5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left shadow-[var(--shadow-card)] transition-all duration-[var(--motion-base)] ease-[var(--ease-hover)] hover:-translate-y-0.5 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-card-hover)] active:translate-y-0 motion-reduce:transform-none"
+                style={cardAccentVars('ops')}
+              >
+                <IconChip icon={Users} family="ops" size="md" motion="lift" />
+                <div className="min-w-0 flex-1">
+                  <p className="tabular-nums text-[1.75rem] font-bold leading-none tracking-[-0.025em] text-[var(--color-text-primary)]">
+                    {dashboardQuery.data.summary.totalCustomers}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--color-text-muted)]">
+                    Customers
+                  </p>
+                </div>
+              </button>
+            )}
+            {can('shipments:read') && (
+              <button
+                type="button"
+                onClick={() => navigate('/shipments')}
+                className="group relative flex items-center gap-3.5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left shadow-[var(--shadow-card)] transition-all duration-[var(--motion-base)] ease-[var(--ease-hover)] hover:-translate-y-0.5 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-card-hover)] active:translate-y-0 motion-reduce:transform-none"
+                style={cardAccentVars('ops')}
+              >
+                <IconChip icon={Package} family="ops" size="md" motion="lift" />
+                <div className="min-w-0 flex-1">
+                  <p className="tabular-nums text-[1.75rem] font-bold leading-none tracking-[-0.025em] text-[var(--color-text-primary)]">
+                    {dashboardQuery.data.summary.activeShipments}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--color-text-muted)]">
+                    Active Shipments
+                  </p>
+                </div>
+              </button>
+            )}
+            {can('loads:read') && (
+              <button
+                type="button"
+                onClick={() => navigate('/loads')}
+                className="group relative flex items-center gap-3.5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left shadow-[var(--shadow-card)] transition-all duration-[var(--motion-base)] ease-[var(--ease-hover)] hover:-translate-y-0.5 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-card-hover)] active:translate-y-0 motion-reduce:transform-none"
+                style={cardAccentVars('transport')}
+              >
+                <IconChip icon={PlaneTakeoff} family="transport" size="md" motion="lift" />
+                <div className="min-w-0 flex-1">
+                  <p className="tabular-nums text-[1.75rem] font-bold leading-none tracking-[-0.025em] text-[var(--color-text-primary)]">
+                    {dashboardQuery.data.summary.activeLoads}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--color-text-muted)]">
+                    Active Loads
+                  </p>
+                </div>
+              </button>
+            )}
+            {can('deliveries:read') && (
+              <button
+                type="button"
+                onClick={() => navigate('/deliveries')}
+                className="group relative flex items-center gap-3.5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left shadow-[var(--shadow-card)] transition-all duration-[var(--motion-base)] ease-[var(--ease-hover)] hover:-translate-y-0.5 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-card-hover)] active:translate-y-0 motion-reduce:transform-none"
+                style={cardAccentVars('delivery')}
+              >
+                <IconChip icon={PackageCheck} family="delivery" size="md" motion="lift" />
+                <div className="min-w-0 flex-1">
+                  <p className="tabular-nums text-[1.75rem] font-bold leading-none tracking-[-0.025em] text-[var(--color-text-primary)]">
+                    {dashboardQuery.data.summary.readyDeliveries}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--color-text-muted)]">
+                    Ready for Delivery
+                  </p>
+                </div>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* What is waiting for this person today ------------------------- */}
         <TodayPanel>
-            {/* At a glance: the totals people ask for first ----------------- */}
-            {dashboardQuery.data ? (
-              <section aria-label="At a glance" data-testid="home-glance">
-                <SectionHeading label="At a glance" accent="ops" />
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-                  {can('customers:read') ? (
-                    <button type="button" className="flex text-left" onClick={() => navigate('/customers')}>
-                      <StatCard label="Customers" value={dashboardQuery.data.summary.totalCustomers} icon={Users} accent="ops" interactive />
-                    </button>
-                  ) : null}
-                  {can('shipments:read') ? (
-                    <button type="button" className="flex text-left" onClick={() => navigate('/shipments')}>
-                      <StatCard label="Active Shipments" value={dashboardQuery.data.summary.activeShipments} icon={Package} accent="ops" interactive />
-                    </button>
-                  ) : null}
-                  {can('loads:read') ? (
-                    <button type="button" className="flex text-left" onClick={() => navigate('/loads')}>
-                      <StatCard label="Active Loads" value={dashboardQuery.data.summary.activeLoads} icon={PlaneTakeoff} accent="transport" interactive />
-                    </button>
-                  ) : null}
-                  {can('deliveries:read') ? (
-                    <button type="button" className="flex text-left" onClick={() => navigate('/deliveries')}>
-                      <StatCard label="Ready for Delivery" value={dashboardQuery.data.summary.readyDeliveries} icon={PackageCheck} accent="delivery" interactive />
-                    </button>
-                  ) : null}
-                </div>
-              </section>
-            ) : null}
-
             {/* Quick actions ------------------------------------------------- */}
             <section>
               <SectionHeading label="Do something" accent="system" />
@@ -179,7 +230,7 @@ export function DashboardPage() {
                       type="button"
                       title={action.hint}
                       onClick={() => navigate(action.to, action.pick ? undefined : action.intent ? { state: { quick: action.intent } } : undefined)}
-                      className="group ui-card ui-card-interactive flex items-center gap-2.5 px-3 py-2.5 text-left"
+                      className="group ui-card ui-card-interactive flex items-center gap-2.5 px-3.5 py-3 text-left"
                       style={cardAccentVars(accent)}
                     >
                       <IconChip icon={Icon} family={accent} size="md" motion="lift" />
@@ -192,6 +243,27 @@ export function DashboardPage() {
               </div>
             </section>
         </TodayPanel>
+
+        {/* Shipment pipeline chart --------------------------------------- */}
+        {dashboardQuery.data && (
+          <Card className="overflow-hidden p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[14px] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]">
+                  Shipment Pipeline
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+                  Current distribution across all active shipments
+                </p>
+              </div>
+              <PanelLink label="View All" onClick={() => navigate('/shipments')} />
+            </div>
+            <PipelineChart
+              data={operationalKpis}
+              total={operationalKpis.reduce((s, k) => s + k.value, 0)}
+            />
+          </Card>
+        )}
 
         {/* Active loads -------------------------------------------------- */}
         <Card className="overflow-hidden" style={cardAccentVars('transport')}>
@@ -342,29 +414,6 @@ export function DashboardPage() {
             </div>
           </section>
         )}
-
-        {/* Operational pipeline ----------------------------------------- */}
-        <section aria-label="Operational pipeline">
-          <SectionHeading label="Shipment pipeline" accent="transport" />
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            {operationalKpis.map((kpi) => {
-              const icons = { 'On the Way': Truck, Arrived: MapPin, 'Waiting for Delivery': Clock, Delivered: CheckCircle2 }
-              const accents: Record<string, AccentFamily> = { 'On the Way': 'transport', Arrived: 'ops', 'Waiting for Delivery': 'warning', Delivered: 'delivery' }
-              const Icon = icons[kpi.label as keyof typeof icons] ?? Package
-              const accent = (accents[kpi.label] ?? 'ops') as AccentFamily
-              return (
-                <button
-                  key={kpi.label}
-                  type="button"
-                  className="flex text-left"
-                  onClick={() => navigate('/shipments')}
-                >
-                  <StatCard label={kpi.label} value={kpi.value} icon={Icon} accent={accent} interactive />
-                </button>
-              )
-            })}
-          </div>
-        </section>
 
         {/* Outstanding accounts + activity ------------------------------- */}
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">

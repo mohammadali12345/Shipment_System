@@ -10,10 +10,10 @@
   color-scheme: dark;
 
   /* ------------------------------------------------------------- Sidebar */
-  --color-sidebar-bg: #060b1b;
-  --color-sidebar-bg-gradient: linear-gradient(180deg, #0a1329 0%, #060b1b 46%, #040816 100%);
-  --color-sidebar-divider: rgba(148, 163, 184, 0.12);
-  --color-sidebar-footer-bg: rgba(255, 255, 255, 0.035);
+  --color-sidebar-bg: #07091a;
+  --color-sidebar-bg-gradient: linear-gradient(180deg, #0c1128 0%, #07091a 46%, #050714 100%);
+  --color-sidebar-divider: rgba(148, 163, 184, 0.1);
+  --color-sidebar-footer-bg: rgba(255, 255, 255, 0.04);
 
   /* ------------------------------------------------------- Brand / link */
   --color-brand-primary: #5b7cfa;
@@ -21,32 +21,33 @@
   --color-brand-link: #7db0ff;
   --color-brand-link-hover: #a3c6ff;
 
-  /* ------------------------------------------------------------ Surfaces */
-  --color-page-bg: #0a1020;
-  --color-page-wash: radial-gradient(1200px 520px at 12% -8%, rgba(91, 124, 250, 0.1), transparent 62%),
-    radial-gradient(900px 420px at 92% 4%, rgba(34, 211, 238, 0.06), transparent 60%);
-  --color-surface: #111a2f;
-  --color-surface-raised: #16213a;
-  --color-surface-muted: #16213a;
-  --color-surface-inset: #0d1527;
-  --color-surface-sunken: #0a1222;
-  --color-surface-hover: #172340;
-  --color-surface-selected: #182a52;
-  --color-surface-header: linear-gradient(180deg, #16213a 0%, #121c33 100%);
-  --color-surface-glass: rgba(14, 22, 41, 0.8);
+  /* ------------------------------------------------------------ Surfaces
+     Each level steps ~6-8% lightness — cards must visibly float above the canvas. */
+  --color-page-bg: #090d1f;
+  --color-page-wash: radial-gradient(1400px 600px at 15% -10%, rgba(91, 124, 250, 0.08), transparent 65%),
+    radial-gradient(1000px 500px at 90% 5%, rgba(34, 211, 238, 0.05), transparent 62%);
+  --color-surface: #131d35;
+  --color-surface-raised: #1b2742;
+  --color-surface-muted: #1b2742;
+  --color-surface-inset: #0e1529;
+  --color-surface-sunken: #0b1123;
+  --color-surface-hover: #22304f;
+  --color-surface-selected: #1f3058;
+  --color-surface-header: linear-gradient(180deg, #1b2742 0%, #151f38 100%);
+  --color-surface-glass: rgba(13, 20, 42, 0.88);
 
   /* ---------------------------------------------------------------- Text */
-  --color-text-primary: #e8eefb;
-  --color-text-secondary: #b6c2d9;
-  --color-text-muted: #9aa8c4;
-  --color-text-faint: #8493b1;
-  --color-text-inverse: #f6f9ff;
-  --color-text-sidebar: #9cadc7;
+  --color-text-primary: #edf2fc;
+  --color-text-secondary: #aabdd6;
+  --color-text-muted: #8299ba;
+  --color-text-faint: #677fa0;
+  --color-text-inverse: #f7faff;
+  --color-text-sidebar: #93a8c4;
 
   /* ------------------------------------------------------------- Borders */
-  --color-border: #25314d;
-  --color-border-soft: #1b2640;
-  --color-border-strong: #364670;
+  --color-border: #2c3f61;
+  --color-border-soft: #1f3050;
+  --color-border-strong: #3f5480;
   --color-border-accent: rgba(125, 176, 255, 0.4);
   --color-focus-ring: rgba(125, 176, 255, 0.45);
 
@@ -62,40 +63,40 @@
   --color-on-danger: #2a0808;
 
   /* ------------------------------------------------------ Accent families */
-  --accent-ops-fg: #b4c0ff;
-  --accent-ops-bg: rgba(99, 102, 241, 0.16);
-  --accent-ops-bg-strong: rgba(99, 102, 241, 0.26);
-  --accent-ops-border: rgba(129, 140, 248, 0.34);
+  --accent-ops-fg: #c0caff;
+  --accent-ops-bg: rgba(99, 102, 241, 0.14);
+  --accent-ops-bg-strong: rgba(99, 102, 241, 0.24);
+  --accent-ops-border: rgba(129, 140, 248, 0.3);
   --accent-ops-solid: #8b93f8;
-  --accent-ops-glow: rgba(129, 140, 248, 0.26);
+  --accent-ops-glow: rgba(129, 140, 248, 0.22);
 
-  --accent-transport-fg: #79e7f7;
-  --accent-transport-bg: rgba(8, 145, 178, 0.18);
-  --accent-transport-bg-strong: rgba(8, 145, 178, 0.28);
-  --accent-transport-border: rgba(34, 211, 238, 0.32);
+  --accent-transport-fg: #67e8f9;
+  --accent-transport-bg: rgba(8, 145, 178, 0.14);
+  --accent-transport-bg-strong: rgba(8, 145, 178, 0.24);
+  --accent-transport-border: rgba(34, 211, 238, 0.28);
   --accent-transport-solid: #22c7e3;
-  --accent-transport-glow: rgba(34, 211, 238, 0.24);
+  --accent-transport-glow: rgba(34, 211, 238, 0.2);
 
-  --accent-delivery-fg: #cdbefd;
-  --accent-delivery-bg: rgba(124, 58, 237, 0.18);
-  --accent-delivery-bg-strong: rgba(124, 58, 237, 0.28);
-  --accent-delivery-border: rgba(167, 139, 250, 0.34);
+  --accent-delivery-fg: #d8b4fe;
+  --accent-delivery-bg: rgba(124, 58, 237, 0.14);
+  --accent-delivery-bg-strong: rgba(124, 58, 237, 0.24);
+  --accent-delivery-border: rgba(167, 139, 250, 0.3);
   --accent-delivery-solid: #a78bfa;
-  --accent-delivery-glow: rgba(167, 139, 250, 0.24);
+  --accent-delivery-glow: rgba(167, 139, 250, 0.2);
 
-  --accent-finance-fg: #74e6bc;
-  --accent-finance-bg: rgba(16, 185, 129, 0.15);
-  --accent-finance-bg-strong: rgba(16, 185, 129, 0.25);
-  --accent-finance-border: rgba(52, 211, 153, 0.32);
+  --accent-finance-fg: #6ee7b7;
+  --accent-finance-bg: rgba(16, 185, 129, 0.13);
+  --accent-finance-bg-strong: rgba(16, 185, 129, 0.22);
+  --accent-finance-border: rgba(52, 211, 153, 0.28);
   --accent-finance-solid: #34d399;
-  --accent-finance-glow: rgba(52, 211, 153, 0.22);
+  --accent-finance-glow: rgba(52, 211, 153, 0.18);
 
-  --accent-system-fg: #cdd6e4;
-  --accent-system-bg: rgba(148, 163, 184, 0.13);
-  --accent-system-bg-strong: rgba(148, 163, 184, 0.22);
-  --accent-system-border: rgba(148, 163, 184, 0.3);
+  --accent-system-fg: #cbd5e1;
+  --accent-system-bg: rgba(148, 163, 184, 0.11);
+  --accent-system-bg-strong: rgba(148, 163, 184, 0.2);
+  --accent-system-border: rgba(148, 163, 184, 0.26);
   --accent-system-solid: #94a3b8;
-  --accent-system-glow: rgba(148, 163, 184, 0.18);
+  --accent-system-glow: rgba(148, 163, 184, 0.14);
 
   /* ------------------------------------------------------ Semantic status */
   --color-success-bg: rgba(16, 185, 129, 0.15);
@@ -144,26 +145,26 @@
   --color-currency-chip-text: #a9b7d3;
 
   /* ------------------------------------------------------------- Shadows */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
-  --shadow-card: 0 1px 1px rgba(0, 0, 0, 0.3), 0 4px 14px -6px rgba(0, 0, 0, 0.5);
-  --shadow-card-hover: 0 2px 4px -1px rgba(0, 0, 0, 0.35), 0 16px 30px -12px rgba(0, 0, 0, 0.65);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
-  --shadow-dropdown: 0 10px 30px -6px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --shadow-drawer: -12px 0 40px -12px rgba(0, 0, 0, 0.7);
-  --shadow-modal: 0 24px 56px -16px rgba(0, 0, 0, 0.75), 0 4px 12px rgba(0, 0, 0, 0.45);
-  --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-header: 0 1px 0 var(--color-border), 0 6px 18px -14px rgba(0, 0, 0, 0.7);
-  --shadow-sticky: 4px 0 12px -8px rgba(0, 0, 0, 0.6);
-  --shadow-dark: 0 10px 30px -12px rgba(0, 0, 0, 0.7);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 1px rgba(0, 0, 0, 0.35), 0 4px 16px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --shadow-card-hover: 0 2px 4px -1px rgba(0, 0, 0, 0.4), 0 18px 36px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 14px 36px -8px rgba(0, 0, 0, 0.65);
+  --shadow-dropdown: 0 10px 32px -6px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.45);
+  --shadow-drawer: -12px 0 40px -12px rgba(0, 0, 0, 0.75);
+  --shadow-modal: 0 24px 60px -16px rgba(0, 0, 0, 0.8), 0 4px 14px rgba(0, 0, 0, 0.5);
+  --shadow-inset: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-header: 0 1px 0 var(--color-border), 0 6px 20px -14px rgba(0, 0, 0, 0.75);
+  --shadow-sticky: 4px 0 14px -8px rgba(0, 0, 0, 0.65);
+  --shadow-dark: 0 12px 36px -12px rgba(0, 0, 0, 0.75);
 
   /* Derived surfaces used by components that must not hard-code light colours */
-  --surface-sheen-top: rgba(255, 255, 255, 0.04);
-  --surface-sheen-bottom: rgba(255, 255, 255, 0.015);
-  --color-scroll-fade: rgba(17, 26, 47, 0.96);
-  --color-skeleton-mid: #1d2a47;
-  --metric-accent-glow-default: rgba(125, 176, 255, 0.12);
+  --surface-sheen-top: rgba(255, 255, 255, 0.05);
+  --surface-sheen-bottom: rgba(255, 255, 255, 0.02);
+  --color-scroll-fade: rgba(19, 29, 53, 0.97);
+  --color-skeleton-mid: #222f4a;
+  --metric-accent-glow-default: rgba(125, 176, 255, 0.1);
 }
 
 /* The navy feature card keeps its depth but lifts off the dark canvas. */

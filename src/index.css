@@ -140,32 +140,13 @@ body {
     transform var(--motion-base) var(--ease-hover);
 }
 
-/* Raised / metric block: subtle top sheen + decorative corner geometry */
+/* Raised / metric block: subtle top sheen, no decorative geometry */
 .ui-card-metric {
   overflow: hidden;
   background:
     linear-gradient(180deg, var(--surface-sheen-top) 0%, var(--surface-sheen-bottom) 100%),
     var(--color-surface);
   box-shadow: var(--shadow-card);
-}
-.ui-card-metric::after {
-  content: '';
-  position: absolute;
-  top: -42px;
-  right: -42px;
-  width: 132px;
-  height: 132px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 50%,
-    var(--metric-accent-glow, var(--metric-accent-glow-default)),
-    transparent 68%
-  );
-  pointer-events: none;
-  transition: transform var(--motion-slow) var(--ease-out), opacity var(--motion-slow) var(--ease-out);
-}
-.ui-card-metric:hover::after {
-  transform: scale(1.12);
 }
 
 /* Accent-edge card: a 3px colored rail on the leading edge */
@@ -236,13 +217,38 @@ body {
   will-change: transform;
 }
 .ui-card-interactive:hover {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   box-shadow: var(--shadow-card-hover);
   border-color: var(--color-border-strong);
 }
 .ui-card-interactive:active {
-  transform: translateY(-1px);
+  transform: translateY(0);
   transition-duration: var(--motion-micro);
+}
+
+/* Top-edge colour highlight that sweeps in on hover — premium SaaS micro-interaction */
+.ui-card-interactive::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1.5px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--card-accent, var(--accent-ops-solid)) 35%,
+    var(--card-accent, var(--accent-ops-solid)) 65%,
+    transparent 100%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+.ui-card-interactive:hover::after {
+  opacity: 0.6;
+}
+.ui-card-interactive:focus-visible::after {
+  opacity: 0.6;
 }
 
 .ui-card-kpi {
@@ -384,7 +390,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.875rem 1.125rem;
+  padding: 1rem 1.25rem;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-header);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -535,18 +541,18 @@ body {
   position: sticky;
   top: 0;
   z-index: 2;
-  height: 42px;
-  padding: 0.65rem 1rem;
-  font-size: var(--type-meta);
+  height: 44px;
+  padding: 0.7rem 1.125rem;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: var(--type-tracking-label);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-muted);
   background: var(--color-surface-header);
   border-bottom: 1px solid var(--color-border);
   box-shadow: 0 1px 0 var(--color-border), 0 6px 12px -12px rgba(13, 22, 40, 0.5);
   white-space: nowrap;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
 }
 
 .ui-table thead th.is-sortable {
@@ -564,7 +570,7 @@ body {
 
 .ui-table tbody td {
   height: var(--table-row-height);
-  padding: 0.7rem 1rem;
+  padding: 0.75rem 1.125rem;
   color: var(--color-text-primary);
   border-bottom: 1px solid var(--color-border-soft);
   vertical-align: middle;
@@ -1270,9 +1276,9 @@ tr:focus-within .row-actions,
 
 .page-title {
   font-size: var(--type-page-title);
-  font-weight: 700;
+  font-weight: 800;
   line-height: var(--leading-tight);
-  letter-spacing: var(--type-tracking-tight);
+  letter-spacing: -0.025em;
   color: var(--color-text-primary);
 }
 
@@ -1290,9 +1296,9 @@ tr:focus-within .row-actions,
 }
 
 .metric-label {
-  font-size: var(--type-meta);
-  font-weight: 700;
-  letter-spacing: var(--type-tracking-meta);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
