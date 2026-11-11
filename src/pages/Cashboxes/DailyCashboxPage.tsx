@@ -258,8 +258,8 @@ export function DailyCashboxPage() {
   return (
     <div className="page-container flex flex-col gap-5">
       {/* Controls */}
-      <div className="flex flex-wrap gap-3">
-        <FormField label="Cashbox" className="min-w-[200px]">
+      <div className="ui-card sc-filter-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <FormField label="Cashbox">
           <select
             className={inputClassName}
             value={accountId}

@@ -426,3 +426,10 @@ a.sc-flow-step:hover {
   min-width: 160px;
   max-width: 300px;
 }
+
+/* Record codes and record links in tables never break mid-number (SHP-00388, C-1322). */
+.ui-table td > a,
+.ui-table td > button.cell-primary,
+.ui-table .font-mono {
+  white-space: nowrap;
+}

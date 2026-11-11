@@ -417,7 +417,7 @@ export function AccountsPage() {
                           </div>
                         </td>
                         <td><TypeChip type={a.type} /></td>
-                        <td><span className="cell-secondary font-semibold">{a.code}</span></td>
+                        <td className="whitespace-nowrap"><span className="cell-secondary font-mono font-semibold">{a.code}</span></td>
                         <td><span className="cell-secondary">{a.phone}</span></td>
                         <td className="col-numeric">
                           <Money value={formatMoney(a.debit, a.currency.code)} size="sm" polarity="negative" />
