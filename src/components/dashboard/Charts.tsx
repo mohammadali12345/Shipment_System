@@ -116,7 +116,7 @@ export function ShipmentFlowChart({
   return (
     <div className="ct-chart" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={perDay} margin={{ top: 8, right: 6, left: -18, bottom: 0 }} barGap={2} barCategoryGap="22%">
+        <BarChart data={perDay} margin={{ top: 8, right: 6, left: -6, bottom: 0 }} barGap={2} barCategoryGap="22%">
           <defs>
             <linearGradient id="sf-rec" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={c['chart-1']} />
@@ -129,7 +129,7 @@ export function ShipmentFlowChart({
           </defs>
           <CartesianGrid vertical={false} strokeDasharray="3 6" stroke={c['chart-grid']} />
           <XAxis dataKey="date" tickFormatter={shortDay} tickLine={false} axisLine={false} minTickGap={24} tick={{ fill: c['chart-axis'] }} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} tick={{ fill: c['chart-axis'] }} />
+          <YAxis allowDecimals={false} tickFormatter={compact} tickLine={false} axisLine={false} width={44} tick={{ fill: c['chart-axis'] }} />
           <Tooltip
             content={({ active, payload, label }) =>
               active && payload?.length ? (

@@ -222,7 +222,7 @@ test.describe('Form drafts & offline persistence', () => {
     await page.getByRole('button', { name: /^Save Customer$/i }).click()
     await expect(page.getByText(/queued|Pending Sync/i).first()).toBeVisible({ timeout: 15_000 })
 
-    await page.route('http://127.0.0.1:5173/api/customers', async (route) => {
+    await page.route('**/api/customers', async (route) => {
       if (route.request().method() === 'POST') {
         await route.fulfill({
           status: 500,
@@ -239,6 +239,6 @@ test.describe('Form drafts & offline persistence', () => {
     const failedItem = afterFail.find((i) => i.operation === 'CUSTOMER_CREATE' && String(i.payload.name) === failName)
     expect(failedItem).toBeTruthy()
     expect(['FAILED', 'PENDING'].includes(failedItem!.status)).toBeTruthy()
-    await page.unroute('http://127.0.0.1:5173/api/customers')
+    await page.unroute('**/api/customers')
   })
 })

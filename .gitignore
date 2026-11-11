@@ -77,3 +77,6 @@ test-results/
 # Local staging test output and private files
 *.local.json
 *.local.txt
+
+# Redesign screenshots (large, regenerate with scripts/capture-redesign.mjs)
+docs/redesign/screenshots/
