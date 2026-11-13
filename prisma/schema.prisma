@@ -316,6 +316,24 @@ enum ImportIssueSeverity {
   WARNING
 }
 
+enum CustomerOrderStatus {
+  OPEN
+  IN_PROGRESS
+  FULLY_RECEIVED
+  PARTIALLY_SHIPPED
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+enum MerchantOrderStatus {
+  PENDING
+  PARTIALLY_RECEIVED
+  RECEIVED
+  ASSIGNED_TO_SHIPMENT
+  SHIPPED
+}
+
 enum ImportPreviewClassification {
   NEW
   MATCHED_EXISTING
@@ -368,6 +386,8 @@ model User {
   importJobsUploaded ImportJob[] @relation("ImportUploadedBy")
   importMappingTemplates ImportMappingTemplate[] @relation("ImportMappingCreatedBy")
   customersCreated     Customer[]              @relation("CustomerCreatedBy")
+  customerOrdersCreated CustomerOrder[]       @relation("CustomerOrderCreatedBy")
+  merchantOrdersCreated MerchantOrder[]       @relation("MerchantOrderCreatedBy")
   invoicesIssued   Invoice[] @relation("InvoiceIssuedBy")
   invoicesVoided   InvoiceVoid[] @relation("InvoiceVoidedBy")
   reversalsCreated FinancialReversal[] @relation("ReversalCreatedBy")
@@ -406,6 +426,8 @@ model Currency {
   receivingLines       ReceivingLine[] @relation("ReceivingLineGoodsCurrency")
   cashMovements        CashMovement[] @relation("CashMovementCurrency")
   cashCounts           CashCount[]    @relation("CashCountCurrency")
+  customerOrders       CustomerOrder[] @relation("CustomerOrderCurrency")
+  merchantOrders       MerchantOrder[] @relation("MerchantOrderCurrency")
 
   @@map("currencies")
 }
@@ -557,6 +579,8 @@ model Customer {
   collections Collection[]
   exceptions CustomerException[]
   pricingExceptions CustomerPricingException[]
+  customerOrders CustomerOrder[]
+  merchantOrders MerchantOrder[]
 
   @@index([phone])
   @@index([status])
@@ -582,6 +606,7 @@ model Merchant {
   receivingLines ReceivingLine[] @relation("ReceivingLineMerchant")
   shipments  Shipment[]
   expenses   Expense[]
+  merchantOrders MerchantOrder[]
 
   @@map("merchants")
 }
@@ -716,12 +741,17 @@ model Receiving {
   /// Per-customer sequential parcel number (1, 2, 3 …). Unique within a customer.
   customerParcelSeq     Int                @map("customer_parcel_seq")
 
+  /// Linked merchant order, when this receiving was created to fulfil a pre-arrival order.
+  merchantOrderId       String?            @map("merchant_order_id") @db.Uuid
+  merchantOrder         MerchantOrder?     @relation("ReceivingMerchantOrder", fields: [merchantOrderId], references: [id])
+
   shipment Shipment?
   lines    ReceivingLine[]
 
   @@unique([customerId, customerParcelSeq])
   @@index([customerId])
   @@index([merchantId])
+  @@index([merchantOrderId])
   @@index([status])
   @@index([receivedAt])
   @@index([externalDocumentNumber])
@@ -784,12 +814,17 @@ model Shipment {
   customerNameSnapshot String? @map("customer_name_snapshot")
   customerCodeSnapshot String? @map("customer_code_snapshot")
 
+  /// Linked customer order, when this shipment fulfils part of a pre-arrival order.
+  customerOrderId      String?        @map("customer_order_id") @db.Uuid
+  customerOrder        CustomerOrder? @relation("ShipmentCustomerOrder", fields: [customerOrderId], references: [id])
+
   delivery    Delivery?
   collections Collection[]
 
   @@index([customerId])
   @@index([merchantId])
   @@index([loadId])
+  @@index([customerOrderId])
   @@index([status])
   @@index([archivedAt])
   @@index([externalDocumentNumber])
@@ -1178,6 +1213,89 @@ model CustomerException {
 
   @@index([customerId, createdAt])
   @@map("customer_exceptions")
+}
+
+// ─── Customer Orders ─────────────────────────────────────────────────────────
+
+/// A customer order created before goods arrive — groups purchases from multiple Turkish merchants
+/// under one trackable record with estimated values, deadlines, and deposit tracking.
+model CustomerOrder {
+  id                      String              @id @default(uuid()) @db.Uuid
+  orderNumber             String              @unique @map("order_number")
+  customerId              String              @map("customer_id") @db.Uuid
+  customer                Customer            @relation(fields: [customerId], references: [id])
+  description             String
+  /// Estimated total goods value at order creation. Null = not provided.
+  estimatedGoodsValue     Decimal?            @map("estimated_goods_value") @db.Decimal(18, 2)
+  /// Confirmed goods value once all merchants have provided invoices.
+  confirmedGoodsValue     Decimal?            @map("confirmed_goods_value") @db.Decimal(18, 2)
+  goodsCurrencyId         String?             @map("goods_currency_id") @db.Uuid
+  goodsCurrency           Currency?           @relation("CustomerOrderCurrency", fields: [goodsCurrencyId], references: [id])
+  /// Expected date by which all goods should be received and shipped.
+  expectedCompletionDate  DateTime?           @map("expected_completion_date") @db.Date
+  notes                   String?
+  internalNotes           String?             @map("internal_notes")
+  status                  CustomerOrderStatus @default(OPEN)
+  paymentStatus           PaymentStatus       @default(UNPAID)
+  /// Total deposit amount collected before goods arrive (sum of pre-arrival payments).
+  depositCollected        Decimal             @default(0) @map("deposit_collected") @db.Decimal(18, 2)
+  /// Set when Turkey staff confirms WhatsApp order-ready notification was sent to the customer.
+  whatsappNotifiedAt      DateTime?           @map("whatsapp_notified_at") @db.Timestamptz
+  createdById             String              @map("created_by_id") @db.Uuid
+  createdBy               User                @relation("CustomerOrderCreatedBy", fields: [createdById], references: [id])
+  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  clientMutationId        String?             @unique @map("client_mutation_id")
+
+  merchantOrders          MerchantOrder[]
+  shipments               Shipment[]          @relation("ShipmentCustomerOrder")
+
+  @@index([customerId])
+  @@index([status])
+  @@index([expectedCompletionDate])
+  @@map("customer_orders")
+}
+
+/// One merchant's portion of a customer order — tracks expected/actual arrival, partial receiving,
+/// confirmed values, and links to the actual receiving record(s) when goods arrive.
+model MerchantOrder {
+  id                    String              @id @default(uuid()) @db.Uuid
+  merchantOrderNumber   String              @unique @map("merchant_order_number")
+  customerOrderId       String              @map("customer_order_id") @db.Uuid
+  customerOrder         CustomerOrder       @relation(fields: [customerOrderId], references: [id])
+  customerId            String              @map("customer_id") @db.Uuid
+  customer              Customer            @relation(fields: [customerId], references: [id])
+  merchantId            String              @map("merchant_id") @db.Uuid
+  merchant              Merchant            @relation(fields: [merchantId], references: [id])
+  /// Brief description of the goods from this merchant.
+  description           String?
+  /// Estimated goods value from this merchant. Null = unknown.
+  estimatedGoodsValue   Decimal?            @map("estimated_goods_value") @db.Decimal(18, 2)
+  /// Confirmed goods value once received. Null = not yet confirmed.
+  confirmedGoodsValue   Decimal?            @map("confirmed_goods_value") @db.Decimal(18, 2)
+  goodsCurrencyId       String?             @map("goods_currency_id") @db.Uuid
+  goodsCurrency         Currency?           @relation("MerchantOrderCurrency", fields: [goodsCurrencyId], references: [id])
+  /// Date the merchant is expected to deliver goods to the Turkey warehouse.
+  expectedArrivalDate   DateTime?           @map("expected_arrival_date") @db.Date
+  /// Date goods actually arrived at the Turkey warehouse.
+  actualArrivalDate     DateTime?           @map("actual_arrival_date") @db.Date
+  status                MerchantOrderStatus @default(PENDING)
+  notes                 String?
+  /// Set when Turkey staff confirms WhatsApp arrival notification was sent to the customer.
+  whatsappNotifiedAt    DateTime?           @map("whatsapp_notified_at") @db.Timestamptz
+  createdById           String              @map("created_by_id") @db.Uuid
+  createdBy             User                @relation("MerchantOrderCreatedBy", fields: [createdById], references: [id])
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+
+  receivings            Receiving[]         @relation("ReceivingMerchantOrder")
+
+  @@index([customerOrderId])
+  @@index([customerId])
+  @@index([merchantId])
+  @@index([status])
+  @@index([expectedArrivalDate])
+  @@map("merchant_orders")
 }
 
 // ─── Import pipeline ─────────────────────────────────────────────────────────

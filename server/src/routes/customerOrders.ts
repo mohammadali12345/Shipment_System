@@ -1,0 +1,179 @@
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { CustomerOrderStatus, MerchantOrderStatus, PaymentStatus } from '@prisma/client'
+import { requirePermission } from '../middleware/auth.js'
+import { parsePagination, parseSearch } from '../utils/pagination.js'
+import { serialize } from '../utils/serialize.js'
+import { MAX_NOTE, MAX_LONG_TEXT, zOptionalText, zText, zValidDateString } from '../utils/inputRules.js'
+import * as customerOrderService from '../services/operations/customerOrderService.js'
+
+const emptyToNull = (v: unknown) => (v === '' ? null : v)
+
+const createCustomerOrderSchema = z.object({
+  customerId: z.string().uuid(),
+  description: zText({ min: 1, max: MAX_LONG_TEXT, label: 'The description' }),
+  estimatedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
+  goodsCurrencyId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+  expectedCompletionDate: z.preprocess(emptyToNull, zValidDateString({ maxFutureDays: 1825 }).nullable().optional()),
+  notes: zOptionalText(MAX_NOTE, 'The notes'),
+  internalNotes: zOptionalText(MAX_NOTE, 'The internal notes'),
+  clientMutationId: z.string().max(128).optional(),
+})
+
+const updateCustomerOrderSchema = z.object({
+  description: zText({ min: 1, max: MAX_LONG_TEXT, label: 'The description' }).optional(),
+  estimatedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
+  confirmedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
+  goodsCurrencyId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+  expectedCompletionDate: z.preprocess(emptyToNull, zValidDateString({ maxFutureDays: 1825 }).nullable().optional()),
+  notes: zOptionalText(MAX_NOTE, 'The notes'),
+  internalNotes: zOptionalText(MAX_NOTE, 'The internal notes'),
+  status: z.nativeEnum(CustomerOrderStatus).optional(),
+  paymentStatus: z.nativeEnum(PaymentStatus).optional(),
+})
+
+const createMerchantOrderSchema = z.object({
+  customerOrderId: z.string().uuid(),
+  merchantId: z.string().uuid(),
+  description: zOptionalText(MAX_LONG_TEXT, 'The description'),
+  estimatedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
+  goodsCurrencyId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+  expectedArrivalDate: z.preprocess(emptyToNull, zValidDateString({ maxFutureDays: 1825 }).nullable().optional()),
+  notes: zOptionalText(MAX_NOTE, 'The notes'),
+})
+
+const updateMerchantOrderSchema = z.object({
+  description: zOptionalText(MAX_LONG_TEXT, 'The description'),
+  estimatedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
+  confirmedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
+  goodsCurrencyId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+  expectedArrivalDate: z.preprocess(emptyToNull, zValidDateString({ maxFutureDays: 1825 }).nullable().optional()),
+  actualArrivalDate: z.preprocess(emptyToNull, zValidDateString().nullable().optional()),
+  notes: zOptionalText(MAX_NOTE, 'The notes'),
+  status: z.nativeEnum(MerchantOrderStatus).optional(),
+})
+
+export async function customerOrderRoutes(app: FastifyInstance) {
+  // ─── Customer Orders ────────────────────────────────────────────────────────
+
+  app.get('/', { preHandler: [app.authenticate, requirePermission('orders:read')] }, async (request) => {
+    const pagination = parsePagination(request)
+    const query = request.query as Record<string, string | undefined>
+    const rawStatus = query.status
+    const status = rawStatus && Object.values(CustomerOrderStatus).includes(rawStatus as CustomerOrderStatus)
+      ? (rawStatus as CustomerOrderStatus)
+      : undefined
+    const rawPayment = query.paymentStatus
+    const paymentStatus = rawPayment && Object.values(PaymentStatus).includes(rawPayment as PaymentStatus)
+      ? (rawPayment as PaymentStatus)
+      : undefined
+    return serialize(await customerOrderService.listCustomerOrders(app.prisma, {
+      ...pagination,
+      search: parseSearch(request),
+      status,
+      paymentStatus,
+      customerId: query.customerId,
+    }))
+  })
+
+  app.get('/:id', { preHandler: [app.authenticate, requirePermission('orders:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    return serialize(await customerOrderService.getCustomerOrderDetail(app.prisma, id))
+  })
+
+  app.post('/', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const body = createCustomerOrderSchema.parse(request.body)
+    return serialize(await customerOrderService.createCustomerOrder(app.prisma, {
+      ...body,
+      userId: request.authUser!.id,
+    }))
+  })
+
+  app.patch('/:id', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = updateCustomerOrderSchema.parse(request.body)
+    return serialize(await customerOrderService.updateCustomerOrder(app.prisma, id, {
+      ...body,
+      userId: request.authUser!.id,
+    }))
+  })
+
+  // ─── Merchant Orders ────────────────────────────────────────────────────────
+
+  // List open merchant orders for a given merchant (used in Turkey Receiving new-form)
+  app.get('/merchant-orders/open', { preHandler: [app.authenticate, requirePermission('orders:read')] }, async (request) => {
+    const query = request.query as Record<string, string | undefined>
+    if (!query.merchantId) return serialize([])
+    const orders = await app.prisma.merchantOrder.findMany({
+      where: {
+        merchantId: query.merchantId,
+        status: { in: [MerchantOrderStatus.PENDING, MerchantOrderStatus.PARTIALLY_RECEIVED] },
+      },
+      select: {
+        id: true,
+        merchantOrderNumber: true,
+        status: true,
+        description: true,
+        expectedArrivalDate: true,
+        customerOrder: { select: { id: true, orderNumber: true } },
+        customer: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+    return serialize(orders)
+  })
+
+  app.post('/merchant-orders', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const body = createMerchantOrderSchema.parse(request.body)
+    return serialize(await customerOrderService.createMerchantOrder(app.prisma, {
+      ...body,
+      userId: request.authUser!.id,
+    }))
+  })
+
+  app.patch('/merchant-orders/:id', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = updateMerchantOrderSchema.parse(request.body)
+    const result = await customerOrderService.updateMerchantOrder(app.prisma, id, {
+      ...body,
+      userId: request.authUser!.id,
+    })
+    await customerOrderService.syncMerchantOrderStatus(app.prisma, id)
+    return serialize(result)
+  })
+
+  // ─── WhatsApp notification confirmation ─────────────────────────────────────
+
+  app.post('/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    await customerOrderService.confirmCustomerOrderWhatsapp(app.prisma, id, request.authUser!.id)
+    return serialize({ ok: true })
+  })
+
+  app.post('/merchant-orders/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    await customerOrderService.confirmMerchantOrderWhatsapp(app.prisma, id, request.authUser!.id)
+    return serialize({ ok: true })
+  })
+
+  // ─── Deposit recording ───────────────────────────────────────────────────────
+
+  const depositSchema = z.object({
+    amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Amount must be a positive number'),
+    notes: zOptionalText(MAX_NOTE, 'The notes'),
+    cashboxAccountId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+  })
+
+  app.post('/:id/deposit', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = depositSchema.parse(request.body)
+    await customerOrderService.recordOrderDeposit(app.prisma, id, {
+      amount: body.amount,
+      notes: body.notes ?? null,
+      cashboxAccountId: body.cashboxAccountId ?? null,
+      userId: request.authUser!.id,
+    })
+    return serialize({ ok: true })
+  })
+}

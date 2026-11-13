@@ -187,15 +187,21 @@ describe.skipIf(!runIntegration)('phase G7-G10 (PostgreSQL)', () => {
     const collectionCount = await prisma.collection.count({ where: { deliveryId: delivery.id } })
     expect(collectionCount).toBe(2)
 
-    await expect(
-      recordCollection(prisma, {
-        deliveryId: delivery.id,
-        amount: '1.00',
-        paymentMethod: 'Cash',
-        createdById: lebanon.id,
-        cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })).id,
-      }),
-    ).rejects.toMatchObject({ code: 'COLLECTION_EXCEEDS_REMAINING' })
+    // A $1 collection on a fully-paid delivery succeeds: the full $1 becomes an ADVANCE credit on the customer account
+    const cashbox = await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })
+    await recordCollection(prisma, {
+      deliveryId: delivery.id,
+      amount: '1.00',
+      paymentMethod: 'Cash',
+      createdById: lebanon.id,
+      cashboxAccountId: cashbox.id,
+    })
+    const afterOver = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
+    // amountCollected stays capped at amountDue; the $1 goes as ADVANCE not delivery payment
+    expect(money(afterOver.amountCollected.toString()).toFixed(2)).toBe('100.00')
+    expect(afterOver.paymentStatus).toBe('PAID')
+    const advanceEntries = await prisma.ledgerEntry.findMany({ where: { type: 'ADVANCE', referenceType: 'COLLECTION' } })
+    expect(advanceEntries.length).toBeGreaterThan(0)
   })
 
   it('driver profile returns collections by currency', async () => {

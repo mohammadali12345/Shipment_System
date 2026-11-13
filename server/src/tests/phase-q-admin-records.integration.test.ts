@@ -8,7 +8,7 @@ import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../app.js'
 import { clearRecordPolicyCache } from '../auth/recordPolicy.js'
 import { TEST_PASSWORD } from './testPassword.js'
-import { fundAllCashboxes } from './testFunding.js'
+import { fundAllCashboxes, fundCashbox } from './testFunding.js'
 
 const runIntegration = process.env.RUN_DB_INTEGRATION === '1'
 const prisma = new PrismaClient()
@@ -267,6 +267,7 @@ describe.skipIf(!runIntegration)('Admin, permissions and record management (isol
       const withAdvance = await mk()
       const usd = await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })
       const cashbox = await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })
+      await fundCashbox(prisma, cashbox.id)
       const empAccount = await prisma.account.findFirstOrThrow({ where: { employeeId: withAdvance } })
       const advance = await call('finance', 'POST', '/api/advances', { employeeAccountId: empAccount.id, amount: '25.00', description: 'test advance', cashboxAccountId: cashbox.id })
       expect(advance.statusCode).toBe(200)

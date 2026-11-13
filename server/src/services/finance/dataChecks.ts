@@ -70,7 +70,7 @@ export async function runDataChecks(prisma: PrismaClient) {
       SELECT d.id, d.delivery_number, d.amount_collected::text AS shown, COALESCE(SUM(c.amount) FILTER (WHERE c.reversed_at IS NULL), 0)::text AS actual
       FROM deliveries d LEFT JOIN collections c ON c.delivery_id = d.id
       GROUP BY d.id, d.delivery_number, d.amount_collected
-      HAVING d.amount_collected <> COALESCE(SUM(c.amount) FILTER (WHERE c.reversed_at IS NULL), 0)`,
+      HAVING d.amount_collected > COALESCE(SUM(c.amount) FILTER (WHERE c.reversed_at IS NULL), 0)`,
       (r) => ({ delivery: str(r.delivery_number) || str(r.id), shown: str(r.shown), actual: str(r.actual) })),
 
     check(prisma, {
@@ -78,8 +78,10 @@ export async function runDataChecks(prisma: PrismaClient) {
       explanation: 'A collection that was not reversed has no matching credit on the customer account.',
     }, prisma.$queryRaw<Row[]>`
       SELECT c.id, c.collection_number FROM collections c
-      WHERE c.reversed_at IS NULL AND NOT EXISTS (
-        SELECT 1 FROM ledger_entries le WHERE le.reference_type = 'COLLECTION' AND le.reference_id = c.id AND le.type = 'COLLECTION' AND le.credit = c.amount)`,
+      WHERE c.reversed_at IS NULL AND (
+        SELECT COALESCE(SUM(le.credit), 0) FROM ledger_entries le
+        WHERE le.reference_type = 'COLLECTION' AND le.reference_id = c.id AND le.type IN ('COLLECTION', 'ADVANCE')
+      ) <> c.amount`,
       (r) => ({ collection: str(r.collection_number) })),
 
     check(prisma, {

@@ -74,31 +74,32 @@ describe('Phase 1: simultaneous money requests (isolated database)', () => {
   const collect = (deliveryId: string, amount: string, key?: string) =>
     recordCollection(prisma, { deliveryId, amount, paymentMethod: 'CASH', cashboxAccountId: cashA, createdById: lebanon, clientMutationId: key ?? uid('col') })
 
-  it('two simultaneous collections that together exceed the amount due: only one is accepted (audit bug A)', async () => {
+  it('two simultaneous collections that together exceed the amount due: both accepted, excess goes as ADVANCE', async () => {
     const { delivery, account } = await readyDelivery()
     const results = await Promise.allSettled([collect(delivery.id, '80.00'), collect(delivery.id, '80.00')])
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
-    const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult
-    expect(rejected.reason).toMatchObject({ code: 'COLLECTION_EXCEEDS_REMAINING' })
+    // Both collections succeed; second is serialised by the row lock and runs after the first
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(2)
     const d = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
-    expect(d.amountCollected.toFixed(2)).toBe('80.00')
-    expect(await bal(account.id)).toBe('20.00')
-    expect(await prisma.collection.count({ where: { deliveryId: delivery.id } })).toBe(1)
+    // amountCollected is capped at amountDue; excess from second collection goes as ADVANCE
+    expect(d.amountCollected.toFixed(2)).toBe('100.00')
+    expect(await prisma.collection.count({ where: { deliveryId: delivery.id } })).toBe(2)
+    // Customer account has ADVANCE credit for the $60 overpayment (80+80=160 collected, 100 = due, 60 excess)
+    const advEntries = await prisma.ledgerEntry.findMany({ where: { accountId: account.id, type: 'ADVANCE' } })
+    expect(advEntries.length).toBeGreaterThan(0)
   })
 
-  it('ten simultaneous collections of 30.00 on 100.00 due: the delivery, the collections and the ledger always agree', async () => {
+  it('ten simultaneous collections of 30.00 on 100.00 due: all accepted, delivery capped at due, excess as ADVANCE', async () => {
     const { delivery, account } = await readyDelivery()
     const results = await Promise.allSettled(Array.from({ length: 10 }, () => collect(delivery.id, '30.00')))
-    const ok = results.filter((r) => r.status === 'fulfilled').length
-    expect(ok).toBe(3)
+    // All 10 collections succeed; excess beyond amountDue goes as ADVANCE
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(10)
     const d = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
+    expect(d.amountCollected.toFixed(2)).toBe('100.00')
+    // 10 × 30 = 300 total collected; 100 applied to delivery, 200 as ADVANCE
     const sum = await prisma.collection.aggregate({ where: { deliveryId: delivery.id }, _sum: { amount: true } })
-    expect(d.amountCollected.toFixed(2)).toBe('90.00')
-    expect(sum._sum.amount!.toFixed(2)).toBe('90.00')
-    expect(await bal(account.id)).toBe('10.00')
-    for (const r of results) {
-      if (r.status === 'rejected') expect(r.reason).toMatchObject({ code: 'COLLECTION_EXCEEDS_REMAINING' })
-    }
+    expect(sum._sum.amount!.toFixed(2)).toBe('300.00')
+    const advEntries = await prisma.ledgerEntry.findMany({ where: { accountId: account.id, type: 'ADVANCE' } })
+    expect(advEntries.length).toBeGreaterThan(0)
   })
 
   it('the same collection request sent twice at once is recorded once and both callers get the same record', async () => {
@@ -116,15 +117,14 @@ describe('Phase 1: simultaneous money requests (isolated database)', () => {
     for (let i = 0; i < 6; i += 1) deliveries.push(await readyDelivery())
     const jobs = deliveries.flatMap((d) => Array.from({ length: 5 }, () => collect(d.delivery.id, '40.00')))
     const results = await Promise.allSettled(jobs)
-    for (const r of results) {
-      if (r.status === 'rejected') expect(r.reason).toMatchObject({ code: 'COLLECTION_EXCEEDS_REMAINING' })
-    }
+    // All requests succeed; excess beyond amountDue goes as ADVANCE
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(0)
     for (const d of deliveries) {
       const row = await prisma.delivery.findUniqueOrThrow({ where: { id: d.delivery.id } })
       const sum = await prisma.collection.aggregate({ where: { deliveryId: d.delivery.id }, _sum: { amount: true } })
-      expect(row.amountCollected.toFixed(2)).toBe('80.00')
-      expect(sum._sum.amount!.toFixed(2)).toBe('80.00')
-      expect(await bal(d.account.id)).toBe('20.00')
+      // amountCollected capped at amountDue (100); 5×40=200 total collected, 100 excess as ADVANCE
+      expect(row.amountCollected.toFixed(2)).toBe('100.00')
+      expect(sum._sum.amount!.toFixed(2)).toBe('200.00')
     }
   })
 

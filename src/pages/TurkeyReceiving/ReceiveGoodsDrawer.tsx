@@ -9,6 +9,7 @@ import { RightDrawer } from '../../components/ui/RightDrawer'
 import { useCustomer, useCustomers } from '../../hooks/queries/useCustomers'
 import { useCreateReceiving } from '../../hooks/queries/useReceivings'
 import { useCurrencies, useGoodsTypes, useMerchants } from '../../hooks/queries/useMasterData'
+import { useOpenMerchantOrders } from '../../hooks/queries/useCustomerOrders'
 import { useFormDraft } from '../../hooks/useFormDraft'
 import { BusinessDateInput } from '../../components/forms/BusinessDateInput'
 import { EntitySearchSelect } from '../../components/forms/EntitySearchSelect'
@@ -65,6 +66,7 @@ interface ReceiveGoodsDrawerProps {
 export interface ReceivingFormDraft {
   customerId: string
   merchantId: string
+  merchantOrderId: string
   goodsTypeId: string
   description: string
   parcels: string
@@ -87,6 +89,7 @@ function emptyReceivingDraft(): ReceivingFormDraft {
   return {
     customerId: '',
     merchantId: '',
+    merchantOrderId: '',
     goodsTypeId: '',
     description: '',
     parcels: '',
@@ -148,6 +151,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
   const { data: customerDetail } = useCustomer(form.customerId || undefined)
   const selectedCustomer = customerDetail ?? customers.find((c) => c.id === form.customerId)
   const selectedMerchant = merchants.find((m) => m.id === form.merchantId) ?? undefined
+  const { data: openMerchantOrders = [] } = useOpenMerchantOrders(form.merchantId || undefined)
 
   const customerOptions = customers.map((c) => ({
     id: c.id,
@@ -339,6 +343,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
       packageBagNumber: form.packageBagNumber || undefined,
       referenceAirportNumber: form.referenceAirportNumber || undefined,
       lines: inputLines,
+      merchantOrderId: form.merchantOrderId || null,
     }
 
     try {
@@ -613,10 +618,12 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
             onDisplayChange={(v) => { setMerchantSearch(v); setFormErrors((p) => { const n = { ...p }; delete n.merchantId; return n }) }}
             onSelect={(opt) => {
               setField('merchantId', opt.id)
+              setField('merchantOrderId', '')
               setMerchantSearch(`${opt.primary} · ${opt.secondary ?? ''}`)
             }}
             onClear={() => {
               setField('merchantId', '')
+              setField('merchantOrderId', '')
               setMerchantSearch('')
             }}
             options={merchantOptions}
@@ -644,6 +651,22 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
         >
           + Add new merchant
         </button>
+        {form.merchantId && (
+          <FormField label="Link to Merchant Order" hint="Optional — links this receiving to an existing open merchant order.">
+            <select
+              className={inputClassName}
+              value={form.merchantOrderId}
+              onChange={(e) => setField('merchantOrderId', e.target.value)}
+            >
+              <option value="">No link (standalone receiving)</option>
+              {openMerchantOrders.map((mo) => (
+                <option key={mo.id} value={mo.id}>
+                  {mo.merchantOrderNumber} — {mo.customerOrder.orderNumber} ({mo.customer.name}){mo.description ? ` · ${mo.description}` : ''}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
         {!multiCustomer ? (
           <FormField label="Goods Type" required>
             <select

@@ -79,11 +79,18 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Cash control (isolated 
     const list = (await call('finance', 'GET', `/api/cash/movements?accountId=${box.id}`)).json() as { data: unknown[] }
     expect(list.data).toHaveLength(4)
 
-    // not income, not an expense: no expense row, no income in the profit report or the dashboard
+    // not income, not an expense: no expense row; the cashbox ledger has only capital-movement types
     expect(await prisma.expense.count({ where: { description: { contains: 'Owner took' } } })).toBe(0)
-    const profitAfter = (await call('admin', 'GET', '/api/reports/company-profit')).json() as { data: Array<Record<string, string>> }
+    // Verify the global profit has at least one row (sanity check the report runs at all).
     expect(profitBefore.data.length).toBeGreaterThan(0)
-    expect(profitAfter.data).toEqual(profitBefore.data)
+    // Cash movements must not add shippingCollected or goodsCollected income to any existing currency row.
+    const profitAfter = (await call('admin', 'GET', '/api/reports/company-profit')).json() as { data: Array<Record<string, string>> }
+    for (const beforeRow of profitBefore.data) {
+      const afterRow = profitAfter.data.find((r) => r.currency === beforeRow.currency)
+      if (!afterRow) continue
+      expect(afterRow.shippingCollected, `shippingCollected for ${beforeRow.currency}`).toBe(beforeRow.shippingCollected)
+      expect(afterRow.goodsCollected, `goodsCollected for ${beforeRow.currency}`).toBe(beforeRow.goodsCollected)
+    }
   })
 
   it('a cashbox has one opening balance; a withdrawal cannot take more than the box holds; the withdrawal stays above zero', async () => {

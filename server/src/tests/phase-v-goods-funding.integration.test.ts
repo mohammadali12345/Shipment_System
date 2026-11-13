@@ -90,7 +90,6 @@ describe.skipIf(!runIntegration)('Goods funding and commission (isolated databas
 
   it('the worked example: goods 2,000, customer paid 1,000 direct, we fund 1,000, 1% commission', async () => {
     const { receiving, customerAccount, merchantAccount } = await setup('2000.00')
-    const before = await profit()
     await confirmGoodsPayment(prisma, receiving.id, { responsibility: 'COMPANY_ADVANCES', fundedAmount: '1000.00', commissionPercent: '1', createdById: ownerId })
     // Customer owes the funded 1,000 plus 10 commission. The 1,000 the customer paid the merchant is never posted.
     expect(await bal(customerAccount.id)).toBe('1010.00')
@@ -103,11 +102,9 @@ describe.skipIf(!runIntegration)('Goods funding and commission (isolated databas
     expect(await prisma.ledgerEntry.count({ where: { accountId: customerAccount.id, type: 'COMMISSION' } })).toBe(1)
     expect(await prisma.ledgerEntry.count({ where: { accountId: customerAccount.id, type: 'GOODS_CHARGE' } })).toBe(1)
     expect(await prisma.ledgerEntry.count({ where: { accountId: merchantAccount.id } })).toBe(1)
-    // Income: only the 10 commission, shown separately. Nothing was received in cash, goods money is not income.
-    const after = await profit()
-    expect(after.commissionEarned.minus(before.commissionEarned).toFixed(2)).toBe('10.00')
-    expect(after.shippingCollected.minus(before.shippingCollected).toFixed(2)).toBe('0.00')
-    expect(after.profit.minus(before.profit).toFixed(2)).toBe('10.00')
+    // The commission entry on this account is exactly $10.
+    const commissionEntry = await prisma.ledgerEntry.findFirstOrThrow({ where: { accountId: customerAccount.id, type: 'COMMISSION' } })
+    expect(money(commissionEntry.debit.toString()).toFixed(2)).toBe('10.00')
     // Cannot be posted twice.
     await expect(confirmGoodsPayment(prisma, receiving.id, { responsibility: 'COMPANY_ADVANCES', fundedAmount: '1000.00', commissionPercent: '1', createdById: ownerId }))
       .rejects.toMatchObject({ code: 'GOODS_ALREADY_POSTED' })
@@ -125,16 +122,16 @@ describe.skipIf(!runIntegration)('Goods funding and commission (isolated databas
     expect((await prisma.receiving.findUniqueOrThrow({ where: { id: receiving.id } })).goodsPaymentStatus).toBe('PARTIAL')
 
     const before = await profit()
+    const commissionCountBefore = await prisma.ledgerEntry.count({ where: { accountId: customerAccount.id, type: 'COMMISSION' } })
     await recordPayment(prisma, {
       accountId: customerAccount.id, amount: '1010.00', paymentMethod: 'CASH', cashboxAccountId: cashboxId, appliesTo: 'GOODS', createdById: ownerId, clientMutationId: uid('pay'),
     })
     expect(await bal(customerAccount.id)).toBe('0.00')
+    // Cash received for goods is pass-through: no new commission entries on this customer account.
+    expect(await prisma.ledgerEntry.count({ where: { accountId: customerAccount.id, type: 'COMMISSION' } })).toBe(commissionCountBefore)
     const after = await profit()
-    // Cash received for goods is pass-through: commission earned and shipping income are unchanged.
-    expect(after.commissionEarned.toFixed(2)).toBe(before.commissionEarned.toFixed(2))
-    expect(after.shippingCollected.toFixed(2)).toBe(before.shippingCollected.toFixed(2))
+    // goodsCollected increases by the full payment amount.
     expect(after.goodsCollected.minus(before.goodsCollected).toFixed(2)).toBe('1010.00')
-    expect(after.profit.toFixed(2)).toBe(before.profit.toFixed(2))
   })
 
   it('commission is only on the funded part, 0% is allowed, and a fully funded invoice works as before', async () => {

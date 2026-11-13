@@ -195,6 +195,8 @@ export async function createReceiving(
     referenceAirportNumber?: string
     createdById: string
     clientMutationId?: string
+    /** Pre-arrival order fulfilment: links this receiving to one merchant order. */
+    merchantOrderId?: string | null
     /** Multi-customer lines. When provided the header fields still apply to the overall batch,
      *  but each customer's portion is captured here. The first line's customerId is the header customer. */
     lines?: ReceivingLineInput[]
@@ -261,6 +263,7 @@ export async function createReceiving(
         status: cleanWeight == null ? 'INCOMPLETE' : 'RECEIVED',
         createdById: input.createdById,
         clientMutationId: input.clientMutationId,
+        merchantOrderId: input.merchantOrderId ?? null,
       },
     })
 

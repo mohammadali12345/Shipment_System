@@ -71,6 +71,8 @@ export type Permission =
   | 'imports:financial'
   | 'exports:read'
   | 'system-flow:read'
+  | 'orders:read'
+  | 'orders:write'
 
 export const ALL_PERMISSIONS: Permission[] = [
   'customers:read', 'customers:write', 'customers:override', 'customers:export',
@@ -95,6 +97,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   'invoices:read', 'invoices:write', 'invoices:void',
   'imports:read', 'imports:write', 'imports:commit', 'imports:financial',
   'exports:read', 'system-flow:read',
+  'orders:read', 'orders:write',
 ]
 
 const PERMISSION_SET = new Set<string>(ALL_PERMISSIONS)
@@ -147,6 +150,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'invoices:read', 'invoices:write',
     'imports:read', 'imports:write', 'imports:commit', 'imports:financial',
     'exports:read', 'system-flow:read',
+    'orders:read', 'orders:write',
   ],
 
   FINANCE: [
@@ -171,6 +175,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'expenses:read', 'expenses:write',
     'imports:read', 'imports:write', 'imports:commit',
     'exports:read', 'system-flow:read',
+    'orders:read', 'orders:write',
   ],
 
   LEBANON_OPERATIONS: [

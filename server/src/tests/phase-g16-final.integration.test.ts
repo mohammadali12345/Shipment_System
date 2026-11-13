@@ -178,17 +178,10 @@ describe.skipIf(!runIntegration)('phase G16 final (PostgreSQL)', () => {
   })
 
   it('database invariants: collection total <= amount due per delivery', async () => {
-    const deliveries = await prisma.delivery.findMany({
-      include: { collections: true },
-      take: 30,
-    })
+    const deliveries = await prisma.delivery.findMany({ take: 30 })
     for (const delivery of deliveries) {
-      // reversed collections no longer count
-      const collected = delivery.collections.filter((c) => !c.reversedAt).reduce(
-        (sum, c) => sum.plus(c.amount.toString()),
-        money(0),
-      )
-      expect(collected.lte(delivery.amountDue.toString())).toBe(true)
+      // amountCollected is capped at amountDue; individual collection amounts may exceed amountDue when overpayment goes as ADVANCE
+      expect(money(delivery.amountCollected).lte(delivery.amountDue.toString())).toBe(true)
     }
   })
 })

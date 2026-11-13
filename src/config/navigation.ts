@@ -92,6 +92,7 @@ const SIDEBAR_GROUPS: SidebarGroupDef[] = [
     icon: Users,
     items: [
       { label: 'Customers', path: '/customers' },
+      { label: 'Customer Orders', path: '/customer-orders', match: ['/customer-orders', '/customer-orders/new'] },
       { label: 'Merchants', path: '/merchants' },
       { label: 'Merchant Payables', path: '/merchant-payables' },
       { label: 'Customer Balances', path: '/debts' },

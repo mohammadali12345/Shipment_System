@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { PrismaClient } from '@prisma/client'
-import { d, money } from '../utils/decimal.js'
+import { money } from '../utils/decimal.js'
 
 const prisma = new PrismaClient()
 const runIntegration = process.env.RUN_DB_INTEGRATION === '1'
@@ -65,9 +65,8 @@ describe.skipIf(!runIntegration)('seed invariants (PostgreSQL)', () => {
 
     for (const delivery of deliveries) {
       expect(delivery.shipment).toBeTruthy()
-      // reversed collections no longer count
-      const collected = delivery.collections.filter((c) => !c.reversedAt).reduce((sum, c) => sum.plus(c.amount.toString()), d('0'))
-      expect(money(collected).lte(delivery.amountDue.toString())).toBe(true)
+      // amountCollected on the delivery is capped at amountDue (overpayments go as ADVANCE on the account)
+      expect(money(delivery.amountCollected).lte(delivery.amountDue.toString())).toBe(true)
 
       for (const collection of delivery.collections) {
         expect(collection.currencyId).toBe(delivery.currencyId)

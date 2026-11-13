@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import {
   BarChart3,
   BookOpen,
+  ClipboardList,
   Handshake,
   HandCoins,
   IdCard,
@@ -192,6 +193,11 @@ const pageMeta: Record<string, PageMeta> = {
     subtitle: 'Offices, currencies, prices, users and defaults.',
     icon: Settings,
   },
+  '/customer-orders': {
+    title: 'Customer Orders',
+    subtitle: 'Pre-arrival orders: track goods before they reach Turkey.',
+    icon: ClipboardList,
+  },
 }
 
 function resolvePageMeta(pathname: string): PageMeta {
@@ -211,6 +217,13 @@ function resolvePageMeta(pathname: string): PageMeta {
       title: 'Merchant',
       subtitle: "The merchant's details, goods received, shipments and payments.",
       icon: Store,
+    }
+  }
+  if (pathname.startsWith('/customer-orders/') && pathname !== '/customer-orders') {
+    return {
+      title: 'Customer Order',
+      subtitle: 'Order details, merchant orders and delivery progress.',
+      icon: ClipboardList,
     }
   }
   if (pathname.startsWith('/shipments/') && pathname !== '/shipments' && pathname !== '/shipments/new') {

@@ -53,6 +53,12 @@ const SystemFlowPage = lazy(() =>
 const WarehouseDistributionPage = lazy(() =>
   import('../pages/WarehouseDistribution/WarehouseDistributionPage').then((m) => ({ default: m.WarehouseDistributionPage })),
 )
+const CustomerOrdersPage = lazy(() =>
+  import('../pages/CustomerOrders/CustomerOrdersPage').then((m) => ({ default: m.CustomerOrdersPage })),
+)
+const CustomerOrderDetailPage = lazy(() =>
+  import('../pages/CustomerOrders/CustomerOrderDetailPage').then((m) => ({ default: m.CustomerOrderDetailPage })),
+)
 
 function PageFallback() {
   return <PageSkeleton />
@@ -119,6 +125,8 @@ export const router = createBrowserRouter([
       { path: 'employees', element: suspense(<EmployeesPage />) },
       { path: 'merchants', element: suspense(<MerchantsPage />) },
       { path: 'merchants/:id', element: suspense(<MerchantProfilePage />) },
+      { path: 'customer-orders', element: suspense(<CustomerOrdersPage />) },
+      { path: 'customer-orders/:id', element: suspense(<CustomerOrderDetailPage />) },
       { path: 'reports', element: suspense(<ReportsOverviewPage />) },
       { path: 'reports/:reportKey', element: suspense(<ReportDetailPage />) },
       { path: 'settings', element: suspense(<SettingsPage />) },

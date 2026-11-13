@@ -43,6 +43,8 @@ export interface CreateReceivingInput {
   packageBagNumber?: string
   referenceAirportNumber?: string
   clientMutationId?: string
+  /** Link this receiving to an open merchant order (pre-arrival order fulfilment). */
+  merchantOrderId?: string | null
   /** Multi-customer lines. When provided the header fields apply to the batch; each line describes one customer's portion. */
   lines?: ReceivingLineInput[]
 }

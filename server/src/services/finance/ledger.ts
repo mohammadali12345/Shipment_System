@@ -175,13 +175,10 @@ export async function recordCollection(
     const due = d(delivery.amountDue.toString())
     const collected = d(delivery.amountCollected.toString())
     const remaining = money(due.minus(collected))
-    if (amount.gt(remaining)) {
-      throw new AppError(
-        'COLLECTION_EXCEEDS_REMAINING',
-        `Collection amount exceeds remaining due (${remaining.toFixed(2)}).`,
-        422,
-      )
-    }
+    // Allow overpayment: the amount applied to this delivery is capped at what's remaining.
+    // Any excess is a future-order deposit credited to the customer's account.
+    const appliedToDelivery = amount.gt(remaining) ? remaining : amount
+    const futureDeposit = money(amount.minus(appliedToDelivery))
 
     const collectionNumber = await nextNumber(tx, 'collection', 'COL-', 4)
     const collection = await tx.collection.create({
@@ -202,7 +199,8 @@ export async function recordCollection(
       },
     })
 
-    const newCollected = money(collected.plus(amount))
+    // Delivery tracking: amountCollected caps at amountDue.
+    const newCollected = money(collected.plus(appliedToDelivery))
     const paymentStatus = computePaymentStatus(due, newCollected)
 
     await tx.delivery.update({
@@ -214,19 +212,40 @@ export async function recordCollection(
     })
 
     const account = await ensureCustomerAccount(tx, delivery.customerId, delivery.currencyId)
-    await createLedgerEntry(tx, {
-      accountId: account.id,
-      type: 'COLLECTION',
-      referenceType: 'COLLECTION',
-      referenceId: collection.id,
-      description: `Collection ${collectionNumber} for delivery`,
-      debit: 0,
-      credit: amount,
-      currencyId: delivery.currencyId,
-      occurredAt: collection.collectedAt,
-      createdById: input.createdById,
-      appliesTo: 'SHIPPING',
-    })
+
+    // Post the delivery-portion as a SHIPPING credit on the customer account.
+    if (appliedToDelivery.gt(0)) {
+      await createLedgerEntry(tx, {
+        accountId: account.id,
+        type: 'COLLECTION',
+        referenceType: 'COLLECTION',
+        referenceId: collection.id,
+        description: `Collection ${collectionNumber} — delivery payment`,
+        debit: 0,
+        credit: appliedToDelivery,
+        currencyId: delivery.currencyId,
+        occurredAt: collection.collectedAt,
+        createdById: input.createdById,
+        appliesTo: 'SHIPPING',
+      })
+    }
+
+    // Post the overpayment as an advance credit (future-order deposit).
+    if (futureDeposit.gt(0)) {
+      await createLedgerEntry(tx, {
+        accountId: account.id,
+        type: 'ADVANCE',
+        referenceType: 'COLLECTION',
+        referenceId: collection.id,
+        description: `Collection ${collectionNumber} — future-order deposit ($${futureDeposit.toFixed(2)} over delivery due)`,
+        debit: 0,
+        credit: futureDeposit,
+        currencyId: delivery.currencyId,
+        occurredAt: collection.collectedAt,
+        createdById: input.createdById,
+        clientMutationId: input.clientMutationId ? `${input.clientMutationId}-advance` : undefined,
+      })
+    }
 
     if (useCashbox) {
       await createLedgerEntry(tx, {

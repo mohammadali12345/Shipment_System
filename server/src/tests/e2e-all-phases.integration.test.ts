@@ -249,14 +249,16 @@ describe.skipIf(!runIntegration)('E2E all phases (isolated PostgreSQL schema)', 
     const cashAfter = await getAccountBalance(prisma, cashbox.id)
     expect(money(cashAfter.balance.minus(cashBefore.balance)).toFixed(2)).toBe('100.00')
 
-    await expect(
-      recordCollection(prisma, {
-        deliveryId: delivery.id,
-        amount: '1.00',
-        paymentMethod: 'CASH',
-        createdById: lebanon.id,
-      }),
-    ).rejects.toMatchObject({ code: 'COLLECTION_EXCEEDS_REMAINING' })
+    // A $1 collection on a fully-paid delivery succeeds: driver is holding it, $1 becomes ADVANCE credit on the account
+    await recordCollection(prisma, {
+      deliveryId: delivery.id,
+      amount: '1.00',
+      paymentMethod: 'CASH',
+      createdById: lebanon.id,
+    })
+    const stillPaid = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
+    expect(stillPaid.paymentStatus).toBe('PAID')
+    expect(money(stillPaid.amountCollected.toString()).toFixed(2)).toBe('100.00')
   })
 
   it('Phase 8 — goods charge separate from shipping collection', async () => {

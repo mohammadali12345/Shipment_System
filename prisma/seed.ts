@@ -30,10 +30,18 @@ async function main() {
   assertSafeToSeed()
   console.log('🌱 Seeding DEVELOPMENT data (not historical client truth)...')
 
-  // Order matters for FK constraints
+  // Order matters for FK constraints — delete children before parents
   await prisma.auditLog.deleteMany()
+  // invoices and invoice_voids have row-level triggers blocking DELETE; TRUNCATE skips row triggers
+  await prisma.$executeRaw`TRUNCATE TABLE invoices CASCADE`
+  await prisma.customerException.deleteMany()
+  await prisma.customerPricingException.deleteMany()
+  await prisma.importIssue.deleteMany()
+  await prisma.importJob.deleteMany()
+  await prisma.importMappingTemplate.deleteMany()
   await prisma.collection.deleteMany()
   await prisma.ledgerEntry.deleteMany()
+  await prisma.financialReversal.deleteMany()
   await prisma.settlement.deleteMany()
   await prisma.transfer.deleteMany()
   await prisma.expense.deleteMany()
@@ -41,13 +49,19 @@ async function main() {
   await prisma.shipment.deleteMany()
   await prisma.receivingLine.deleteMany()
   await prisma.receiving.deleteMany()
+  await prisma.merchantOrder.deleteMany()
+  await prisma.customerOrder.deleteMany()
   await prisma.load.deleteMany()
+  await prisma.cashMovement.deleteMany()
+  await prisma.cashCount.deleteMany()
+  await prisma.handover.deleteMany()
   await prisma.account.deleteMany()
   await prisma.driverArea.deleteMany()
   await prisma.driver.deleteMany()
   await prisma.employee.deleteMany()
   await prisma.customer.deleteMany()
   await prisma.merchant.deleteMany()
+  await prisma.userSession.deleteMany()
   await prisma.user.deleteMany()
   await prisma.pricingRule.deleteMany()
   await prisma.goodsType.deleteMany()
@@ -62,6 +76,24 @@ async function main() {
     prisma.currency.create({ data: { code: 'LBP', name: 'Lebanese Pound', symbol: 'L.L.' } }),
     prisma.currency.create({ data: { code: 'TRY', name: 'Turkish Lira', symbol: '₺' } }),
   ])
+
+  // Expense categories — originally created by a migration; re-created here so the seed is self-contained.
+  await prisma.expenseCategoryDef.createMany({
+    data: [
+      { name: 'International Freight', key: 'INTERNATIONAL_FREIGHT', sortOrder: 0 },
+      { name: 'Turkey Trucking',        key: 'TURKEY_TRUCKING',        sortOrder: 10 },
+      { name: 'Customs',                key: 'CUSTOMS',                sortOrder: 20 },
+      { name: 'Airway Bill',            key: 'AIRWAY_BILL',            sortOrder: 30 },
+      { name: 'Driver Cost',            key: 'DRIVER_COST',            sortOrder: 40 },
+      { name: 'Packaging',              key: 'PACKAGING',              sortOrder: 50 },
+      { name: 'Handling',               key: 'HANDLING',               sortOrder: 60 },
+      { name: 'Tape',                   key: 'TAPE',                   sortOrder: 70 },
+      { name: 'Warehouse',              key: 'WAREHOUSE',              sortOrder: 80 },
+      { name: 'Maintenance',            key: 'MAINTENANCE',            sortOrder: 90 },
+      { name: 'Miscellaneous',          key: 'MISCELLANEOUS',          sortOrder: 100 },
+      { name: 'Other',                  key: 'OTHER',                  sortOrder: 110 },
+    ],
+  })
 
   const areaNames = ['Beirut', 'Dahieh', 'Jounieh', 'Tripoli', 'Saida', 'Zahle', 'Baabda', 'Aley']
   const areas = await Promise.all(areaNames.map((name, i) => prisma.area.create({ data: { name, sortOrder: i } })))
@@ -90,6 +122,7 @@ async function main() {
     ['customer', 'C-', 3], ['merchant', 'M-', 3], ['receiving', 'RCV-', 4], ['shipment', 'SHP-', 5],
     ['air_load', 'AIR-', 4], ['sea_load', 'SEA-', 4], ['driver', 'DRV-', 3], ['employee', 'EMP-', 3],
     ['expense', 'EXP-', 4], ['collection', 'COL-', 4], ['ledger', 'LED-', 5], ['delivery', 'DEL-', 4],
+    ['CustomerOrder', 'CO-', 4], ['MerchantOrder', 'MO-', 4],
   ] as const
   for (const [entityKey, prefix, padLength] of seqDefaults) {
     await prisma.numberSequence.create({ data: { entityKey, prefix, padLength, lastValue: 0 } })

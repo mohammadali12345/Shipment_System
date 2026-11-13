@@ -54,6 +54,8 @@ export type Permission =
   | 'imports:financial'
   | 'exports:read'
   | 'system-flow:read'
+  | 'orders:read'
+  | 'orders:write'
 
 export type UserRole = ApiUserRole
 
@@ -88,6 +90,7 @@ const ALL: Permission[] = [
   'invoices:read', 'invoices:write', 'invoices:void',
   'imports:read', 'imports:write', 'imports:commit', 'imports:financial',
   'exports:read', 'system-flow:read',
+  'orders:read', 'orders:write',
 ]
 
 /**
@@ -118,6 +121,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'invoices:read', 'invoices:write',
     'imports:read', 'imports:write', 'imports:commit', 'imports:financial',
     'exports:read', 'system-flow:read',
+    'orders:read', 'orders:write',
   ],
   FINANCE: [
     'accounts:read', 'accounts:write',
@@ -139,6 +143,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'expenses:read', 'expenses:write',
     'imports:read', 'imports:write', 'imports:commit',
     'exports:read', 'system-flow:read',
+    'orders:read', 'orders:write',
   ],
   LEBANON_OPERATIONS: [
     'arrival:read', 'arrival:write',
@@ -189,6 +194,7 @@ export const ROUTE_PERMISSIONS: Record<string, Permission> = {
   '/settings': 'settings:read',
   '/import-center': 'imports:read',
   '/audit': 'audit:read',
+  '/customer-orders': 'orders:read',
 }
 
 export function permissionForPath(pathname: string): Permission | null {
@@ -198,6 +204,7 @@ export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith('/shipments/new')) return 'shipments:write'
   if (pathname.startsWith('/shipments/')) return 'shipments:read'
   if (pathname.startsWith('/merchants/')) return 'merchants:read'
+  if (pathname.startsWith('/customer-orders/')) return 'orders:read'
   return ROUTE_PERMISSIONS[pathname] ?? null
 }
 

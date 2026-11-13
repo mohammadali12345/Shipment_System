@@ -61,6 +61,7 @@ import { documentRoutes } from './routes/documents.js'
 import { invoiceRoutes } from './routes/invoices.js'
 
 import { importRoutes } from './routes/imports.js'
+import { customerOrderRoutes } from './routes/customerOrders.js'
 
 import multipart from '@fastify/multipart'
 import { describeRoute, type RouteAccess } from './auth/routeRegistry.js'
@@ -374,6 +375,8 @@ export async function buildApp() {
     await api.register(invoiceRoutes, { prefix: '/invoices' })
 
     await api.register(importRoutes, { prefix: '/imports' })
+
+    await api.register(customerOrderRoutes, { prefix: '/customer-orders' })
 
   }, { prefix: '/api' })
 

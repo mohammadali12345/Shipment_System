@@ -29,12 +29,12 @@ export async function setup() {
   } catch {
     throw new Error('Write-based tests refused: DATABASE_URL is missing or not readable.')
   }
-  // On this computer the real database is on 5432 and the isolated copy on 5433. In CI the service has its own port,
-  // so there only the name rule applies (the real database is never named *_test).
-  const portOk = urlPort === '5433' || process.env.CI === 'true'
-  if (!/_test$/.test(urlName) || !portOk) {
+  // On this computer the real database is on 5432, the isolated test copy on 5433, and the dev copy on 5434.
+  // In CI the service has its own port, so there only the name rule applies (the real database is never named *_test or *_dev).
+  const portOk = urlPort === '5433' || urlPort === '5434' || process.env.CI === 'true'
+  if (!/(_(test|dev))$/.test(urlName) || !portOk) {
     throw new Error(
-      `Write-based tests refused: DATABASE_URL must point to the isolated test database (name ending in _test, port 5433). Got database "${urlName}" on port "${urlPort}".`,
+      `Write-based tests refused: DATABASE_URL must point to an isolated database (name ending in _test or _dev, port 5433 or 5434). Got database "${urlName}" on port "${urlPort}".`,
     )
   }
   const prisma = new PrismaClient()
@@ -42,8 +42,8 @@ export async function setup() {
     const rows = await prisma.$queryRaw<Array<{ db: string; port: number | null }>>`SELECT current_database() AS db, inet_server_port() AS port`
     const db = rows[0]?.db ?? ''
     const port = Number(rows[0]?.port ?? 0)
-    if (!/_test$/.test(db) || (port !== 5433 && process.env.CI !== 'true')) {
-      throw new Error(`Write-based tests refused: the live connection is database "${db}" on port ${port}, not the isolated test database.`)
+    if (!/(_(test|dev))$/.test(db) || (port !== 5433 && port !== 5434 && process.env.CI !== 'true')) {
+      throw new Error(`Write-based tests refused: the live connection is database "${db}" on port ${port}, not an isolated test/dev database.`)
     }
   } finally {
     await prisma.$disconnect()

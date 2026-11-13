@@ -1,0 +1,116 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  customerOrdersApi,
+  type CreateCustomerOrderInput,
+  type UpdateCustomerOrderInput,
+  type CreateMerchantOrderInput,
+  type UpdateMerchantOrderInput,
+  type CustomerOrderListParams,
+} from '../../api/customerOrders'
+
+const DOMAIN = 'customer-orders'
+
+export const customerOrderKeys = {
+  all: [DOMAIN] as const,
+  list: (filters: Record<string, unknown>) => [DOMAIN, 'list', filters] as const,
+  detail: (id: string) => [DOMAIN, 'detail', id] as const,
+}
+
+export function useCustomerOrdersList(filters: CustomerOrderListParams = {}) {
+  return useQuery({
+    queryKey: customerOrderKeys.list(filters as Record<string, unknown>),
+    queryFn: ({ signal }) => customerOrdersApi.list({ ...filters, signal }),
+    placeholderData: (prev) => prev,
+  })
+}
+
+export function useCustomerOrder(id: string | undefined) {
+  return useQuery({
+    queryKey: customerOrderKeys.detail(id ?? ''),
+    queryFn: ({ signal }) => customerOrdersApi.get(id!, signal),
+    enabled: Boolean(id),
+  })
+}
+
+export function useCreateCustomerOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CreateCustomerOrderInput) => customerOrdersApi.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: customerOrderKeys.all }),
+  })
+}
+
+export function useUpdateCustomerOrder(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: UpdateCustomerOrderInput) => customerOrdersApi.update(id, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.all })
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(id) })
+    },
+  })
+}
+
+export function useCreateMerchantOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CreateMerchantOrderInput) => customerOrdersApi.createMerchantOrder(input),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.all })
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(vars.customerOrderId) })
+    },
+  })
+}
+
+export function useUpdateMerchantOrder(merchantOrderId: string, customerOrderId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: UpdateMerchantOrderInput) => customerOrdersApi.updateMerchantOrder(merchantOrderId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.all })
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(customerOrderId) })
+    },
+  })
+}
+
+export function useOpenMerchantOrders(merchantId: string | undefined) {
+  return useQuery({
+    queryKey: [DOMAIN, 'merchant-orders', 'open', merchantId] as const,
+    queryFn: ({ signal }) => customerOrdersApi.listOpenMerchantOrders(merchantId!, signal),
+    enabled: Boolean(merchantId),
+    staleTime: 30_000,
+  })
+}
+
+export function useConfirmCustomerOrderWhatsapp(customerOrderId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => customerOrdersApi.confirmWhatsapp(customerOrderId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(customerOrderId) })
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.all })
+    },
+  })
+}
+
+export function useConfirmMerchantOrderWhatsapp(customerOrderId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (merchantOrderId: string) => customerOrdersApi.confirmMerchantWhatsapp(merchantOrderId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(customerOrderId) })
+    },
+  })
+}
+
+export function useRecordOrderDeposit(customerOrderId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ amount, notes }: { amount: string; notes?: string }) =>
+      customerOrdersApi.recordDeposit(customerOrderId, amount, notes),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(customerOrderId) })
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.all })
+    },
+  })
+}

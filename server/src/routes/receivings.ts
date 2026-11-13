@@ -5,6 +5,7 @@ import { requirePermission } from '../middleware/auth.js'
 import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import * as receivingService from '../services/operations/receivingService.js'
+import { syncMerchantOrderStatus } from '../services/operations/customerOrderService.js'
 import { confirmGoodsPayment } from '../services/finance/goodsService.js'
 import { customerOverrideFrom } from '../utils/customerOverride.js'
 import { normalizeMoneyString } from '../utils/moneyString.js'
@@ -35,6 +36,8 @@ const createReceivingSchema = z.object({
   packageBagNumber: zOptionalText(MAX_REFERENCE, 'The package number'),
   referenceAirportNumber: zOptionalText(MAX_REFERENCE, 'The reference number'),
   clientMutationId: z.string().max(128).optional(),
+  /** Link this receiving to an open merchant order (pre-arrival order fulfilment). */
+  merchantOrderId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   /** Multi-customer lines. When present, each customer's portion is described here. */
   lines: z.array(z.object({
     customerId: z.string().uuid(),
@@ -99,9 +102,14 @@ export async function receivingRoutes(app: FastifyInstance) {
     const body = createReceivingSchema.parse(request.body)
     const receiving = await receivingService.createReceiving(app.prisma, {
       ...body,
+      merchantOrderId: body.merchantOrderId ?? null,
       receivedAt: body.receivedAt ? new Date(body.receivedAt) : undefined,
       createdById: request.authUser!.id,
     })
+    // After creating, cascade status up through the merchant order hierarchy
+    if (receiving.merchantOrderId) {
+      await syncMerchantOrderStatus(app.prisma, receiving.merchantOrderId)
+    }
     return serialize(receiving)
   })
 
@@ -114,6 +122,14 @@ export async function receivingRoutes(app: FastifyInstance) {
       createdById: request.authUser!.id,
       customerOverride: customerOverrideFrom(request, overrideReason),
     })
+    // After shipment creation, cascade status through the merchant/customer order hierarchy
+    const receiving = await app.prisma.receiving.findUnique({
+      where: { id },
+      select: { merchantOrderId: true },
+    })
+    if (receiving?.merchantOrderId) {
+      await syncMerchantOrderStatus(app.prisma, receiving.merchantOrderId)
+    }
     return serialize(shipment)
   })
 

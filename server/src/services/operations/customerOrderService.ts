@@ -1,0 +1,557 @@
+import {
+  type Prisma,
+  type PrismaClient,
+  CustomerOrderStatus,
+  MerchantOrderStatus,
+  PaymentStatus,
+  ReceivingStatus,
+} from '@prisma/client'
+import { writeAudit } from '../../middleware/auth.js'
+import { AppError } from '../../utils/errors.js'
+import { money } from '../../utils/decimal.js'
+import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
+import { nextNumber } from '../numberSequence.js'
+import { createLedgerEntry, ensureCustomerAccount } from '../finance/ledger.js'
+import { assertInternalCashboxAccount } from '../finance/cashbox.js'
+import { financialTransaction } from '../finance/concurrency.js'
+
+type Tx = Prisma.TransactionClient | PrismaClient
+
+// ─── Shared includes ─────────────────────────────────────────────────────────
+
+const customerOrderInclude = {
+  customer: { select: { id: true, name: true, code: true } },
+  createdBy: { select: { id: true, name: true } },
+  goodsCurrency: { select: { id: true, code: true, symbol: true } },
+  merchantOrders: {
+    select: {
+      id: true,
+      merchantOrderNumber: true,
+      status: true,
+      merchant: { select: { id: true, name: true } },
+      expectedArrivalDate: true,
+      actualArrivalDate: true,
+      whatsappNotifiedAt: true,
+    },
+    orderBy: { createdAt: 'asc' as const },
+  },
+} satisfies Prisma.CustomerOrderInclude
+
+const merchantOrderInclude = {
+  merchant: { select: { id: true, name: true, code: true } },
+  goodsCurrency: { select: { id: true, code: true, symbol: true } },
+  createdBy: { select: { id: true, name: true } },
+  customerOrder: { select: { id: true, orderNumber: true } },
+} satisfies Prisma.MerchantOrderInclude
+
+// ─── List / Get ───────────────────────────────────────────────────────────────
+
+export async function listCustomerOrders(
+  prisma: Tx,
+  input: PaginationParams & {
+    search?: string
+    status?: CustomerOrderStatus
+    paymentStatus?: PaymentStatus
+    customerId?: string
+  },
+) {
+  const where: Prisma.CustomerOrderWhereInput = {}
+
+  if (input.status) where.status = input.status
+  if (input.paymentStatus) where.paymentStatus = input.paymentStatus
+  if (input.customerId) where.customerId = input.customerId
+  if (input.search) {
+    where.OR = [
+      { orderNumber: { contains: input.search, mode: 'insensitive' } },
+      { description: { contains: input.search, mode: 'insensitive' } },
+      { customer: { name: { contains: input.search, mode: 'insensitive' } } },
+    ]
+  }
+
+  const [total, data] = await Promise.all([
+    prisma.customerOrder.count({ where }),
+    prisma.customerOrder.findMany({
+      where,
+      skip: input.skip,
+      take: input.take,
+      orderBy: { createdAt: 'desc' },
+      include: customerOrderInclude,
+    }),
+  ])
+
+  return { data, pagination: paginationMeta(input.page, input.pageSize, total) }
+}
+
+export async function getCustomerOrderDetail(prisma: Tx, id: string) {
+  const order = await prisma.customerOrder.findUnique({
+    where: { id },
+    include: {
+      ...customerOrderInclude,
+      merchantOrders: {
+        include: {
+          merchant: { select: { id: true, name: true, code: true } },
+          goodsCurrency: { select: { id: true, code: true, symbol: true } },
+          createdBy: { select: { id: true, name: true } },
+          receivings: {
+            select: { id: true, receivingNumber: true, createdAt: true },
+          },
+          customerOrder: { select: { id: true, orderNumber: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      },
+    },
+  })
+  if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
+  return order
+}
+
+// ─── Customer Order mutations ─────────────────────────────────────────────────
+
+export interface CreateCustomerOrderInput {
+  customerId: string
+  description: string
+  estimatedGoodsValue?: string | null
+  goodsCurrencyId?: string | null
+  expectedCompletionDate?: string | null
+  notes?: string | null
+  internalNotes?: string | null
+  userId: string
+  clientMutationId?: string | null
+}
+
+export async function createCustomerOrder(prisma: Tx, input: CreateCustomerOrderInput) {
+  if (input.clientMutationId) {
+    const existing = await prisma.customerOrder.findUnique({
+      where: { clientMutationId: input.clientMutationId },
+    })
+    if (existing) return existing
+  }
+
+  const orderNumber = await nextNumber(prisma, 'CustomerOrder', 'CO', 4)
+
+  const order = await prisma.customerOrder.create({
+    data: {
+      orderNumber,
+      customerId: input.customerId,
+      description: input.description,
+      estimatedGoodsValue: input.estimatedGoodsValue ?? null,
+      goodsCurrencyId: input.goodsCurrencyId ?? null,
+      expectedCompletionDate: input.expectedCompletionDate
+        ? new Date(input.expectedCompletionDate)
+        : null,
+      notes: input.notes ?? null,
+      internalNotes: input.internalNotes ?? null,
+      createdById: input.userId,
+      clientMutationId: input.clientMutationId ?? null,
+    },
+    include: customerOrderInclude,
+  })
+
+  await writeAudit(prisma, {
+    userId: input.userId,
+    action: 'CREATE',
+    entityType: 'CustomerOrder',
+    entityId: order.id,
+    afterJson: order,
+  })
+
+  return order
+}
+
+export interface UpdateCustomerOrderInput {
+  description?: string
+  estimatedGoodsValue?: string | null
+  confirmedGoodsValue?: string | null
+  goodsCurrencyId?: string | null
+  expectedCompletionDate?: string | null
+  notes?: string | null
+  internalNotes?: string | null
+  status?: CustomerOrderStatus
+  paymentStatus?: PaymentStatus
+  userId: string
+}
+
+export async function updateCustomerOrder(
+  prisma: Tx,
+  id: string,
+  input: UpdateCustomerOrderInput,
+) {
+  const before = await prisma.customerOrder.findUnique({ where: { id } })
+  if (!before) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
+
+  const order = await prisma.customerOrder.update({
+    where: { id },
+    data: {
+      ...(input.description !== undefined && { description: input.description }),
+      ...(input.estimatedGoodsValue !== undefined && {
+        estimatedGoodsValue: input.estimatedGoodsValue,
+      }),
+      ...(input.confirmedGoodsValue !== undefined && {
+        confirmedGoodsValue: input.confirmedGoodsValue,
+      }),
+      ...(input.goodsCurrencyId !== undefined && { goodsCurrencyId: input.goodsCurrencyId }),
+      ...(input.expectedCompletionDate !== undefined && {
+        expectedCompletionDate: input.expectedCompletionDate
+          ? new Date(input.expectedCompletionDate)
+          : null,
+      }),
+      ...(input.notes !== undefined && { notes: input.notes }),
+      ...(input.internalNotes !== undefined && { internalNotes: input.internalNotes }),
+      ...(input.status !== undefined && { status: input.status }),
+      ...(input.paymentStatus !== undefined && { paymentStatus: input.paymentStatus }),
+    },
+    include: customerOrderInclude,
+  })
+
+  await writeAudit(prisma, {
+    userId: input.userId,
+    action: 'UPDATE',
+    entityType: 'CustomerOrder',
+    entityId: id,
+    beforeJson: before,
+    afterJson: order,
+  })
+
+  return order
+}
+
+// ─── Merchant Order mutations ─────────────────────────────────────────────────
+
+export interface CreateMerchantOrderInput {
+  customerOrderId: string
+  merchantId: string
+  description?: string | null
+  estimatedGoodsValue?: string | null
+  goodsCurrencyId?: string | null
+  expectedArrivalDate?: string | null
+  notes?: string | null
+  userId: string
+}
+
+export async function createMerchantOrder(prisma: Tx, input: CreateMerchantOrderInput) {
+  const customerOrder = await prisma.customerOrder.findUnique({
+    where: { id: input.customerOrderId },
+    select: { customerId: true },
+  })
+  if (!customerOrder) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
+
+  const orderNumber = await nextNumber(prisma, 'MerchantOrder', 'MO', 4)
+
+  const order = await prisma.merchantOrder.create({
+    data: {
+      merchantOrderNumber: orderNumber,
+      customerOrderId: input.customerOrderId,
+      customerId: customerOrder.customerId,
+      merchantId: input.merchantId,
+      description: input.description ?? null,
+      estimatedGoodsValue: input.estimatedGoodsValue ?? null,
+      goodsCurrencyId: input.goodsCurrencyId ?? null,
+      expectedArrivalDate: input.expectedArrivalDate
+        ? new Date(input.expectedArrivalDate)
+        : null,
+      notes: input.notes ?? null,
+      createdById: input.userId,
+    },
+    include: merchantOrderInclude,
+  })
+
+  await writeAudit(prisma, {
+    userId: input.userId,
+    action: 'CREATE',
+    entityType: 'MerchantOrder',
+    entityId: order.id,
+    afterJson: order,
+  })
+
+  return order
+}
+
+export interface UpdateMerchantOrderInput {
+  description?: string | null
+  estimatedGoodsValue?: string | null
+  confirmedGoodsValue?: string | null
+  goodsCurrencyId?: string | null
+  expectedArrivalDate?: string | null
+  actualArrivalDate?: string | null
+  notes?: string | null
+  status?: MerchantOrderStatus
+  userId: string
+}
+
+export async function updateMerchantOrder(
+  prisma: Tx,
+  id: string,
+  input: UpdateMerchantOrderInput,
+) {
+  const before = await prisma.merchantOrder.findUnique({ where: { id } })
+  if (!before) throw new AppError('NOT_FOUND', 'Merchant order not found.', 404)
+
+  const order = await prisma.merchantOrder.update({
+    where: { id },
+    data: {
+      ...(input.description !== undefined && { description: input.description }),
+      ...(input.estimatedGoodsValue !== undefined && {
+        estimatedGoodsValue: input.estimatedGoodsValue,
+      }),
+      ...(input.confirmedGoodsValue !== undefined && {
+        confirmedGoodsValue: input.confirmedGoodsValue,
+      }),
+      ...(input.goodsCurrencyId !== undefined && { goodsCurrencyId: input.goodsCurrencyId }),
+      ...(input.expectedArrivalDate !== undefined && {
+        expectedArrivalDate: input.expectedArrivalDate
+          ? new Date(input.expectedArrivalDate)
+          : null,
+      }),
+      ...(input.actualArrivalDate !== undefined && {
+        actualArrivalDate: input.actualArrivalDate
+          ? new Date(input.actualArrivalDate)
+          : null,
+      }),
+      ...(input.notes !== undefined && { notes: input.notes }),
+      ...(input.status !== undefined && { status: input.status }),
+    },
+    include: merchantOrderInclude,
+  })
+
+  await writeAudit(prisma, {
+    userId: input.userId,
+    action: 'UPDATE',
+    entityType: 'MerchantOrder',
+    entityId: id,
+    beforeJson: before,
+    afterJson: order,
+  })
+
+  return order
+}
+
+// ─── WhatsApp notification confirmation ──────────────────────────────────────
+
+export async function confirmCustomerOrderWhatsapp(
+  prisma: Tx,
+  customerOrderId: string,
+  userId: string,
+): Promise<void> {
+  const order = await prisma.customerOrder.findUnique({ where: { id: customerOrderId } })
+  if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
+
+  await prisma.customerOrder.update({
+    where: { id: customerOrderId },
+    data: { whatsappNotifiedAt: new Date() },
+  })
+
+  await writeAudit(prisma, {
+    userId,
+    action: 'STATUS_CHANGE',
+    entityType: 'CustomerOrder',
+    entityId: customerOrderId,
+    afterJson: { whatsappNotifiedAt: new Date().toISOString() },
+  })
+}
+
+export async function confirmMerchantOrderWhatsapp(
+  prisma: Tx,
+  merchantOrderId: string,
+  userId: string,
+): Promise<void> {
+  const order = await prisma.merchantOrder.findUnique({ where: { id: merchantOrderId } })
+  if (!order) throw new AppError('NOT_FOUND', 'Merchant order not found.', 404)
+
+  await prisma.merchantOrder.update({
+    where: { id: merchantOrderId },
+    data: { whatsappNotifiedAt: new Date() },
+  })
+
+  await writeAudit(prisma, {
+    userId,
+    action: 'STATUS_CHANGE',
+    entityType: 'MerchantOrder',
+    entityId: merchantOrderId,
+    afterJson: { whatsappNotifiedAt: new Date().toISOString() },
+  })
+}
+
+// ─── Deposit recording ────────────────────────────────────────────────────────
+
+export async function recordOrderDeposit(
+  prisma: PrismaClient,
+  customerOrderId: string,
+  input: {
+    amount: string
+    userId: string
+    notes?: string | null
+    cashboxAccountId?: string | null
+  },
+): Promise<void> {
+  return financialTransaction(prisma, async (tx) => {
+    const order = await tx.customerOrder.findUnique({ where: { id: customerOrderId } })
+    if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
+
+    const amt = money(input.amount)
+    if (amt.lte(0)) throw new AppError('INVALID_AMOUNT', 'Deposit amount must be greater than zero.', 400)
+
+    const before = { depositCollected: order.depositCollected.toString() }
+    const newDeposit = money(order.depositCollected.toString()).plus(amt)
+
+    await tx.customerOrder.update({
+      where: { id: customerOrderId },
+      data: { depositCollected: newDeposit.toString() },
+    })
+
+    // Post the deposit to the ledger so it appears in the customer's account balance.
+    // We need a currency: use the order's goods currency if set, otherwise skip the ledger entry
+    // (caller should ensure cashboxAccountId is provided when a currency is known).
+    if (order.goodsCurrencyId && input.cashboxAccountId) {
+      await assertInternalCashboxAccount(tx, input.cashboxAccountId, order.goodsCurrencyId)
+      const customerAccount = await ensureCustomerAccount(tx, order.customerId, order.goodsCurrencyId)
+
+      const now = new Date()
+      await createLedgerEntry(tx, {
+        accountId: customerAccount.id,
+        type: 'ADVANCE',
+        referenceType: 'MANUAL',
+        referenceId: customerOrderId,
+        description: `Deposit for order ${order.orderNumber}${input.notes ? ` — ${input.notes}` : ''}`,
+        debit: 0,
+        credit: amt,
+        currencyId: order.goodsCurrencyId,
+        occurredAt: now,
+        createdById: input.userId,
+      })
+      await createLedgerEntry(tx, {
+        accountId: input.cashboxAccountId,
+        type: 'COLLECTION',
+        referenceType: 'MANUAL',
+        referenceId: customerOrderId,
+        description: `Deposit received — order ${order.orderNumber}`,
+        debit: amt,
+        credit: 0,
+        currencyId: order.goodsCurrencyId,
+        occurredAt: now,
+        createdById: input.userId,
+      })
+    }
+
+    await writeAudit(tx, {
+      userId: input.userId,
+      action: 'PAYMENT',
+      entityType: 'CustomerOrder',
+      entityId: customerOrderId,
+      beforeJson: before,
+      afterJson: { depositCollected: newDeposit.toString(), addedAmount: input.amount, notes: input.notes },
+    })
+  })
+}
+
+// ─── Re-export enum constants for use in routes ───────────────────────────────
+export { CustomerOrderStatus, MerchantOrderStatus, PaymentStatus }
+
+// ─── Status auto-sync ────────────────────────────────────────────────────────
+// Called whenever a receiving is created/updated under a merchant order,
+// or whenever a receiving's status changes (e.g. shipment created).
+
+const SHIPPED_RECEIVING_STATUSES: ReceivingStatus[] = [
+  ReceivingStatus.SHIPMENT_CREATED,
+  ReceivingStatus.ASSIGNED_TO_LOAD,
+]
+
+/**
+ * Recalculates the status of one merchant order from its linked receivings,
+ * then cascades to syncCustomerOrderStatus for the parent.
+ * Safe to call inside or outside a transaction.
+ */
+export async function syncMerchantOrderStatus(prisma: Tx, merchantOrderId: string): Promise<void> {
+  const mo = await prisma.merchantOrder.findUnique({
+    where: { id: merchantOrderId },
+    select: {
+      id: true,
+      status: true,
+      customerOrderId: true,
+      receivings: { select: { id: true, status: true } },
+    },
+  })
+  if (!mo) return
+
+  const receivings = mo.receivings
+  let newStatus: MerchantOrderStatus
+
+  if (receivings.length === 0) {
+    newStatus = MerchantOrderStatus.PENDING
+  } else {
+    const allShipped = receivings.every(r => SHIPPED_RECEIVING_STATUSES.includes(r.status))
+    const anyShipped = receivings.some(r => SHIPPED_RECEIVING_STATUSES.includes(r.status))
+    const allReceived = receivings.every(r => r.status !== ReceivingStatus.INCOMPLETE)
+
+    if (allShipped) {
+      newStatus = MerchantOrderStatus.SHIPPED
+    } else if (anyShipped) {
+      newStatus = MerchantOrderStatus.ASSIGNED_TO_SHIPMENT
+    } else if (allReceived && receivings.length > 0) {
+      newStatus = MerchantOrderStatus.RECEIVED
+    } else {
+      newStatus = MerchantOrderStatus.PARTIALLY_RECEIVED
+    }
+  }
+
+  if (newStatus !== mo.status) {
+    await prisma.merchantOrder.update({
+      where: { id: merchantOrderId },
+      data: { status: newStatus },
+    })
+  }
+
+  await syncCustomerOrderStatus(prisma, mo.customerOrderId)
+}
+
+/**
+ * Recalculates the status of one customer order from its merchant orders' statuses.
+ * Does not touch orders with status CANCELLED or COMPLETED.
+ */
+export async function syncCustomerOrderStatus(prisma: Tx, customerOrderId: string): Promise<void> {
+  const co = await prisma.customerOrder.findUnique({
+    where: { id: customerOrderId },
+    select: {
+      id: true,
+      status: true,
+      merchantOrders: { select: { status: true } },
+    },
+  })
+  if (!co) return
+  if (co.status === CustomerOrderStatus.CANCELLED || co.status === CustomerOrderStatus.COMPLETED) return
+
+  const merchantOrders = co.merchantOrders
+  if (merchantOrders.length === 0) return
+
+  let newStatus: CustomerOrderStatus
+
+  const allShipped = merchantOrders.every(m => m.status === MerchantOrderStatus.SHIPPED)
+  const anyAssignedOrShipped = merchantOrders.some(
+    m => m.status === MerchantOrderStatus.ASSIGNED_TO_SHIPMENT || m.status === MerchantOrderStatus.SHIPPED,
+  )
+  const allReceived = merchantOrders.every(
+    m =>
+      m.status === MerchantOrderStatus.RECEIVED ||
+      m.status === MerchantOrderStatus.ASSIGNED_TO_SHIPMENT ||
+      m.status === MerchantOrderStatus.SHIPPED,
+  )
+  const anyProgress = merchantOrders.some(m => m.status !== MerchantOrderStatus.PENDING)
+
+  if (allShipped) {
+    newStatus = CustomerOrderStatus.SHIPPED
+  } else if (anyAssignedOrShipped) {
+    newStatus = CustomerOrderStatus.PARTIALLY_SHIPPED
+  } else if (allReceived) {
+    newStatus = CustomerOrderStatus.FULLY_RECEIVED
+  } else if (anyProgress) {
+    newStatus = CustomerOrderStatus.IN_PROGRESS
+  } else {
+    newStatus = CustomerOrderStatus.OPEN
+  }
+
+  if (newStatus !== co.status) {
+    await prisma.customerOrder.update({
+      where: { id: customerOrderId },
+      data: { status: newStatus },
+    })
+  }
+}
