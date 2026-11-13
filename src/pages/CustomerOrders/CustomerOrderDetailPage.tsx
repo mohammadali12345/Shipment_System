@@ -1,4 +1,14 @@
-import { ArrowLeft, CalendarDays, ClipboardList, MessageCircle, Package, Plus, Store, User, Wallet } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarDays,
+  ClipboardList,
+  MessageCircle,
+  Package,
+  Plus,
+  Store,
+  User,
+  Wallet,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -93,7 +103,7 @@ export function CustomerOrderDetailPage() {
             <Button
               size="sm"
               variant="ghost"
-              icon={MessageCircle}
+              icon={<MessageCircle className="size-3.5" />}
               disabled={confirmWhatsapp.isPending}
               onClick={async () => {
                 try {
@@ -174,79 +184,111 @@ export function CustomerOrderDetailPage() {
       </div>
 
       {/* Merchant Orders section */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
+      <div className="ui-card overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface-header)] px-4 py-3">
           <h2 className="text-base font-semibold text-[var(--color-text)] flex items-center gap-2">
             <Store className="w-4 h-4 text-[var(--color-text-muted)]" />
             Merchant Orders
-            <span className="text-xs font-normal text-[var(--color-text-muted)]">({order.merchantOrders.length})</span>
+            <span className="text-xs font-normal text-[var(--color-text-muted)]">
+              ({order.merchantOrders.length})
+            </span>
           </h2>
           {canWrite && (
-            <Button size="sm" variant="ghost" icon={Plus} onClick={() => setAddMerchantOpen(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Plus className="size-3.5" />}
+              onClick={() => setAddMerchantOpen(true)}
+            >
               Add Merchant
             </Button>
           )}
         </div>
 
-        <DataTable
-          columns={[
-            { key: 'number', label: 'Order #', width: '12%' },
-            { key: 'merchant', label: 'Merchant', width: '22%' },
-            { key: 'expectedArrival', label: 'Expected Arrival', width: '16%' },
-            { key: 'actualArrival', label: 'Actual Arrival', width: '16%' },
-            { key: 'status', label: 'Status', width: '14%' },
-            { key: 'whatsapp', label: '', width: '20%' },
-          ]}
-          rows={order.merchantOrders.map((mo) => ({
-            id: mo.id,
-            cells: {
-              number: <span className="font-mono text-xs font-semibold text-[var(--color-text-muted)]">{mo.merchantOrderNumber}</span>,
-              merchant: <span className="text-sm font-medium text-[var(--color-text)]">{mo.merchant.name}</span>,
-              expectedArrival: (
-                <span className="text-sm text-[var(--color-text-muted)]">
-                  {mo.expectedArrivalDate ? formatDate(mo.expectedArrivalDate) : '—'}
-                </span>
-              ),
-              actualArrival: (
-                <span className="text-sm text-[var(--color-text-muted)]">
-                  {mo.actualArrivalDate ? formatDate(mo.actualArrivalDate) : '—'}
-                </span>
-              ),
-              status: <MerchantOrderStatusBadge status={mo.status} />,
-              whatsapp: canWrite ? (
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors disabled:opacity-50"
-                  disabled={confirmMerchantWhatsapp.isPending}
-                  onClick={async () => {
-                    try {
-                      await confirmMerchantWhatsapp.mutateAsync(mo.id)
-                      showToast('Merchant WhatsApp confirmation recorded.', 'success')
-                    } catch (err) {
-                      showToast(apiErrorMessage(err, 'Failed.'), 'error')
-                    }
-                  }}
-                >
-                  <MessageCircle className="w-3 h-3" />
-                  {mo.whatsappNotifiedAt ? `Notified ${formatDate(mo.whatsappNotifiedAt)}` : 'Mark WhatsApp'}
-                </button>
-              ) : mo.whatsappNotifiedAt ? (
-                <span className="text-[11px] text-[var(--color-text-muted)]">Notified {formatDate(mo.whatsappNotifiedAt)}</span>
-              ) : null,
-            },
-          }))}
-          emptyState={
-            <div className="flex flex-col items-center gap-2 py-8 text-[var(--color-text-muted)]">
-              <Store className="w-7 h-7 opacity-30" />
-              <p className="text-sm">No merchant orders yet.</p>
-              {canWrite && (
-                <Button size="sm" variant="ghost" icon={Plus} onClick={() => setAddMerchantOpen(true)}>
-                  Add first merchant
-                </Button>
-              )}
-            </div>
-          }
-        />
+        {order.merchantOrders.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-8 text-[var(--color-text-muted)]">
+            <Store className="w-7 h-7 opacity-30" />
+            <p className="text-sm">No merchant orders yet.</p>
+            {canWrite && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Plus className="size-3.5" />}
+                onClick={() => setAddMerchantOpen(true)}
+              >
+                Add first merchant
+              </Button>
+            )}
+          </div>
+        ) : (
+          <DataTable>
+            <table className="ui-table w-full min-w-[700px] text-left text-[13px]">
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Merchant</th>
+                  <th>Expected Arrival</th>
+                  <th>Actual Arrival</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {order.merchantOrders.map((mo) => (
+                  <tr key={mo.id}>
+                    <td>
+                      <span className="font-mono text-xs font-semibold text-[var(--color-text-muted)]">
+                        {mo.merchantOrderNumber}
+                      </span>
+                    </td>
+                    <td>
+                      <span className="text-sm font-medium text-[var(--color-text)]">{mo.merchant.name}</span>
+                    </td>
+                    <td>
+                      <span className="text-sm text-[var(--color-text-muted)]">
+                        {mo.expectedArrivalDate ? formatDate(mo.expectedArrivalDate) : '—'}
+                      </span>
+                    </td>
+                    <td>
+                      <span className="text-sm text-[var(--color-text-muted)]">
+                        {mo.actualArrivalDate ? formatDate(mo.actualArrivalDate) : '—'}
+                      </span>
+                    </td>
+                    <td>
+                      <MerchantOrderStatusBadge status={mo.status} />
+                    </td>
+                    <td>
+                      {canWrite ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors disabled:opacity-50"
+                          disabled={confirmMerchantWhatsapp.isPending}
+                          onClick={async () => {
+                            try {
+                              await confirmMerchantWhatsapp.mutateAsync(mo.id)
+                              showToast('Merchant WhatsApp confirmation recorded.', 'success')
+                            } catch (err) {
+                              showToast(apiErrorMessage(err, 'Failed.'), 'error')
+                            }
+                          }}
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          {mo.whatsappNotifiedAt
+                            ? `Notified ${formatDate(mo.whatsappNotifiedAt)}`
+                            : 'Mark WhatsApp'}
+                        </button>
+                      ) : mo.whatsappNotifiedAt ? (
+                        <span className="text-[11px] text-[var(--color-text-muted)]">
+                          Notified {formatDate(mo.whatsappNotifiedAt)}
+                        </span>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DataTable>
+        )}
       </div>
 
       <NewMerchantOrderDrawer

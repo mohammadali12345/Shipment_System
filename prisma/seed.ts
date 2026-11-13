@@ -78,7 +78,7 @@ async function main() {
   ])
 
   // Expense categories — originally created by a migration; re-created here so the seed is self-contained.
-  await prisma.expenseCategoryDef.createMany({
+  await prisma.expenseCategoryDef.createMany({ skipDuplicates: true,
     data: [
       { name: 'International Freight', key: 'INTERNATIONAL_FREIGHT', sortOrder: 0 },
       { name: 'Turkey Trucking',        key: 'TURKEY_TRUCKING',        sortOrder: 10 },
@@ -139,17 +139,21 @@ async function main() {
   const seedPassword = process.env.SEED_PASSWORD
   if (!seedPassword || seedPassword.length < 12) throw new Error('Seed refused: set SEED_PASSWORD (at least 12 characters) for the test accounts. No default password exists.')
   const passwordHash = await argon2.hash(seedPassword)
-  const turkeyOps = await prisma.user.create({
-    data: { name: 'Turkey Ops', email: 'turkey@dev.shiperp.local', passwordHash, role: 'TURKEY_OPERATIONS' },
-  })
-  await prisma.user.createMany({
-    data: [
-      { name: 'Owner Admin', email: 'owner@dev.shiperp.local', passwordHash, role: 'OWNER' },
-      { name: 'System Admin', email: 'admin@dev.shiperp.local', passwordHash, role: 'ADMIN' },
-      { name: 'Lebanon Ops', email: 'lebanon@dev.shiperp.local', passwordHash, role: 'LEBANON_OPERATIONS' },
-      { name: 'Finance User', email: 'finance@dev.shiperp.local', passwordHash, role: 'FINANCE' },
-    ],
-  })
+  const devUsers: Array<{ name: string; email: string; role: string }> = [
+    { name: 'Turkey Ops', email: 'turkey@dev.shiperp.local', role: 'TURKEY_OPERATIONS' },
+    { name: 'Owner Admin', email: 'owner@dev.shiperp.local', role: 'OWNER' },
+    { name: 'System Admin', email: 'admin@dev.shiperp.local', role: 'ADMIN' },
+    { name: 'Lebanon Ops', email: 'lebanon@dev.shiperp.local', role: 'LEBANON_OPERATIONS' },
+    { name: 'Finance User', email: 'finance@dev.shiperp.local', role: 'FINANCE' },
+  ]
+  for (const u of devUsers) {
+    await prisma.user.upsert({
+      where: { email: u.email },
+      update: { passwordHash },
+      create: { name: u.name, email: u.email, passwordHash, role: u.role as never },
+    })
+  }
+  const turkeyOps = await prisma.user.findUniqueOrThrow({ where: { email: 'turkey@dev.shiperp.local' } })
 
   const customerData = [
     'Ahmad Khoury', 'Sara Haddad', 'Omar Fadel', 'Layla Mansour', 'Karim Nassar',
@@ -192,8 +196,10 @@ async function main() {
     drivers.push(driver)
   }
 
-  await prisma.user.create({
-    data: {
+  await prisma.user.upsert({
+    where: { email: 'driver@dev.shiperp.local' },
+    update: { passwordHash },
+    create: {
       name: 'Driver User',
       email: 'driver@dev.shiperp.local',
       passwordHash,

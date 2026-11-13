@@ -1,4 +1,4 @@
-import { ClipboardList, Plus, Search } from 'lucide-react'
+import { ClipboardList, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
@@ -46,118 +46,146 @@ export function CustomerOrdersPage() {
 
   const orders = ordersQuery.data?.data ?? []
   const pagination = ordersQuery.data?.pagination
+  const tableKey = `${debouncedSearch}-${statusFilter}-${page}`
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] w-4 h-4" />
-          <input
-            className="pl-9 pr-3 py-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-sm w-64 focus:outline-none focus:ring-2 focus:ring-[var(--color-brand)] focus:border-transparent"
-            placeholder="Search orders…"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+      <div className="ui-card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-header)] p-4">
+          <FilterToolbar
+            embedded
+            search={search}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
+            searchPlaceholder="Search orders, customers…"
+            filters={
+              <FilterSelect
+                label="Status"
+                value={statusFilter}
+                onChange={(v) => { setStatusFilter(v); setPage(1) }}
+                options={STATUS_OPTIONS}
+              />
+            }
+            actions={
+              canWrite ? (
+                <Button size="sm" onClick={() => setAddOpen(true)} icon={<Plus className="size-3.5" />}>
+                  New Order
+                </Button>
+              ) : undefined
+            }
           />
         </div>
-        {canWrite && (
-          <Button onClick={() => setAddOpen(true)} size="sm" icon={Plus}>
-            New Order
-          </Button>
+
+        {ordersQuery.isLoading && !ordersQuery.data ? (
+          <TableSkeleton cols={6} rows={8} />
+        ) : orders.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-12 text-[var(--color-text-muted)]">
+            <ClipboardList className="w-8 h-8 opacity-40" />
+            <p className="text-sm">No orders found.</p>
+            {canWrite && (
+              <Button size="sm" variant="ghost" onClick={() => setAddOpen(true)} icon={<Plus className="size-3.5" />}>
+                Create the first order
+              </Button>
+            )}
+          </div>
+        ) : (
+          <>
+            <DataTable animateKey={tableKey}>
+              <table className="ui-table w-full min-w-[800px] text-left text-[13px]">
+                <thead>
+                  <tr>
+                    <th>Order #</th>
+                    <th>Customer</th>
+                    <th>Description</th>
+                    <th>Merchants</th>
+                    <th>Deadline</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.map((order) => {
+                    const hasDeadline = !!order.expectedCompletionDate
+                    const today = new Date(); today.setHours(0, 0, 0, 0)
+                    const due = hasDeadline ? new Date(order.expectedCompletionDate!) : null
+                    if (due) due.setHours(0, 0, 0, 0)
+                    const daysLeft = due ? Math.ceil((due.getTime() - today.getTime()) / 86400000) : null
+                    const active = !['COMPLETED', 'CANCELLED', 'SHIPPED'].includes(order.status)
+                    const isOverdue = active && daysLeft !== null && daysLeft < 0
+                    const isSoon = active && daysLeft !== null && daysLeft >= 0 && daysLeft <= 3
+                    return (
+                      <tr key={order.id} className="is-clickable">
+                        <td>
+                          <Link
+                            to={`/customer-orders/${order.id}`}
+                            className="font-mono text-xs font-semibold text-[var(--color-brand)] hover:underline"
+                          >
+                            {order.orderNumber}
+                          </Link>
+                        </td>
+                        <td>
+                          <Link
+                            to={`/customers/${order.customerId}`}
+                            className="text-sm font-medium text-[var(--color-text)] hover:underline"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {order.customer.name}
+                          </Link>
+                        </td>
+                        <td>
+                          <span className="text-sm text-[var(--color-text-muted)] line-clamp-1">{order.description}</span>
+                        </td>
+                        <td>
+                          <span className="text-sm text-[var(--color-text-muted)]">
+                            {order.merchantOrders.length === 0
+                              ? '—'
+                              : order.merchantOrders.length === 1
+                              ? order.merchantOrders[0].merchant.name
+                              : `${order.merchantOrders.length} merchants`}
+                          </span>
+                        </td>
+                        <td>
+                          {hasDeadline ? (
+                            <span
+                              className={`text-sm font-medium ${
+                                isOverdue
+                                  ? 'text-[var(--color-danger)]'
+                                  : isSoon
+                                  ? 'text-[var(--color-warning,#d97706)]'
+                                  : 'text-[var(--color-text-muted)]'
+                              }`}
+                            >
+                              {formatDate(order.expectedCompletionDate!)}
+                              {isOverdue && (
+                                <span className="ml-1 text-[10px] font-bold uppercase tracking-wide">overdue</span>
+                              )}
+                              {isSoon && !isOverdue && (
+                                <span className="ml-1 text-[10px] font-semibold">
+                                  {daysLeft === 0 ? 'today' : `${daysLeft}d`}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-sm text-[var(--color-text-muted)]">—</span>
+                          )}
+                        </td>
+                        <td>
+                          <CustomerOrderStatusBadge status={order.status} />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </DataTable>
+            <Pagination
+              page={page}
+              totalPages={pagination?.totalPages ?? 1}
+              onPageChange={setPage}
+              totalItems={pagination?.total ?? orders.length}
+              pageSize={PAGE_SIZE}
+            />
+          </>
         )}
       </div>
-
-      <FilterToolbar>
-        <FilterSelect
-          label="Status"
-          value={statusFilter}
-          onChange={(v) => { setStatusFilter(v); setPage(1) }}
-          options={STATUS_OPTIONS}
-        />
-      </FilterToolbar>
-
-      {ordersQuery.isLoading ? (
-        <TableSkeleton cols={5} rows={8} />
-      ) : (
-        <DataTable
-          columns={[
-            { key: 'number', label: 'Order #', width: '10%' },
-            { key: 'customer', label: 'Customer', width: '22%' },
-            { key: 'description', label: 'Description', width: '28%' },
-            { key: 'merchants', label: 'Merchants', width: '15%' },
-            { key: 'deadline', label: 'Deadline', width: '12%' },
-            { key: 'status', label: 'Status', width: '13%' },
-          ]}
-          rows={orders.map((order) => ({
-            id: order.id,
-            cells: {
-              number: (
-                <Link
-                  to={`/customer-orders/${order.id}`}
-                  className="font-mono text-xs font-semibold text-[var(--color-brand)] hover:underline"
-                >
-                  {order.orderNumber}
-                </Link>
-              ),
-              customer: (
-                <Link
-                  to={`/customers/${order.customerId}`}
-                  className="text-sm font-medium text-[var(--color-text)] hover:underline"
-                >
-                  {order.customer.name}
-                </Link>
-              ),
-              description: (
-                <span className="text-sm text-[var(--color-text-muted)] line-clamp-2">{order.description}</span>
-              ),
-              merchants: (
-                <span className="text-sm text-[var(--color-text-muted)]">
-                  {order.merchantOrders.length === 0
-                    ? '—'
-                    : order.merchantOrders.length === 1
-                    ? order.merchantOrders[0].merchant.name
-                    : `${order.merchantOrders.length} merchants`}
-                </span>
-              ),
-              deadline: (() => {
-                if (!order.expectedCompletionDate) return <span className="text-sm text-[var(--color-text-muted)]">—</span>
-                const today = new Date(); today.setHours(0, 0, 0, 0)
-                const due = new Date(order.expectedCompletionDate); due.setHours(0, 0, 0, 0)
-                const daysLeft = Math.ceil((due.getTime() - today.getTime()) / 86400000)
-                const active = !['COMPLETED', 'CANCELLED', 'SHIPPED'].includes(order.status)
-                const isOverdue = active && daysLeft < 0
-                const isSoon = active && daysLeft >= 0 && daysLeft <= 3
-                return (
-                  <span className={`text-sm font-medium ${isOverdue ? 'text-[var(--color-danger)]' : isSoon ? 'text-[var(--color-warning,#d97706)]' : 'text-[var(--color-text-muted)]'}`}>
-                    {formatDate(order.expectedCompletionDate)}
-                    {isOverdue && <span className="ml-1 text-[10px] font-bold uppercase tracking-wide">overdue</span>}
-                    {isSoon && !isOverdue && <span className="ml-1 text-[10px] font-semibold">{daysLeft === 0 ? 'today' : `${daysLeft}d`}</span>}
-                  </span>
-                )
-              })(),
-              status: <CustomerOrderStatusBadge status={order.status} />,
-            },
-          }))}
-          emptyState={
-            <div className="flex flex-col items-center gap-2 py-12 text-[var(--color-text-muted)]">
-              <ClipboardList className="w-8 h-8 opacity-40" />
-              <p className="text-sm">No orders found.</p>
-              {canWrite && (
-                <Button size="sm" variant="ghost" onClick={() => setAddOpen(true)} icon={Plus}>
-                  Create the first order
-                </Button>
-              )}
-            </div>
-          }
-        />
-      )}
-
-      {pagination && pagination.totalPages > 1 && (
-        <Pagination
-          page={page}
-          totalPages={pagination.totalPages}
-          onPageChange={setPage}
-        />
-      )}
 
       <NewCustomerOrderDrawer
         open={addOpen}
