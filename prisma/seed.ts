@@ -1,5 +1,18 @@
 import { PrismaClient } from '@prisma/client'
 import argon2 from 'argon2'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+// Auto-load SEED_PASSWORD from .env.isolated when it is not already set.
+// This lets `npx prisma db seed` work without inline env-var passing.
+if (!process.env.SEED_PASSWORD) {
+  for (const base of [process.cwd(), resolve(process.cwd(), '..')]) {
+    const file = resolve(base, '.env.isolated')
+    if (!existsSync(file)) continue
+    const m = /^SEED_PASSWORD=(.+)$/m.exec(readFileSync(file, 'utf8'))
+    if (m?.[1]) { process.env.SEED_PASSWORD = m[1].trim(); break }
+  }
+}
 
 const prisma = new PrismaClient()
 
