@@ -6,6 +6,7 @@ import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import * as receivingService from '../services/operations/receivingService.js'
 import { syncMerchantOrderStatus } from '../services/operations/customerOrderService.js'
+import { notifyGoodsReceived } from '../services/notifications/whatsapp.js'
 import { confirmGoodsPayment } from '../services/finance/goodsService.js'
 import { customerOverrideFrom } from '../utils/customerOverride.js'
 import { normalizeMoneyString } from '../utils/moneyString.js'
@@ -148,8 +149,21 @@ export async function receivingRoutes(app: FastifyInstance) {
   })
 
   // Marks that the Turkey staff has sent a WhatsApp notification to the customer.
+  // Auto-sends via WABA when WABA_PHONE_NUMBER_ID + WABA_ACCESS_TOKEN are configured.
   app.post('/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
     const { id } = request.params as { id: string }
+    const receiving = await app.prisma.receiving.findUnique({
+      where: { id },
+      select: { id: true, receivingNumber: true, customer: { select: { name: true, whatsApp: true } } },
+    })
+    if (!receiving) throw new AppError('NOT_FOUND', 'Receiving not found.', 404)
+
+    void notifyGoodsReceived(
+      receiving.customer.whatsApp,
+      receiving.customer.name,
+      receiving.receivingNumber,
+    )
+
     const updated = await app.prisma.receiving.update({
       where: { id },
       data: { whatsappNotifiedAt: new Date() },

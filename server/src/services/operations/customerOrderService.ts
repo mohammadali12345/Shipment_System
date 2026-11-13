@@ -8,6 +8,7 @@ import {
 } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
+import { notifyCustomerOrderCreated, notifyMerchantOrderUpdate } from '../notifications/whatsapp.js'
 import { money } from '../../utils/decimal.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 import { nextNumber } from '../numberSequence.js'
@@ -332,8 +333,18 @@ export async function confirmCustomerOrderWhatsapp(
   customerOrderId: string,
   userId: string,
 ): Promise<void> {
-  const order = await prisma.customerOrder.findUnique({ where: { id: customerOrderId } })
+  const order = await prisma.customerOrder.findUnique({
+    where: { id: customerOrderId },
+    include: { customer: { select: { name: true, whatsApp: true } } },
+  })
   if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
+
+  // Auto-send via WABA when credentials are configured; timestamp-only otherwise.
+  void notifyCustomerOrderCreated(
+    order.customer.whatsApp,
+    order.customer.name,
+    order.orderNumber,
+  )
 
   await prisma.customerOrder.update({
     where: { id: customerOrderId },
@@ -354,8 +365,21 @@ export async function confirmMerchantOrderWhatsapp(
   merchantOrderId: string,
   userId: string,
 ): Promise<void> {
-  const order = await prisma.merchantOrder.findUnique({ where: { id: merchantOrderId } })
+  const order = await prisma.merchantOrder.findUnique({
+    where: { id: merchantOrderId },
+    include: {
+      customerOrder: {
+        include: { customer: { select: { name: true, whatsApp: true } } },
+      },
+    },
+  })
   if (!order) throw new AppError('NOT_FOUND', 'Merchant order not found.', 404)
+
+  void notifyMerchantOrderUpdate(
+    order.customerOrder.customer.whatsApp,
+    order.customerOrder.customer.name,
+    order.merchantOrderNumber,
+  )
 
   await prisma.merchantOrder.update({
     where: { id: merchantOrderId },

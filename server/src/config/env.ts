@@ -53,6 +53,10 @@ const envSchema = z
     DB_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300000).default(30000),
     /** How many seconds Home and the alerts may be served from a short-lived cache (default: 15 on staging and production, off elsewhere). */
     DASHBOARD_CACHE_SECONDS: z.coerce.number().int().min(0).max(120).optional(),
+    /** WhatsApp Business API (Meta Cloud API). All three are optional; absent = record-only mode. */
+    WABA_PHONE_NUMBER_ID: z.string().optional(),
+    WABA_ACCESS_TOKEN: z.string().optional(),
+    WABA_API_VERSION: z.string().default('v19.0'),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
