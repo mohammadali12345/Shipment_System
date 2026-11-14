@@ -126,7 +126,8 @@ describe('Phase 1: simultaneous money requests (isolated database)', () => {
       expect(row.amountCollected.toFixed(2)).toBe('100.00')
       expect(sum._sum.amount!.toFixed(2)).toBe('200.00')
     }
-  })
+  // 6 deliveries × 5 parallel requests = 30 concurrent DB ops — needs more than the global 5s default
+  }, 20_000)
 
   it('two simultaneous goods confirmations: posted once, the second is refused (audit bug B)', async () => {
     const { receiving, customer, merchant } = await newShipment('1000.00')

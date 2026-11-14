@@ -24,7 +24,17 @@ const uid = (l: string) => `${TAG}-${l}-${++seq}`
 const NIL = '00000000-0000-4000-8000-000000000000'
 
 /** Routes that are public on purpose. */
-const PUBLIC_ROUTES = new Set(['POST /api/auth/login', 'GET /health', 'GET /ready', 'GET /api/gate/status', 'POST /api/gate/unlock', 'POST /api/gate/lock'])
+const PUBLIC_ROUTES = new Set([
+  'POST /api/auth/login',
+  'GET /health',
+  'GET /ready',
+  'GET /api/gate/status',
+  'POST /api/gate/unlock',
+  'POST /api/gate/lock',
+  // Meta webhook endpoints — called by Meta's servers, not our frontend; no JWT auth
+  'GET /api/webhooks/whatsapp',
+  'POST /api/webhooks/whatsapp',
+])
 
 /** Routes that need a signed-in user but no single permission, with the reason (the handler filters by permission itself). */
 const SIGNED_IN_ONLY: Record<string, string> = {

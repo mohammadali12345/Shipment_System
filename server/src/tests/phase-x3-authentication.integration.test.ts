@@ -191,7 +191,8 @@ describe('Phase 2: sign in, lockout, sessions and audit (isolated database)', ()
     expect((await as(p.token, 'GET', '/api/customers')).statusCode).toBe(200)
     expect((await login(p.email, p.password)).statusCode).toBe(401)
     expect((await login(p.email, 'Another-Fine-Pass-77')).statusCode).toBe(200)
-  })
+  // Multiple Argon2 hash/verify operations — needs more than the global 5s default
+  }, 20_000)
 
   it('five wrong passwords lock the account; a correct one is then refused until the lock ends or the Admin unlocks it', async () => {
     const p = await readyPerson()
@@ -205,7 +206,8 @@ describe('Phase 2: sign in, lockout, sessions and audit (isolated database)', ()
     expect((await as(ownerToken, 'POST', `/api/users/${p.id}/unlock`)).statusCode).toBe(403)
     expect((await as(adminToken, 'POST', `/api/users/${p.id}/unlock`)).statusCode).toBe(200)
     expect((await login(p.email, p.password)).statusCode).toBe(200)
-  })
+  // 7+ Argon2 ops × ~700ms each — needs more than the global 5s default
+  }, 20_000)
 
   it('a lock ends by itself when its time is over, and a good sign in clears earlier mistakes', async () => {
     const p = await readyPerson()
