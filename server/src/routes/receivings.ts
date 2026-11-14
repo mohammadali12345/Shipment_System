@@ -148,8 +148,8 @@ export async function receivingRoutes(app: FastifyInstance) {
     return serialize(await receivingService.confirmReceivingWeight(app.prisma, id, body.weightKg, request.authUser!.id))
   })
 
-  // Marks that the Turkey staff has sent a WhatsApp notification to the customer.
-  // Auto-sends via WABA when WABA_PHONE_NUMBER_ID + WABA_ACCESS_TOKEN are configured.
+  // Records manual staff confirmation (whatsappNotifiedAt) AND triggers automated WABA send.
+  // whatsappNotifiedAt = "staff manually confirmed"; WhatsappNotification = automated tracking.
   app.post('/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
     const { id } = request.params as { id: string }
     const receiving = await app.prisma.receiving.findUnique({
@@ -158,17 +158,16 @@ export async function receivingRoutes(app: FastifyInstance) {
     })
     if (!receiving) throw new AppError('NOT_FOUND', 'Receiving not found.', 404)
 
-    void notifyGoodsReceived(
-      receiving.customer.whatsApp,
-      receiving.customer.name,
-      receiving.receivingNumber,
-    )
-
+    // Manual confirmation — always recorded regardless of WABA state
     const updated = await app.prisma.receiving.update({
       where: { id },
       data: { whatsappNotifiedAt: new Date() },
       select: { id: true, whatsappNotifiedAt: true },
     })
+
+    // Automated send — tracked in WhatsappNotification table, never affects whatsappNotifiedAt
+    void notifyGoodsReceived(app.prisma, id, receiving.customer.whatsApp, receiving.customer.name, receiving.receivingNumber)
+
     return serialize(updated)
   })
 

@@ -6,6 +6,7 @@ import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import { MAX_NOTE, MAX_LONG_TEXT, zOptionalText, zText, zValidDateString } from '../utils/inputRules.js'
 import * as customerOrderService from '../services/operations/customerOrderService.js'
+import { notifyCustomerOrderCreated, notifyMerchantOrderUpdate } from '../services/notifications/whatsapp.js'
 
 const emptyToNull = (v: unknown) => (v === '' ? null : v)
 
@@ -145,15 +146,21 @@ export async function customerOrderRoutes(app: FastifyInstance) {
 
   // ─── WhatsApp notification confirmation ─────────────────────────────────────
 
+  // Records manual staff confirmation (whatsappNotifiedAt) AND triggers automated WABA send.
+  // The two are tracked separately: whatsappNotifiedAt = "staff manually confirmed";
+  // WhatsappNotification table = automated delivery status.
   app.post('/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
     const { id } = request.params as { id: string }
-    await customerOrderService.confirmCustomerOrderWhatsapp(app.prisma, id, request.authUser!.id)
+    const info = await customerOrderService.confirmCustomerOrderWhatsapp(app.prisma, id, request.authUser!.id)
+    // Fire automated send independently; result stored in WhatsappNotification table
+    void notifyCustomerOrderCreated(app.prisma, id, info.customerPhone, info.customerName, info.orderNumber)
     return serialize({ ok: true })
   })
 
   app.post('/merchant-orders/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
     const { id } = request.params as { id: string }
-    await customerOrderService.confirmMerchantOrderWhatsapp(app.prisma, id, request.authUser!.id)
+    const info = await customerOrderService.confirmMerchantOrderWhatsapp(app.prisma, id, request.authUser!.id)
+    void notifyMerchantOrderUpdate(app.prisma, id, info.customerPhone, info.customerName, info.merchantOrderNumber)
     return serialize({ ok: true })
   })
 

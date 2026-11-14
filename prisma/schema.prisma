@@ -1298,6 +1298,53 @@ model MerchantOrder {
   @@map("merchant_orders")
 }
 
+// ─── WhatsApp notifications ───────────────────────────────────────────────────
+
+/// Tracks every automated WABA send attempt independently of staff manual confirmation.
+/// whatsappNotifiedAt on entities (Receiving/CustomerOrder/MerchantOrder) records manual staff
+/// confirmation only; this table records what the automated API actually did.
+model WhatsappNotification {
+  id             String         @id @default(uuid()) @db.Uuid
+  /// "Receiving" | "CustomerOrder" | "MerchantOrder"
+  entityType     String         @map("entity_type")
+  entityId       String         @map("entity_id") @db.Uuid
+  templateName   String         @map("template_name")
+  recipientPhone String         @map("recipient_phone")
+  status         WhatsappStatus @default(PENDING)
+  /// Meta's wamid — set only when Meta accepted the message; unique to prevent duplicates
+  wabaMessageId  String?        @unique @map("waba_message_id")
+  /// Prevents duplicate sends for the same entity+template pair
+  idempotencyKey String         @unique @map("idempotency_key")
+  attemptedAt    DateTime?      @map("attempted_at") @db.Timestamptz
+  /// Set when Meta returns HTTP 200 and a wamid (sent accepted to network)
+  acceptedAt     DateTime?      @map("accepted_at") @db.Timestamptz
+  /// Set by webhook when Meta reports the message was delivered to the device
+  deliveredAt    DateTime?      @map("delivered_at") @db.Timestamptz
+  /// Set by webhook when the recipient opened the message
+  readAt         DateTime?      @map("read_at") @db.Timestamptz
+  failedAt       DateTime?      @map("failed_at") @db.Timestamptz
+  errorCode      String?        @map("error_code")
+  errorMessage   String?        @map("error_message")
+  retryCount     Int            @default(0) @map("retry_count")
+  nextRetryAt    DateTime?      @map("next_retry_at") @db.Timestamptz
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([entityType, entityId])
+  @@index([status, nextRetryAt])
+  @@map("whatsapp_notifications")
+}
+
+enum WhatsappStatus {
+  PENDING
+  ATTEMPTED
+  ACCEPTED
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+}
+
 // ─── Import pipeline ─────────────────────────────────────────────────────────
 
 model ImportJob {

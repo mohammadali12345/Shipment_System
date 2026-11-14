@@ -53,10 +53,12 @@ const envSchema = z
     DB_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300000).default(30000),
     /** How many seconds Home and the alerts may be served from a short-lived cache (default: 15 on staging and production, off elsewhere). */
     DASHBOARD_CACHE_SECONDS: z.coerce.number().int().min(0).max(120).optional(),
-    /** WhatsApp Business API (Meta Cloud API). All three are optional; absent = record-only mode. */
+    /** WhatsApp Business API (Meta Cloud API). All optional; absent = SKIPPED status recorded. */
     WABA_PHONE_NUMBER_ID: z.string().optional(),
     WABA_ACCESS_TOKEN: z.string().optional(),
     WABA_API_VERSION: z.string().default('v19.0'),
+    /** Arbitrary secret used to verify Meta's webhook subscription GET request. */
+    WABA_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
