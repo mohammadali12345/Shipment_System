@@ -51,32 +51,15 @@ function statusBadge(status: ApiWhatsappNotification['status']) {
   return map[status] ?? 'bg-gray-100 text-gray-600'
 }
 
-function ErrorDetail({ row }: { row: ApiWhatsappNotification }) {
-  if (!row.errorCode && !row.errorMessage) return null
-  return (
-    <div className="bg-red-50 dark:bg-red-900/20 px-4 py-2 text-xs text-red-700 dark:text-red-300 rounded-b border-t border-red-200 dark:border-red-800">
-      <span className="font-semibold">Error {row.errorCode}:</span> {row.errorMessage}
-      {row.nextRetryAt && (
-        <span className="ml-2 text-red-500">
-          · Next retry: {formatDateTime(row.nextRetryAt)}
-        </span>
-      )}
-    </div>
-  )
-}
-
 export function WhatsAppHistoryPage() {
   const [status, setStatus] = useState('all')
   const [entityType, setEntityType] = useState('all')
   const [templateName, setTemplateName] = useState('all')
+  const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [openId, setOpenId] = useState<string | null>(null)
 
-  const activeFilters = useActiveFilterCount([
-    status !== 'all',
-    entityType !== 'all',
-    templateName !== 'all',
-  ])
+  const activeFilters = useActiveFilterCount({ status, entityType, templateName })
 
   const query = useQuery({
     queryKey: ['whatsapp-notifications', page, status, entityType, templateName],
@@ -93,7 +76,15 @@ export function WhatsAppHistoryPage() {
   })
 
   const rows = query.data?.data ?? []
-  const meta = query.data?.meta
+  const pagination = query.data?.pagination
+
+  function clearFilters() {
+    setStatus('all')
+    setEntityType('all')
+    setTemplateName('all')
+    setSearch('')
+    setPage(1)
+  }
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4">
@@ -104,11 +95,20 @@ export function WhatsAppHistoryPage() {
         </p>
       </div>
 
-      <FilterToolbar activeCount={activeFilters} onClear={() => { setStatus('all'); setEntityType('all'); setTemplateName('all'); setPage(1) }}>
-        <FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1) }} options={STATUS_OPTIONS} />
-        <FilterSelect label="Type" value={entityType} onChange={(v) => { setEntityType(v); setPage(1) }} options={ENTITY_OPTIONS} />
-        <FilterSelect label="Template" value={templateName} onChange={(v) => { setTemplateName(v); setPage(1) }} options={TEMPLATE_OPTIONS} />
-      </FilterToolbar>
+      <FilterToolbar
+        search={search}
+        onSearchChange={(v) => { setSearch(v); setPage(1) }}
+        searchPlaceholder="Search phone, template…"
+        activeFilterCount={activeFilters}
+        onClear={clearFilters}
+        filters={
+          <>
+            <FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1) }} options={STATUS_OPTIONS} />
+            <FilterSelect label="Type" value={entityType} onChange={(v) => { setEntityType(v); setPage(1) }} options={ENTITY_OPTIONS} />
+            <FilterSelect label="Template" value={templateName} onChange={(v) => { setTemplateName(v); setPage(1) }} options={TEMPLATE_OPTIONS} />
+          </>
+        }
+      />
 
       <DataTableShell>
         {query.isLoading ? (
@@ -208,8 +208,14 @@ export function WhatsAppHistoryPage() {
         )}
       </DataTableShell>
 
-      {meta && meta.totalPages > 1 && (
-        <Pagination page={page} totalPages={meta.totalPages} onPageChange={setPage} />
+      {pagination && pagination.totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       )}
     </div>
   )
