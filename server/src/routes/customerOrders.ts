@@ -7,6 +7,8 @@ import { serialize } from '../utils/serialize.js'
 import { MAX_NOTE, MAX_LONG_TEXT, zOptionalText, zText, zValidDateString } from '../utils/inputRules.js'
 import * as customerOrderService from '../services/operations/customerOrderService.js'
 import { notifyCustomerOrderCreated, notifyMerchantOrderUpdate } from '../services/notifications/whatsapp.js'
+import * as invoiceService from '../services/documents/invoiceService.js'
+import { AppError } from '../utils/errors.js'
 
 const emptyToNull = (v: unknown) => (v === '' ? null : v)
 
@@ -182,5 +184,45 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       userId: request.authUser!.id,
     })
     return serialize({ ok: true })
+  })
+
+  // ─── Order-scoped invoice ─────────────────────────────────────────────────────
+
+  app.post('/:id/invoice', { preHandler: [app.authenticate, requirePermission('invoices:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({
+      notes: zOptionalText(500, 'The notes'),
+      clientMutationId: z.string().max(128).optional(),
+    }).parse(request.body)
+
+    const order = await app.prisma.customerOrder.findUnique({
+      where: { id },
+      select: {
+        customerId: true,
+        merchantOrders: {
+          select: { receivings: { select: { shipment: { select: { id: true } } } } },
+        },
+      },
+    })
+    if (!order) throw new AppError('ORDER_NOT_FOUND', 'Customer order not found.', 404)
+
+    const shipmentIds = [...new Set(
+      order.merchantOrders
+        .flatMap((mo) => mo.receivings)
+        .map((rx) => rx.shipment?.id)
+        .filter((sid): sid is string => sid != null),
+    )]
+    if (shipmentIds.length === 0) {
+      throw new AppError('NO_SHIPMENTS', 'This order has no shipped receivings yet. Ship the goods first.', 422)
+    }
+
+    const invoice = await invoiceService.issueInvoice(app.prisma, {
+      customerId: order.customerId,
+      shipmentIds,
+      notes: body.notes ?? null,
+      userId: request.authUser!.id,
+      clientMutationId: body.clientMutationId,
+    })
+    return serialize(invoice)
   })
 }

@@ -103,6 +103,16 @@ export function useConfirmMerchantOrderWhatsapp(customerOrderId: string) {
   })
 }
 
+export function useIssueOrderInvoice(customerOrderId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (notes?: string) => customerOrdersApi.issueOrderInvoice(customerOrderId, notes),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(customerOrderId) })
+    },
+  })
+}
+
 export function useRecordOrderDeposit(customerOrderId: string) {
   const queryClient = useQueryClient()
   return useMutation({

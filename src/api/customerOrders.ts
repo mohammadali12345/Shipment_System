@@ -207,6 +207,12 @@ export const customerOrdersApi = {
       { signal },
     ),
 
+  issueOrderInvoice: (id: string, notes?: string) =>
+    apiRequest<{ id: string; invoiceNumber: string }>(`/customer-orders/${id}/invoice`, {
+      method: 'POST',
+      body: { notes: notes ?? null },
+    }),
+
   confirmWhatsapp: (id: string) =>
     apiRequest<{ ok: boolean }>(`/customer-orders/${id}/confirm-whatsapp`, { method: 'POST', body: {} }),
 

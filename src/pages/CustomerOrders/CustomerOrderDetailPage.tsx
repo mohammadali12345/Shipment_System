@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ClipboardList,
   ExternalLink,
+  FileText,
   MessageCircle,
   Package,
   Plus,
@@ -24,6 +25,7 @@ import {
   useConfirmCustomerOrderWhatsapp,
   useConfirmMerchantOrderWhatsapp,
   useCustomerOrder,
+  useIssueOrderInvoice,
   useRecordOrderDeposit,
 } from '../../hooks/queries/useCustomerOrders'
 import { formatDate, formatDateTime } from '../../lib/formatters'
@@ -153,6 +155,7 @@ export function CustomerOrderDetailPage() {
   const confirmWhatsapp = useConfirmCustomerOrderWhatsapp(id ?? '')
   const confirmMerchantWhatsapp = useConfirmMerchantOrderWhatsapp(id ?? '')
   const recordDeposit = useRecordOrderDeposit(id ?? '')
+  const issueInvoice = useIssueOrderInvoice(id ?? '')
 
   const orderQuery = useCustomerOrder(id)
   const order = orderQuery.data
@@ -419,13 +422,33 @@ export function CustomerOrderDetailPage() {
             <Wallet className="w-4 h-4 text-[var(--color-text-muted)]" />
             Financial Summary — This Order
           </h2>
-          <Link
-            to={`/customers/${order.customerId}`}
-            className="inline-flex items-center gap-1 text-xs text-[var(--color-brand)] hover:underline"
-          >
-            Full account balance
-            <ExternalLink className="w-3 h-3" />
-          </Link>
+          <div className="flex items-center gap-3">
+            {canWrite && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<FileText className="size-3.5" />}
+                disabled={issueInvoice.isPending}
+                onClick={async () => {
+                  try {
+                    const inv = await issueInvoice.mutateAsync()
+                    showToast(`Invoice ${inv.invoiceNumber} created.`, 'success')
+                  } catch (err) {
+                    showToast(apiErrorMessage(err, 'Failed to create invoice.'), 'error')
+                  }
+                }}
+              >
+                {issueInvoice.isPending ? 'Creating…' : 'Create Invoice'}
+              </Button>
+            )}
+            <Link
+              to={`/customers/${order.customerId}`}
+              className="inline-flex items-center gap-1 text-xs text-[var(--color-brand)] hover:underline"
+            >
+              Full account balance
+              <ExternalLink className="w-3 h-3" />
+            </Link>
+          </div>
         </div>
 
         <div className="px-4 py-4 space-y-4">
