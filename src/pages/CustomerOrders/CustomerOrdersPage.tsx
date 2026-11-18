@@ -1,6 +1,6 @@
 import { ClipboardList, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
 import { FilterSelect } from '../../components/ui/FilterSelect'
@@ -35,6 +35,7 @@ export function CustomerOrdersPage() {
   const { can } = useAuth()
   const canWrite = can('orders:write')
 
+  const navigate = useNavigate()
   const debouncedSearch = useDebouncedValue(search, 300)
 
   const ordersQuery = useCustomerOrdersList({
@@ -112,7 +113,7 @@ export function CustomerOrdersPage() {
                     const isOverdue = active && daysLeft !== null && daysLeft < 0
                     const isSoon = active && daysLeft !== null && daysLeft >= 0 && daysLeft <= 3
                     return (
-                      <tr key={order.id} className="is-clickable">
+                      <tr key={order.id} className="is-clickable" onClick={() => navigate(`/customer-orders/${order.id}`)}>
                         <td>
                           <Link
                             to={`/customer-orders/${order.id}`}

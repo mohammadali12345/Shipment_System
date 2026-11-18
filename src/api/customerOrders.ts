@@ -38,6 +38,55 @@ export interface ApiCustomerOrderListItem {
   merchantOrders: ApiMerchantOrderSummary[]
 }
 
+export type GoodsResponsibility = 'COMPANY_ADVANCES' | 'CUSTOMER_DIRECT'
+export type GoodsPaymentStatus = 'UNCONFIRMED' | 'UNPAID' | 'PARTIAL' | 'PAID'
+
+export interface ApiReceivingFinancial {
+  id: string
+  receivingNumber: string
+  createdAt: string
+  goodsInvoiceValue: string
+  goodsFundedAmount: string | null
+  goodsCommissionAmount: string | null
+  goodsCommissionRate: string | null
+  goodsResponsibility: GoodsResponsibility | null
+  goodsPaymentStatus: GoodsPaymentStatus
+  goodsPostedAt: string | null
+  noGoodsValue: boolean
+  parcels: number
+  weightKg: string | null
+  goodsCurrencyId: string
+  goodsCurrency: { id: string; code: string; symbol: string }
+  shipment: {
+    id: string
+    status: string
+    finalShippingCharge: string
+    deliveryFee: string
+    shippingCurrencyId: string
+    shippingCurrency: { id: string; code: string; symbol: string }
+  } | null
+}
+
+export interface ApiMerchantOrderWithFinancials {
+  id: string
+  merchantOrderNumber: string
+  status: MerchantOrderStatus
+  merchant: { id: string; name: string; code: string }
+  description: string | null
+  estimatedGoodsValue: string | null
+  confirmedGoodsValue: string | null
+  goodsCurrencyId: string | null
+  goodsCurrency: { id: string; code: string; symbol: string } | null
+  expectedArrivalDate: string | null
+  actualArrivalDate: string | null
+  whatsappNotifiedAt: string | null
+  receivings: ApiReceivingFinancial[]
+}
+
+export type ApiCustomerOrderDetail = Omit<ApiCustomerOrderListItem, 'merchantOrders'> & {
+  merchantOrders: ApiMerchantOrderWithFinancials[]
+}
+
 export interface ApiOpenMerchantOrder {
   id: string
   merchantOrderNumber: string
@@ -138,7 +187,7 @@ export const customerOrdersApi = {
     ),
 
   get: (id: string, signal?: AbortSignal) =>
-    apiRequest<ApiCustomerOrderListItem>(`/customer-orders/${id}`, { signal }),
+    apiRequest<ApiCustomerOrderDetail>(`/customer-orders/${id}`, { signal }),
 
   create: (input: CreateCustomerOrderInput) =>
     apiRequest<ApiCustomerOrderListItem>('/customer-orders', { method: 'POST', body: input }),
