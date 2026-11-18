@@ -32,7 +32,7 @@ const MAX_RETRIES = 3
 // Back-off delays in milliseconds: 1 min, 5 min, 15 min
 const RETRY_DELAY_MS = [60_000, 300_000, 900_000] as const
 
-export type WhatsappEntityType = 'Receiving' | 'CustomerOrder' | 'MerchantOrder'
+export type WhatsappEntityType = 'Receiving' | 'CustomerOrder' | 'MerchantOrder' | 'Shipment'
 
 export type WabaConfig = {
   phoneNumberId: string
@@ -417,5 +417,36 @@ export function notifyMerchantOrderUpdate(
     templateName: 'merchant_order_update',
     recipientPhone: phone ?? '',
     bodyParams: [customerName, merchantOrderNumber],
+  })
+}
+
+/**
+ * Sends "shipment dispatched" notification to the customer.
+ *
+ * Template: shipment_dispatched — must be approved in Meta Business Suite.
+ * Variables: {{1}} customer name, {{2}} shipment number, {{3}} shipping method (AIR/SEA)
+ *
+ * Idempotency: one notification per shipment. Calling again after ACCEPTED/DELIVERED/READ
+ * returns the existing record without resending.
+ *
+ * NOTE: Template approval is external to this codebase. Until Meta approves the template,
+ * the notification will record status FAILED with a template-not-found error code.
+ * See docs/whatsapp-templates.md for the template body and submission steps.
+ */
+export function notifyShipmentDispatched(
+  prisma: PrismaClient,
+  shipmentId: string,
+  phone: string | null | undefined,
+  customerName: string,
+  shipmentNumber: string,
+  method: 'AIR' | 'SEA',
+): Promise<NotificationResult> {
+  const methodLabel = method === 'AIR' ? 'جوي' : 'بحري'
+  return sendNotification(prisma, {
+    entityType: 'Shipment',
+    entityId: shipmentId,
+    templateName: 'shipment_dispatched',
+    recipientPhone: phone ?? '',
+    bodyParams: [customerName, shipmentNumber, methodLabel],
   })
 }

@@ -25,6 +25,7 @@ import {
   Landmark,
   Upload,
   CalendarDays,
+  MessageCircleMore,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { PageContent } from '../../components/ui/PageContent'
@@ -132,6 +133,11 @@ const pageMeta: Record<string, PageMeta> = {
     title: 'Audit log',
     subtitle: 'Who did what and when.',
     icon: BookOpen,
+  },
+  '/whatsapp-history': {
+    title: 'WhatsApp History',
+    subtitle: 'Automated notification log — delivery status for every message sent.',
+    icon: MessageCircleMore,
   },
   '/data-checks': {
     title: 'Data checks',

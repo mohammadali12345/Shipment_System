@@ -26,6 +26,7 @@ const MoneyOverviewPage = lazy(() => import('../pages/Money/MoneyOverviewPage').
 const AccountsPage = lazy(() => import('../pages/Accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })))
 const DebtsPage = lazy(() => import('../pages/Debts/DebtsPage').then((m) => ({ default: m.DebtsPage })))
 const AuditPage = lazy(() => import('../pages/Audit/AuditPage').then((m) => ({ default: m.AuditPage })))
+const WhatsAppHistoryPage = lazy(() => import('../pages/WhatsAppHistory/WhatsAppHistoryPage').then((m) => ({ default: m.WhatsAppHistoryPage })))
 const DataChecksPage = lazy(() => import('../pages/DataChecks/DataChecksPage').then((m) => ({ default: m.DataChecksPage })))
 const CashboxesPage = lazy(() => import('../pages/Cashboxes/CashboxesPage').then((m) => ({ default: m.CashboxesPage })))
 const ExpensesPage = lazy(() => import('../pages/Expenses/ExpensesPage').then((m) => ({ default: m.ExpensesPage })))
@@ -132,6 +133,7 @@ export const router = createBrowserRouter([
       { path: 'settings', element: suspense(<SettingsPage />) },
       { path: 'import-center', element: suspense(<ImportCenterPage />) },
       { path: 'audit', element: suspense(<AuditPage />) },
+      { path: 'whatsapp-history', element: suspense(<WhatsAppHistoryPage />) },
         ],
       },
     ],

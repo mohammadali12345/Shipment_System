@@ -132,6 +132,7 @@ const SIDEBAR_GROUPS: SidebarGroupDef[] = [
       { label: 'Settings', path: '/settings' },
       { label: 'Import Data', path: '/import-center' },
       { label: 'Audit Log', path: '/audit' },
+      { label: 'WhatsApp History', path: '/whatsapp-history' },
       { label: 'System Flow', path: '/system-flow' },
     ],
     roles: ['OWNER', 'ADMIN', 'FINANCE', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],

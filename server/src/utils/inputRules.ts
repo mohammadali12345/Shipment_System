@@ -46,9 +46,9 @@ export function zText(options: { min?: number; max?: number; label?: string } = 
 /** A name (person, company, place): 1 to 120 characters. */
 export const zName = (label = 'The name', max = MAX_NAME) => zText({ min: 1, max, label })
 
-/** Optional text: empty or missing means "nothing". */
+/** Optional text: empty string, undefined or null all mean "nothing". */
 export function zOptionalText(max = MAX_NOTE, label = 'This text') {
-  return z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), zText({ max, label }).optional())
+  return z.preprocess((v) => (v == null || (typeof v === 'string' && v.trim() === '') ? undefined : v), zText({ max, label }).optional())
 }
 
 /** Phone number: digits with an optional leading +, spaces, brackets, dots, dashes or slashes; 6 to 15 digits. */
@@ -72,7 +72,7 @@ export function zPhone() {
 }
 
 export function zOptionalPhone() {
-  return z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), zPhone().optional())
+  return z.preprocess((v) => (v == null || (typeof v === 'string' && v.trim() === '') ? undefined : v), zPhone().optional())
 }
 
 export function parseEmail(raw: string): string {

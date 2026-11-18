@@ -194,6 +194,24 @@ describe('Phase 1: simultaneous money requests (isolated database)', () => {
     expect(await bal(empAccount.id)).toBe('40.00')
   })
 
+  it('two simultaneous receivings with the same bag number: only one succeeds', async () => {
+    const bagNumber = `BAG-${uid('bag')}`
+    const customer = await createCustomer(prisma, { name: uid('c'), phone: '+96170000000', seaShippingRatePerKg: '10.00', canManageRules: true, userId: owner, clientMutationId: uid('cm') })
+    const merchant = await createMerchant(prisma, { name: uid('m'), userId: owner })
+    const makeReceiving = () => createReceiving(prisma, {
+      customerId: customer.id, merchantId: merchant.id, goodsTypeId: goodsType, description: 'x', parcels: 1, pieces: 1,
+      weightKg: '10.000', goodsInvoiceValue: '500.00', goodsCurrencyId: usd, createdById: turkey,
+      clientMutationId: uid('r'), packageBagNumber: bagNumber,
+    })
+    const results = await Promise.allSettled([makeReceiving(), makeReceiving()])
+    const fulfilled = results.filter((r) => r.status === 'fulfilled')
+    const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[]
+    expect(fulfilled).toHaveLength(1)
+    expect(rejected).toHaveLength(1)
+    expect(rejected[0].reason).toMatchObject({ code: 'DUPLICATE_BAG_NUMBER' })
+    expect(await prisma.receiving.count({ where: { packageBagNumber: bagNumber } })).toBe(1)
+  })
+
   it('the same payment or transfer request sent twice at once is recorded once', async () => {
     const payer = await createCustomer(prisma, { name: uid('payer2'), phone: '+96170000002', userId: owner, clientMutationId: uid('pm2') })
     const acct = (await prisma.account.findFirst({ where: { customerId: payer.id } })) ?? (await prisma.account.create({ data: { type: 'CUSTOMER', customerId: payer.id, currencyId: usd } }))

@@ -12,6 +12,8 @@ import * as loadService from '../services/operations/loadService.js'
 import { MAX_ADDRESS, MAX_NOTE, MAX_REFERENCE, emptyToNull, emptyToUndefined, zMoney, zName, zOptionalPhone, zOptionalText, zPhone, zRatePerKg, zText, zValidDateString, zWholeNumber } from '../utils/inputRules.js'
 import { MAX_NAME } from '../utils/inputRules.js'
 import { zWeightKg } from '../utils/validation.js'
+import { notifyShipmentDispatched } from '../services/notifications/whatsapp.js'
+import { AppError } from '../utils/errors.js'
 
 const assignLoadSchema = z.object({
   shipmentIds: z.array(z.string().uuid()).min(1),
@@ -129,6 +131,40 @@ export async function shipmentRoutes(app: FastifyInstance) {
   app.post('/:id/confirm', { preHandler: [app.authenticate, requirePermission('shipments:write')] }, async (request) => {
     const { id } = request.params as { id: string }
     return serialize(await shipmentManagementService.confirmShipment(app.prisma, id, request.authUser!.id))
+  })
+
+  // Records staff confirmation that dispatch notification was sent AND triggers automated WABA send.
+  // Template: shipment_dispatched — must be approved in Meta Business Suite (ar language).
+  // Variables: {{1}} customer name, {{2}} shipment number, {{3}} method (جوي / بحري)
+  app.post('/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('shipments:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const shipment = await app.prisma.shipment.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        shipmentNumber: true,
+        method: true,
+        customer: { select: { name: true, whatsApp: true } },
+      },
+    })
+    if (!shipment) throw new AppError('NOT_FOUND', 'Shipment not found.', 404)
+
+    const updated = await app.prisma.shipment.update({
+      where: { id },
+      data: { whatsappNotifiedAt: new Date() },
+      select: { id: true, whatsappNotifiedAt: true },
+    })
+
+    void notifyShipmentDispatched(
+      app.prisma,
+      id,
+      shipment.customer.whatsApp,
+      shipment.customer.name,
+      shipment.shipmentNumber,
+      shipment.method,
+    )
+
+    return serialize(updated)
   })
 
   app.post('/:id/archive', { preHandler: [app.authenticate, requirePermission('shipments:write'), requirePermission('records:archive')] }, async (request) => {

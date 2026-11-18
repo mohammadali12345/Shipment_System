@@ -63,6 +63,7 @@ import { invoiceRoutes } from './routes/invoices.js'
 import { importRoutes } from './routes/imports.js'
 import { customerOrderRoutes } from './routes/customerOrders.js'
 import { webhookRoutes } from './routes/webhooks.js'
+import { whatsappNotificationRoutes } from './routes/whatsappNotifications.js'
 
 import multipart from '@fastify/multipart'
 import { describeRoute, type RouteAccess } from './auth/routeRegistry.js'
@@ -266,6 +267,14 @@ export async function buildApp() {
     }
     if (prismaCode === 'P2002') {
       // The database refused a second copy (same number, same key, or a second posting of the same event).
+      const p2002Fields = error && typeof error === 'object' && 'meta' in error
+        ? String((error as { meta?: { target?: unknown } }).meta?.target ?? '')
+        : ''
+      if (p2002Fields.includes('package_bag_number') || p2002Fields.includes('packageBagNumber')) {
+        return reply.status(409).send({
+          error: { code: 'DUPLICATE_BAG_NUMBER', message: 'That bag / barcode number is already recorded on another parcel. Each parcel must have a unique number.', details: {} },
+        })
+      }
       return reply.status(409).send({
         error: { code: 'DUPLICATE_OR_CONFLICT', message: 'This was already recorded, or someone else just recorded it. Refresh the page and check before trying again.', details: {} },
       })
@@ -380,6 +389,7 @@ export async function buildApp() {
     await api.register(customerOrderRoutes, { prefix: '/customer-orders' })
 
     await api.register(webhookRoutes, { prefix: '/webhooks' })
+    await api.register(whatsappNotificationRoutes, { prefix: '/whatsapp-notifications' })
 
   }, { prefix: '/api' })
 

@@ -228,6 +228,19 @@ export async function createReceiving(
       if (existing) return existing
     }
 
+    // Check for duplicate bag/barcode number before creating.
+    // The DB unique index enforces this for concurrent requests; this check gives a clear error message.
+    if (input.packageBagNumber) {
+      const dup = await tx.receiving.findUnique({ where: { packageBagNumber: input.packageBagNumber } })
+      if (dup) {
+        throw new AppError(
+          'DUPLICATE_BAG_NUMBER',
+          `Bag / barcode number "${input.packageBagNumber}" is already recorded on receiving ${dup.receivingNumber}. Each parcel must have a unique number.`,
+          409,
+        )
+      }
+    }
+
     // Lock the customer row so concurrent receivings for the same customer serialize here.
     await lockRow(tx, 'customers', headerCustomerId)
 

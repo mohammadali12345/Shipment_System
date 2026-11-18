@@ -749,6 +749,7 @@ model Receiving {
   lines    ReceivingLine[]
 
   @@unique([customerId, customerParcelSeq])
+  @@unique([packageBagNumber])
   @@index([customerId])
   @@index([merchantId])
   @@index([merchantOrderId])
@@ -809,6 +810,8 @@ model Shipment {
   clientMutationId         String?        @unique @map("client_mutation_id")
   version                  Int            @default(1)
   archivedAt               DateTime?      @map("archived_at") @db.Timestamptz
+  /// Set when staff confirms WhatsApp dispatch notification was sent to the customer.
+  whatsappNotifiedAt       DateTime?      @map("whatsapp_notified_at") @db.Timestamptz
 
   // Snapshot fields for historical preservation
   customerNameSnapshot String? @map("customer_name_snapshot")
