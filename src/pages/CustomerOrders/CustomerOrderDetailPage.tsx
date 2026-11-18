@@ -41,7 +41,6 @@ function fmt(val: string | null | undefined, decimals = 2): string {
 function ReceivingRow({ rx }: { rx: ApiReceivingFinancial }) {
   const isFunded = rx.goodsResponsibility === 'COMPANY_ADVANCES'
   const isPosted = rx.goodsPostedAt != null
-  const funded = rx.goodsFundedAmount ? Number(rx.goodsFundedAmount) : 0
   const commission = rx.goodsCommissionAmount ? Number(rx.goodsCommissionAmount) : 0
   const shipping = rx.shipment ? Number(rx.shipment.finalShippingCharge) : null
   const currency = rx.goodsCurrency?.code ?? ''
