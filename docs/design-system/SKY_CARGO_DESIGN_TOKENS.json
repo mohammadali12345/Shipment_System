@@ -1,0 +1,730 @@
+{
+  "$schema": "SKY CARGO design tokens — extracted verbatim from source CSS",
+  "meta": {
+    "product": "SKY CARGO SERVICES (Control Tower design language)",
+    "extractedFrom": {
+      "light": "src/styles/tokens.css (:root)",
+      "dark": "src/styles/theme-dark.css (:root[data-theme='dark'])",
+      "responsive": "src/styles/tokens.css (@media blocks)",
+      "tailwindTheme": "src/index.css (@theme)",
+      "uiCardDarkScoped": "src/index.css (.ui-card-dark)"
+    },
+    "gitCommit": "9c51424",
+    "themeSwitch": "<html data-theme='light'|'dark'>; preference stored in localStorage 'ship-erp-theme' ('light'|'dark'|'system')",
+    "counts": {
+      "light": 240,
+      "dark": 159
+    },
+    "note": "Dark theme only redefines the tokens listed under \"dark\"; everything else is inherited from \"light\". No values were invented; component-level constants are in componentConstants with their source file."
+  },
+  "light": {
+    "color.ink": {
+      "--navy-900": "#050b1c",
+      "--navy-800": "#0a1430",
+      "--navy-700": "#111d3f",
+      "--navy-600": "#1a2a55",
+      "--navy-500": "#263a6c",
+      "--navy-400": "#3a5088"
+    },
+    "color.brand": {
+      "--brand-50": "#eef3ff",
+      "--brand-100": "#dfe8ff",
+      "--brand-200": "#c2d3ff",
+      "--brand-400": "#5d86ff",
+      "--brand-500": "#2f63ff",
+      "--brand-600": "#1f4fe6",
+      "--brand-700": "#1a3fba",
+      "--aqua-400": "#2dd4e6",
+      "--aqua-500": "#0fb5cc",
+      "--amber-500": "#f5a524",
+      "--brand-gradient": "linear-gradient(135deg, #2f63ff 0%, #2a7bff 45%, #0fb5cc 100%)",
+      "--brand-gradient-soft": "linear-gradient(135deg, rgba(47, 99, 255, 0.12), rgba(15, 181, 204, 0.1))",
+      "--hero-gradient": "radial-gradient(900px 380px at 85% -20%, rgba(45, 212, 230, 0.35), transparent 60%), radial-gradient(700px 360px at 0% 120%, rgba(93, 134, 255, 0.45), transparent 60%), linear-gradient(125deg, #0a1430 0%, #13265e 48%, #1c3fa8 100%)"
+    },
+    "color.sidebar": {
+      "--sb-bg": "rgba(255, 255, 255, 0.86)",
+      "--sb-border": "rgba(10, 20, 48, 0.07)",
+      "--sb-text": "#4b5876",
+      "--sb-text-strong": "#0a1430",
+      "--sb-muted": "#8a96b2",
+      "--sb-hover": "rgba(47, 99, 255, 0.06)",
+      "--sb-active-bg": "linear-gradient(135deg, #2f63ff 0%, #2a74ff 60%, #1aa3e0 100%)",
+      "--sb-active-text": "#ffffff",
+      "--sb-sub-active": "#1f4fe6",
+      "--sb-sub-active-bg": "rgba(47, 99, 255, 0.09)",
+      "--sb-track": "rgba(10, 20, 48, 0.09)",
+      "--sb-shadow": "0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 20px 50px -28px rgba(10, 20, 48, 0.28)",
+      "--color-sidebar-bg": "var(--navy-800)",
+      "--color-sidebar-bg-gradient": "linear-gradient(180deg, #0d1732 0%, var(--navy-800) 42%, #080f24 100%)",
+      "--color-sidebar-active-bg": "rgba(47, 99, 255, 0.12)",
+      "--color-sidebar-active-bg-strong": "linear-gradient(90deg, rgba(47, 99, 255, 0.18) 0%, rgba(47, 99, 255, 0.04) 100%)",
+      "--color-sidebar-active-border": "var(--brand-500)",
+      "--color-sidebar-divider": "rgba(148, 163, 184, 0.14)",
+      "--color-sidebar-footer-bg": "rgba(255, 255, 255, 0.04)",
+      "--color-sidebar-hover": "rgba(255, 255, 255, 0.055)",
+      "--color-sidebar-icon": "#7f93b4",
+      "--color-sidebar-icon-active": "#8fb0ff",
+      "--color-sidebar-section": "#8296b3"
+    },
+    "color.action": {
+      "--color-brand-primary": "var(--brand-500)",
+      "--color-brand-primary-hover": "var(--brand-600)",
+      "--color-brand-accent": "var(--aqua-500)",
+      "--color-brand-link": "var(--brand-600)",
+      "--color-brand-link-hover": "var(--brand-700)",
+      "--color-action": "var(--brand-500)",
+      "--color-on-action": "#ffffff",
+      "--action-from": "#3a6dff",
+      "--action-to": "#1f4fe6",
+      "--action-hover-from": "#4b7aff",
+      "--action-hover-to": "#2858f0",
+      "--action-border": "#1c48d4",
+      "--action-glow": "rgba(47, 99, 255, 0.45)",
+      "--color-on-brand": "#ffffff",
+      "--color-on-danger": "#ffffff"
+    },
+    "color.surface": {
+      "--color-page-bg": "#f2f4f9",
+      "--color-page-wash": "radial-gradient(1100px 520px at 8% -12%, rgba(47, 99, 255, 0.08), transparent 62%), radial-gradient(900px 460px at 96% -6%, rgba(15, 181, 204, 0.08), transparent 60%)",
+      "--color-page-grid": "rgba(10, 20, 48, 0.035)",
+      "--color-surface": "#ffffff",
+      "--color-surface-raised": "#ffffff",
+      "--color-surface-muted": "#f5f7fb",
+      "--color-surface-inset": "#f6f8fc",
+      "--color-surface-sunken": "#edf0f7",
+      "--color-surface-hover": "#f7f9fe",
+      "--color-surface-selected": "#eef3ff",
+      "--color-surface-header": "linear-gradient(180deg, #fbfcff 0%, #f5f7fc 100%)",
+      "--color-surface-glass": "rgba(255, 255, 255, 0.78)",
+      "--card-spot": "rgba(47, 99, 255, 0.07)",
+      "--card-edge": "rgba(255, 255, 255, 0.9)",
+      "--surface-sheen-top": "rgba(255, 255, 255, 0.95)",
+      "--surface-sheen-bottom": "rgba(248, 250, 255, 0.95)",
+      "--color-scroll-fade": "rgba(255, 255, 255, 0.96)",
+      "--color-skeleton-mid": "#e5eaf4",
+      "--metric-accent-glow-default": "rgba(47, 99, 255, 0.1)"
+    },
+    "color.text": {
+      "--color-text-primary": "#0a1430",
+      "--color-text-secondary": "#3f4c69",
+      "--color-text-muted": "#5b6886",
+      "--color-text-faint": "#6b7896",
+      "--color-text-inverse": "#f5f8ff",
+      "--color-text-sidebar": "#9cadc7"
+    },
+    "color.border": {
+      "--color-border": "#e2e7f1",
+      "--color-border-soft": "#edf0f6",
+      "--color-border-strong": "#c9d2e3",
+      "--color-border-accent": "rgba(47, 99, 255, 0.35)",
+      "--color-focus-ring": "rgba(47, 99, 255, 0.28)"
+    },
+    "color.accent.ops": {
+      "--accent-ops-fg": "#1f4fe6",
+      "--accent-ops-bg": "#eef3ff",
+      "--accent-ops-bg-strong": "#dfe8ff",
+      "--accent-ops-border": "#c6d5ff",
+      "--accent-ops-solid": "#2f63ff",
+      "--accent-ops-glow": "rgba(47, 99, 255, 0.22)",
+      "--accent-ops-grad": "linear-gradient(135deg, #4f7dff, #2448e0)"
+    },
+    "color.accent.transport": {
+      "--accent-transport-fg": "#0a7d93",
+      "--accent-transport-bg": "#e5f8fb",
+      "--accent-transport-bg-strong": "#cff1f7",
+      "--accent-transport-border": "#a8e3ee",
+      "--accent-transport-solid": "#0fb5cc",
+      "--accent-transport-glow": "rgba(15, 181, 204, 0.22)",
+      "--accent-transport-grad": "linear-gradient(135deg, #34d6e8, #0b93b8)"
+    },
+    "color.accent.delivery": {
+      "--accent-delivery-fg": "#6d3fe0",
+      "--accent-delivery-bg": "#f3efff",
+      "--accent-delivery-bg-strong": "#e8e0ff",
+      "--accent-delivery-border": "#d6c9ff",
+      "--accent-delivery-solid": "#7c4dff",
+      "--accent-delivery-glow": "rgba(124, 77, 255, 0.2)",
+      "--accent-delivery-grad": "linear-gradient(135deg, #9b7bff, #6a3cf0)"
+    },
+    "color.accent.finance": {
+      "--accent-finance-fg": "#04745a",
+      "--accent-finance-bg": "#e7f8f1",
+      "--accent-finance-bg-strong": "#d1f1e4",
+      "--accent-finance-border": "#a6e2cb",
+      "--accent-finance-solid": "#10a37f",
+      "--accent-finance-glow": "rgba(16, 163, 127, 0.2)",
+      "--accent-finance-grad": "linear-gradient(135deg, #2fd09f, #0b8a6b)"
+    },
+    "color.accent.system": {
+      "--accent-system-fg": "#46536e",
+      "--accent-system-bg": "#eff2f8",
+      "--accent-system-bg-strong": "#e3e8f2",
+      "--accent-system-border": "#d3dae8",
+      "--accent-system-solid": "#64728f",
+      "--accent-system-glow": "rgba(70, 83, 110, 0.16)",
+      "--accent-system-grad": "linear-gradient(135deg, #8592ad, #4f5b78)"
+    },
+    "color.accent.warning": {
+      "--accent-warning-grad": "linear-gradient(135deg, #fbbf3c, #e88a0c)"
+    },
+    "color.status.success": {
+      "--color-success-bg": "#e7f8f0",
+      "--color-success-bg-strong": "#d0f1e2",
+      "--color-success-text": "#04704f",
+      "--color-success-border": "#a6e2c8",
+      "--color-success-dot": "#12b886",
+      "--color-success": "#0c9c6f"
+    },
+    "color.status.info": {
+      "--color-info-bg": "#ecf2ff",
+      "--color-info-bg-strong": "#dce7ff",
+      "--color-info-text": "#1a46d1",
+      "--color-info-border": "#bfd0fd",
+      "--color-info-dot": "#2f63ff"
+    },
+    "color.status.warning": {
+      "--color-warning-bg": "#fff7e6",
+      "--color-warning-bg-strong": "#feedc7",
+      "--color-warning-text": "#935606",
+      "--color-warning-border": "#f8d999",
+      "--color-warning-dot": "#f5a524"
+    },
+    "color.status.partial": {
+      "--color-partial-bg": "#fff2e8",
+      "--color-partial-text": "#ae4607",
+      "--color-partial-border": "#fbcfad",
+      "--color-partial-dot": "#f97316"
+    },
+    "color.status.danger": {
+      "--color-danger-bg": "#fdeeee",
+      "--color-danger-bg-strong": "#fbdada",
+      "--color-danger-text": "#b3261e",
+      "--color-danger-border": "#f5c0bc",
+      "--color-danger": "#dc3426",
+      "--color-danger-hover": "#b8281c",
+      "--color-danger-dot": "#ef4444"
+    },
+    "color.status.neutral": {
+      "--color-neutral-bg": "#eff2f8",
+      "--color-neutral-text": "#46536e",
+      "--color-neutral-border": "#dbe1ec",
+      "--color-neutral-dot": "#94a0b8"
+    },
+    "color.finance": {
+      "--color-positive": "#04704f",
+      "--color-positive-bg": "#e7f8f0",
+      "--color-negative": "#b3261e",
+      "--color-negative-bg": "#fdeeee",
+      "--color-currency-chip-bg": "#eef1f8",
+      "--color-currency-chip-text": "#53607c",
+      "--color-kpi-blue-bg": "var(--accent-ops-bg)",
+      "--color-kpi-green-bg": "var(--accent-finance-bg)",
+      "--color-kpi-yellow-bg": "var(--color-warning-bg)"
+    },
+    "color.chart": {
+      "--chart-1": "#2f63ff",
+      "--chart-2": "#0fb5cc",
+      "--chart-3": "#7c4dff",
+      "--chart-4": "#10a37f",
+      "--chart-5": "#f5a524",
+      "--chart-6": "#ef5f6b",
+      "--chart-in": "#2f63ff",
+      "--chart-cost": "#f08a3c",
+      "--chart-grid": "#e8ecf4",
+      "--chart-axis": "#7a86a1",
+      "--chart-track": "#edf0f7"
+    },
+    "typography": {
+      "--font-display": "'Plus Jakarta Sans Variable', 'Inter', ui-sans-serif, system-ui, sans-serif",
+      "--font-mono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+      "--type-display": "2rem",
+      "--type-page-title": "1.5rem",
+      "--type-section-title": "0.96875rem",
+      "--type-card-title": "0.875rem",
+      "--type-body": "0.875rem",
+      "--type-table": "0.8125rem",
+      "--type-label": "0.75rem",
+      "--type-meta": "0.6875rem",
+      "--type-kpi": "2rem",
+      "--type-kpi-lg": "2.75rem",
+      "--leading-tight": "1.2",
+      "--leading-snug": "1.375",
+      "--leading-normal": "1.5",
+      "--type-tracking-label": "0.04em",
+      "--type-tracking-meta": "0.09em",
+      "--type-tracking-tight": "-0.022em"
+    },
+    "radius": {
+      "--radius-xs": "5px",
+      "--radius-sm": "8px",
+      "--radius-md": "11px",
+      "--radius-lg": "16px",
+      "--radius-xl": "20px",
+      "--radius-2xl": "26px",
+      "--radius-pill": "9999px"
+    },
+    "shadow": {
+      "--shadow-xs": "0 1px 2px rgba(10, 20, 48, 0.05)",
+      "--shadow-sm": "0 1px 2px rgba(10, 20, 48, 0.04), 0 3px 8px -3px rgba(10, 20, 48, 0.08)",
+      "--shadow-card": "0 1px 2px rgba(10, 20, 48, 0.04), 0 8px 24px -14px rgba(10, 20, 48, 0.14)",
+      "--shadow-card-hover": "0 2px 6px -2px rgba(10, 20, 48, 0.08), 0 22px 44px -20px rgba(31, 79, 230, 0.28)",
+      "--shadow-md": "0 6px 18px -6px rgba(10, 20, 48, 0.12)",
+      "--shadow-lg": "0 18px 40px -14px rgba(10, 20, 48, 0.2)",
+      "--shadow-dropdown": "0 16px 40px -10px rgba(10, 20, 48, 0.22), 0 2px 6px rgba(10, 20, 48, 0.06)",
+      "--shadow-drawer": "-24px 0 60px -24px rgba(10, 20, 48, 0.3)",
+      "--shadow-modal": "0 32px 70px -20px rgba(10, 20, 48, 0.35), 0 4px 12px rgba(10, 20, 48, 0.08)",
+      "--shadow-inset": "inset 0 1px 2px rgba(10, 20, 48, 0.04)",
+      "--shadow-header": "0 10px 30px -22px rgba(10, 20, 48, 0.3)",
+      "--shadow-sticky": "4px 0 12px -8px rgba(10, 20, 48, 0.28)",
+      "--shadow-focus": "0 0 0 4px var(--color-focus-ring)",
+      "--shadow-dark": "0 24px 50px -24px rgba(10, 20, 48, 0.6)"
+    },
+    "motion.duration": {
+      "--motion-micro": "90ms",
+      "--motion-fast": "150ms",
+      "--motion-base": "240ms",
+      "--motion-normal": "240ms",
+      "--motion-slow": "360ms",
+      "--motion-page": "320ms"
+    },
+    "motion.easing": {
+      "--ease-out": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "--ease-in-out": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "--ease-hover": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--ease-press": "cubic-bezier(0.4, 0, 0.6, 1)",
+      "--ease-enter": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "--ease-exit": "cubic-bezier(0.4, 0, 1, 1)",
+      "--ease-drawer": "cubic-bezier(0.22, 1, 0.28, 1)",
+      "--ease-modal": "cubic-bezier(0.18, 0.92, 0.28, 1)",
+      "--ease-spring": "cubic-bezier(0.34, 1.4, 0.64, 1)"
+    },
+    "layout": {
+      "--sidebar-width": "272px",
+      "--sidebar-collapsed-width": "84px",
+      "--header-height": "72px",
+      "--drawer-width": "540px",
+      "--drawer-width-wide": "660px",
+      "--page-padding": "1.25rem",
+      "--content-max-width": "1640px",
+      "--table-row-height": "54px",
+      "--bottom-nav-height": "0px"
+    },
+    "layout.control": {
+      "--control-height-sm": "34px",
+      "--control-height": "40px",
+      "--control-height-lg": "46px"
+    }
+  },
+  "dark": {
+    "color.brand": {
+      "--brand-gradient": "linear-gradient(135deg, #4a78ff 0%, #3f8cff 45%, #22c7dd 100%)",
+      "--brand-gradient-soft": "linear-gradient(135deg, rgba(93, 134, 255, 0.18), rgba(45, 212, 230, 0.12))",
+      "--hero-gradient": "radial-gradient(900px 380px at 85% -20%, rgba(45, 212, 230, 0.28), transparent 60%), radial-gradient(700px 360px at 0% 120%, rgba(93, 134, 255, 0.4), transparent 60%), linear-gradient(125deg, #0b1636 0%, #142a66 50%, #1d3e9c 100%)"
+    },
+    "color.sidebar": {
+      "--sb-bg": "rgba(12, 20, 44, 0.88)",
+      "--sb-border": "rgba(148, 170, 220, 0.1)",
+      "--sb-text": "#9fb0d2",
+      "--sb-text-strong": "#eef3ff",
+      "--sb-muted": "#6f81a8",
+      "--sb-hover": "rgba(143, 176, 255, 0.08)",
+      "--sb-active-bg": "linear-gradient(135deg, #3d6bff 0%, #3a7eff 60%, #1fb0d8 100%)",
+      "--sb-active-text": "#ffffff",
+      "--sb-sub-active": "#a9c2ff",
+      "--sb-sub-active-bg": "rgba(93, 134, 255, 0.14)",
+      "--sb-track": "rgba(148, 170, 220, 0.14)",
+      "--sb-shadow": "0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 60px -30px rgba(0, 0, 0, 0.8)",
+      "--color-sidebar-bg": "#07091a",
+      "--color-sidebar-bg-gradient": "linear-gradient(180deg, #0c1128 0%, #07091a 46%, #050714 100%)",
+      "--color-sidebar-divider": "rgba(148, 163, 184, 0.1)"
+    },
+    "color.action": {
+      "--color-brand-primary": "#5d86ff",
+      "--color-brand-primary-hover": "#7b9cff",
+      "--color-brand-accent": "#2dd4e6",
+      "--color-brand-link": "#8fb0ff",
+      "--color-brand-link-hover": "#b3caff",
+      "--color-action": "#3d6bff",
+      "--color-on-action": "#ffffff",
+      "--action-from": "#4d7bff",
+      "--action-to": "#2f5cf0",
+      "--action-hover-from": "#5f88ff",
+      "--action-hover-to": "#3a66f5",
+      "--action-border": "#2f5cf0",
+      "--action-glow": "rgba(77, 123, 255, 0.55)",
+      "--color-on-brand": "#06102a",
+      "--color-on-danger": "#2a0808"
+    },
+    "color.surface": {
+      "--color-page-bg": "#070c1d",
+      "--color-page-wash": "radial-gradient(1300px 600px at 10% -14%, rgba(77, 123, 255, 0.13), transparent 62%), radial-gradient(1000px 520px at 96% -4%, rgba(45, 212, 230, 0.07), transparent 60%)",
+      "--color-page-grid": "rgba(148, 170, 220, 0.04)",
+      "--color-surface": "#0f1832",
+      "--color-surface-raised": "#15203f",
+      "--color-surface-muted": "#141f3c",
+      "--color-surface-inset": "#0b1329",
+      "--color-surface-sunken": "#091024",
+      "--color-surface-hover": "#18254a",
+      "--color-surface-selected": "#1a2b5c",
+      "--color-surface-header": "linear-gradient(180deg, #14203f 0%, #111b37 100%)",
+      "--color-surface-glass": "rgba(9, 15, 34, 0.78)",
+      "--card-spot": "rgba(110, 150, 255, 0.11)",
+      "--card-edge": "rgba(160, 190, 255, 0.07)",
+      "--surface-sheen-top": "rgba(255, 255, 255, 0.045)",
+      "--surface-sheen-bottom": "rgba(255, 255, 255, 0.015)",
+      "--color-scroll-fade": "rgba(15, 24, 50, 0.97)",
+      "--color-skeleton-mid": "#1c2a52",
+      "--metric-accent-glow-default": "rgba(110, 150, 255, 0.12)"
+    },
+    "color.text": {
+      "--color-text-primary": "#edf2ff",
+      "--color-text-secondary": "#b1bfdc",
+      "--color-text-muted": "#8ea0c4",
+      "--color-text-faint": "#7487ad",
+      "--color-text-inverse": "#f7faff",
+      "--color-text-sidebar": "#93a8c4"
+    },
+    "color.border": {
+      "--color-border": "#213160",
+      "--color-border-soft": "#19264b",
+      "--color-border-strong": "#33467c",
+      "--color-border-accent": "rgba(143, 176, 255, 0.45)",
+      "--color-focus-ring": "rgba(110, 150, 255, 0.4)"
+    },
+    "color.accent.ops": {
+      "--accent-ops-fg": "#a9c2ff",
+      "--accent-ops-bg": "rgba(77, 123, 255, 0.15)",
+      "--accent-ops-bg-strong": "rgba(77, 123, 255, 0.26)",
+      "--accent-ops-border": "rgba(110, 150, 255, 0.32)",
+      "--accent-ops-solid": "#6b93ff",
+      "--accent-ops-glow": "rgba(107, 147, 255, 0.3)",
+      "--accent-ops-grad": "linear-gradient(135deg, #6b93ff, #3557e8)"
+    },
+    "color.accent.transport": {
+      "--accent-transport-fg": "#7ee6f3",
+      "--accent-transport-bg": "rgba(15, 181, 204, 0.15)",
+      "--accent-transport-bg-strong": "rgba(15, 181, 204, 0.26)",
+      "--accent-transport-border": "rgba(45, 212, 230, 0.3)",
+      "--accent-transport-solid": "#2dd4e6",
+      "--accent-transport-glow": "rgba(45, 212, 230, 0.26)",
+      "--accent-transport-grad": "linear-gradient(135deg, #4fe0ee, #0c97bb)"
+    },
+    "color.accent.delivery": {
+      "--accent-delivery-fg": "#c9b6ff",
+      "--accent-delivery-bg": "rgba(124, 77, 255, 0.16)",
+      "--accent-delivery-bg-strong": "rgba(124, 77, 255, 0.27)",
+      "--accent-delivery-border": "rgba(167, 139, 250, 0.32)",
+      "--accent-delivery-solid": "#a183ff",
+      "--accent-delivery-glow": "rgba(161, 131, 255, 0.26)",
+      "--accent-delivery-grad": "linear-gradient(135deg, #b199ff, #6e43f2)"
+    },
+    "color.accent.finance": {
+      "--accent-finance-fg": "#74e8c1",
+      "--accent-finance-bg": "rgba(16, 163, 127, 0.15)",
+      "--accent-finance-bg-strong": "rgba(16, 163, 127, 0.26)",
+      "--accent-finance-border": "rgba(52, 211, 153, 0.3)",
+      "--accent-finance-solid": "#34d3a0",
+      "--accent-finance-glow": "rgba(52, 211, 160, 0.24)",
+      "--accent-finance-grad": "linear-gradient(135deg, #46e0ad, #0c8f6e)"
+    },
+    "color.accent.system": {
+      "--accent-system-fg": "#c6d1e8",
+      "--accent-system-bg": "rgba(148, 163, 184, 0.12)",
+      "--accent-system-bg-strong": "rgba(148, 163, 184, 0.2)",
+      "--accent-system-border": "rgba(148, 163, 184, 0.26)",
+      "--accent-system-solid": "#98a6c2",
+      "--accent-system-glow": "rgba(148, 163, 184, 0.16)",
+      "--accent-system-grad": "linear-gradient(135deg, #8d9bb8, #4f5c7c)"
+    },
+    "color.status.success": {
+      "--color-success-bg": "rgba(18, 184, 134, 0.15)",
+      "--color-success-bg-strong": "rgba(18, 184, 134, 0.26)",
+      "--color-success-text": "#74e3bd",
+      "--color-success-border": "rgba(52, 211, 153, 0.34)",
+      "--color-success-dot": "#34d399",
+      "--color-success": "#34d399"
+    },
+    "color.status.info": {
+      "--color-info-bg": "rgba(77, 123, 255, 0.16)",
+      "--color-info-bg-strong": "rgba(77, 123, 255, 0.27)",
+      "--color-info-text": "#a9c2ff",
+      "--color-info-border": "rgba(110, 150, 255, 0.36)",
+      "--color-info-dot": "#6b93ff"
+    },
+    "color.status.warning": {
+      "--color-warning-bg": "rgba(245, 165, 36, 0.15)",
+      "--color-warning-bg-strong": "rgba(245, 165, 36, 0.26)",
+      "--color-warning-text": "#f9cf72",
+      "--color-warning-border": "rgba(251, 191, 36, 0.34)",
+      "--color-warning-dot": "#fbbf24"
+    },
+    "color.status.partial": {
+      "--color-partial-bg": "rgba(249, 115, 22, 0.15)",
+      "--color-partial-text": "#fdb98a",
+      "--color-partial-border": "rgba(251, 146, 60, 0.34)",
+      "--color-partial-dot": "#fb923c"
+    },
+    "color.status.danger": {
+      "--color-danger-bg": "rgba(239, 68, 68, 0.15)",
+      "--color-danger-bg-strong": "rgba(239, 68, 68, 0.26)",
+      "--color-danger-text": "#fda4a4",
+      "--color-danger-border": "rgba(248, 113, 113, 0.38)",
+      "--color-danger": "#f87171",
+      "--color-danger-hover": "#fca5a5",
+      "--color-danger-dot": "#f87171"
+    },
+    "color.status.neutral": {
+      "--color-neutral-bg": "rgba(148, 163, 184, 0.13)",
+      "--color-neutral-text": "#c4cee3",
+      "--color-neutral-border": "#2e3d68",
+      "--color-neutral-dot": "#94a3b8"
+    },
+    "color.finance": {
+      "--color-positive": "#74e3bd",
+      "--color-positive-bg": "rgba(18, 184, 134, 0.15)",
+      "--color-negative": "#fda4a4",
+      "--color-negative-bg": "rgba(239, 68, 68, 0.15)",
+      "--color-currency-chip-bg": "#182553",
+      "--color-currency-chip-text": "#aebde0"
+    },
+    "color.chart": {
+      "--chart-1": "#6b93ff",
+      "--chart-2": "#2dd4e6",
+      "--chart-3": "#a183ff",
+      "--chart-4": "#34d3a0",
+      "--chart-5": "#f7b955",
+      "--chart-6": "#f6828c",
+      "--chart-in": "#6b93ff",
+      "--chart-cost": "#f59a55",
+      "--chart-grid": "#1b2850",
+      "--chart-axis": "#7d8fb6",
+      "--chart-track": "#18244a"
+    },
+    "shadow": {
+      "--shadow-xs": "0 1px 2px rgba(0, 0, 0, 0.4)",
+      "--shadow-sm": "0 1px 2px rgba(0, 0, 0, 0.35), 0 3px 8px -3px rgba(0, 0, 0, 0.45)",
+      "--shadow-card": "0 1px 1px rgba(0, 0, 0, 0.3), 0 12px 30px -16px rgba(0, 0, 0, 0.75)",
+      "--shadow-card-hover": "0 2px 4px -1px rgba(0, 0, 0, 0.4), 0 26px 50px -22px rgba(30, 70, 220, 0.5)",
+      "--shadow-md": "0 6px 18px -6px rgba(0, 0, 0, 0.55)",
+      "--shadow-lg": "0 18px 40px -12px rgba(0, 0, 0, 0.7)",
+      "--shadow-dropdown": "0 16px 40px -8px rgba(0, 0, 0, 0.75), 0 2px 8px rgba(0, 0, 0, 0.45)",
+      "--shadow-drawer": "-24px 0 60px -20px rgba(0, 0, 0, 0.8)",
+      "--shadow-modal": "0 32px 70px -18px rgba(0, 0, 0, 0.85), 0 4px 14px rgba(0, 0, 0, 0.5)",
+      "--shadow-inset": "inset 0 1px 3px rgba(0, 0, 0, 0.35)",
+      "--shadow-header": "0 12px 30px -22px rgba(0, 0, 0, 0.9)",
+      "--shadow-sticky": "4px 0 14px -8px rgba(0, 0, 0, 0.65)",
+      "--shadow-dark": "0 24px 50px -22px rgba(0, 0, 0, 0.85)"
+    }
+  },
+  "responsive": {
+    "@media (max-width: 767px)": {
+      "page-padding": "0.875rem",
+      "drawer-width": "100%",
+      "bottom-nav-height": "68px"
+    },
+    "@media (min-width: 768px) and (max-width: 1023px)": {
+      "page-padding": "1.25rem",
+      "drawer-width": "min(92vw, 540px)"
+    },
+    "@media (min-width: 1024px)": {
+      "page-padding": "1.75rem"
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      "motion-micro": "0ms",
+      "motion-fast": "0ms",
+      "motion-base": "0ms",
+      "motion-normal": "0ms",
+      "motion-slow": "0ms",
+      "motion-page": "0ms"
+    }
+  },
+  "tailwindTheme": {
+    "font-sans": "'Inter', ui-sans-serif, system-ui, sans-serif",
+    "font-display": "'Plus Jakarta Sans Variable', 'Inter', ui-sans-serif, system-ui, sans-serif",
+    "font-mono": "'JetBrains Mono', ui-monospace, monospace"
+  },
+  "scoped": {
+    ".ui-card-dark": {
+      "color-brand-accent": "#8fe7f3",
+      "color-text-secondary": "#c7d6f5"
+    }
+  },
+  "breakpoints": {
+    "source": "Tailwind CSS v4 defaults (no custom screens defined) plus the media queries in tokens.css and a few arbitrary min-width utilities",
+    "tailwind": {
+      "sm": "640px",
+      "md": "768px",
+      "lg": "1024px",
+      "xl": "1280px",
+      "2xl": "1536px"
+    },
+    "tokenOverrides": [
+      "max-width: 767px (phone)",
+      "768px–1023px (tablet)",
+      "min-width: 1024px (desktop)"
+    ],
+    "arbitraryUsed": [
+      "min-[460px]",
+      "min-[480px]",
+      "min-[560px]"
+    ]
+  },
+  "componentConstants": {
+    "$note": "Fixed values written directly in component CSS (not CSS variables). Copied from source.",
+    "icon-chip (src/index.css)": {
+      "sm": "26px (radius var(--radius-sm))",
+      "md": "34px (radius var(--radius-md))",
+      "lg": "42px (radius var(--radius-lg))",
+      "xl": "52px (radius var(--radius-xl))",
+      "iconGlyph": {
+        "sm": "14px",
+        "md": "17px",
+        "lg": "19px",
+        "xl": "24px"
+      }
+    },
+    "status-capsule (src/index.css)": {
+      "height": "24px",
+      "paddingX": "0.6rem",
+      "radius": "var(--radius-pill)",
+      "fontSize": "11px",
+      "fontWeight": 600,
+      "dot": "6px",
+      "iconGlyph": "12px, strokeWidth 2.5"
+    },
+    "segmented (src/index.css)": {
+      "padding": "3px",
+      "gap": "2px",
+      "itemHeight": "28px",
+      "itemPaddingX": "0.625rem",
+      "fontSize": "12px",
+      "fontWeight": 600
+    },
+    "ui-table (src/index.css)": {
+      "headHeight": "46px",
+      "headPadding": "0.7rem 1.125rem",
+      "headFont": "10.5px / 700 / 0.08em / uppercase",
+      "cellPadding": "0.75rem 1.125rem",
+      "rowHeight": "var(--table-row-height) = 54px",
+      "bodyFont": "var(--type-table) = 0.8125rem",
+      "hoverRail": "inset 3px 0 0 var(--row-accent)"
+    },
+    "module tabs / status tabs (src/styles/shell.css)": {
+      "railPadding": "4px",
+      "gap": "4px",
+      "tabHeight": "32px",
+      "tabPaddingX": "0.85rem",
+      "tabRadius": "8px",
+      "fontSize": "12.5px",
+      "indicatorUnderline": "2px brand-gradient, inset 12px, bottom 3px"
+    },
+    "sidebar (src/layouts/AppShell/Sidebar.tsx)": {
+      "width": "var(--sidebar-width) = 272px",
+      "collapsed": "var(--sidebar-collapsed-width) = 84px",
+      "outerInset": "12px (p-3 wrapper)",
+      "padding": "12px",
+      "radius": "var(--radius-2xl) = 26px",
+      "groupLabel": "13.5px",
+      "itemLabel": "12.75px",
+      "sectionLabel": "10px / 700 / 0.14em uppercase",
+      "groupTile": "icon-chip md (34px), glyph 17px strokeWidth 2.2",
+      "brandMark": "40px"
+    },
+    "command bar (src/layouts/AppShell/TopHeader.tsx)": {
+      "outerPadding": "px var(--page-padding), pt 12px (16px at lg)",
+      "radius": "var(--radius-xl) = 20px",
+      "titleSize": "1.2rem / 1.4rem (sm) / var(--type-page-title) (lg)",
+      "crumb": "11px / 700 / 0.08em uppercase",
+      "backdrop": "saturate(1.6) blur(18px)"
+    },
+    "mobile bottom bar (src/styles/shell.css)": {
+      "itemHeight": "60px",
+      "label": "10.5px / 600",
+      "iconPill": "34x26px",
+      "activeBar": "3px brand-gradient"
+    },
+    "drawer (src/index.css)": {
+      "widthMd": "min(520px, 92vw)",
+      "wideMd": "min(640px, 92vw)",
+      "widthLg": "min(520px, calc(100vw - 24px))",
+      "wideLg": "min(640px, calc(100vw - 24px))",
+      "zIndex": 1300
+    },
+    "modal (src/index.css)": {
+      "width": "min(460px, calc(100vw - 24px)) phone / calc(100vw - 32px) tablet+",
+      "maxHeight": "min(90dvh, calc(100dvh - 24px))",
+      "zIndex": 1400
+    },
+    "toast (src/components/ui/Toast.tsx)": {
+      "position": "top-center on phone, top-right (24px) from sm",
+      "maxWidth": "28rem (max-w-md)",
+      "life": "4000ms, 8000ms with actions",
+      "zIndex": 100
+    },
+    "tooltip (src/index.css)": {
+      "maxWidth": "240px",
+      "padding": "0.35rem 0.6rem",
+      "fontSize": "11.5px",
+      "background": "var(--navy-800)",
+      "showDelay": "120ms (Tooltip.tsx)"
+    },
+    "hero (src/styles/dashboard.css)": {
+      "radius": "var(--radius-2xl)",
+      "grid": "28px radar grid, white 5%",
+      "sweep": "9s",
+      "station": "radius 14px, padding 12px",
+      "dockButton": "height 38px, radius 12px, icon tile 28px radius 9px"
+    },
+    "count-up (src/hooks/useCountUp.ts)": {
+      "duration": "650ms",
+      "easing": "easeOutCubic 1-(1-t)^3"
+    },
+    "ring gauge (src/styles/dashboard.css)": {
+      "arcTransition": "stroke-dashoffset 1100ms var(--ease-out)"
+    },
+    "page canvas grid (src/index.css)": {
+      "cell": "32px",
+      "line": "1px var(--color-page-grid)",
+      "mask": "fades to transparent at 100% height"
+    }
+  },
+  "printDocuments": {
+    "source": "server/src/services/documents/pdfBuilder.ts, invoicePdf.ts, pdfFonts.ts (pdfkit)",
+    "page": "A4, margin 40pt; invoice content width 515pt, footer at y=790",
+    "fonts": [
+      "Helvetica",
+      "Helvetica-Bold",
+      "Noto Sans Arabic (assets/fonts/NotoSansArabic-Regular.ttf) for Arabic text"
+    ],
+    "genericDocument": {
+      "companyName": "16pt bold",
+      "subtitle": "9pt #666666",
+      "title": "14pt bold",
+      "meta": "10pt",
+      "tableHeader": "8pt bold on #f0f0f0, border #cccccc, height 20pt",
+      "tableCell": "8pt, border #dddddd",
+      "footer": "8pt #666666"
+    },
+    "invoiceDownload": {
+      "accent": "#1e40af",
+      "headerFill": "#1e40af",
+      "headerText": "#ffffff",
+      "zebra": "#f3f4f6",
+      "line": "#d1d5db",
+      "text": "#111827",
+      "muted": "#4b5563",
+      "lineWidth": 0.5,
+      "voidMark": "'VOID' 130pt #dc2626 at 16% opacity, rotated -35°"
+    },
+    "invoicePrint": {
+      "accent": "#000000",
+      "headerFill": null,
+      "zebra": null,
+      "line": "#000000",
+      "text": "#000000",
+      "muted": "#000000",
+      "lineWidth": 0.6,
+      "voidMark": "'VOID' 130pt #000000 at 12% opacity"
+    }
+  }
+}
