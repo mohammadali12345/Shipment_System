@@ -345,37 +345,76 @@ export async function bulkPlanDriver(
 ) {
   if (input.driverId) await assertActiveDriver(prisma, input.driverId)
 
-  await lockRows(prisma, 'deliveries', input.deliveryIds)
-  const deliveries = await prisma.delivery.findMany({ where: { id: { in: input.deliveryIds } } })
-  if (deliveries.length !== input.deliveryIds.length) {
-    throw new AppError('DELIVERY_NOT_FOUND', 'One or more deliveries not found.', 404)
-  }
-
-  const updated = []
-  for (const delivery of deliveries) {
-    if (!['READY'].includes(delivery.deliveryStatus)) {
-      throw new AppError(
-        'DELIVERY_NOT_PLANNABLE',
-        `Delivery ${delivery.deliveryNumber ?? delivery.id} can only be pre-assigned when it is Ready.`,
-        422,
-      )
+  // The row locks only hold inside a transaction (before, they were taken outside one and released at once).
+  return prisma.$transaction(async (tx) => {
+    await lockRows(tx, 'deliveries', input.deliveryIds)
+    const deliveries = await tx.delivery.findMany({ where: { id: { in: input.deliveryIds } } })
+    if (deliveries.length !== new Set(input.deliveryIds).size) {
+      throw new AppError('DELIVERY_NOT_FOUND', 'One or more deliveries not found.', 404)
     }
-    const row = await prisma.delivery.update({
-      where: { id: delivery.id },
-      data: { plannedDriverId: input.driverId },
-    })
-    updated.push(row)
-    await writeAudit(prisma, {
-      userId: input.userId,
-      action: 'ASSIGNMENT',
-      entityType: 'Delivery',
-      entityId: delivery.id,
-      beforeJson: { plannedDriverId: delivery.plannedDriverId },
-      afterJson: { plannedDriverId: row.plannedDriverId },
-    })
-  }
 
-  return updated
+    const updated = []
+    for (const delivery of deliveries) {
+      if (!['READY'].includes(delivery.deliveryStatus)) {
+        throw new AppError(
+          'DELIVERY_NOT_PLANNABLE',
+          `Delivery ${delivery.deliveryNumber ?? delivery.id} can only be pre-assigned when it is Ready.`,
+          422,
+        )
+      }
+      const row = await tx.delivery.update({
+        where: { id: delivery.id },
+        data: { plannedDriverId: input.driverId },
+      })
+      updated.push(row)
+      await writeAudit(tx, {
+        userId: input.userId,
+        action: 'ASSIGNMENT',
+        entityType: 'Delivery',
+        entityId: delivery.id,
+        beforeJson: { plannedDriverId: delivery.plannedDriverId },
+        afterJson: { plannedDriverId: row.plannedDriverId },
+      })
+    }
+    return updated
+  })
+}
+
+/**
+ * Plans a driver for shipments whose load has not arrived yet (they have no delivery). Only plannedDriverId is set:
+ * nothing is assigned or started. When the load arrives, the new delivery keeps this driver as its planned driver.
+ * Pass driverId: null to clear it.
+ */
+export async function bulkPlanShipmentDriver(
+  prisma: PrismaClient,
+  input: { shipmentIds: string[]; driverId: string | null; userId: string },
+) {
+  if (input.driverId) await assertActiveDriver(prisma, input.driverId)
+  return prisma.$transaction(async (tx) => {
+    await lockRows(tx, 'shipments', input.shipmentIds)
+    const shipments = await tx.shipment.findMany({ where: { id: { in: input.shipmentIds } }, include: { delivery: { select: { id: true } } } })
+    if (shipments.length !== new Set(input.shipmentIds).size) {
+      throw new AppError('SHIPMENT_NOT_FOUND', 'One or more shipments not found.', 404)
+    }
+    const updated = []
+    for (const s of shipments) {
+      if (s.delivery) {
+        throw new AppError('SHIPMENT_ALREADY_ARRIVED', `Shipment ${s.shipmentNumber} has arrived: plan its driver on the delivery instead.`, 422)
+      }
+      if (s.archivedAt) throw new AppError('SHIPMENT_ARCHIVED', `Shipment ${s.shipmentNumber} is archived.`, 422)
+      const row = await tx.shipment.update({ where: { id: s.id }, data: { plannedDriverId: input.driverId } })
+      updated.push(row)
+      await writeAudit(tx, {
+        userId: input.userId,
+        action: 'ASSIGNMENT',
+        entityType: 'Shipment',
+        entityId: s.id,
+        beforeJson: { plannedDriverId: s.plannedDriverId },
+        afterJson: { plannedDriverId: row.plannedDriverId },
+      })
+    }
+    return updated
+  })
 }
 
 export async function updateDeliveryStatus(

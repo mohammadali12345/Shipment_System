@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiErrorMessage } from '../../api/client'
 import { useApp } from '../../app/providers/AppProvider'
 import { Modal } from '../../components/ui/Modal'
-import { useAssignDriver, usePlanDriver } from '../../hooks/queries/useDeliveries'
+import { useAssignDriver, usePlanDriver, usePlanShipmentDriver } from '../../hooks/queries/useDeliveries'
 import { isRuleCancelled, useCustomerRuleGuard } from '../customers/useCustomerRuleGuard'
 import { useAllDrivers } from '../../hooks/queries/usePickerOptions'
 import { useAreas } from '../../hooks/queries/useMasterData'
@@ -12,6 +12,8 @@ interface AssignDriverModalProps {
   open: boolean
   onClose: () => void
   deliveryIds: string[]
+  /** Plan mode only: shipments whose load has not arrived yet (no delivery exists). Used instead of deliveryIds. */
+  shipmentIds?: string[]
   suggestedAreaId?: string
   onAssigned?: () => void
   /** 'plan' = pre-assign driver without status change (load not yet ready). Default: 'assign'. */
@@ -22,14 +24,19 @@ export function AssignDriverModal({
   open,
   onClose,
   deliveryIds,
+  shipmentIds,
   suggestedAreaId,
   onAssigned,
   mode = 'assign',
 }: AssignDriverModalProps) {
   const { showToast } = useApp()
   const assignDriver = useAssignDriver()
-  const planDriver = usePlanDriver()
+  const planDeliveryDriver = usePlanDriver()
+  const planShipmentDriver = usePlanShipmentDriver()
+  const forShipments = mode === 'plan' && (shipmentIds?.length ?? 0) > 0
+  const planDriver = forShipments ? planShipmentDriver : planDeliveryDriver
   const isPlan = mode === 'plan'
+  const count = forShipments ? shipmentIds!.length : deliveryIds.length
   const { run: runGuarded, dialog: ruleDialog } = useCustomerRuleGuard()
   const { data: areas = [] } = useAreas()
   const { data: allDrivers = [], isLoading } = useAllDrivers({ status: 'ACTIVE' })
@@ -55,10 +62,12 @@ export function AssignDriverModal({
   }, [allDrivers, suggestedAreaId])
 
   const handleAssign = async () => {
-    if (!selectedDriverId || deliveryIds.length === 0) return
+    if (!selectedDriverId || count === 0) return
     try {
-      if (isPlan) {
-        await planDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId })
+      if (forShipments) {
+        await planShipmentDriver.mutateAsync({ shipmentIds: shipmentIds!, driverId: selectedDriverId })
+      } else if (isPlan) {
+        await planDeliveryDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId })
       } else {
         await runGuarded((overrideReason) =>
           assignDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId, overrideReason }),
@@ -82,7 +91,9 @@ export function AssignDriverModal({
       title={isPlan ? 'Plan Driver (Pre-assign)' : 'Assign Driver'}
       description={
         isPlan
-          ? `Pre-assign a driver to ${deliveryIds.length} delivery(s). The load is not yet ready — status stays Ready until dispatch.`
+          ? forShipments
+            ? `Plan a driver for ${count} shipment(s) before the load arrives. Nothing is assigned or started: the driver can be given the delivery only once the load is Ready for Delivery.`
+            : `Pre-assign a driver to ${count} delivery(s). The load is not yet ready — status stays Ready until dispatch.`
           : areaName
             ? `Assign ${deliveryIds.length} shipment(s). Suggested for area: ${areaName}`
             : `Assign ${deliveryIds.length} shipment(s) to a driver.`

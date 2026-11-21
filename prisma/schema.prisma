@@ -628,6 +628,7 @@ model Driver {
   areas        DriverArea[]
   deliveries         Delivery[] @relation("DeliveryDriver")
   plannedDeliveries  Delivery[] @relation("DeliveryPlannedDriver")
+  plannedShipments   Shipment[] @relation("ShipmentPlannedDriver")
   collections  Collection[]
   expenses     Expense[]
 
@@ -817,6 +818,10 @@ model Shipment {
   customerNameSnapshot String? @map("customer_name_snapshot")
   customerCodeSnapshot String? @map("customer_code_snapshot")
 
+  /// Driver planned before the load arrives. Copied to the delivery when it is created; never activates anything.
+  plannedDriverId      String?        @map("planned_driver_id") @db.Uuid
+  plannedDriver        Driver?        @relation("ShipmentPlannedDriver", fields: [plannedDriverId], references: [id], onDelete: SetNull)
+
   /// Linked customer order, when this shipment fulfils part of a pre-arrival order.
   customerOrderId      String?        @map("customer_order_id") @db.Uuid
   customerOrder        CustomerOrder? @relation("ShipmentCustomerOrder", fields: [customerOrderId], references: [id])
@@ -831,6 +836,7 @@ model Shipment {
   @@index([status])
   @@index([archivedAt])
   @@index([externalDocumentNumber])
+  @@index([plannedDriverId])
   @@map("shipments")
 }
 

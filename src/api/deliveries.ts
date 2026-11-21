@@ -62,6 +62,13 @@ export const deliveriesApi = {
       body: input,
     }),
 
+  /** Plans a driver for shipments whose load has not arrived yet; nothing is activated. */
+  bulkPlanShipmentDriver: (shipmentIds: string[], driverId: string | null) =>
+    apiRequest<{ data: Array<{ id: string; plannedDriverId: string | null }> }>('/deliveries/bulk-plan-shipment-driver', {
+      method: 'POST',
+      body: { shipmentIds, driverId },
+    }),
+
   bulkPlanDriver: (deliveryIds: string[], driverId: string | null) =>
     apiRequest<{ data: ApiDeliveryListItem[] }>('/deliveries/bulk-plan-driver', {
       method: 'POST',

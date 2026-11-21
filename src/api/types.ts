@@ -397,7 +397,7 @@ export interface ApiLoadListItem {
 }
 
 export interface ApiLoadDetail extends ApiLoadListItem {
-  shipments: Array<ApiShipmentListItem & { customer: ApiCustomerListItem; merchant: ApiMerchant; goodsType: ApiGoodsType }>
+  shipments: Array<ApiShipmentListItem & { customer: ApiCustomerListItem; merchant: ApiMerchant; goodsType: ApiGoodsType; plannedDriver?: { id: string; name: string } | null }>
   expenses: Array<{
     id: string
     category: string

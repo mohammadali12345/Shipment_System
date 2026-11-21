@@ -67,6 +67,20 @@ export async function deliveryRoutes(app: FastifyInstance) {
     return serialize({ data: deliveries })
   })
 
+  // Plans a driver for shipments whose load has not arrived yet. Nothing is activated (requirement 12).
+  app.post('/bulk-plan-shipment-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
+    const body = z.object({
+      shipmentIds: z.array(z.string().uuid()).min(1).max(200),
+      driverId: z.string().uuid().nullable(),
+    }).parse(request.body)
+    const shipments = await deliveryService.bulkPlanShipmentDriver(app.prisma, {
+      shipmentIds: body.shipmentIds,
+      driverId: body.driverId,
+      userId: request.authUser!.id,
+    })
+    return serialize({ data: shipments })
+  })
+
   // Warehouse distribution view: deliveries grouped by driver, sorted by driver name → area → customer.
   // Must be registered BEFORE /:id to prevent Fastify matching the literal string as an id param.
   app.get('/warehouse-distribution', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {

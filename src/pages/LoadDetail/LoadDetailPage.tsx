@@ -29,6 +29,7 @@ import { AddShipmentsToLoadModal } from './AddShipmentsToLoadModal'
 import { loadsApi } from '../../api/loads'
 import { useQueryClient } from '@tanstack/react-query'
 import { RecordExpenseModal } from '../../components/shared/RecordExpenseModal'
+import { AssignDriverModal } from '../../components/shared/AssignDriverModal'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader, SectionHeading } from '../../components/ui/Card'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
@@ -174,6 +175,10 @@ export function LoadDetailPage() {
   const queryClient = useQueryClient()
   const [deleteState, setDeleteState] = useState<null | { blockers: string[] }>(null)
   const canDeleteLoad = can('loads:write') && can('records:delete')
+  // A driver can be planned before arrival (requirement 12). It is only a plan: the delivery is created at arrival
+  // and can be given to the driver once the load is Ready for Delivery.
+  const canPlanDriver = can('deliveries:assign') && Boolean(load) && !load?.arrivalProcessedAt
+  const [planShipmentIds, setPlanShipmentIds] = useState<string[]>([])
   const canAddShipments = can('shipments:write') && Boolean(load) && !load?.arrivalProcessedAt && (uiStatus === 'preparing' || uiStatus === 'loading')
   const isEmptyLoad = shipments.length === 0
   const expenses = load?.expenses ?? []
@@ -536,6 +541,7 @@ export function LoadDetailPage() {
                     <th className="col-numeric">Weight</th>
                     <th className="col-numeric">Charge</th>
                     <th className="text-left">Status</th>
+                    <th className="text-left">Planned driver</th>
                     {(uiStatus === 'preparing' || uiStatus === 'loading') ? <th /> : null}
                   </tr>
                 </thead>
@@ -581,6 +587,22 @@ export function LoadDetailPage() {
                         </td>
                         <td>
                           <StatusBadge label={st.label} variant={st.variant} />
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-2">
+                            <span className={s.plannedDriver ? 'cell-primary' : 'text-[var(--color-text-muted)]'}>
+                              {s.plannedDriver ? `${s.plannedDriver.name} (planned)` : '—'}
+                            </span>
+                            {canPlanDriver ? (
+                              <button
+                                type="button"
+                                className="text-[12px] font-semibold text-[var(--color-brand-link)] hover:underline"
+                                onClick={() => setPlanShipmentIds([s.id])}
+                              >
+                                {s.plannedDriver ? 'Change' : 'Plan driver'}
+                              </button>
+                            ) : null}
+                          </div>
                         </td>
                         {(uiStatus === 'preparing' || uiStatus === 'loading') ? (
                           <td>
@@ -959,6 +981,16 @@ export function LoadDetailPage() {
         }}
       />
 
+      {canPlanDriver ? (
+        <AssignDriverModal
+          mode="plan"
+          open={planShipmentIds.length > 0}
+          onClose={() => setPlanShipmentIds([])}
+          deliveryIds={[]}
+          shipmentIds={planShipmentIds}
+          onAssigned={() => showToast('Driver planned. Nothing is assigned until the load is Ready for Delivery.', 'success')}
+        />
+      ) : null}
       <RecordExpenseModal
         open={expenseOpen}
         onClose={() => setExpenseOpen(false)}

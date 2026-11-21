@@ -157,6 +157,10 @@ export async function processLoadArrival(
 
           paymentStatus: 'UNPAID',
 
+          // A driver planned before arrival stays planned only: it is not assigned and nothing starts.
+
+          plannedDriverId: shipment.plannedDriverId,
+
           clientMutationId: clientMutationId ? `${clientMutationId}:${shipment.id}` : undefined,
 
         },

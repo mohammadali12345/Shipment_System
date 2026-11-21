@@ -421,6 +421,7 @@ export async function getLoadDetail(prisma: PrismaClient, id: string) {
           customer: true,
           merchant: true,
           goodsType: true,
+          plannedDriver: { select: { id: true, name: true } },
         },
       },
       // reversed expenses are shown elsewhere but never counted
