@@ -13,7 +13,7 @@ import {
   User,
   Wallet,
 } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiErrorMessage, newClientMutationId } from '../../api/client'
 import { CashboxSelect } from '../../components/finance/CashboxSelect'
@@ -298,9 +298,8 @@ export function CustomerOrderDetailPage() {
                   const expanded = expandedMOs.has(mo.id)
                   const cur = mo.goodsCurrency?.code ?? ''
                   return (
-                    <>
+                    <Fragment key={mo.id}>
                       <tr
-                        key={mo.id}
                         className={`is-clickable ${mo.receivings.length > 0 ? 'cursor-pointer' : ''}`}
                         onClick={() => mo.receivings.length > 0 && toggleMO(mo.id)}
                       >
@@ -380,7 +379,7 @@ export function CustomerOrderDetailPage() {
                       {expanded && mo.receivings.map((rx) => (
                         <ReceivingRow key={rx.id} rx={rx} />
                       ))}
-                    </>
+                    </Fragment>
                   )
                 })}
               </tbody>
