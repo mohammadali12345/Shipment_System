@@ -323,24 +323,57 @@ export async function confirmReceivingWeight(
   receivingId: string,
   rawWeight: string,
   updatedById: string,
+  /** Weights for lines that have none yet, by line id. Needed only when two or more lines are unweighed. */
+  rawLineWeights?: Record<string, string>,
 ) {
   const cleanWeight = parseWeightInput(rawWeight)
   return prisma.$transaction(async (tx) => {
-    const receiving = await tx.receiving.findUnique({ where: { id: receivingId } })
+    // Lock the row so two people confirming at once cannot both pass the status check.
+    await tx.$queryRaw`SELECT id FROM receivings WHERE id = ${receivingId}::uuid FOR UPDATE`
+    const receiving = await tx.receiving.findUnique({ where: { id: receivingId }, include: { lines: true } })
     if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)
     if (receiving.status !== 'INCOMPLETE') {
       throw new AppError('WEIGHT_ALREADY_SET', 'This receiving already has a confirmed weight.', 409)
     }
+
+    // The shipment is built from the LINE weight, so every line must get a weight here.
+    // (Before this fix only the header was updated and "Create shipment" then failed with RECEIVING_INCOMPLETE.)
+    const unweighed = receiving.lines.filter((l) => l.weightKg == null)
+    const lineUpdates: Array<{ id: string; weightKg: string }> = []
+    if (unweighed.length === 1) {
+      const known = receiving.lines
+        .filter((l) => l.weightKg != null)
+        .reduce((sum, l) => sum.plus(l.weightKg!.toString()), weight('0'))
+      const explicit = rawLineWeights?.[unweighed[0].id]
+      const rest = explicit != null ? weight(parseWeightInput(explicit)) : weight(cleanWeight).minus(known)
+      if (!rest.gt(0)) {
+        throw new AppError('WEIGHT_TOO_SMALL', 'The total weight must be more than the weight already recorded on the other lines.', 422)
+      }
+      lineUpdates.push({ id: unweighed[0].id, weightKg: rest.toFixed(3) })
+    } else if (unweighed.length > 1) {
+      for (const line of unweighed) {
+        const raw = rawLineWeights?.[line.id]
+        if (raw == null || raw === '') {
+          throw new AppError('LINE_WEIGHTS_REQUIRED', 'This receiving has several customers. Enter the weight of each line.', 422)
+        }
+        lineUpdates.push({ id: line.id, weightKg: parseWeightInput(raw) })
+      }
+    }
+    for (const u of lineUpdates) {
+      await tx.receivingLine.update({ where: { id: u.id }, data: { weightKg: u.weightKg } })
+    }
+
     const updated = await tx.receiving.update({
       where: { id: receivingId },
       data: { weightKg: cleanWeight, status: 'RECEIVED' },
     })
-    await writeAudit(prisma, {
+    await writeAudit(tx, {
       userId: updatedById,
       action: 'UPDATE',
       entityType: 'Receiving',
       entityId: receivingId,
-      afterJson: updated,
+      beforeJson: { status: receiving.status, weightKg: receiving.weightKg },
+      afterJson: { ...updated, lineWeights: lineUpdates },
     })
     return updated
   })

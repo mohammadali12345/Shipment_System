@@ -69,6 +69,12 @@ const TABS: { value: DeliveryTab; label: string }[] = [
 ]
 
 const PAGE_SIZE = 8
+
+/** Loads that have arrived but are not Ready for Delivery yet: drivers can be planned, not given or started. */
+const LOAD_NOT_READY_STATUSES = new Set(['ARRIVED', 'UNLOADING', 'arrived', 'unloading'])
+function isLoadNotReady(d: { load?: { status: string } | null }): boolean {
+  return Boolean(d.load && LOAD_NOT_READY_STATUSES.has(d.load.status))
+}
 /** A driver sees all their jobs at once. Paging would hide new jobs behind finished ones. */
 const DRIVER_PAGE_SIZE = 100
 const COLLECTIONS_PAGE_SIZE = 5
@@ -337,7 +343,9 @@ export function DeliveriesCollectionsPage() {
   }
 
   const buildActionItems = (d: ApiDeliveryListItem) => {
-    const items: Array<{ label: string; onClick: () => void }> = []
+    const items: Array<{ label: string; onClick: () => void; disabled?: boolean }> = []
+    // A driver may only be given the job (or start it) once the load is Ready for Delivery; planning is always allowed.
+    const loadNotReady = isLoadNotReady(d)
     if (!canWriteDeliveries) {
       if (canWriteCollections) {
         items.push({
@@ -353,8 +361,10 @@ export function DeliveriesCollectionsPage() {
 
     if (d.deliveryStatus === 'READY') {
       items.push({
-        label: 'Assign Driver',
+        label: loadNotReady ? 'Assign Driver (load not ready yet)' : 'Assign Driver',
+        disabled: loadNotReady,
         onClick: () => {
+          if (loadNotReady) return
           setSelectedIds(new Set([d.id]))
           setAssignOpen(true)
         },
@@ -369,8 +379,12 @@ export function DeliveriesCollectionsPage() {
     }
     if (d.deliveryStatus === 'ASSIGNED' || d.deliveryStatus === 'DELAYED' || d.deliveryStatus === 'RESCHEDULED') {
       items.push({
-        label: d.deliveryStatus === 'ASSIGNED' ? 'Mark Out for Delivery' : 'Resume: Out for Delivery',
+        label: loadNotReady
+          ? 'Out for Delivery (load not ready yet)'
+          : d.deliveryStatus === 'ASSIGNED' ? 'Mark Out for Delivery' : 'Resume: Out for Delivery',
+        disabled: loadNotReady,
         onClick: () => {
+          if (loadNotReady) return
           handleStatusUpdate(d.id, 'OUT_FOR_DELIVERY')
         },
       })
@@ -542,7 +556,12 @@ export function DeliveriesCollectionsPage() {
                 label="deliveries selected"
                 onClear={() => setSelectedIds(new Set())}
               >
-                <Button size="sm" onClick={() => setAssignOpen(true)} disabled={selectedIds.size === 0}>
+                <Button
+                  size="sm"
+                  onClick={() => setAssignOpen(true)}
+                  disabled={selectedIds.size === 0 || deliveries.some((d) => selectedIds.has(d.id) && isLoadNotReady(d))}
+                  title={deliveries.some((d) => selectedIds.has(d.id) && isLoadNotReady(d)) ? 'Some selected deliveries are on a load that is not Ready for Delivery yet. You can plan a driver for them instead.' : undefined}
+                >
                   Assign Driver
                 </Button>
                 <Button variant="secondary" size="sm" onClick={() => setPlanOpen(true)} disabled={selectedIds.size === 0}>

@@ -144,8 +144,14 @@ export async function receivingRoutes(app: FastifyInstance) {
   // Confirms the weight for an INCOMPLETE receiving, promoting it to RECEIVED.
   app.patch('/:id/confirm-weight', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
     const { id } = request.params as { id: string }
-    const body = z.object({ weightKg: z.string().min(1).max(30) }).parse(request.body)
-    return serialize(await receivingService.confirmReceivingWeight(app.prisma, id, body.weightKg, request.authUser!.id))
+    const body = z.object({
+      weightKg: z.string().min(1).max(30),
+      lineWeights: z.record(z.string().uuid(), z.string().min(1).max(30)).optional(),
+    }).parse(request.body)
+    const updated = await receivingService.confirmReceivingWeight(app.prisma, id, body.weightKg, request.authUser!.id, body.lineWeights)
+    // Completing the goods moves the merchant order and the customer order forward, like the other receiving routes do.
+    if (updated.merchantOrderId) await syncMerchantOrderStatus(app.prisma, updated.merchantOrderId)
+    return serialize(updated)
   })
 
   // Records manual staff confirmation (whatsappNotifiedAt) AND triggers automated WABA send.

@@ -110,7 +110,8 @@ export async function customerOrderRoutes(app: FastifyInstance) {
     const orders = await app.prisma.merchantOrder.findMany({
       where: {
         merchantId: query.merchantId,
-        status: { in: [MerchantOrderStatus.PENDING, MerchantOrderStatus.PARTIALLY_RECEIVED] },
+        // RECEIVED stays selectable: a merchant order can arrive in more parcels after the first ones are complete.
+        status: { in: [MerchantOrderStatus.PENDING, MerchantOrderStatus.PARTIALLY_RECEIVED, MerchantOrderStatus.RECEIVED] },
       },
       select: {
         id: true,
