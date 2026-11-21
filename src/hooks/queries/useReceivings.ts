@@ -84,6 +84,33 @@ export function useConfirmGoods(receivingId: string) {
   })
 }
 
+/** Bulk weight or goods confirmation. Refreshes every list a confirmed entry can change, whatever the outcome. */
+export function useBulkConfirmReceivings() {
+  const queryClient = useQueryClient()
+  const refresh = () => {
+    for (const key of [['receivings'], ['receiving'], ['accounts'], ['account-ledger'], ['customers'], ['customer-orders'], ['merchants-domain'], ['reports'], ['dashboard']]) {
+      queryClient.invalidateQueries({ queryKey: key })
+    }
+  }
+  const online = async () => {
+    if (!navigator.onLine || !(await checkApiHealth())) {
+      throw new Error('Confirming goods requires a connection to the server.')
+    }
+  }
+  const weight = useMutation({
+    mutationFn: async (items: Array<{ id: string; weightKg: string }>) => { await online(); return receivingsApi.bulkConfirmWeight(items) },
+    onSettled: refresh,
+  })
+  const goods = useMutation({
+    mutationFn: async (input: { ids: string[]; responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES' }) => {
+      await online()
+      return receivingsApi.bulkConfirmGoods(input.ids, input.responsibility)
+    },
+    onSettled: refresh,
+  })
+  return { weight, goods }
+}
+
 export function useConfirmReceivingWhatsapp(receivingId: string) {
   const queryClient = useQueryClient()
   return useMutation({

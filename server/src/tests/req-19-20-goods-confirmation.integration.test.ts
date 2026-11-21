@@ -121,4 +121,60 @@ describe.skipIf(!runIntegration)('Requirements 19-20: goods completion and confi
     const ids = (JSON.parse(open.body) as Array<{ id: string }>).map((o) => o.id)
     expect(ids).toContain(mo.id)
   }, 60_000)
+
+  it('20: several goods entries get their weights confirmed together, each on its own, and a confirmed one is refused alone', async () => {
+    const { customer, merchant } = await customerAndMerchant()
+    const a = await incompleteReceiving(customer.id, merchant.id)
+    const b = await incompleteReceiving(customer.id, merchant.id)
+    const done = await incompleteReceiving(customer.id, merchant.id)
+    expect((await call('PATCH', `/receivings/${done.id}/confirm-weight`, { weightKg: '1' })).statusCode).toBe(200)
+
+    const res = await call('POST', '/receivings/bulk/confirm-weight', {
+      items: [{ id: a.id, weightKg: '4' }, { id: b.id, weightKg: '6.5' }, { id: done.id, weightKg: '9' }],
+    })
+    expect(res.statusCode, res.body).toBe(200)
+    const out = JSON.parse(res.body) as { confirmed: number; failed: number; results: Array<{ id: string; ok: boolean; code?: string }> }
+    expect(out.confirmed).toBe(2)
+    expect(out.failed).toBe(1)
+    expect(out.results.find((r) => r.id === done.id)).toMatchObject({ ok: false, code: 'WEIGHT_ALREADY_SET' })
+    // Each entry keeps its own weight: nothing is merged.
+    expect((await prisma.receivingLine.findFirstOrThrow({ where: { receivingId: a.id } })).weightKg?.toString()).toBe('4')
+    expect((await prisma.receivingLine.findFirstOrThrow({ where: { receivingId: b.id } })).weightKg?.toString()).toBe('6.5')
+    expect((await prisma.receivingLine.findFirstOrThrow({ where: { receivingId: done.id } })).weightKg?.toString()).toBe('1')
+    for (const id of [a.id, b.id]) {
+      expect(await prisma.auditLog.count({ where: { entityType: 'Receiving', entityId: id, action: 'UPDATE' } })).toBe(1)
+    }
+
+    // The same entry twice in one request is refused before anything is saved.
+    const c = await incompleteReceiving(customer.id, merchant.id)
+    const dup = await call('POST', '/receivings/bulk/confirm-weight', { items: [{ id: c.id, weightKg: '1' }, { id: c.id, weightKg: '2' }] })
+    expect(dup.statusCode).toBe(422)
+    expect((await prisma.receiving.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('INCOMPLETE')
+  }, 60_000)
+
+  it('20: "who pays the merchant" confirmed for several entries posts each entry once, and running it again posts nothing', async () => {
+    const { customer, merchant } = await customerAndMerchant()
+    const make = () => createReceiving(prisma, {
+      customerId: customer.id, merchantId: merchant.id, goodsTypeId: w.goodsType, description: 'x', parcels: 1, pieces: 1,
+      weightKg: '2', goodsInvoiceValue: '100.00', goodsCurrencyId: w.usd, createdById: w.turkey, clientMutationId: uid('r'),
+    } as never)
+    const a = await make()
+    const b = await make()
+    const charges = (id: string) => prisma.ledgerEntry.count({ where: { referenceType: 'RECEIVING', referenceId: id, type: 'GOODS_CHARGE' } })
+
+    const first = await call('POST', '/receivings/bulk/confirm-goods', { ids: [a.id, b.id], responsibility: 'COMPANY_ADVANCES' })
+    expect(first.statusCode, first.body).toBe(200)
+    expect(JSON.parse(first.body)).toMatchObject({ confirmed: 2, failed: 0 })
+    // One charge to the customer and one payable to the merchant per entry.
+    expect(await charges(a.id)).toBe(2)
+    expect(await charges(b.id)).toBe(2)
+    expect(await prisma.auditLog.count({ where: { entityType: 'Receiving', entityId: a.id, action: 'PAYMENT' } })).toBe(1)
+
+    const again = await call('POST', '/receivings/bulk/confirm-goods', { ids: [a.id, b.id], responsibility: 'COMPANY_ADVANCES' })
+    const out = JSON.parse(again.body) as { confirmed: number; failed: number; results: Array<{ code?: string }> }
+    expect(out).toMatchObject({ confirmed: 0, failed: 2 })
+    expect(out.results.every((r) => r.code === 'GOODS_ALREADY_POSTED')).toBe(true)
+    expect(await charges(a.id)).toBe(2)
+    expect(await charges(b.id)).toBe(2)
+  }, 60_000)
 })

@@ -68,6 +68,13 @@ export type ReceivingListResponse = PaginatedResponse<ApiReceivingListItem> & {
   summary: ReceivingListSummary
 }
 
+/** Per-entry outcome of a bulk confirmation: confirmed entries are saved even when others are refused. */
+export interface BulkConfirmResult {
+  confirmed: number
+  failed: number
+  results: Array<{ id: string; ok: boolean; code?: string; message?: string }>
+}
+
 export const receivingsApi = {
   list: (params: ReceivingListParams = {}) =>
     apiRequest<ReceivingListResponse>(
@@ -119,6 +126,14 @@ export const receivingsApi = {
       method: 'PATCH',
       body: { weightKg },
     }),
+
+  /** Confirms the weight of several entries; each is checked and saved on its own. */
+  bulkConfirmWeight: (items: Array<{ id: string; weightKg: string }>) =>
+    apiRequest<BulkConfirmResult>('/receivings/bulk/confirm-weight', { method: 'POST', body: { items } }),
+
+  /** Says who pays the merchant for several entries; each posts its goods money once, on its own. */
+  bulkConfirmGoods: (ids: string[], responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES') =>
+    apiRequest<BulkConfirmResult>('/receivings/bulk/confirm-goods', { method: 'POST', body: { ids, responsibility } }),
 
   confirmWhatsapp: (id: string) =>
     apiRequest<{ id: string; whatsappNotifiedAt: string }>(`/receivings/${id}/confirm-whatsapp`, {

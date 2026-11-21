@@ -32,6 +32,8 @@ import { apiReceivingStatusMap, mapApiStatus, mapReceivingStatusToApi } from '..
 import { formatDate, formatWeight, formatWeightKg } from '../../lib/formatters'
 import { receivingStatusMap } from '../../lib/statusMaps'
 import { ReceiveGoodsDrawer } from './ReceiveGoodsDrawer'
+import { BulkActionBar } from '../../components/ui/BulkActionBar'
+import { BulkConfirmModal, needsGoodsConfirmation, needsWeight, type BulkConfirmMode } from './BulkConfirmModal'
 import { useQuickIntent } from '../../lib/useQuickIntent'
 
 const PAGE_SIZE = 8
@@ -81,6 +83,31 @@ export function TurkeyReceivingPage() {
 
   const activeFilterCount = useActiveFilterCount({ status: statusFilter, merchant: merchantFilter, goods: goodsFilter }) + (search ? 1 : 0)
   const tableKey = `${debouncedSearch}-${statusFilter}-${merchantFilter}-${goodsFilter}-${page}`
+
+  // Bulk confirmation: only entries that still need a confirmation can be selected, on the page being shown.
+  const canConfirm = can('receiving:write')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkMode, setBulkMode] = useState<BulkConfirmMode | null>(null)
+  useEffect(() => { setSelectedIds(new Set()) }, [tableKey])
+  const isSelectable = (r: (typeof rows)[number]) => needsWeight(r) || needsGoodsConfirmation(r)
+  const selectableRows = rows.filter(isSelectable)
+  // When the list refreshes, entries that no longer need confirming (confirmed here or elsewhere) leave the selection.
+  const selectableKey = selectableRows.map((r) => r.id).join(',')
+  useEffect(() => {
+    const still = new Set(selectableKey.split(','))
+    setSelectedIds((s) => ([...s].every((id) => still.has(id)) ? s : new Set([...s].filter((id) => still.has(id)))))
+  }, [selectableKey])
+  const selectedRows = rows.filter((r) => selectedIds.has(r.id))
+  const allSelected = selectableRows.length > 0 && selectableRows.every((r) => selectedIds.has(r.id))
+  const toggleOne = (id: string) => setSelectedIds((s) => {
+    const next = new Set(s)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  const toggleAll = () => setSelectedIds(allSelected ? new Set() : new Set(selectableRows.map((r) => r.id)))
+  const weightCount = selectedRows.filter(needsWeight).length
+  const goodsCount = selectedRows.filter(needsGoodsConfirmation).length
 
   const clearFilters = () => {
     setSearch('')
@@ -211,6 +238,19 @@ export function TurkeyReceivingPage() {
           />
         </div>
 
+        {canConfirm ? (
+          <BulkActionBar count={selectedIds.size} label="selected" onClear={() => setSelectedIds(new Set())} className="m-4 mb-0">
+            <Button size="sm" variant="secondary" disabled={weightCount === 0} onClick={() => setBulkMode('weight')}
+              title={weightCount === 0 ? 'None of the selected entries is waiting for its weight.' : undefined}>
+              Confirm weight ({weightCount})
+            </Button>
+            <Button size="sm" disabled={goodsCount === 0} onClick={() => setBulkMode('goods')}
+              title={goodsCount === 0 ? 'Who pays the merchant is already confirmed for the selected entries.' : undefined}>
+              Confirm who pays ({goodsCount})
+            </Button>
+          </BulkActionBar>
+        ) : null}
+
         {rows.length === 0 ? (
           <EmptyState title="No receiving records" message="No records match your filters." action={
             <Button icon={<Plus className="size-4" />} onClick={() => setDrawerOpen(true)}>Receive Goods</Button>
@@ -221,6 +261,18 @@ export function TurkeyReceivingPage() {
               <table className="ui-table w-full min-w-[1100px] text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-[var(--color-border)]">
+                    {canConfirm ? (
+                      <th className="w-9 px-3 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all entries on this page that need confirming"
+                          title="Select all entries on this page that need confirming"
+                          disabled={selectableRows.length === 0}
+                          checked={allSelected}
+                          onChange={toggleAll}
+                        />
+                      </th>
+                    ) : null}
                     {['Receiving #', 'Parcel #', 'Customer', 'Code', 'Merchant', 'Goods Type', 'Parcels', 'Weight', 'Goods value', 'Goods pay', 'Received', 'Created', 'Shipment', 'Status', ''].map((h) => (
                       <th key={h} className="px-3 py-3">{h}</th>
                     ))}
@@ -231,6 +283,13 @@ export function TurkeyReceivingPage() {
                     const st = mapApiStatus(apiReceivingStatusMap, r.status)
                     return (
                       <tr key={r.id} className="is-clickable border-b border-[var(--color-border)]" onClick={() => setViewReceivingId(r.id)}>
+                        {canConfirm ? (
+                          <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                            {isSelectable(r) ? (
+                              <input type="checkbox" aria-label={`Select ${r.receivingNumber}`} checked={selectedIds.has(r.id)} onChange={() => toggleOne(r.id)} />
+                            ) : null}
+                          </td>
+                        ) : null}
                         <td className="px-3 py-3 font-medium">{r.receivingNumber}</td>
                         <td className="px-3 py-3 tabular-nums text-[var(--color-text-secondary)]">#{r.customerParcelSeq}</td>
                         <td className="px-3 py-3">{r.customer.name}</td>
@@ -281,6 +340,16 @@ export function TurkeyReceivingPage() {
         onClose={() => setDrawerOpen(false)}
         initialCustomerId={prefillCustomerId}
         onSaved={() => showToast('Receiving record saved.', 'success')}
+      />
+      <BulkConfirmModal
+        mode={bulkMode}
+        rows={selectedRows}
+        onClose={() => setBulkMode(null)}
+        onDone={(ids) => setSelectedIds((s) => {
+          const next = new Set(s)
+          for (const id of ids) next.delete(id)
+          return next
+        })}
       />
       <ReceivingDetailDrawer
         receivingId={viewReceivingId}

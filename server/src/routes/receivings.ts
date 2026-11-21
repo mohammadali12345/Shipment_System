@@ -177,6 +177,71 @@ export async function receivingRoutes(app: FastifyInstance) {
     return serialize(updated)
   })
 
+  // The default commission is set by the Admin. Only people who can change settings may use another percentage.
+  async function checkedCommission(raw: string | number | undefined, permissions: string[]): Promise<string | undefined> {
+    if (raw === undefined || raw === '') return undefined
+    const wanted = Number(raw)
+    if (!Number.isFinite(wanted) || wanted < 0 || wanted > 100) {
+      throw new AppError('INVALID_COMMISSION', 'The commission must be a number from 0 to 100.', 422)
+    }
+    const standard = await getGoodsCommissionDefault(app.prisma)
+    if (wanted !== standard && !permissions.includes('settings:write')) {
+      throw new AppError('FORBIDDEN', 'Only an Admin or Owner can use a commission different from the standard one.', 403)
+    }
+    return String(wanted)
+  }
+
+  /** Runs one action per entry, each in its own transaction, so one refused entry never undoes the others. */
+  async function perEntry<T>(ids: string[], run: (id: string) => Promise<T>) {
+    const results: Array<{ id: string; ok: true } | { id: string; ok: false; code: string; message: string }> = []
+    for (const id of ids) {
+      try {
+        await run(id)
+        results.push({ id, ok: true })
+      } catch (err) {
+        // Earlier entries are already saved, so an unexpected error is reported for this entry instead of failing the request.
+        if (!(err instanceof AppError)) app.log.error({ err, receivingId: id }, 'bulk goods confirmation failed for one entry')
+        results.push(err instanceof AppError
+          ? { id, ok: false, code: err.code, message: err.message }
+          : { id, ok: false, code: 'UNEXPECTED_ERROR', message: 'This entry could not be confirmed. Try it again on its own.' })
+      }
+    }
+    return { confirmed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results }
+  }
+
+  // Confirms the weight of several goods entries at once. Each entry keeps its own weight and is checked on its own.
+  app.post('/bulk/confirm-weight', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
+    const body = z.object({
+      items: z.array(z.object({ id: z.string().uuid(), weightKg: z.string().min(1).max(30) })).min(1).max(100),
+    }).parse(request.body)
+    const ids = [...new Set(body.items.map((i) => i.id))]
+    if (ids.length !== body.items.length) throw new AppError('DUPLICATE_ENTRIES', 'The same goods entry was selected twice.', 422)
+    const weightOf = new Map(body.items.map((i) => [i.id, i.weightKg]))
+    return perEntry(ids, async (id) => {
+      const updated = await receivingService.confirmReceivingWeight(app.prisma, id, weightOf.get(id)!, request.authUser!.id)
+      if (updated.merchantOrderId) await syncMerchantOrderStatus(app.prisma, updated.merchantOrderId)
+    })
+  })
+
+  // Says who deals with the merchant for several goods entries at once. Each entry posts its own goods money once;
+  // entries already confirmed are refused one by one. Cash paid to the merchant is recorded per entry, not here.
+  app.post('/bulk/confirm-goods', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
+    const body = z.object({
+      ids: z.array(z.string().uuid()).min(1).max(100),
+      responsibility: z.enum(['CUSTOMER_DIRECT', 'COMPANY_ADVANCES']),
+      commissionPercent: z.union([z.string(), z.number()]).optional(),
+    }).parse(request.body)
+    const ids = [...new Set(body.ids)]
+    if (ids.length !== body.ids.length) throw new AppError('DUPLICATE_ENTRIES', 'The same goods entry was selected twice.', 422)
+    const commissionPercent = await checkedCommission(body.commissionPercent, request.authUser!.permissions)
+    return perEntry(ids, (id) => confirmGoodsPayment(app.prisma, id, {
+      responsibility: body.responsibility,
+      commissionPercent,
+      canApprove: request.authUser!.permissions.includes('finance:approve'),
+      createdById: request.authUser!.id,
+    }))
+  })
+
   // Says who deals with the merchant for this receiving and posts the goods money once.
   app.post('/:id/confirm-goods', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
     const { id } = request.params as { id: string }
@@ -191,19 +256,7 @@ export async function receivingRoutes(app: FastifyInstance) {
     if (paid && Number(paid) > 0 && !request.authUser!.permissions.includes('finance:write')) {
       throw new AppError('FORBIDDEN', 'Only finance can record cash paid to a merchant.', 403)
     }
-    // The default commission is set by the Admin. Only people who can change settings may use another percentage.
-    let commissionPercent: string | undefined
-    if (body.commissionPercent !== undefined && body.commissionPercent !== '') {
-      const wanted = Number(body.commissionPercent)
-      if (!Number.isFinite(wanted) || wanted < 0 || wanted > 100) {
-        throw new AppError('INVALID_COMMISSION', 'The commission must be a number from 0 to 100.', 422)
-      }
-      const standard = await getGoodsCommissionDefault(app.prisma)
-      if (wanted !== standard && !request.authUser!.permissions.includes('settings:write')) {
-        throw new AppError('FORBIDDEN', 'Only an Admin or Owner can use a commission different from the standard one.', 403)
-      }
-      commissionPercent = String(wanted)
-    }
+    const commissionPercent = await checkedCommission(body.commissionPercent, request.authUser!.permissions)
     return serialize(await confirmGoodsPayment(app.prisma, id, {
       canApprove: request.authUser!.permissions.includes('finance:approve'),
       ...body,
