@@ -195,6 +195,12 @@ export const ROUTE_PERMISSIONS: Record<string, Permission> = {
   '/import-center': 'imports:read',
   '/audit': 'audit:read',
   '/customer-orders': 'orders:read',
+  // Same permission as the API each page reads. Without an entry the menu showed these pages to every role while
+  // the page guard let in only Admin / Owner, so other roles met a link that then refused them.
+  '/whatsapp-history': 'orders:read',
+  '/warehouse-distribution': 'deliveries:read',
+  '/merchant-payables': 'finance:read',
+  '/cashboxes/daily': 'finance:read',
 }
 
 export function permissionForPath(pathname: string): Permission | null {

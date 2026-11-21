@@ -3,7 +3,22 @@ import type { PaginatedResponse } from './types'
 
 export type CustomerOrderStatus = 'OPEN' | 'IN_PROGRESS' | 'FULLY_RECEIVED' | 'PARTIALLY_SHIPPED' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED'
 export type MerchantOrderStatus = 'PENDING' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'ASSIGNED_TO_SHIPMENT' | 'SHIPPED'
-export type PaymentStatus = 'UNPAID' | 'PARTIALLY_PAID' | 'PAID'
+/** Derived from the ledger by the server (charges vs deposits and collections for this order). */
+export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID'
+
+export const paymentStatusLabel: Record<PaymentStatus, string> = { UNPAID: 'Unpaid', PARTIAL: 'Partially Paid', PAID: 'Paid' }
+
+/** What this order has been charged and paid, per currency, from posted ledger entries only (never estimates). */
+export interface OrderPaymentLine {
+  currencyId: string
+  code: string
+  goods: string
+  commission: string
+  shipping: string
+  charged: string
+  paid: string
+  remaining: string
+}
 
 export interface ApiMerchantOrderSummary {
   id: string
@@ -20,6 +35,7 @@ export interface ApiCustomerOrderListItem {
   orderNumber: string
   status: CustomerOrderStatus
   paymentStatus: PaymentStatus
+  payment?: { paymentStatus: PaymentStatus; byCurrency: OrderPaymentLine[] } | null
   depositCollected: string
   whatsappNotifiedAt: string | null
   description: string
@@ -219,6 +235,6 @@ export const customerOrdersApi = {
   confirmMerchantWhatsapp: (id: string) =>
     apiRequest<{ ok: boolean }>(`/customer-orders/merchant-orders/${id}/confirm-whatsapp`, { method: 'POST', body: {} }),
 
-  recordDeposit: (id: string, amount: string, notes?: string) =>
-    apiRequest<{ ok: boolean }>(`/customer-orders/${id}/deposit`, { method: 'POST', body: { amount, notes } }),
+  recordDeposit: (id: string, input: { amount: string; notes?: string; cashboxAccountId: string; clientMutationId: string }) =>
+    apiRequest<{ ok: boolean }>(`/customer-orders/${id}/deposit`, { method: 'POST', body: input }),
 }

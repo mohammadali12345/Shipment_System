@@ -38,6 +38,7 @@ import { DetailsSkeleton } from '../../components/ui/Skeleton'
 import { StatCard } from '../../components/ui/StatCard'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { customersApi } from '../../api/customers'
+import { documentsApi } from '../../api/documents'
 import { useCustomer, useDeleteCustomer, useUpdateCustomer } from '../../hooks/queries/useCustomers'
 import { useRecordPayment } from '../../hooks/queries/useFinance'
 import { useAreas } from '../../hooks/queries/useMasterData'
@@ -687,7 +688,18 @@ export function CustomerProfilePage() {
         <SectionHeading label="Payments & Deliveries" accent="finance" />
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           <Card accent="finance" className="overflow-hidden">
-            <CardHeader bordered title="Payment History" icon={Receipt} accent="finance" />
+            <CardHeader
+              bordered
+              title={profileTab === 'ledger' ? 'Statement' : 'Payment History'}
+              icon={Receipt}
+              accent="finance"
+              action={ledgerEntries.length > 0 ? (
+                <Button size="sm" variant="secondary" onClick={() => {
+                  documentsApi.customerStatementPdf(customer.id, {}, true)
+                    .catch((err: unknown) => showToast(apiErrorMessage(err, 'Could not open the statement.'), 'error'))
+                }}>Statement PDF</Button>
+              ) : undefined}
+            />
             {ledgerEntries.length === 0 ? (
               <EmptyState
                 accent="finance"
@@ -710,7 +722,8 @@ export function CustomerProfilePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {ledgerEntries.slice(0, 8).map((entry) => {
+                    {/* Overview shows the latest entries; the Ledger tab is the full statement, newest first. */}
+                    {(profileTab === 'ledger' ? ledgerEntries : ledgerEntries.slice(0, 8)).map((entry) => {
                       const currencyCode = entry.currency?.code ?? 'USD'
                       return (
                         <tr key={entry.id}>

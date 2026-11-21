@@ -6,6 +6,7 @@ import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import { MAX_NOTE, MAX_LONG_TEXT, zOptionalText, zText, zValidDateString } from '../utils/inputRules.js'
 import * as customerOrderService from '../services/operations/customerOrderService.js'
+import { refreshOrderPayments } from '../services/operations/orderPayment.js'
 import { notifyCustomerOrderCreated, notifyMerchantOrderUpdate } from '../services/notifications/whatsapp.js'
 import * as invoiceService from '../services/documents/invoiceService.js'
 import { AppError } from '../utils/errors.js'
@@ -32,7 +33,7 @@ const updateCustomerOrderSchema = z.object({
   notes: zOptionalText(MAX_NOTE, 'The notes'),
   internalNotes: zOptionalText(MAX_NOTE, 'The internal notes'),
   status: z.nativeEnum(CustomerOrderStatus).optional(),
-  paymentStatus: z.nativeEnum(PaymentStatus).optional(),
+  // paymentStatus is not editable: it is derived from the ledger (see services/operations/orderPayment.ts).
 })
 
 const createMerchantOrderSchema = z.object({
@@ -70,18 +71,35 @@ export async function customerOrderRoutes(app: FastifyInstance) {
     const paymentStatus = rawPayment && Object.values(PaymentStatus).includes(rawPayment as PaymentStatus)
       ? (rawPayment as PaymentStatus)
       : undefined
-    return serialize(await customerOrderService.listCustomerOrders(app.prisma, {
+    if (paymentStatus) {
+      // Filtering by payment status: bring the stored status of the candidate orders up to date with the ledger first.
+      const candidates = await app.prisma.customerOrder.findMany({
+        where: { ...(query.customerId ? { customerId: query.customerId } : {}), status: { not: CustomerOrderStatus.CANCELLED } },
+        select: { id: true },
+        take: 2000,
+        orderBy: { createdAt: 'desc' },
+      })
+      await refreshOrderPayments(app.prisma, candidates.map((c) => c.id))
+    }
+    const list = await customerOrderService.listCustomerOrders(app.prisma, {
       ...pagination,
       search: parseSearch(request),
       status,
       paymentStatus,
       customerId: query.customerId,
-    }))
+    })
+    const payments = await refreshOrderPayments(app.prisma, list.data.map((o) => o.id))
+    return serialize({
+      ...list,
+      data: list.data.map((o) => ({ ...o, paymentStatus: payments.get(o.id)?.paymentStatus ?? o.paymentStatus, payment: payments.get(o.id) ?? null })),
+    })
   })
 
   app.get('/:id', { preHandler: [app.authenticate, requirePermission('orders:read')] }, async (request) => {
     const { id } = request.params as { id: string }
-    return serialize(await customerOrderService.getCustomerOrderDetail(app.prisma, id))
+    const order = await customerOrderService.getCustomerOrderDetail(app.prisma, id)
+    const payment = (await refreshOrderPayments(app.prisma, [id])).get(id)!
+    return serialize({ ...order, paymentStatus: payment.paymentStatus, payment })
   })
 
   app.post('/', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
@@ -173,6 +191,7 @@ export async function customerOrderRoutes(app: FastifyInstance) {
     amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Amount must be a positive number'),
     notes: zOptionalText(MAX_NOTE, 'The notes'),
     cashboxAccountId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+    clientMutationId: z.string().min(8).max(100).optional(),
   })
 
   app.post('/:id/deposit', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
@@ -182,6 +201,7 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       amount: body.amount,
       notes: body.notes ?? null,
       cashboxAccountId: body.cashboxAccountId ?? null,
+      clientMutationId: body.clientMutationId ?? null,
       userId: request.authUser!.id,
     })
     return serialize({ ok: true })
@@ -201,18 +221,18 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       select: {
         customerId: true,
         merchantOrders: {
-          select: { receivings: { select: { shipment: { select: { id: true } } } } },
+          select: { receivings: { select: { shipment: { select: { id: true } }, lines: { select: { shipment: { select: { id: true } } } } } } },
         },
+        shipments: { select: { id: true } },
       },
     })
     if (!order) throw new AppError('ORDER_NOT_FOUND', 'Customer order not found.', 404)
 
-    const shipmentIds = [...new Set(
-      order.merchantOrders
-        .flatMap((mo) => mo.receivings)
-        .map((rx) => rx.shipment?.id)
-        .filter((sid): sid is string => sid != null),
-    )]
+    // Every shipment of the order: whole receivings, single lines of shared receivings, and shipments linked directly.
+    const shipmentIds = [...new Set([
+      ...order.merchantOrders.flatMap((mo) => mo.receivings).flatMap((rx) => [rx.shipment?.id, ...rx.lines.map((l) => l.shipment?.id)]),
+      ...order.shipments.map((s) => s.id),
+    ].filter((sid): sid is string => sid != null))]
     if (shipmentIds.length === 0) {
       throw new AppError('NO_SHIPMENTS', 'This order has no shipped receivings yet. Ship the goods first.', 422)
     }

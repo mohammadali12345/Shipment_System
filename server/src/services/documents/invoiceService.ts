@@ -106,7 +106,7 @@ export async function buildInvoiceDraft(
     goodsType: true,
     shippingCurrency: true,
     receiving: { include: { merchant: true, goodsCurrency: true } },
-    delivery: { select: { id: true } },
+    delivery: { select: { id: true, amountCollected: true } },
   } satisfies Prisma.ShipmentInclude
   const all = await prisma.shipment.findMany({
     where: { customerId: customer.id, archivedAt: null },
@@ -125,15 +125,16 @@ export async function buildInvoiceDraft(
   const currency = lines[0].shippingCurrency.code
 
   // What the driver already collected on each shipment (exact), and the customer's account payments by purpose.
-  const [collections, paymentRows] = await Promise.all([
-    prisma.collection.groupBy({ by: ['shipmentId'], where: { customerId: customer.id, reversedAt: null }, _sum: { amount: true } }),
+  // Collected = the part of the collections applied to the delivery (capped at what was due). An overpayment is
+  // posted as the customer's ADVANCE, not as a payment of this shipment, so it is not counted here a second time.
+  const [paymentRows] = await Promise.all([
     prisma.ledgerEntry.groupBy({
       by: ['appliesTo'],
       where: { account: { customerId: customer.id }, type: 'PAYMENT' },
       _sum: { credit: true, debit: true },
     }),
   ])
-  const recordedByShipment = new Map(collections.map((c) => [c.shipmentId, money(c._sum.amount?.toString() ?? '0')]))
+  const recordedByShipment = new Map(all.filter((s) => s.delivery).map((s) => [s.id, money(s.delivery!.amountCollected.toString())]))
   const net = (purpose: 'SHIPPING' | 'GOODS' | null) => {
     const row = paymentRows.find((r) => r.appliesTo === purpose)
     return money(d(row?._sum.credit?.toString() ?? '0').minus(row?._sum.debit?.toString() ?? '0'))
@@ -292,6 +293,17 @@ export async function issueInvoice(
       if (old.customerId !== input.customerId) throw new AppError('REPLACEMENT_CUSTOMER_MISMATCH', 'A replacement must be for the same customer.', 422)
       if (!old.void) throw new AppError('REPLACEMENT_NOT_VOID', 'Void the old invoice first, then issue its replacement.', 422)
       if (old.replacedBy) throw new AppError('ALREADY_REPLACED', `This invoice was already replaced by ${old.replacedBy.invoiceNumber}.`, 409)
+    }
+    // One live invoice per shipment: a second one would bill the same charges twice. To change an invoice, void it
+    // and issue its replacement. (Locking the customer makes two invoices issued at the same moment wait in turn.)
+    await lockRow(tx, 'customers', input.customerId)
+    const replaced = input.replacesInvoiceId ? [input.replacesInvoiceId] : []
+    const clash = await tx.invoice.findFirst({
+      where: { customerId: input.customerId, void: null, id: { notIn: replaced }, shipmentIds: { hasSome: draft.shipments.map((s) => s.shipmentId) } },
+      select: { invoiceNumber: true },
+    })
+    if (clash) {
+      throw new AppError('SHIPMENT_ALREADY_INVOICED', `These shipments are already on invoice ${clash.invoiceNumber}. Void it and issue a replacement instead.`, 409)
     }
     const invoiceNumber = await nextNumber(tx, 'invoice', 'INV-', 4)
     const issuedAt = new Date()

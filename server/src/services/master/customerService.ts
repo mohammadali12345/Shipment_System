@@ -149,7 +149,8 @@ async function ledgerBalancesByCurrency(prisma: PrismaClient, customerId: string
 async function buildLedgerWithRunningBalance(prisma: PrismaClient, customerId: string) {
   const entries = await prisma.ledgerEntry.findMany({
     where: { account: { customerId, type: 'CUSTOMER' } },
-    orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }],
+    // Same order as the account statement, so the running balance matches it line by line.
+    orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     include: { currency: true },
   })
 

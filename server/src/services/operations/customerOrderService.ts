@@ -13,7 +13,8 @@ import { paginationMeta, type PaginationParams } from '../../utils/pagination.js
 import { nextNumber } from '../numberSequence.js'
 import { createLedgerEntry, ensureCustomerAccount } from '../finance/ledger.js'
 import { assertInternalCashboxAccount } from '../finance/cashbox.js'
-import { financialTransaction } from '../finance/concurrency.js'
+import { financialTransaction, lockRow } from '../finance/concurrency.js'
+import { refreshOrderPayments } from './orderPayment.js'
 
 type Tx = Prisma.TransactionClient | PrismaClient
 
@@ -429,14 +430,33 @@ export async function recordOrderDeposit(
     userId: string
     notes?: string | null
     cashboxAccountId?: string | null
+    /** Same key twice (a double click, a retry) records the deposit once. */
+    clientMutationId?: string | null
   },
 ): Promise<void> {
   return financialTransaction(prisma, async (tx) => {
-    const order = await tx.customerOrder.findUnique({ where: { id: customerOrderId } })
+    // Lock the order so two deposits saved at the same moment add up correctly.
+    await lockRow(tx, 'customer_orders', customerOrderId)
+    const order = await tx.customerOrder.findUnique({ where: { id: customerOrderId }, include: { customer: { include: { account: true } } } })
     if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
+
+    if (input.clientMutationId) {
+      const done = await tx.ledgerEntry.findUnique({ where: { clientMutationId: `${input.clientMutationId}:customer` } })
+      if (done) return
+    }
 
     const amt = money(input.amount)
     if (amt.lte(0)) throw new AppError('INVALID_AMOUNT', 'Deposit amount must be greater than zero.', 400)
+
+    // A deposit is money received, so it must reach the ledger: without a cashbox or a currency it was only
+    // added to the order's "deposit collected" figure and never lowered the customer's balance.
+    const currencyId = order.goodsCurrencyId ?? order.customer.account?.currencyId ?? null
+    if (!currencyId) {
+      throw new AppError('CURRENCY_REQUIRED', 'Set the goods currency on this order before recording a deposit.', 422)
+    }
+    if (!input.cashboxAccountId) {
+      throw new AppError('CASHBOX_REQUIRED', 'Select the cashbox the deposit was paid into.', 422)
+    }
 
     const before = { depositCollected: order.depositCollected.toString() }
     const newDeposit = money(order.depositCollected.toString()).plus(amt)
@@ -446,12 +466,10 @@ export async function recordOrderDeposit(
       data: { depositCollected: newDeposit.toString() },
     })
 
-    // Post the deposit to the ledger so it appears in the customer's account balance.
-    // We need a currency: use the order's goods currency if set, otherwise skip the ledger entry
-    // (caller should ensure cashboxAccountId is provided when a currency is known).
-    if (order.goodsCurrencyId && input.cashboxAccountId) {
-      await assertInternalCashboxAccount(tx, input.cashboxAccountId, order.goodsCurrencyId)
-      const customerAccount = await ensureCustomerAccount(tx, order.customerId, order.goodsCurrencyId)
+    // Post the deposit to the ledger so it appears in the customer's account balance and statement.
+    {
+      await assertInternalCashboxAccount(tx, input.cashboxAccountId, currencyId)
+      const customerAccount = await ensureCustomerAccount(tx, order.customerId, currencyId)
 
       const now = new Date()
       await createLedgerEntry(tx, {
@@ -462,9 +480,10 @@ export async function recordOrderDeposit(
         description: `Deposit for order ${order.orderNumber}${input.notes ? ` — ${input.notes}` : ''}`,
         debit: 0,
         credit: amt,
-        currencyId: order.goodsCurrencyId,
+        currencyId,
         occurredAt: now,
         createdById: input.userId,
+        clientMutationId: input.clientMutationId ? `${input.clientMutationId}:customer` : undefined,
       })
       await createLedgerEntry(tx, {
         accountId: input.cashboxAccountId,
@@ -474,9 +493,10 @@ export async function recordOrderDeposit(
         description: `Deposit received — order ${order.orderNumber}`,
         debit: amt,
         credit: 0,
-        currencyId: order.goodsCurrencyId,
+        currencyId,
         occurredAt: now,
         createdById: input.userId,
+        clientMutationId: input.clientMutationId ? `${input.clientMutationId}:cashbox` : undefined,
       })
     }
 
@@ -488,6 +508,7 @@ export async function recordOrderDeposit(
       beforeJson: before,
       afterJson: { depositCollected: newDeposit.toString(), addedAmount: input.amount, notes: input.notes },
     })
+    await refreshOrderPayments(tx, [customerOrderId])
   })
 }
 

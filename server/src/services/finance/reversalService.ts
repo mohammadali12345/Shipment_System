@@ -63,7 +63,13 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
         describe: `collection ${collection.collectionNumber}`,
         restore: async (t) => {
           const delivery = await t.delivery.findUniqueOrThrow({ where: { id: collection.deliveryId } })
-          const newCollected = money(d(delivery.amountCollected.toString()).minus(collection.amount.toString()))
+          // Only the part applied to the delivery comes off it. An overpayment was posted as an ADVANCE on the
+          // customer account (reversed with the other entries) and never added to the delivery's collected amount.
+          const advance = entries
+            .filter((e) => e.type === 'ADVANCE' && e.referenceType === 'COLLECTION')
+            .reduce((sum, e) => sum.plus(e.credit.toString()), d(0))
+          const applied = money(d(collection.amount.toString()).minus(advance))
+          const newCollected = money(d(delivery.amountCollected.toString()).minus(applied))
           if (newCollected.lt(0)) throw new AppError('REVERSAL_BLOCKED', 'The delivery shows less collected than this collection, so it cannot be reversed. Contact support.', 409)
           await t.delivery.update({
             where: { id: delivery.id },

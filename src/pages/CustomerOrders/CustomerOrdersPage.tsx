@@ -9,6 +9,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useCustomerOrdersList } from '../../hooks/queries/useCustomerOrders'
+import { formatDeadlineHours, hoursUntilDeadline } from '../../lib/deadlineHours'
 import { formatDate } from '../../lib/formatters'
 import { CustomerOrderStatusBadge } from './CustomerOrderStatusBadge'
 import { NewCustomerOrderDrawer } from './NewCustomerOrderDrawer'
@@ -105,13 +106,11 @@ export function CustomerOrdersPage() {
                 <tbody>
                   {orders.map((order) => {
                     const hasDeadline = !!order.expectedCompletionDate
-                    const today = new Date(); today.setHours(0, 0, 0, 0)
-                    const due = hasDeadline ? new Date(order.expectedCompletionDate!) : null
-                    if (due) due.setHours(0, 0, 0, 0)
-                    const daysLeft = due ? Math.ceil((due.getTime() - today.getTime()) / 86400000) : null
+                    // Time left is shown in hours (requirement 17); the deadline itself is unchanged.
+                    const hoursLeft = hasDeadline ? hoursUntilDeadline(order.expectedCompletionDate!) : null
                     const active = !['COMPLETED', 'CANCELLED', 'SHIPPED'].includes(order.status)
-                    const isOverdue = active && daysLeft !== null && daysLeft < 0
-                    const isSoon = active && daysLeft !== null && daysLeft >= 0 && daysLeft <= 3
+                    const isOverdue = active && hoursLeft !== null && hoursLeft < 0
+                    const isSoon = active && hoursLeft !== null && hoursLeft >= 0 && hoursLeft <= 72
                     return (
                       <tr key={order.id} className="is-clickable" onClick={() => navigate(`/customer-orders/${order.id}`)}>
                         <td>
@@ -155,12 +154,9 @@ export function CustomerOrdersPage() {
                               }`}
                             >
                               {formatDate(order.expectedCompletionDate!)}
-                              {isOverdue && (
-                                <span className="ml-1 text-[10px] font-bold uppercase tracking-wide">overdue</span>
-                              )}
-                              {isSoon && !isOverdue && (
-                                <span className="ml-1 text-[10px] font-semibold">
-                                  {daysLeft === 0 ? 'today' : `${daysLeft}d`}
+                              {active && hoursLeft !== null && (
+                                <span className={`ml-1 text-[10px] ${isOverdue ? 'font-bold uppercase tracking-wide' : 'font-semibold'}`}>
+                                  {formatDeadlineHours(hoursLeft)}
                                 </span>
                               )}
                             </span>

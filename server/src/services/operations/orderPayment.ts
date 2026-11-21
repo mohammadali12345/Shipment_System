@@ -1,0 +1,128 @@
+import type { Prisma, PrismaClient, PaymentStatus } from '@prisma/client'
+import { d, money } from '../../utils/decimal.js'
+
+type Db = PrismaClient | Prisma.TransactionClient
+
+export interface OrderMoneyLine {
+  currencyId: string
+  code: string
+  goods: string
+  commission: string
+  shipping: string
+  /** Goods funded for the customer, commission and shipping charged for this order (after reversals). */
+  charged: string
+  /** Deposits for this order and collections applied to its shipments (after reversals). Overpayments are not counted: they are the customer's advance. */
+  paid: string
+  /** charged − paid, never below zero. */
+  remaining: string
+}
+
+export interface OrderPayment {
+  paymentStatus: PaymentStatus
+  byCurrency: OrderMoneyLine[]
+}
+
+/**
+ * The payment status of customer orders, taken from the ledger (customer accounts only), per currency:
+ *  - charges: GOODS_CHARGE / COMMISSION posted on the order's receivings, SHIPPING_CHARGE posted on its shipments;
+ *  - payments: deposits recorded on the order, and the part of each collection applied to its shipments;
+ *  - a reversal cancels the entry it reverses.
+ * Nothing charged and nothing paid → UNPAID. Everything charged is paid → PAID. Otherwise PARTIAL.
+ */
+export async function computeOrderPayments(prisma: Db, orderIds: string[]): Promise<Map<string, OrderPayment>> {
+  const result = new Map<string, OrderPayment>()
+  if (orderIds.length === 0) return result
+
+  const receivings = await prisma.receiving.findMany({
+    where: { merchantOrder: { customerOrderId: { in: orderIds } } },
+    select: { id: true, merchantOrder: { select: { customerOrderId: true } }, shipment: { select: { id: true } }, lines: { select: { shipment: { select: { id: true } } } } },
+  })
+  const directShipments = await prisma.shipment.findMany({
+    where: { customerOrderId: { in: orderIds } },
+    select: { id: true, customerOrderId: true },
+  })
+
+  const orderOf = new Map<string, string>() // reference id (receiving / shipment / order) → order id
+  for (const id of orderIds) orderOf.set(id, id)
+  for (const r of receivings) {
+    const orderId = r.merchantOrder!.customerOrderId
+    orderOf.set(r.id, orderId)
+    if (r.shipment) orderOf.set(r.shipment.id, orderId)
+    for (const l of r.lines) if (l.shipment) orderOf.set(l.shipment.id, orderId)
+  }
+  for (const s of directShipments) orderOf.set(s.id, s.customerOrderId!)
+
+  const receivingIds = receivings.map((r) => r.id)
+  const shipmentIds = [...orderOf.keys()].filter((k) => !orderIds.includes(k) && !receivingIds.includes(k))
+  const collections = shipmentIds.length
+    ? await prisma.collection.findMany({ where: { shipmentId: { in: shipmentIds } }, select: { id: true, shipmentId: true } })
+    : []
+  for (const c of collections) orderOf.set(c.id, orderOf.get(c.shipmentId!)!)
+
+  const base = await prisma.ledgerEntry.findMany({
+    where: {
+      account: { type: 'CUSTOMER' },
+      reversesEntryId: null,
+      OR: [
+        { referenceType: 'RECEIVING', referenceId: { in: receivingIds }, type: { in: ['GOODS_CHARGE', 'COMMISSION'] } },
+        { referenceType: 'SHIPMENT', referenceId: { in: shipmentIds }, type: 'SHIPPING_CHARGE' },
+        { referenceType: 'MANUAL', referenceId: { in: orderIds }, type: 'ADVANCE' },
+        // Only the applied part (type COLLECTION); an overpayment is posted separately as ADVANCE and belongs to no order.
+        { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, type: 'COLLECTION' },
+      ],
+    },
+    select: { id: true, type: true, referenceId: true, debit: true, credit: true, currencyId: true, currency: { select: { code: true } }, reversedByEntry: { select: { id: true } } },
+  })
+
+  type Acc = { code: string; goods: ReturnType<typeof d>; commission: ReturnType<typeof d>; shipping: ReturnType<typeof d>; charged: ReturnType<typeof d>; paid: ReturnType<typeof d> }
+  const sums = new Map<string, Map<string, Acc>>()
+  for (const e of base) {
+    if (e.reversedByEntry) continue // cancelled by a reversal
+    const orderId = orderOf.get(e.referenceId!)
+    if (!orderId) continue
+    const perCurrency = sums.get(orderId) ?? new Map<string, Acc>()
+    const acc = perCurrency.get(e.currencyId) ?? { code: e.currency.code, goods: d(0), commission: d(0), shipping: d(0), charged: d(0), paid: d(0) }
+    acc.charged = acc.charged.plus(e.debit.toString())
+    if (e.type === 'GOODS_CHARGE') acc.goods = acc.goods.plus(e.debit.toString())
+    if (e.type === 'COMMISSION') acc.commission = acc.commission.plus(e.debit.toString())
+    if (e.type === 'SHIPPING_CHARGE') acc.shipping = acc.shipping.plus(e.debit.toString())
+    acc.paid = acc.paid.plus(e.credit.toString())
+    perCurrency.set(e.currencyId, acc)
+    sums.set(orderId, perCurrency)
+  }
+
+  for (const orderId of orderIds) {
+    const lines = [...(sums.get(orderId)?.entries() ?? [])].map(([currencyId, a]) => {
+      const remaining = a.charged.minus(a.paid)
+      return {
+        currencyId,
+        code: a.code,
+        goods: money(a.goods).toFixed(2),
+        commission: money(a.commission).toFixed(2),
+        shipping: money(a.shipping).toFixed(2),
+        charged: money(a.charged).toFixed(2),
+        paid: money(a.paid).toFixed(2),
+        remaining: money(remaining.gt(0) ? remaining : d(0)).toFixed(2),
+      }
+    })
+    const anyPaid = lines.some((l) => d(l.paid).gt(0))
+    const anyCharged = lines.some((l) => d(l.charged).gt(0))
+    const allCovered = lines.every((l) => d(l.remaining).lte(0))
+    const paymentStatus: PaymentStatus = !anyPaid ? 'UNPAID' : anyCharged && allCovered ? 'PAID' : 'PARTIAL'
+    result.set(orderId, { paymentStatus, byCurrency: lines })
+  }
+  return result
+}
+
+/** Computes the status and saves it when it changed, so the list filter and the order agree with the ledger. */
+export async function refreshOrderPayments(prisma: Db, orderIds: string[]): Promise<Map<string, OrderPayment>> {
+  const computed = await computeOrderPayments(prisma, orderIds)
+  const stored = await prisma.customerOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, paymentStatus: true } })
+  for (const o of stored) {
+    const next = computed.get(o.id)?.paymentStatus
+    if (next && next !== o.paymentStatus) {
+      await prisma.customerOrder.update({ where: { id: o.id }, data: { paymentStatus: next } })
+    }
+  }
+  return computed
+}

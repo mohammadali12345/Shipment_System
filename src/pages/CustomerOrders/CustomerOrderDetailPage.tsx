@@ -15,8 +15,9 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { apiErrorMessage } from '../../api/client'
-import type { ApiReceivingFinancial } from '../../api/customerOrders'
+import { apiErrorMessage, newClientMutationId } from '../../api/client'
+import { CashboxSelect } from '../../components/finance/CashboxSelect'
+import { paymentStatusLabel, type ApiReceivingFinancial } from '../../api/customerOrders'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
 import { PageSkeleton } from '../../components/ui/Skeleton'
@@ -109,38 +110,6 @@ function ReceivingRow({ rx }: { rx: ApiReceivingFinancial }) {
   )
 }
 
-interface FinancialLine {
-  currency: string
-  goodsFunded: number
-  commission: number
-  shipping: number
-}
-
-function buildFinancialLines(merchantOrders: Array<{ receivings: ApiReceivingFinancial[] }>): Map<string, FinancialLine> {
-  const lines = new Map<string, FinancialLine>()
-
-  const get = (currency: string): FinancialLine => {
-    if (!lines.has(currency)) lines.set(currency, { currency, goodsFunded: 0, commission: 0, shipping: 0 })
-    return lines.get(currency)!
-  }
-
-  for (const mo of merchantOrders) {
-    for (const rx of mo.receivings) {
-      const cur = rx.goodsCurrency?.code ?? 'USD'
-      if (rx.goodsResponsibility === 'COMPANY_ADVANCES' && rx.goodsPostedAt) {
-        get(cur).goodsFunded += Number(rx.goodsFundedAmount ?? 0)
-        get(cur).commission += Number(rx.goodsCommissionAmount ?? 0)
-      }
-      if (rx.shipment) {
-        const sc = rx.shipment.shippingCurrency?.code ?? 'USD'
-        get(sc).shipping += Number(rx.shipment.finalShippingCharge)
-      }
-    }
-  }
-
-  return lines
-}
-
 export function CustomerOrderDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -150,6 +119,9 @@ export function CustomerOrderDetailPage() {
   const [addMerchantOpen, setAddMerchantOpen] = useState(false)
   const [depositAmount, setDepositAmount] = useState('')
   const [depositNotes, setDepositNotes] = useState('')
+  const [depositCashbox, setDepositCashbox] = useState('')
+  // One key per deposit being entered: a double click or a retry after a network error records it once.
+  const [depositKey, setDepositKey] = useState(() => newClientMutationId())
   const [expandedMOs, setExpandedMOs] = useState<Set<string>>(new Set())
 
   const confirmWhatsapp = useConfirmCustomerOrderWhatsapp(id ?? '')
@@ -174,9 +146,11 @@ export function CustomerOrderDetailPage() {
     )
   }
 
-  const financials = buildFinancialLines(order.merchantOrders)
+  // Posted ledger amounts only: an estimate or a shipping charge not yet posted is not a charge.
+  const moneyLines = order.payment?.byCurrency ?? []
   const deposit = Number(order.depositCollected)
-  const hasFinancials = financials.size > 0
+  const hasFinancials = moneyLines.length > 0
+  const amt = (v: string) => (Number(v) > 0 ? Number(v).toFixed(2) : '—')
 
   function toggleMO(moId: string) {
     setExpandedMOs(prev => {
@@ -209,11 +183,11 @@ export function CustomerOrderDetailPage() {
             <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
               order.paymentStatus === 'PAID'
                 ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
-                : order.paymentStatus === 'PARTIALLY_PAID'
+                : order.paymentStatus === 'PARTIAL'
                 ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300'
                 : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
             }`}>
-              {order.paymentStatus.replace('_', ' ')}
+              {paymentStatusLabel[order.paymentStatus] ?? order.paymentStatus}
             </span>
           </div>
           <h1 className="mt-1 text-xl font-bold text-[var(--color-text)] leading-snug">{order.description}</h1>
@@ -453,7 +427,7 @@ export function CustomerOrderDetailPage() {
 
         <div className="px-4 py-4 space-y-4">
           {!hasFinancials && (
-            <p className="text-sm text-[var(--color-text-muted)]">No goods financed or shipments created yet.</p>
+            <p className="text-sm text-[var(--color-text-muted)]">Nothing charged or paid on this order yet. Estimates are not charges.</p>
           )}
 
           {hasFinancials && (
@@ -465,30 +439,23 @@ export function CustomerOrderDetailPage() {
                     <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Goods Financed</th>
                     <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Commission</th>
                     <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Shipping</th>
-                    <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Total Charges</th>
+                    <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Total Charged</th>
+                    <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Paid</th>
+                    <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Remaining</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from(financials.values()).map((line) => {
-                    const total = line.goodsFunded + line.commission + line.shipping
-                    return (
-                      <tr key={line.currency} className="border-b border-[var(--color-border)] last:border-0">
-                        <td className="py-2 font-mono font-semibold text-[var(--color-text)]">{line.currency}</td>
-                        <td className="py-2 text-right tabular-nums">
-                          {line.goodsFunded > 0 ? line.goodsFunded.toFixed(2) : '—'}
-                        </td>
-                        <td className="py-2 text-right tabular-nums">
-                          {line.commission > 0 ? line.commission.toFixed(2) : '—'}
-                        </td>
-                        <td className="py-2 text-right tabular-nums">
-                          {line.shipping > 0 ? line.shipping.toFixed(2) : '—'}
-                        </td>
-                        <td className="py-2 text-right tabular-nums font-semibold text-[var(--color-text)]">
-                          {total > 0 ? total.toFixed(2) : '—'}
-                        </td>
-                      </tr>
-                    )
-                  })}
+                  {moneyLines.map((line) => (
+                    <tr key={line.currencyId} className="border-b border-[var(--color-border)] last:border-0">
+                      <td className="py-2 font-mono font-semibold text-[var(--color-text)]">{line.code}</td>
+                      <td className="py-2 text-right tabular-nums">{amt(line.goods)}</td>
+                      <td className="py-2 text-right tabular-nums">{amt(line.commission)}</td>
+                      <td className="py-2 text-right tabular-nums">{amt(line.shipping)}</td>
+                      <td className="py-2 text-right tabular-nums font-semibold text-[var(--color-text)]">{amt(line.charged)}</td>
+                      <td className="py-2 text-right tabular-nums">{amt(line.paid)}</td>
+                      <td className="py-2 text-right tabular-nums font-semibold text-[var(--color-text)]">{Number(line.remaining) > 0 ? Number(line.remaining).toFixed(2) : '0.00'}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -527,11 +494,16 @@ export function CustomerOrderDetailPage() {
               onSubmit={async (e) => {
                 e.preventDefault()
                 if (!depositAmount || Number(depositAmount) <= 0) return
+                if (!depositCashbox) {
+                  showToast('Select the cashbox the deposit was paid into.', 'error')
+                  return
+                }
                 try {
-                  await recordDeposit.mutateAsync({ amount: depositAmount, notes: depositNotes || undefined })
-                  showToast('Deposit recorded.', 'success')
+                  await recordDeposit.mutateAsync({ amount: depositAmount, notes: depositNotes || undefined, cashboxAccountId: depositCashbox, clientMutationId: depositKey })
+                  showToast('Deposit recorded and added to the customer statement.', 'success')
                   setDepositAmount('')
                   setDepositNotes('')
+                  setDepositKey(newClientMutationId())
                 } catch (err) {
                   showToast(apiErrorMessage(err, 'Failed to record deposit.'), 'error')
                 }
@@ -546,7 +518,7 @@ export function CustomerOrderDetailPage() {
                   placeholder="0.00"
                   className="h-8 w-28 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 text-[13px] text-[var(--color-text)] placeholder:text-[var(--color-text-muted)]"
                   value={depositAmount}
-                  onChange={(e) => setDepositAmount(e.target.value)}
+                  onChange={(e) => { setDepositAmount(e.target.value); setDepositKey(newClientMutationId()) }}
                 />
               </div>
               <div className="flex flex-col gap-1 flex-1 min-w-[120px]">
@@ -559,7 +531,16 @@ export function CustomerOrderDetailPage() {
                   onChange={(e) => setDepositNotes(e.target.value)}
                 />
               </div>
-              <Button type="submit" size="sm" disabled={recordDeposit.isPending || !depositAmount}>
+              <div className="min-w-[180px]">
+                <CashboxSelect
+                  label="Paid into"
+                  currencyId={order.goodsCurrencyId ?? undefined}
+                  value={depositCashbox}
+                  onChange={setDepositCashbox}
+                  required
+                />
+              </div>
+              <Button type="submit" size="sm" disabled={recordDeposit.isPending || !depositAmount || !depositCashbox}>
                 {recordDeposit.isPending ? 'Saving…' : 'Add Deposit'}
               </Button>
             </form>
