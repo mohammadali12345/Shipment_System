@@ -1,5 +1,6 @@
 import { Activity, Download, MoreHorizontal, Package, PlaneTakeoff, Plus, Ship } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useUrlState } from '../../hooks/useUrlState'
 import { useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
 import type { CreateLoadInput } from '../../api/loads'
@@ -53,10 +54,15 @@ export function LoadsPage() {
   const navigate = useNavigate()
   const { showToast } = useApp()
 
-  const [methodTab, setMethodTab] = useState<MethodTab>('all')
-  const [statusPill, setStatusPill] = useState<LoadStatus | 'all'>('all')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const [url, setUrl] = useUrlState({ method: 'all', status: 'all', q: '', page: '1' })
+  const methodTab = url.method as MethodTab
+  const setMethodTab = (v: MethodTab) => setUrl({ method: v })
+  const statusPill = url.status as LoadStatus | 'all'
+  const setStatusPill = (v: LoadStatus | 'all') => setUrl({ status: v })
+  const search = url.q
+  const setSearch = (v: string) => setUrl({ q: v })
+  const page = Math.max(1, Number(url.page) || 1)
+  const setPage = (p: number) => setUrl({ page: String(p) })
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [menuId, setMenuId] = useState<string | null>(null)
 

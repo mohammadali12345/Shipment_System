@@ -2,6 +2,7 @@ import { ArrowLeft, MoreHorizontal } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useOpenEditFromNavigation } from '../../lib/useOpenEditFromNavigation'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useGoBack } from '../../hooks/useGoBack'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { gateRecordItems } from '../../lib/recordMenu'
 import { useApp } from '../../app/providers/AppProvider'
@@ -44,6 +45,7 @@ function InfoBlock({ title, children }: { title: string; children: React.ReactNo
 export function ShipmentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const back = useGoBack('/shipments', 'Back to shipments')
   const { can } = useAuth()
   const { showToast } = useApp()
   const canWrite = can('shipments:write')
@@ -108,11 +110,11 @@ export function ShipmentDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => navigate('/shipments')}
+          onClick={back.go}
           className="group flex w-fit items-center gap-1 text-[13px] font-medium text-[var(--color-brand-link)] hover:underline"
         >
           <ArrowLeft className="size-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
-          Back to shipments
+          {back.label}
         </button>
         {canWrite ? (
           <ActionMenu

@@ -13,6 +13,8 @@ import { useOpenMerchantOrders } from '../../hooks/queries/useCustomerOrders'
 import { useFormDraft } from '../../hooks/useFormDraft'
 import { BusinessDateInput } from '../../components/forms/BusinessDateInput'
 import { EntitySearchSelect } from '../../components/forms/EntitySearchSelect'
+import { RemotePicker } from '../../components/forms/RemotePicker'
+import { useMerchantPicker } from '../../hooks/queries/usePickerOptions'
 import { SelectedEntityPreview } from '../../components/forms/SelectedEntityPreview'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { AddMerchantDrawer } from '../Merchants/AddMerchantDrawer'
@@ -525,18 +527,15 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
                     options={lineCustomerOptions}
                     loading={customersQuery.isFetching}
                   />
-                  <FormField label="Merchant (optional)" hint="Overrides the header merchant for this line.">
-                    <select
-                      className={inputClassName}
-                      value={line.merchantId}
-                      onChange={(e) => setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, merchantId: e.target.value } : l))}
-                    >
-                      <option value="">Use header merchant</option>
-                      {merchants.map((m) => (
-                        <option key={m.id} value={m.id}>{m.code} — {m.name}</option>
-                      ))}
-                    </select>
-                  </FormField>
+                  {/* Searchable on the server: before, this list only held whatever the header search last returned. */}
+                  <RemotePicker
+                    label="Merchant (optional)"
+                    hint="Overrides the header merchant for this line."
+                    value={line.merchantId}
+                    onChange={(id) => setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, merchantId: id } : l))}
+                    useOptions={useMerchantPicker}
+                    clearLabel="Use header merchant"
+                  />
                   <FormField label="Goods Type" required>
                     <select
                       className={inputClassName}
@@ -659,10 +658,18 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
               onChange={(e) => setField('merchantOrderId', e.target.value)}
             >
               <option value="">No link (standalone receiving)</option>
-              {openMerchantOrders.map((mo) => (
-                <option key={mo.id} value={mo.id}>
-                  {mo.merchantOrderNumber} — {mo.customerOrder.orderNumber} ({mo.customer.name}){mo.description ? ` · ${mo.description}` : ''}
-                </option>
+              {/* Scenario 2: the selected customer's own orders first, so another customer's order is not linked by mistake. */}
+              {[
+                { label: 'This customer’s orders', rows: openMerchantOrders.filter((mo) => mo.customer.id === form.customerId) },
+                { label: 'Other customers’ orders — check before linking', rows: openMerchantOrders.filter((mo) => mo.customer.id !== form.customerId) },
+              ].filter((g) => g.rows.length > 0).map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.rows.map((mo) => (
+                    <option key={mo.id} value={mo.id}>
+                      {mo.merchantOrderNumber} — {mo.customerOrder.orderNumber} ({mo.customer.name}){mo.description ? ` · ${mo.description}` : ''}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </FormField>

@@ -1,5 +1,6 @@
 import { Boxes, Clock, Download, MoreHorizontal, PackageOpen, Plus, Printer, Scale, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useUrlState } from '../../hooks/useUrlState'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
 import { exportsApi } from '../../api/exports'
@@ -45,18 +46,27 @@ export function TurkeyReceivingPage() {
   const location = useLocation()
   const prefillCustomerId = (location.state as { customerId?: string } | null)?.customerId
 
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [merchantFilter, setMerchantFilter] = useState('all')
-  const [goodsFilter, setGoodsFilter] = useState('all')
-  const [page, setPage] = useState(1)
+  // Filters, page and the open goods entry live in the URL: Back keeps them, and /turkey-receiving?receiving=<id>
+  // opens one entry directly (from an order, a customer, a queue or a dashboard alert).
+  const [url, setUrl] = useUrlState({ q: '', status: 'all', merchant: 'all', goods: 'all', page: '1', receiving: '' }, { detailKeys: ['receiving'] })
+  const search = url.q
+  const setSearch = (v: string) => setUrl({ q: v })
+  const statusFilter = url.status
+  const setStatusFilter = (v: string) => setUrl({ status: v })
+  const merchantFilter = url.merchant
+  const setMerchantFilter = (v: string) => setUrl({ merchant: v })
+  const goodsFilter = url.goods
+  const setGoodsFilter = (v: string) => setUrl({ goods: v })
+  const page = Math.max(1, Number(url.page) || 1)
+  const setPage = (p: number) => setUrl({ page: String(p) })
   const [drawerOpen, setDrawerOpen] = useState(Boolean(prefillCustomerId))
   useEffect(() => {
     if (prefillCustomerId) setDrawerOpen(true)
   }, [prefillCustomerId])
   useQuickIntent('new', () => setDrawerOpen(true))
   const [menuId, setMenuId] = useState<string | null>(null)
-  const [viewReceivingId, setViewReceivingId] = useState<string | null>(null)
+  const viewReceivingId = url.receiving || null
+  const setViewReceivingId = (id: string | null) => setUrl({ receiving: id ?? '' }, { push: Boolean(id) })
 
   const debouncedSearch = useDebouncedValue(search, 300)
 

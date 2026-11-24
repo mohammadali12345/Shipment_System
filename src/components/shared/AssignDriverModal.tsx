@@ -18,6 +18,8 @@ interface AssignDriverModalProps {
   onAssigned?: () => void
   /** 'plan' = pre-assign driver without status change (load not yet ready). Default: 'assign'. */
   mode?: 'assign' | 'plan'
+  /** Scenario 8: the driver planned before arrival is preselected (and marked) when the delivery is assigned. */
+  plannedDriverId?: string | null
 }
 
 export function AssignDriverModal({
@@ -28,6 +30,7 @@ export function AssignDriverModal({
   suggestedAreaId,
   onAssigned,
   mode = 'assign',
+  plannedDriverId,
 }: AssignDriverModalProps) {
   const { showToast } = useApp()
   const assignDriver = useAssignDriver()
@@ -41,17 +44,26 @@ export function AssignDriverModal({
   const { data: areas = [] } = useAreas()
   const { data: allDrivers = [], isLoading } = useAllDrivers({ status: 'ACTIVE' })
   const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null)
+  const [driverSearch, setDriverSearch] = useState('')
 
   useEffect(() => {
-    if (!open) setSelectedDriverId(null)
-  }, [open])
+    if (!open) { setSelectedDriverId(null); setDriverSearch('') }
+    else if (plannedDriverId) setSelectedDriverId(plannedDriverId)
+  }, [open, plannedDriverId])
 
   const areaName = suggestedAreaId
     ? areas.find((a) => a.id === suggestedAreaId)?.name
     : undefined
 
   const suggested = useMemo(() => {
-    const active = allDrivers
+    const q = driverSearch.trim().toLowerCase()
+    const active = q
+      ? allDrivers.filter((d) => [d.name, d.code, d.phone, ...(d.areas ?? []).map(({ area }) => area.name)].some((v) => v?.toLowerCase().includes(q)))
+      : allDrivers
+    if (plannedDriverId) {
+      const planned = active.find((d) => d.id === plannedDriverId)
+      if (planned) return [planned, ...active.filter((d) => d.id !== plannedDriverId)]
+    }
     if (!suggestedAreaId) return active
     const servesArea = (driver: (typeof active)[number]) =>
       driver.areas?.some(({ area }) => area.id === suggestedAreaId) ?? false
@@ -59,7 +71,7 @@ export function AssignDriverModal({
       ...active.filter(servesArea),
       ...active.filter((d) => !servesArea(d)),
     ]
-  }, [allDrivers, suggestedAreaId])
+  }, [allDrivers, suggestedAreaId, driverSearch, plannedDriverId])
 
   const handleAssign = async () => {
     if (!selectedDriverId || count === 0) return
@@ -120,11 +132,20 @@ export function AssignDriverModal({
         </>
       }
     >
-      <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+      <input
+        type="search"
+        autoFocus
+        value={driverSearch}
+        onChange={(e) => setDriverSearch(e.target.value)}
+        placeholder="Search driver name, phone or area…"
+        aria-label="Search drivers"
+        className="mb-2 h-[var(--control-height)] w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-[13px] focus:border-[var(--color-brand-primary)] focus:shadow-[var(--shadow-focus)] focus:outline-none"
+      />
+      <div className="flex max-h-64 flex-col gap-2 overflow-y-auto" role="radiogroup" aria-label="Drivers">
         {isLoading ? (
           <p className="text-[13px] text-[var(--color-text-muted)]">Loading drivers…</p>
         ) : suggested.length === 0 ? (
-          <p className="text-[13px] text-[var(--color-text-muted)]">No active drivers available.</p>
+          <p className="text-[13px] text-[var(--color-text-muted)]">{driverSearch ? `No active driver matches “${driverSearch}”.` : 'No active drivers available.'}</p>
         ) : (
           suggested.map((driver, i) => {
             const areaLabels = driver.areas?.map(({ area }) => area.name).join(', ') ?? '—'
@@ -132,6 +153,8 @@ export function AssignDriverModal({
               <button
                 key={driver.id}
                 type="button"
+                role="radio"
+                aria-checked={selectedDriverId === driver.id}
                 onClick={() => setSelectedDriverId(driver.id)}
                 disabled={assignDriver.isPending}
                 className={cn(
@@ -145,7 +168,11 @@ export function AssignDriverModal({
                   <span className="text-[13px] font-semibold text-[var(--color-text-primary)]">
                     {driver.name}
                   </span>
-                  {i === 0 && suggestedAreaId && (
+                  {driver.id === plannedDriverId ? (
+                    <span className="rounded-[var(--radius-sm)] bg-[var(--color-info-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-info-text)]">
+                      Planned
+                    </span>
+                  ) : i === 0 && suggestedAreaId && !plannedDriverId && (
                     <span className="rounded-[var(--radius-sm)] bg-[var(--color-success-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-success-text)]">
                       Suggested
                     </span>

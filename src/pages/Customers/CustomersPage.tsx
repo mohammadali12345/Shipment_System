@@ -1,5 +1,6 @@
 import { Download, Package, Plus, Printer, Upload, UserCheck, Users, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useUrlState } from '../../hooks/useUrlState'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
@@ -34,12 +35,20 @@ export function CustomersPage() {
   const { offlineEnabled, apiReachable, browserOnline } = useOffline()
   const { data: areas = [] } = useAreas()
 
-  const [search, setSearch] = useState('')
-  const [areaFilter, setAreaFilter] = useState('all')
-  const [balanceFilter, setBalanceFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('active')
+  // Filters live in the URL (Back keeps them; the dashboard's "owes money" link opens the list already filtered).
+  const [url, setUrl] = useUrlState({ q: '', area: 'all', balance: 'all', status: 'active', page: '1' })
+  const search = url.q
+  const setSearch = (v: string) => setUrl({ q: v })
+  const areaFilter = url.area
+  const setAreaFilter = (v: string) => setUrl({ area: v })
+  // Older links used ?balanceFilter=positive.
+  const balanceFilter = url.balance === 'positive' ? 'outstanding' : url.balance
+  const setBalanceFilter = (v: string) => setUrl({ balance: v })
+  const statusFilter = url.status
+  const setStatusFilter = (v: string) => setUrl({ status: v })
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const [page, setPage] = useState(1)
+  const page = Math.max(1, Number(url.page) || 1)
+  const setPage = (p: number) => setUrl({ page: String(p) })
   const [drawerOpen, setDrawerOpen] = useState(false)
   useQuickIntent('new', () => setDrawerOpen(true))
   const [importOpen, setImportOpen] = useState(false)

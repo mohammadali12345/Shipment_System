@@ -233,8 +233,8 @@ export function DashboardPage() {
       { key: 'transit', label: 'In transit', hint: 'Air or sea, on the way', count: hasStatus ? sc('ON_THE_WAY') : (ops?.onTheWay ?? null), to: link('/loads'), dot: '#7ee6f3' },
       { key: 'arrived', label: 'Arrived', hint: 'In Lebanon, to check in', count: hasStatus ? sc('ARRIVED') : (ops?.arrived ?? null), to: link('/lebanon-arrival'), dot: '#2dd4e6' },
       { key: 'ready', label: 'At the depot', hint: 'Ready or given to a driver', count: hasStatus ? sc('READY_FOR_DELIVERY', 'ASSIGNED') : (ops?.readyDeliveries ?? null), to: link('/warehouse-distribution'), dot: '#c9b6ff' },
-      { key: 'out', label: 'Out for delivery', hint: 'With a driver now', count: hasStatus ? sc('OUT_FOR_DELIVERY') : null, to: link('/deliveries'), dot: '#f9cf72' },
-      { key: 'done', label: 'Delivered', hint: 'Handed to the customer', count: hasStatus ? sc('DELIVERED') : (ops?.delivered ?? null), to: link('/deliveries'), dot: '#74e3bd' },
+      { key: 'out', label: 'Out for delivery', hint: 'With a driver now', count: hasStatus ? sc('OUT_FOR_DELIVERY') : null, to: canOpen('/deliveries') ? '/deliveries?tab=out-for-delivery' : null, dot: '#f9cf72' },
+      { key: 'done', label: 'Delivered', hint: 'Handed to the customer', count: hasStatus ? sc('DELIVERED') : (ops?.delivered ?? null), to: canOpen('/deliveries') ? '/deliveries?tab=delivered' : null, dot: '#74e3bd' },
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusCount, hasStatus, data?.operations, canOpen])
@@ -355,7 +355,7 @@ export function DashboardPage() {
                 value={summary.readyDeliveries}
                 icon={PackageCheck}
                 accent="delivery"
-                to="/deliveries"
+                to="/deliveries?tab=ready"
                 visual={perDay.length ? <div className="w-[96px]"><MiniTrend values={perDay.map((d) => d.delivered)} color={colors['chart-3']} /></div> : null}
                 foot={perDay.length ? <><b className="text-[var(--color-text-secondary)]">{deliveredInRange}</b> delivered in the last {range} days</> : 'Waiting at the depot'}
               />
@@ -713,7 +713,7 @@ export function DashboardPage() {
               subtitle="Customers with unpaid balances."
               icon={AlertCircle}
               accent="warning"
-              action={<PanelLink label="View All" onClick={() => navigate('/customers?balanceFilter=positive')} />}
+              action={<PanelLink label="View All" onClick={() => navigate('/customers?balance=outstanding')} />}
             >
               <ul className="flex flex-col pb-2">
                 {(() => {

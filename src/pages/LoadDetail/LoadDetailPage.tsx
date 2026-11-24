@@ -20,6 +20,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useGoBack } from '../../hooks/useGoBack'
 import { apiErrorMessage } from '../../api/client'
 import { documentsApi } from '../../api/documents'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
@@ -148,6 +149,7 @@ function VoyageFact({
 export function LoadDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const back = useGoBack('/loads', 'Back to Loads')
   const location = useLocation()
   const { showToast } = useApp()
 
@@ -340,7 +342,7 @@ export function LoadDetailPage() {
     <div className="page-container flex flex-col gap-5">
       <button
         type="button"
-        onClick={() => navigate('/loads')}
+        onClick={back.go}
         className="group flex w-fit items-center gap-1 text-[13px] font-medium text-[var(--color-brand-link)] hover:underline"
       >
         <ArrowLeft className="size-4 transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] group-hover:-translate-x-1 motion-reduce:transform-none" />

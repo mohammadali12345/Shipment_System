@@ -1,5 +1,6 @@
 import { ClipboardList, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useUrlState } from '../../hooks/useUrlState'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -29,9 +30,13 @@ const STATUS_OPTIONS = [
 ]
 
 export function CustomerOrdersPage() {
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [page, setPage] = useState(1)
+  const [url, setUrl] = useUrlState({ q: '', status: 'all', page: '1' })
+  const search = url.q
+  const setSearch = (v: string) => setUrl({ q: v })
+  const statusFilter = url.status
+  const setStatusFilter = (v: string) => setUrl({ status: v })
+  const page = Math.max(1, Number(url.page) || 1)
+  const setPage = (p: number) => setUrl({ page: String(p) })
   const [addOpen, setAddOpen] = useState(false)
   const { can } = useAuth()
   const canWrite = can('orders:write')
@@ -187,7 +192,8 @@ export function CustomerOrdersPage() {
       <NewCustomerOrderDrawer
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        onSuccess={() => setAddOpen(false)}
+        // B1-2: go straight to the new order (its workspace) to add merchants, instead of searching for it again.
+        onSuccess={(id) => { setAddOpen(false); navigate(`/customer-orders/${id}/workspace`) }}
       />
     </div>
   )

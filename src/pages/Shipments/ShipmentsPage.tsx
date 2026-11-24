@@ -1,5 +1,6 @@
 import { Download, Eye, MoreHorizontal, Package, PackageOpen, Pencil, PlaneTakeoff, Plus, Scale } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useUrlState } from '../../hooks/useUrlState'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
@@ -52,13 +53,20 @@ export function ShipmentsPage() {
   const assignToLoad = useAssignShipmentsToLoad()
   const { run: runExport, loading: exportLoading } = useAsyncAction()
 
-  const [search, setSearch] = useState('')
-  const [methodFilter, setMethodFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [loadFilter, setLoadFilter] = useState('all')
+  // Filters live in the URL: Back keeps them and links can open the list filtered (e.g. ?load=unassigned).
+  const [url, setUrl] = useUrlState({ q: '', method: 'all', status: 'all', load: 'all', page: '1' })
+  const search = url.q
+  const setSearch = (v: string) => setUrl({ q: v })
+  const methodFilter = url.method
+  const setMethodFilter = (v: string) => setUrl({ method: v })
+  const statusFilter = url.status
+  const setStatusFilter = (v: string) => setUrl({ status: v })
+  const loadFilter = url.load
+  const setLoadFilter = (v: string) => setUrl({ load: v })
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [selectedMeta, setSelectedMeta] = useState<Map<string, SelectedMeta>>(new Map())
-  const [page, setPage] = useState(1)
+  const page = Math.max(1, Number(url.page) || 1)
+  const setPage = (p: number) => setUrl({ page: String(p) })
   const [addToLoadOpen, setAddToLoadOpen] = useState(false)
   const [menuId, setMenuId] = useState<string | null>(null)
 

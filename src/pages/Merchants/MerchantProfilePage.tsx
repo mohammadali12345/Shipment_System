@@ -213,7 +213,7 @@ export function MerchantProfilePage() {
             <ul className="mt-3 flex flex-col gap-2">
               {receivings.map((r) => (
                 <li key={r.id} className="text-[13px]">
-                  <Link to="/turkey-receiving" className="font-semibold text-[var(--color-brand-link)] hover:underline">
+                  <Link to={`/turkey-receiving?receiving=${r.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">
                     {r.receivingNumber}
                   </Link>
                   <span className="text-[var(--color-text-muted)]"> · {r.customer?.name ?? '—'}</span>

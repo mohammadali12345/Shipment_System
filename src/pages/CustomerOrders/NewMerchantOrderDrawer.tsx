@@ -5,7 +5,9 @@ import { FormField, inputClassName, textareaClassName } from '../../components/u
 import { readSubmitForm, resetFormIfMounted } from '../../lib/formSubmit'
 import { useCreateMerchantOrder } from '../../hooks/queries/useCustomerOrders'
 import { useCurrencies } from '../../hooks/queries/useMasterData'
-import { useMerchantsList } from '../../hooks/queries/useMerchants'
+import { useState } from 'react'
+import { RemotePicker } from '../../components/forms/RemotePicker'
+import { useMerchantPicker } from '../../hooks/queries/usePickerOptions'
 
 interface Props {
   open: boolean
@@ -17,14 +19,14 @@ interface Props {
 export function NewMerchantOrderDrawer({ open, onClose, customerOrderId, onSuccess }: Props) {
   const { showToast } = useApp()
   const createMerchantOrder = useCreateMerchantOrder()
-  const merchantsQuery = useMerchantsList({ pageSize: 500 })
+  // Searchable on the server: before, only the first 100 merchants could be chosen.
+  const [merchantId, setMerchantId] = useState('')
+  const [merchantError, setMerchantError] = useState<string | null>(null)
   const currenciesQuery = useCurrencies()
-  const merchants = merchantsQuery.data?.data ?? []
   const currencies = currenciesQuery.data ?? []
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     const { form, fd } = readSubmitForm(e)
-    const merchantId = String(fd.get('merchantId') ?? '').trim()
     const description = String(fd.get('description') ?? '').trim()
     const estimatedGoodsValue = String(fd.get('estimatedGoodsValue') ?? '').trim()
     const goodsCurrencyId = String(fd.get('goodsCurrencyId') ?? '').trim()
@@ -32,7 +34,7 @@ export function NewMerchantOrderDrawer({ open, onClose, customerOrderId, onSucce
     const notes = String(fd.get('notes') ?? '').trim()
 
     if (!merchantId) {
-      showToast('Please select a merchant.', 'error')
+      setMerchantError('Choose the merchant: type a name, code or phone.')
       return
     }
 
@@ -48,6 +50,7 @@ export function NewMerchantOrderDrawer({ open, onClose, customerOrderId, onSucce
       })
       showToast('Merchant order added.', 'success')
       resetFormIfMounted(form)
+      setMerchantId('')
       onSuccess?.()
       onClose()
     } catch (error) {
@@ -72,14 +75,16 @@ export function NewMerchantOrderDrawer({ open, onClose, customerOrderId, onSucce
       }
     >
       <form id="new-merchant-order-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <FormField label="Merchant" required>
-          <select name="merchantId" className={inputClassName} required defaultValue="">
-            <option value="" disabled>Select merchant…</option>
-            {merchants.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </select>
-        </FormField>
+        <RemotePicker
+          label="Merchant"
+          required
+          autoFocus
+          placeholder="Type a merchant name, code or phone…"
+          value={merchantId}
+          onChange={(id) => { setMerchantId(id); setMerchantError(null) }}
+          useOptions={useMerchantPicker}
+          error={merchantError ?? undefined}
+        />
 
         <FormField label="Description">
           <textarea name="description" className={textareaClassName} rows={2} placeholder="Specific goods from this merchant…" />

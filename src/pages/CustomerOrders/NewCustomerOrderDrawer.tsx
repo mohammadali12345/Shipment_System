@@ -4,7 +4,9 @@ import { DrawerFooterActions, RightDrawer } from '../../components/ui/RightDrawe
 import { FormField, inputClassName, textareaClassName } from '../../components/ui/FormField'
 import { readSubmitForm, resetFormIfMounted } from '../../lib/formSubmit'
 import { useCreateCustomerOrder } from '../../hooks/queries/useCustomerOrders'
-import { useCustomers } from '../../hooks/queries/useCustomers'
+import { useState } from 'react'
+import { RemotePicker } from '../../components/forms/RemotePicker'
+import { useCustomerPicker } from '../../hooks/queries/usePickerOptions'
 import { useCurrencies } from '../../hooks/queries/useMasterData'
 
 interface Props {
@@ -18,14 +20,15 @@ interface Props {
 export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }: Props) {
   const { showToast } = useApp()
   const createOrder = useCreateCustomerOrder()
-  const customersQuery = useCustomers({ pageSize: 500, activeOnly: true })
+  // Searchable on the server (name, code or phone): before, only the first 100 customers could be chosen.
+  const [pickedCustomerId, setPickedCustomerId] = useState('')
+  const [customerError, setCustomerError] = useState<string | null>(null)
   const currenciesQuery = useCurrencies()
-  const customers = customersQuery.data?.data ?? []
   const currencies = currenciesQuery.data ?? []
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     const { form, fd } = readSubmitForm(e)
-    const selectedCustomerId = customerId || String(fd.get('customerId') ?? '').trim()
+    const selectedCustomerId = customerId || pickedCustomerId
     const description = String(fd.get('description') ?? '').trim()
     const estimatedGoodsValue = String(fd.get('estimatedGoodsValue') ?? '').trim()
     const goodsCurrencyId = String(fd.get('goodsCurrencyId') ?? '').trim()
@@ -33,7 +36,7 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
     const notes = String(fd.get('notes') ?? '').trim()
 
     if (!selectedCustomerId) {
-      showToast('Please select a customer.', 'error')
+      setCustomerError('Choose the customer: type a name, phone or code.')
       return
     }
     if (!description) {
@@ -53,6 +56,7 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
       })
       showToast(`Order ${order.orderNumber} created.`, 'success')
       resetFormIfMounted(form)
+      setPickedCustomerId('')
       onSuccess?.(order.id)
       onClose()
     } catch (error) {
@@ -78,14 +82,17 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
     >
       <form id="new-customer-order-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
         {!customerId && (
-          <FormField label="Customer" required>
-            <select name="customerId" className={inputClassName} required defaultValue="">
-              <option value="" disabled>Select customer…</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name} ({c.code})</option>
-              ))}
-            </select>
-          </FormField>
+          <RemotePicker
+            label="Customer"
+            required
+            autoFocus
+            placeholder="Type a name, phone or customer code…"
+            value={pickedCustomerId}
+            onChange={(id) => { setPickedCustomerId(id); setCustomerError(null) }}
+            useOptions={useCustomerPicker}
+            filters={{ activeOnly: true }}
+            error={customerError ?? undefined}
+          />
         )}
 
         <FormField label="Description of goods" required>

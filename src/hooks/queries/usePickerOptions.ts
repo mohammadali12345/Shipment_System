@@ -5,6 +5,9 @@ import { driversApi } from '../../api/drivers'
 import { employeesApi } from '../../api/employees'
 import { loadsApi } from '../../api/loads'
 import { merchantsApi } from '../../api/merchants'
+import { customersApi } from '../../api/customers'
+import { shipmentsApi } from '../../api/shipments'
+import { customerOrdersApi } from '../../api/customerOrders'
 import { mapMethodLabel } from '../../lib/apiStatusMaps'
 import type { ApiAccountListItem } from '../../api/types'
 
@@ -25,6 +28,94 @@ export function useMerchantPicker(search: string): PickerQuery {
   }
 }
 
+/** Customers matching the text typed (name, code or phone), 20 at a time. Inactive customers are shown but cannot be chosen. */
+export function useCustomerPicker(search: string, filters: { activeOnly?: boolean; allowInactive?: boolean } = {}): PickerQuery {
+  const q = useQuery({
+    queryKey: ['picker', 'customers', search, String(filters.activeOnly ?? '')],
+    queryFn: ({ signal }) => customersApi.list({ search: search || undefined, activeOnly: filters.activeOnly, page: 1, pageSize: PICKER_PAGE, signal }),
+    placeholderData: (prev) => prev,
+    staleTime: 15_000,
+  })
+  return {
+    loading: q.isFetching,
+    total: q.data?.pagination.total,
+    options: (q.data?.data ?? []).map((c) => {
+      const status = (c as { status?: string }).status
+      const blocked = !filters.allowInactive && status != null && status !== 'ACTIVE'
+      return {
+        id: c.id,
+        label: `${c.code} · ${c.name}`,
+        detail: [c.phone, (c as { area?: { name: string } | null }).area?.name].filter(Boolean).join(' · ') || undefined,
+        disabled: blocked && status === 'INACTIVE',
+        disabledReason: blocked && status === 'INACTIVE' ? 'Inactive customer: make the customer Active first.' : undefined,
+        data: c,
+      }
+    }),
+  }
+}
+
+/** Active drivers matching the text typed (name or phone). */
+export function useDriverPicker(search: string, filters: { status?: string; areaId?: string } = {}): PickerQuery {
+  const q = useQuery({
+    queryKey: ['picker', 'drivers', search, filters.status ?? '', filters.areaId ?? ''],
+    queryFn: ({ signal }) => driversApi.list({ search: search || undefined, status: filters.status, areaId: filters.areaId, page: 1, pageSize: PICKER_PAGE, signal }),
+    placeholderData: (prev) => prev,
+    staleTime: 15_000,
+  })
+  return {
+    loading: q.isFetching,
+    total: q.data?.pagination.total,
+    options: (q.data?.data ?? []).map((d) => ({
+      id: d.id,
+      label: `${d.code} · ${d.name}`,
+      detail: d.phone,
+      disabled: d.status !== 'ACTIVE',
+      disabledReason: d.status !== 'ACTIVE' ? `Driver is ${d.status.replace(/_/g, ' ').toLowerCase()}.` : undefined,
+      data: d,
+    })),
+  }
+}
+
+/** Shipments matching the text typed (shipment number or customer). */
+export function useShipmentPicker(search: string, filters: { customerId?: string; status?: string; loadAssignment?: string } = {}): PickerQuery {
+  const q = useQuery({
+    queryKey: ['picker', 'shipments', search, filters.customerId ?? '', filters.status ?? '', filters.loadAssignment ?? ''],
+    queryFn: ({ signal }) => shipmentsApi.list({ search: search || undefined, customerId: filters.customerId, status: filters.status, loadAssignment: filters.loadAssignment as never, page: 1, pageSize: PICKER_PAGE, signal }),
+    placeholderData: (prev) => prev,
+    staleTime: 15_000,
+  })
+  return {
+    loading: q.isFetching,
+    total: q.data?.pagination.total,
+    options: (q.data?.data ?? []).map((s) => ({
+      id: s.id,
+      label: s.shipmentNumber,
+      detail: [s.customer ? `${s.customer.code} · ${s.customer.name}` : null, s.status.replace(/_/g, ' ').toLowerCase()].filter(Boolean).join(' · '),
+      data: s,
+    })),
+  }
+}
+
+/** Customer orders matching the text typed (order number, description or customer name). */
+export function useOrderPicker(search: string, filters: { customerId?: string; status?: string } = {}): PickerQuery {
+  const q = useQuery({
+    queryKey: ['picker', 'orders', search, filters.customerId ?? '', filters.status ?? ''],
+    queryFn: ({ signal }) => customerOrdersApi.list({ search: search || undefined, customerId: filters.customerId, status: filters.status as never, page: 1, pageSize: PICKER_PAGE, signal }),
+    placeholderData: (prev) => prev,
+    staleTime: 15_000,
+  })
+  return {
+    loading: q.isFetching,
+    total: q.data?.pagination.total,
+    options: (q.data?.data ?? []).map((o) => ({
+      id: o.id,
+      label: o.orderNumber,
+      detail: [(o as { customer?: { name: string } }).customer?.name, o.status.replace(/_/g, ' ').toLowerCase(), o.description].filter(Boolean).join(' · '),
+      data: o,
+    })),
+  }
+}
+
 /** Loads matching the text typed (load number, origin, destination). */
 export function useLoadPicker(search: string, filters: { status?: string; method?: string } = {}): PickerQuery {
   const q = useQuery({
@@ -36,7 +127,7 @@ export function useLoadPicker(search: string, filters: { status?: string; method
   return {
     loading: q.isFetching,
     total: q.data?.pagination.total,
-    options: (q.data?.data ?? []).map((l) => ({ id: l.id, label: l.loadNumber, detail: [mapMethodLabel(l.method), l.status.replace(/_/g, ' ').toLowerCase()].join(' · ') })),
+    options: (q.data?.data ?? []).map((l) => ({ id: l.id, label: l.loadNumber, detail: [mapMethodLabel(l.method), l.status.replace(/_/g, ' ').toLowerCase()].join(' · '), data: l })),
   }
 }
 
@@ -90,6 +181,22 @@ export function useAllEmployees(filters: { status?: string } = {}, options: { en
     staleTime: 30_000,
     enabled: options.enabled ?? true,
   })
+}
+
+/**
+ * Loads a shipment can still be put on (same method). Loads that have arrived are shown greyed out with the reason,
+ * the same rule the server applies (it refuses arrived loads).
+ */
+export function useOpenLoadPicker(search: string, filters: { method?: string } = {}): PickerQuery {
+  const base = useLoadPicker(search, { method: filters.method })
+  const ARRIVED = ['ARRIVED', 'UNLOADING', 'READY_FOR_DELIVERY', 'CLOSED']
+  return {
+    ...base,
+    options: base.options.map((o) => {
+      const status = (o.data as { status?: string } | undefined)?.status ?? ''
+      return ARRIVED.includes(status) ? { ...o, disabled: true, disabledReason: 'Already arrived: shipments can only go on a load that has not arrived.' } : o
+    }),
+  }
 }
 
 /** Ready-made pickers for the common cases (named like hooks so they can be passed straight to a picker). */

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { SearchInput } from '../ui/SearchInput'
 import { cn } from '../../lib/cn'
 
@@ -37,9 +37,25 @@ export function EntitySearchSelect({
   disabled,
 }: EntitySearchSelectProps) {
   const [focused, setFocused] = useState(false)
-  const showList = !disabled && focused && !valueId && displayValue.trim().length > 0
+  const [dismissed, setDismissed] = useState(false)
+  const [active, setActive] = useState(0)
+  const listId = useId()
+  const showList = !disabled && focused && !dismissed && !valueId && displayValue.trim().length > 0
 
   const filtered = useMemo(() => options, [options])
+  useEffect(() => { setActive(0) }, [filtered])
+
+  // Keyboard: ↓/↑ move, Enter chooses the highlighted match, Esc closes the list.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!showList || filtered.length === 0) {
+      if (e.key === 'ArrowDown' && dismissed) { e.preventDefault(); setDismissed(false) }
+      return
+    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => (i + 1) % filtered.length) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i - 1 + filtered.length) % filtered.length) }
+    else if (e.key === 'Enter') { e.preventDefault(); const opt = filtered[active]; if (opt) { onSelect(opt); setFocused(false) } }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setDismissed(true) }
+  }
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -47,8 +63,10 @@ export function EntitySearchSelect({
         <span className="text-[12px] font-semibold text-[var(--color-text-secondary)]">{label}</span>
       ) : null}
       <div
-        onFocus={() => setFocused(true)}
+        onFocus={() => { setFocused(true); setDismissed(false) }}
         onBlur={() => window.setTimeout(() => setFocused(false), 150)}
+        onKeyDown={onKeyDown}
+        onInput={() => setDismissed(false)}
       >
         <SearchInput
           value={displayValue}
@@ -80,19 +98,23 @@ export function EntitySearchSelect({
       ) : null}
       {showList ? (
         <ul
+          id={listId}
+          role="listbox"
           className={cn(
-            'max-h-44 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]',
+            'dropdown-enter max-h-60 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]',
             loading && 'opacity-60',
           )}
         >
           {filtered.length === 0 ? (
             <li className="px-3 py-2 text-[13px] text-[var(--color-text-muted)]">{emptyMessage}</li>
           ) : (
-            filtered.map((opt) => (
-              <li key={opt.id}>
+            filtered.map((opt, i) => (
+              <li key={opt.id} role="option" aria-selected={i === active}>
                 <button
                   type="button"
-                  className="block w-full px-3 py-2.5 text-left text-[13px] hover:bg-[var(--color-surface-muted)]"
+                  tabIndex={-1}
+                  className={cn('block w-full px-3 py-2.5 text-left text-[13px] hover:bg-[var(--color-surface-muted)]', i === active && 'bg-[var(--color-surface-muted)]')}
+                  onMouseEnter={() => setActive(i)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     onSelect(opt)

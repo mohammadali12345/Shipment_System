@@ -9,7 +9,8 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { useGoBack } from '../../hooks/useGoBack'
 import { useOpenEditFromNavigation } from '../../lib/useOpenEditFromNavigation'
 import { EditDriverDrawer } from '../Drivers/EditDriverDrawer'
 import { Button } from '../../components/ui/Button'
@@ -194,7 +195,7 @@ function ProfileFallback({ message }: { message: string }) {
 
 export function DriverProfilePage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const back = useGoBack('/drivers', 'Back to Drivers')
   const { showToast } = useApp()
   const { can } = useAuth()
   const canWrite = can('drivers:write')
@@ -230,11 +231,11 @@ export function DriverProfilePage() {
     <div className="page-container flex flex-col gap-5">
       <button
         type="button"
-        onClick={() => navigate('/drivers')}
+        onClick={back.go}
         className="group flex w-fit items-center gap-1 text-[13px] text-[var(--color-brand-link)] hover:underline"
       >
         <ArrowLeft className="size-4 transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] group-hover:-translate-x-1 motion-reduce:transform-none" />
-        Back to Drivers
+        {back.label}
       </button>
 
       {/* Identity ------------------------------------------------------- */}

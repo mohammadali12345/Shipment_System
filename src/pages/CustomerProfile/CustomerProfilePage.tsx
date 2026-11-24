@@ -21,6 +21,7 @@ import { useCallback, useState } from 'react'
 import { useOpenEditFromNavigation } from '../../lib/useOpenEditFromNavigation'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useGoBack } from '../../hooks/useGoBack'
 import { useApp } from '../../app/providers/AppProvider'
 import { ApiError, apiErrorMessage } from '../../api/client'
 import type { CustomerStatus, PaymentRule } from '../../api/types'
@@ -224,6 +225,7 @@ function getPrimaryAccountBalance(
 export function CustomerProfilePage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const back = useGoBack('/customers', 'Back to Customers')
   const { showToast } = useApp()
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
@@ -361,11 +363,11 @@ export function CustomerProfilePage() {
     <div className="page-container flex flex-col gap-5">
       <button
         type="button"
-        onClick={() => navigate('/customers')}
+        onClick={back.go}
         className="group flex w-fit items-center gap-1 text-[13px] font-medium text-[var(--color-brand-link)] hover:underline"
       >
         <ArrowLeft className="size-4 transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] group-hover:-translate-x-1 motion-reduce:transform-none" />
-        Back to Customers
+        {back.label}
       </button>
 
       {/* Identity ------------------------------------------------------- */}
@@ -549,7 +551,7 @@ export function CustomerProfilePage() {
                   {(customer.receivings ?? []).map((r) => (
                     <tr key={r.id}>
                       <td className="cell-primary">
-                        <Link to="/turkey-receiving" className="text-[var(--color-brand-link)] hover:underline">
+                        <Link to={`/turkey-receiving?receiving=${r.id}`} className="text-[var(--color-brand-link)] hover:underline">
                           {r.receivingNumber}
                         </Link>
                       </td>
@@ -666,7 +668,7 @@ export function CustomerProfilePage() {
                   <tr key={d.id} className="transition-colors duration-200 hover:bg-[var(--color-surface-muted)]">
                     <td>
                       {d.shipment?.shipmentNumber ? (
-                        <Link to="/deliveries" className="text-[var(--color-brand-link)] hover:underline">
+                        <Link to={`/deliveries?q=${encodeURIComponent(d.shipment.shipmentNumber)}`} className="text-[var(--color-brand-link)] hover:underline">
                           {d.shipment.shipmentNumber}
                         </Link>
                       ) : '—'}

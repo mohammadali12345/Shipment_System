@@ -288,7 +288,7 @@ export async function getAlerts(prisma: PrismaClient, role: UserRole, permission
       const waiting = await prisma.receiving.count({
         where: { status: { in: ['RECEIVED', 'WAITING_FOR_SHIPMENT'] }, shipment: { is: null }, receivedAt: { lt: twoDaysAgo } },
       })
-      if (waiting > 0) alerts.push({ id: 'goods-waiting', level: 'warning', text: `${plural(waiting, 'delivery of goods has', 'deliveries of goods have')} waited over 2 days for a shipment`, to: '/turkey-receiving' })
+      if (waiting > 0) alerts.push({ id: 'goods-waiting', level: 'warning', text: `${plural(waiting, 'delivery of goods has', 'deliveries of goods have')} waited over 2 days for a shipment`, to: '/turkey-receiving?status=received' })
     }
     }),
     group(async (alerts) => {
@@ -305,8 +305,8 @@ export async function getAlerts(prisma: PrismaClient, role: UserRole, permission
         prisma.delivery.count({ where: { deliveryStatus: 'READY', driverId: null } }),
         prisma.delivery.count({ where: { deliveryStatus: 'FAILED' } }),
       ])
-      if (noDriver > 0) alerts.push({ id: 'no-driver', level: 'warning', text: `${plural(noDriver, 'delivery has', 'deliveries have')} no driver yet`, to: '/deliveries' })
-      if (failed > 0) alerts.push({ id: 'failed', level: 'danger', text: `${plural(failed, 'delivery', 'deliveries')} failed and need a new plan`, to: '/deliveries' })
+      if (noDriver > 0) alerts.push({ id: 'no-driver', level: 'warning', text: `${plural(noDriver, 'delivery has', 'deliveries have')} no driver yet`, to: '/deliveries?tab=ready&assignment=unassigned' })
+      if (failed > 0) alerts.push({ id: 'failed', level: 'danger', text: `${plural(failed, 'delivery', 'deliveries')} failed and need a new plan`, to: '/deliveries?tab=failed' })
     }
     }),
     group(async (alerts) => {

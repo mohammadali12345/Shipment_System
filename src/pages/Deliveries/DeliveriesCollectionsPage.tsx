@@ -1,5 +1,6 @@
 import { Download, Package, PackageCheck, Truck, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useUrlState } from '../../hooks/useUrlState'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
 import { documentsApi } from '../../api/documents'
@@ -97,14 +98,24 @@ export function DeliveriesCollectionsPage() {
   const canReverse = can('finance:reverse')
   const [reverseTarget, setReverseTarget] = useState<ReverseTarget | null>(null)
 
-  const [tab, setTab] = useState<DeliveryTab>('all')
-  const [search, setSearch] = useState('')
-  const [areaFilter, setAreaFilter] = useState('all')
-  const [driverFilter, setDriverFilter] = useState('all')
-  const [deliveryStatusFilter, setDeliveryStatusFilter] = useState('all')
-  const [paymentFilter, setPaymentFilter] = useState('all')
+  // Tab, search and filters live in the URL: dashboard alerts, workspaces and record links open this board already
+  // filtered (e.g. /deliveries?tab=failed, ?q=SHP-00012, ?loadId=…, ?customerId=…, ?assignment=unassigned).
+  const [url, setUrl] = useUrlState({ tab: 'all', q: '', area: 'all', driver: 'all', dstatus: 'all', pay: 'all', page: '1', loadId: '', customerId: '', assignment: '' })
+  const tab = (TABS.some((t) => t.value === url.tab) ? url.tab : 'all') as DeliveryTab
+  const setTab = (v: DeliveryTab) => setUrl({ tab: v })
+  const search = url.q
+  const setSearch = (v: string) => setUrl({ q: v })
+  const areaFilter = url.area
+  const setAreaFilter = (v: string) => setUrl({ area: v })
+  const driverFilter = url.driver
+  const setDriverFilter = (v: string) => setUrl({ driver: v })
+  const deliveryStatusFilter = url.dstatus
+  const setDeliveryStatusFilter = (v: string) => setUrl({ dstatus: v })
+  const paymentFilter = url.pay
+  const setPaymentFilter = (v: string) => setUrl({ pay: v })
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const [page, setPage] = useState(1)
+  const page = Math.max(1, Number(url.page) || 1)
+  const setPage = (p: number) => setUrl({ page: String(p) })
   const [collectionsPage, setCollectionsPage] = useState(1)
   const [assignOpen, setAssignOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
@@ -154,6 +165,9 @@ export function DeliveriesCollectionsPage() {
     paymentStatus: mapPaymentStatusToApi(paymentFilter),
     areaId: areaFilter === 'all' ? undefined : areaFilter,
     driverId: driverFilter === 'all' ? undefined : driverFilter,
+    loadId: url.loadId || undefined,
+    customerId: url.customerId || undefined,
+    assignment: (url.assignment || undefined) as never,
   })
 
   const kpiSummaryQuery = useDeliveries({ page: 1, pageSize: 1 })
@@ -190,6 +204,11 @@ export function DeliveriesCollectionsPage() {
     const selected = deliveries.filter((d) => selectedIds.has(d.id))
     const areaIds = [...new Set(selected.map((d) => d.areaId).filter(Boolean))]
     return areaIds.length === 1 ? areaIds[0]! : undefined
+  }, [deliveries, selectedIds])
+  // Scenario 8: when every selected delivery has the same planned driver, that driver is preselected.
+  const plannedDriverId = useMemo(() => {
+    const planned = [...new Set(deliveries.filter((d) => selectedIds.has(d.id)).map((d) => d.plannedDriverId ?? ''))]
+    return planned.length === 1 && planned[0] ? planned[0] : undefined
   }, [deliveries, selectedIds])
 
   const kpis = useMemo(() => {
@@ -556,6 +575,15 @@ export function DeliveriesCollectionsPage() {
       ) : null}
 
       {!isDriver ? (
+      <>
+      {url.loadId || url.customerId || url.assignment ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-info-bg)] px-3 py-2 text-[12.5px] text-[var(--color-info-text)]">
+          <span>
+            Showing only {[url.loadId ? 'one load' : null, url.customerId ? 'one customer' : null, url.assignment === 'unassigned' ? 'deliveries without a driver' : url.assignment === 'assigned' ? 'deliveries with a driver' : null].filter(Boolean).join(' · ')}.
+          </span>
+          <button type="button" className="font-semibold underline" onClick={() => setUrl({ loadId: '', customerId: '', assignment: '' })}>Show all</button>
+        </div>
+      ) : null}
       <TabPanel tabKey={tab}>
         <div className="ui-card overflow-hidden">
           <div className="flex flex-col gap-3 border-b border-[var(--color-border)] p-4">
@@ -782,6 +810,7 @@ export function DeliveriesCollectionsPage() {
           />
         </div>
       </TabPanel>
+      </>
       ) : null}
 
       {canReadCollections && !isDriver && (
@@ -863,6 +892,7 @@ export function DeliveriesCollectionsPage() {
           onClose={() => setAssignOpen(false)}
           deliveryIds={[...selectedIds]}
           suggestedAreaId={suggestedAreaId}
+          plannedDriverId={plannedDriverId}
           onAssigned={() => {
             showToast('Driver assigned.', 'success')
             setSelectedIds(new Set())

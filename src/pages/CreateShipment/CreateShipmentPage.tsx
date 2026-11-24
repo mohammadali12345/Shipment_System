@@ -7,7 +7,8 @@ import { SectionHeading } from '../../components/ui/Card'
 import { FormField, inputClassName } from '../../components/ui/FormField'
 import { EntitySearchSelect } from '../../components/forms/EntitySearchSelect'
 import { useCustomer, useCustomers } from '../../hooks/queries/useCustomers'
-import { useLoads } from '../../hooks/queries/useLoads'
+import { RemotePicker } from '../../components/forms/RemotePicker'
+import { useOpenLoadPicker } from '../../hooks/queries/usePickerOptions'
 import {
   useCurrencies,
   useGoodsTypes,
@@ -21,7 +22,7 @@ import { useAssignShipmentsToLoad, useCreateShipment } from '../../hooks/queries
 import { isRuleCancelled, useCustomerRuleGuard } from '../../components/customers/useCustomerRuleGuard'
 import { todayIsoDateLocal } from '../../lib/businessDates'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
-import { mapMethodLabel, mapMethodToApi } from '../../lib/apiStatusMaps'
+import { mapMethodToApi } from '../../lib/apiStatusMaps'
 import { formatDate, formatMoney, formatWeightKg } from '../../lib/formatters'
 import { resolveShippingRatePreview } from '../../lib/shippingRatePreview'
 import { multiplyMoney } from '../../lib/decimalMath'
@@ -97,18 +98,8 @@ export function CreateShipmentPage() {
 
   const apiMethod = mapMethodToApi(method) ?? 'AIR'
 
-  const loadsQuery = useLoads({
-    page: 1,
-    pageSize: 50,
-    method: apiMethod,
-  })
-  const availableLoads = useMemo(
-    () =>
-      (loadsQuery.data?.data ?? []).filter(
-        (l) => !['ARRIVED', 'UNLOADING', 'READY_FOR_DELIVERY', 'CLOSED'].includes(l.status),
-      ),
-    [loadsQuery.data],
-  )
+  // A load of the other method cannot take this shipment: forget the choice when the method changes.
+  useEffect(() => { setLoadId('') }, [apiMethod])
 
   const activeGoodsTypes = useMemo(() => goodsTypes.filter((g) => g.active), [goodsTypes])
 
@@ -516,16 +507,16 @@ export function CreateShipmentPage() {
                 No goods value
               </label>
             </FormField>
-            <FormField label="Put on a Load">
-              <select value={loadId} onChange={(e) => setLoadId(e.target.value)} className={inputClassName}>
-                <option value="">Not assigned</option>
-                {availableLoads.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.loadNumber} ({mapMethodLabel(l.method)})
-                  </option>
-                ))}
-              </select>
-            </FormField>
+            <RemotePicker
+              label="Put on a Load"
+              placeholder="Type a load number (optional)…"
+              value={loadId}
+              onChange={(id) => setLoadId(id)}
+              useOptions={useOpenLoadPicker}
+              filters={{ method: apiMethod }}
+              clearLabel="Not on a load"
+              hint="Optional. Only loads of the same method that have not arrived can take new shipments."
+            />
           </div>
         </section>
       </div>
