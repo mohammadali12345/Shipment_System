@@ -56,6 +56,7 @@ export async function shipmentRoutes(app: FastifyInstance) {
         ? false
         : undefined
     return serialize(await shipmentLoadService.listShipments(app.prisma, {
+      queue: (request.query as Record<string, string | undefined>).queue,
       ...pagination,
       search: parseSearch(request),
       status: query.status,
@@ -219,6 +220,7 @@ export async function loadRoutes(app: FastifyInstance) {
     const pagination = parsePagination(request)
     const query = request.query as Record<string, string | undefined>
     return serialize(await shipmentLoadService.listLoads(app.prisma, {
+      queue: (request.query as Record<string, string | undefined>).queue,
       ...pagination,
       search: parseSearch(request),
       status: query.status,

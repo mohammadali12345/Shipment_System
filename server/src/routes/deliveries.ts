@@ -43,6 +43,7 @@ export async function deliveryRoutes(app: FastifyInstance) {
         : undefined
 
     const page = await deliveryService.listDeliveries(app.prisma, {
+      queue: (request.query as Record<string, string | undefined>).queue,
       ...pagination,
       search: parseSearch(request),
       status: query.status,

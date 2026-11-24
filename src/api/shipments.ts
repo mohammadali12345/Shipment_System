@@ -49,6 +49,7 @@ export const shipmentsApi = {
   list: (params: ShipmentListParams = {}) =>
     apiRequest<ShipmentListResponse>(
       `/shipments${buildQuery({
+        queue: params.queue,
         page: params.page,
         pageSize: params.pageSize,
         search: params.search,

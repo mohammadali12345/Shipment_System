@@ -79,6 +79,7 @@ export const receivingsApi = {
   list: (params: ReceivingListParams = {}) =>
     apiRequest<ReceivingListResponse>(
       `/receivings${buildQuery({
+        queue: params.queue,
         page: params.page,
         pageSize: params.pageSize,
         search: params.search,

@@ -25,6 +25,8 @@ export type WorkspaceAction =
   | { kind: 'add-merchant' }
   | { kind: 'open-receiving'; receivingId: string }
   | { kind: 'create-shipment'; receivingId: string; customerId: string }
+  | { kind: 'add-to-load'; shipmentIds: string[]; method: 'AIR' | 'SEA'; weightKg: string }
+  | { kind: 'assign-driver'; deliveryIds: string[]; plannedDriverId?: string | null }
   | { kind: 'link'; to: string }
 
 export interface OrderNextStep {
@@ -145,10 +147,13 @@ export function orderProgress(ws: OrderWorkspace, can: Can): OrderProgress {
   // 4. On a load
   const noLoad = ws.shipments.find((s) => !s.load && !ws.hidden.loads)
   if (noLoad) {
+    // Every shipment of this order without a load and of the same method goes on the load together.
+    const sameMethod = ws.shipments.filter((s) => !s.load && s.method === noLoad.method)
+    const weight = sameMethod.reduce((n, s) => n + Number(s.weightKg || 0), 0)
     return step(4, {
-      tone: 'todo', title: `Put ${noLoad.shipmentNumber} on a load`,
+      tone: 'todo', title: sameMethod.length > 1 ? `Put ${sameMethod.length} shipments on a load` : `Put ${noLoad.shipmentNumber} on a load`,
       text: 'The shipment is waiting in Turkey for a load.',
-      ...offer('shipments:write', 'Turkey operations', { kind: 'link', to: `/shipments/${noLoad.id}`, label: 'Open shipment' }),
+      ...offer('shipments:write', 'Turkey operations', { kind: 'add-to-load', shipmentIds: sameMethod.map((s) => s.id), method: (noLoad.method === 'SEA' ? 'SEA' : 'AIR'), weightKg: weight.toFixed(3), label: 'Add to load' }),
     })
   }
   if (ws.hidden.loads) {
@@ -194,7 +199,7 @@ export function orderProgress(ws: OrderWorkspace, can: Can): OrderProgress {
       return step(6, {
         tone: dl.deliveryStatus === 'READY' ? 'todo' : 'problem', title: `Give ${dl.deliveryNumber} to a driver`,
         text: dl.plannedDriver ? `Planned driver: ${dl.plannedDriver.name}.` : 'No driver is planned yet.',
-        ...offer('deliveries:assign', 'Lebanon operations', { kind: 'link', to: '/deliveries', label: 'Open deliveries' }),
+        ...offer('deliveries:assign', 'Lebanon operations', { kind: 'assign-driver', deliveryIds: [dl.id], plannedDriverId: dl.plannedDriver?.id ?? null, label: dl.plannedDriver ? `Assign ${dl.plannedDriver.name}` : 'Assign driver' }),
       })
     }
     return step(6, {
@@ -210,7 +215,7 @@ export function orderProgress(ws: OrderWorkspace, can: Can): OrderProgress {
     return step(7, {
       tone: 'todo', title: `Collect ${owing.delivery.remainingAtDoor} ${owing.shippingCurrency.code} for ${owing.shipmentNumber}`,
       text: 'Delivered, but shipping is still owed.',
-      ...offer('collections:write', 'Lebanon operations', { kind: 'link', to: '/deliveries', label: 'Open deliveries' }),
+      ...offer('collections:write', 'Lebanon operations', { kind: 'link', to: `/deliveries?q=${encodeURIComponent(owing.shipmentNumber)}`, label: 'Collect' }),
     })
   }
 

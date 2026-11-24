@@ -42,6 +42,7 @@ import { employeeRoutes } from './routes/employees.js'
 import { merchantRoutes } from './routes/merchants.js'
 
 import { dashboardRoutes } from './routes/dashboard.js'
+import { workRoutes } from './routes/work.js'
 
 import { reportRoutes } from './routes/reports.js'
 
@@ -361,6 +362,7 @@ export async function buildApp() {
     await api.register(merchantRoutes, { prefix: '/merchants' })
 
     await api.register(dashboardRoutes, { prefix: '/dashboard' })
+    await api.register(workRoutes, { prefix: '/work' })
 
     await api.register(reportRoutes, { prefix: '/reports' })
 

@@ -31,6 +31,7 @@ export const deliveriesApi = {
   list: (params: DeliveryListParams = {}) =>
     apiRequest<DeliveryListResponse>(
       `/deliveries${buildQuery({
+        queue: params.queue,
         page: params.page,
         pageSize: params.pageSize,
         search: params.search,

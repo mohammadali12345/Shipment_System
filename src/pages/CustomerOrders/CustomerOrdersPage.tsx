@@ -117,10 +117,10 @@ export function CustomerOrdersPage() {
                     const isOverdue = active && hoursLeft !== null && hoursLeft < 0
                     const isSoon = active && hoursLeft !== null && hoursLeft >= 0 && hoursLeft <= 72
                     return (
-                      <tr key={order.id} className="is-clickable" onClick={() => navigate(`/customer-orders/${order.id}`)}>
+                      <tr key={order.id} className="is-clickable" onClick={() => navigate(`/customer-orders/${order.id}/workspace`)}>
                         <td>
                           <Link
-                            to={`/customer-orders/${order.id}`}
+                            to={`/customer-orders/${order.id}/workspace`}
                             className="font-mono text-xs font-semibold text-[var(--color-brand)] hover:underline"
                           >
                             {order.orderNumber}

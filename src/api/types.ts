@@ -132,6 +132,10 @@ export interface ApiCustomerDetail extends ApiCustomerListItem {
     amountDue: string
     amountCollected: string
     remaining: string
+    /** Shipping paid at the office counted toward this delivery (P0-2). */
+    officeCredit?: string
+    /** What is still to collect at the door. */
+    remainingAtDoor?: string
     currency: ApiCurrency
     createdAt: string
     driver?: { id: string; name: string } | null
@@ -213,6 +217,8 @@ export interface ReceivingListSummary {
 }
 
 export type ReceivingListParams = ListParams & {
+  /** Work queue key (server/src/services/workspace/workQueues.ts). */
+  queue?: string
   customerId?: string
   merchantId?: string
   goodsTypeId?: string
@@ -290,6 +296,8 @@ export interface ShipmentListSummary {
 }
 
 export type ShipmentListParams = ListParams & {
+  /** Work queue key (server/src/services/workspace/workQueues.ts). */
+  queue?: string
   loadId?: string
   customerId?: string
   method?: string
@@ -374,6 +382,8 @@ export interface LoadListSummary {
 }
 
 export type LoadListParams = ListParams & {
+  /** Work queue key (server/src/services/workspace/workQueues.ts). */
+  queue?: string
   method?: string
   needsProcessing?: boolean
   arrivalProcessed?: boolean
@@ -437,6 +447,8 @@ export interface DeliveryListSummary {
 }
 
 export type DeliveryListParams = ListParams & {
+  /** Work queue key (server/src/services/workspace/workQueues.ts). */
+  queue?: string
   paymentStatus?: string
   driverId?: string
   areaId?: string

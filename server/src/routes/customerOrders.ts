@@ -84,6 +84,7 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       await refreshOrderPayments(app.prisma, candidates.map((c) => c.id))
     }
     const list = await customerOrderService.listCustomerOrders(app.prisma, {
+      queue: (request.query as Record<string, string | undefined>).queue,
       ...pagination,
       search: parseSearch(request),
       status,

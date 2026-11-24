@@ -66,6 +66,12 @@ import { goodsArrangementLabel, paymentRuleLabel, paymentTermsLabel } from '../C
 import { EditCustomerDrawer } from './EditCustomerDrawer'
 import { RecordPaymentModal } from '../Accounts/RecordPaymentModal'
 import { useQuickIntent } from '../../lib/useQuickIntent'
+import { useUrlParam } from '../../hooks/useUrlState'
+import { useCustomerOrdersList } from '../../hooks/queries/useCustomerOrders'
+import { customerAttention, type CustomerAttentionAction } from '../../lib/customerAttention'
+import { CustomerOrderStatusBadge } from '../CustomerOrders/CustomerOrderStatusBadge'
+import { NewCustomerOrderDrawer } from '../CustomerOrders/NewCustomerOrderDrawer'
+import { ReceivingDetailDrawer } from '../TurkeyReceiving/ReceivingDetailDrawer'
 
 /**
  * `formatMoney` bakes the currency code into its output. Presentation-only
@@ -233,15 +239,21 @@ export function CustomerProfilePage() {
   const [restoreOpen, setRestoreOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteBlockers, setDeleteBlockers] = useState<string[]>([])
-  const [profileTab, setProfileTab] = useState<
-    'overview' | 'receivings' | 'shipments' | 'deliveries' | 'ledger' | 'invoices' | 'activity'
-  >('overview')
+  // Customer Workspace: the tab is in the URL (/customers/:id?tab=orders), so any page can open the right part.
+  type ProfileTab = 'overview' | 'orders' | 'receivings' | 'shipments' | 'deliveries' | 'ledger' | 'invoices' | 'activity'
+  const [tabParam, setTabParam] = useUrlParam('tab')
+  const profileTab = (tabParam || 'overview') as ProfileTab
+  const setProfileTab = (t: ProfileTab) => setTabParam(t === 'overview' ? null : t)
+  const [newOrderOpen, setNewOrderOpen] = useState(false)
+  const [openReceivingId, setOpenReceivingId] = useState<string | null>(null)
   const [actionsOpen, setActionsOpen] = useState(false)
   useOpenEditFromNavigation(useCallback(() => setEditOpen(true), []))
   const { canViewFinancialSensitive, can } = useAuth()
   const deleteCustomer = useDeleteCustomer()
 
   const customerQuery = useCustomer(id)
+  const ordersQuery = useCustomerOrdersList({ customerId: id, pageSize: 50 }, { enabled: Boolean(id) && can('orders:read') })
+  const orders = ordersQuery.data?.data ?? []
   const { data: areas = [] } = useAreas()
   const updateCustomer = useUpdateCustomer(id ?? '')
   const recordPayment = useRecordPayment()
@@ -282,6 +294,22 @@ export function CustomerProfilePage() {
   const merchantsUsed = customer.merchantsUsed ?? []
   const collections = customer.collections ?? []
   const activity = customer.activity ?? []
+  const attention = customerAttention({
+    customerId: customer.id,
+    status: customer.status,
+    creditLimit: customer.creditLimit,
+    balances: (balancesByCurrency as Array<{ balance?: string; currency?: { code: string }; code?: string }>).map((b) => ({ code: b.currency?.code ?? b.code ?? '', balance: String(b.balance ?? '0') })),
+    receivings: customer.receivings ?? [],
+    pendingReceivings: customer.pendingReceivings ?? [],
+    deliveries,
+    orders: orders.map((o) => ({ id: o.id, orderNumber: o.orderNumber, status: o.status, merchantOrderCount: o.merchantOrders.length })),
+  }, can)
+  const runAttention = (a: CustomerAttentionAction) => {
+    if (a.kind === 'open-receiving') setOpenReceivingId(a.receivingId)
+    else if (a.kind === 'create-shipment') navigate('/shipments/new', { state: { receivingId: a.receivingId, customerId: customer.id } })
+    else if (a.kind === 'tab') setProfileTab(a.tab as ProfileTab)
+    else navigate(a.to)
+  }
   const { balance: primaryBalance, code: primaryCurrencyCode } = getPrimaryAccountBalance(
     customer.account?.id,
     accountSummaries,
@@ -426,7 +454,12 @@ export function CustomerProfilePage() {
                 ]}
               />
             ) : null}
-            <Button size="sm" icon={<Plus className="size-4" />} onClick={() => navigate('/turkey-receiving', { state: { customerId: id } })}>
+            {can('orders:write') ? (
+              <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setNewOrderOpen(true)}>
+                New Order
+              </Button>
+            ) : null}
+            <Button size="sm" variant={can('orders:write') ? 'secondary' : undefined} icon={<Plus className="size-4" />} onClick={() => navigate('/turkey-receiving', { state: { customerId: id } })}>
               New Receiving
             </Button>
             <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => navigate('/shipments/new', { state: { customerId: id } })}>
@@ -463,10 +496,33 @@ export function CustomerProfilePage() {
         </dl>
       </Card>
 
+      {/* Customer Workspace: what needs doing for this customer, with the action in place when the person may do it. */}
+      {attention.length > 0 ? (
+        <ul className="flex flex-col gap-1.5" aria-label="Needs attention">
+          {attention.map((a) => (
+            <li
+              key={a.id}
+              className={cn(
+                'flex items-start justify-between gap-3 rounded-[var(--radius-md)] px-3 py-2 text-[12.5px]',
+                a.tone === 'problem' && 'bg-[var(--color-danger-bg)] text-[var(--color-danger-text)]',
+                a.tone === 'warning' && 'bg-[var(--color-warning-bg)] text-[var(--color-warning-text)]',
+                a.tone === 'info' && 'bg-[var(--color-info-bg)] text-[var(--color-info-text)]',
+              )}
+            >
+              <span>{a.text}</span>
+              {a.action ? (
+                <button type="button" className="shrink-0 font-semibold underline" onClick={() => runAttention(a.action!)}>{a.action.label}</button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       <div className="flex flex-wrap gap-2">
         {(
           [
             ['overview', 'Overview'],
+            ['orders', `Orders${orders.length ? ` (${orders.length})` : ''}`],
             ['receivings', 'Goods Received'],
             ['shipments', 'Shipments'],
             ['deliveries', 'Deliveries'],
@@ -475,7 +531,7 @@ export function CustomerProfilePage() {
             ['activity', 'Activity'],
           ] as const
         )
-          .filter(([key]) => key !== 'invoices' || can('invoices:read'))
+          .filter(([key]) => (key !== 'invoices' || can('invoices:read')) && (key !== 'orders' || can('orders:read')))
           .map(([key, label]) => (
           <button
             key={key}
@@ -492,6 +548,46 @@ export function CustomerProfilePage() {
           </button>
         ))}
       </div>
+
+      {profileTab === 'orders' ? (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <SectionHeading label="Orders" accent="ops" />
+            {can('orders:write') ? (
+              <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setNewOrderOpen(true)}>New Order</Button>
+            ) : null}
+          </div>
+          {orders.length === 0 ? (
+            <DetailCard>
+              <EmptyState title="No orders yet" message="Record an order before the goods reach Turkey, then follow it to delivery in its workspace." />
+            </DetailCard>
+          ) : (
+            <DetailCard>
+              <DataTable>
+                <table className="ui-table min-w-[640px]">
+                  <thead>
+                    <tr><th>Order</th><th>Description</th><th>Merchants</th><th>Status</th><th>Payment</th><th>Opened</th></tr>
+                  </thead>
+                  <tbody>
+                    {orders.map((o) => {
+                      return (
+                        <tr key={o.id} className="is-clickable" onClick={() => navigate(`/customer-orders/${o.id}/workspace`)}>
+                          <td className="cell-primary"><Link to={`/customer-orders/${o.id}/workspace`} className="text-[var(--color-brand-link)] hover:underline" onClick={(e) => e.stopPropagation()}>{o.orderNumber}</Link></td>
+                          <td className="max-w-[260px] truncate">{o.description}</td>
+                          <td>{o.merchantOrders.length}</td>
+                          <td><CustomerOrderStatusBadge status={o.status} /></td>
+                          <td>{(o.payment?.paymentStatus ?? o.paymentStatus).toLowerCase()}</td>
+                          <td>{formatDate(o.createdAt)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </DataTable>
+            </DetailCard>
+          )}
+        </section>
+      ) : null}
 
       {/* Key metrics ---------------------------------------------------- */}
       {canViewFinancialSensitive && profileTab === 'overview' ? (
@@ -660,7 +756,7 @@ export function CustomerProfilePage() {
                   <th>Shipment</th>
                   <th>Driver</th>
                   <th>Status</th>
-                  <th>Due</th>
+                  <th>Left at door</th>
                 </tr>
               </thead>
               <tbody>
@@ -675,7 +771,12 @@ export function CustomerProfilePage() {
                     </td>
                     <td>{d.driver?.name ?? '—'}</td>
                     <td>{d.deliveryStatus.replace(/_/g, ' ')}</td>
-                    <td>{d.remaining}</td>
+                    <td>
+                      {d.remainingAtDoor ?? d.remaining}
+                      {d.officeCredit && Number(d.officeCredit) > 0 ? (
+                        <span className="block text-[11px] text-[var(--color-text-muted)]">{d.officeCredit} paid at office</span>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -974,6 +1075,13 @@ export function CustomerProfilePage() {
         onSubmit={handlePayment}
       />
 
+      <NewCustomerOrderDrawer
+        open={newOrderOpen}
+        onClose={() => setNewOrderOpen(false)}
+        customerId={customer.id}
+        onSuccess={(orderId) => { setNewOrderOpen(false); navigate(`/customer-orders/${orderId}/workspace`) }}
+      />
+      <ReceivingDetailDrawer receivingId={openReceivingId} onClose={() => { setOpenReceivingId(null); void customerQuery.refetch() }} />
       <EditCustomerDrawer
         open={editOpen}
         onClose={() => setEditOpen(false)}

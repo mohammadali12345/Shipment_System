@@ -16,11 +16,12 @@ export const customerOrderKeys = {
   detail: (id: string) => [DOMAIN, 'detail', id] as const,
 }
 
-export function useCustomerOrdersList(filters: CustomerOrderListParams = {}) {
+export function useCustomerOrdersList(filters: CustomerOrderListParams = {}, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: customerOrderKeys.list(filters as Record<string, unknown>),
     queryFn: ({ signal }) => customerOrdersApi.list({ ...filters, signal }),
     placeholderData: (prev) => prev,
+    enabled: options.enabled ?? true,
   })
 }
 

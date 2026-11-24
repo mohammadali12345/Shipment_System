@@ -1,3 +1,4 @@
+import { deliveryQueueWhere } from '../workspace/workQueues.js'
 import { enforceReleaseRule, type CustomerOverride } from '../customer/customerPolicy.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
@@ -11,6 +12,8 @@ import { financialTransaction, lockRow, lockRows } from '../finance/concurrency.
 
 export type DeliveryListInput = PaginationParams & {
   search?: string
+  /** Work queue (see services/workspace/workQueues.ts). */
+  queue?: string
   status?: string
   paymentStatus?: string
   driverId?: string
@@ -24,6 +27,8 @@ export type DeliveryListInput = PaginationParams & {
 
 function buildDeliveryWhere(input: DeliveryListInput): Prisma.DeliveryWhereInput {
   const where: Prisma.DeliveryWhereInput = {}
+  const qw = deliveryQueueWhere(input.queue)
+  if (qw) where.AND = [...((Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []) as object[]), qw] as never
 
   if (input.status) where.deliveryStatus = input.status as Prisma.EnumDeliveryStatusFilter['equals']
   if (input.paymentStatus) where.paymentStatus = input.paymentStatus as Prisma.EnumPaymentStatusFilter['equals']

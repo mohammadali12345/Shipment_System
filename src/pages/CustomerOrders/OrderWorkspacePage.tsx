@@ -3,12 +3,18 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { OrderWorkspace } from '../../api/customerOrders'
 import { useAuth } from '../../app/providers/AuthProvider'
+import { useApp } from '../../app/providers/AppProvider'
+import { apiErrorMessage } from '../../api/client'
+import { useUrlParam } from '../../hooks/useUrlState'
+import { useAssignShipmentsToLoad } from '../../hooks/queries/useShipments'
+import { AddToLoadModal } from '../Shipments/AddToLoadModal'
+import { AssignDriverModal } from '../../components/shared/AssignDriverModal'
 import { OrderDepositsList } from '../../components/orders/OrderDepositsList'
 import { Button } from '../../components/ui/Button'
 import { PageSkeleton } from '../../components/ui/Skeleton'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Tabs } from '../../components/ui/Tabs'
-import { useOrderWorkspace } from '../../hooks/queries/useCustomerOrders'
+import { useCustomerOrder, useIssueOrderInvoice, useOrderWorkspace } from '../../hooks/queries/useCustomerOrders'
 import {
   apiDeliveryStatusMap,
   apiLoadStatusMap,
@@ -46,9 +52,16 @@ export function OrderWorkspacePage() {
   const { can } = useAuth()
   const query = useOrderWorkspace(id)
   const ws = query.data
-  const [tab, setTab] = useState<Tab>('goods')
-  const [receivingId, setReceivingId] = useState<string | null>(null)
+  // The tab and the open goods entry are in the URL (Back keeps them; links can open the Money tab directly).
+  const [tabParam, setTabParam] = useUrlParam('tab')
+  const tab = (['goods', 'transport', 'money', 'activity'].includes(tabParam) ? tabParam : 'goods') as Tab
+  const setTab = (t: Tab) => setTabParam(t === 'goods' ? null : t)
+  const [receivingId, setReceivingId] = useUrlParam('receiving')
   const [addMerchantOpen, setAddMerchantOpen] = useState(false)
+  const [loadTarget, setLoadTarget] = useState<{ shipmentIds: string[]; method: 'AIR' | 'SEA'; weightKg: string } | null>(null)
+  const [driverTarget, setDriverTarget] = useState<{ deliveryIds: string[]; plannedDriverId?: string | null } | null>(null)
+  const assignToLoad = useAssignShipmentsToLoad()
+  const { showToast } = useApp()
 
   const progress = useMemo(() => (ws ? orderProgress(ws, can) : null), [ws, can])
 
@@ -64,7 +77,9 @@ export function OrderWorkspacePage() {
   const run = (action: WorkspaceAction) => {
     switch (action.kind) {
       case 'add-merchant': setAddMerchantOpen(true); return
-      case 'open-receiving': setReceivingId(action.receivingId); return
+      case 'open-receiving': setReceivingId(action.receivingId, { push: true }); return
+      case 'add-to-load': setLoadTarget({ shipmentIds: action.shipmentIds, method: action.method, weightKg: action.weightKg }); return
+      case 'assign-driver': setDriverTarget({ deliveryIds: action.deliveryIds, plannedDriverId: action.plannedDriverId }); return
       case 'create-shipment': navigate('/shipments/new', { state: { receivingId: action.receivingId, customerId: action.customerId } }); return
       case 'link': navigate(action.to); return
     }
@@ -78,13 +93,13 @@ export function OrderWorkspacePage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <Link to={`/customer-orders/${ws.order.id}`} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
-            <ArrowLeft className="size-3.5" aria-hidden /> Classic order page
+            <ArrowLeft className="size-3.5" aria-hidden /> Classic order page (edit details, WhatsApp, deposits form)
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <h1 className="text-[1.35rem] font-bold tracking-tight text-[var(--color-text-primary)]">{ws.order.orderNumber}</h1>
             <CustomerOrderStatusBadge status={ws.order.status as never} />
             <span className="rounded-full border border-dashed border-[var(--color-border-strong,var(--color-border))] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-              Workspace preview
+              Order workspace
             </span>
           </div>
           <p className="mt-0.5 text-[13px] text-[var(--color-text-secondary)]">
@@ -187,12 +202,39 @@ export function OrderWorkspacePage() {
         ]}
       />
 
-      {tab === 'goods' ? <GoodsTab ws={ws} onOpenReceiving={setReceivingId} onAddMerchant={can('orders:write') ? () => setAddMerchantOpen(true) : undefined} /> : null}
+      {tab === 'goods' ? <GoodsTab ws={ws} onOpenReceiving={(rid) => setReceivingId(rid, { push: true })} onAddMerchant={can('orders:write') ? () => setAddMerchantOpen(true) : undefined} /> : null}
       {tab === 'transport' ? <TransportTab ws={ws} /> : null}
       {tab === 'money' ? <MoneyTab ws={ws} /> : null}
       {tab === 'activity' ? <ActivityTab ws={ws} /> : null}
 
-      <ReceivingDetailDrawer receivingId={receivingId} onClose={() => { setReceivingId(null); void query.refetch() }} />
+      <ReceivingDetailDrawer receivingId={receivingId || null} onClose={() => { setReceivingId(null); void query.refetch() }} />
+      {loadTarget ? (
+        <AddToLoadModal
+          open
+          onClose={() => setLoadTarget(null)}
+          shipmentIds={loadTarget.shipmentIds}
+          primaryMethod={loadTarget.method}
+          totalWeightKg={loadTarget.weightKg}
+          assigning={assignToLoad.isPending}
+          onAssign={async (loadId, loadNumber) => {
+            try {
+              await assignToLoad.mutateAsync({ shipmentIds: loadTarget.shipmentIds, loadId })
+              showToast(`${loadTarget.shipmentIds.length} shipment(s) put on ${loadNumber}.`, 'success')
+              setLoadTarget(null)
+              void query.refetch()
+            } catch (error) {
+              showToast(apiErrorMessage(error, 'Could not put the shipment on the load.'), 'error')
+            }
+          }}
+        />
+      ) : null}
+      <AssignDriverModal
+        open={driverTarget !== null}
+        onClose={() => setDriverTarget(null)}
+        deliveryIds={driverTarget?.deliveryIds ?? []}
+        plannedDriverId={driverTarget?.plannedDriverId}
+        onAssigned={() => { showToast('Driver assigned.', 'success'); void query.refetch() }}
+      />
       <NewMerchantOrderDrawer
         open={addMerchantOpen}
         onClose={() => setAddMerchantOpen(false)}
@@ -346,8 +388,74 @@ function TransportTab({ ws }: { ws: OrderWorkspace }) {
 function MoneyTab({ ws }: { ws: OrderWorkspace }) {
   const ps = mapApiStatus(apiPaymentStatusMap, ws.order.paymentStatus)
   const deliveries = ws.shipments.filter((s) => s.delivery)
+  const { can } = useAuth()
+  const { showToast } = useApp()
+  const orderQuery = useCustomerOrder(ws.order.id)
+  const issueInvoice = useIssueOrderInvoice(ws.order.id)
+  const lines = orderQuery.data?.payment?.byCurrency ?? []
+  const officeTotal = deliveries.reduce((n, s) => n + Number(s.delivery?.officeCredit ?? 0), 0)
   return (
     <div className="flex flex-col gap-3">
+      <section className="ui-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionTitle icon={<Wallet className="size-4 text-[var(--color-text-muted)]" aria-hidden />}>This order’s charges and payments</SectionTitle>
+          {/* Same right as the API (invoices:write); the order is invoiced with the existing rule. */}
+          {can('invoices:write') ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={issueInvoice.isPending}
+              onClick={async () => {
+                try {
+                  const inv = await issueInvoice.mutateAsync()
+                  showToast(`Invoice ${inv.invoiceNumber} created.`, 'success')
+                } catch (err) {
+                  showToast(apiErrorMessage(err, 'Could not create the invoice.'), 'error')
+                }
+              }}
+            >
+              {issueInvoice.isPending ? 'Creating…' : 'Create invoice'}
+            </Button>
+          ) : null}
+        </div>
+        {lines.length === 0 ? (
+          <p className="mt-2 text-[12.5px] text-[var(--color-text-muted)]">Nothing charged on this order yet.</p>
+        ) : (
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-[12.5px]">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-wide text-[var(--color-text-muted)]">
+                  <th className="py-1.5 pr-3 font-semibold">Currency</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">Goods</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">Commission</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">Shipping</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">Paid</th>
+                  <th className="py-1.5 text-right font-semibold">Remaining</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.currencyId} className="border-t border-[var(--color-border)] tabular-nums">
+                    <td className="py-2 pr-3 font-semibold">{l.code}</td>
+                    <td className="py-2 pr-3 text-right">{l.goods}</td>
+                    <td className="py-2 pr-3 text-right">{l.commission}</td>
+                    <td className="py-2 pr-3 text-right">{l.shipping}</td>
+                    <td className="py-2 pr-3 text-right">{l.paid}</td>
+                    <td className="py-2 text-right font-semibold">{l.remaining}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-2 text-[11.5px] text-[var(--color-text-muted)]">From the ledger: charges posted for this order minus its deposits and door collections (reversed entries excluded).</p>
+        {officeTotal > 0 ? (
+          <p className="mt-1.5 rounded-[var(--radius-sm)] bg-[var(--color-info-bg)] px-2.5 py-1.5 text-[11.5px] text-[var(--color-info-text)]">
+            {officeTotal.toFixed(2)} of this order’s shipping was paid at the office. That payment is on the customer’s account (not linked to an
+            order), so it is not in “Paid” above, but it is not collected again at the door.
+          </p>
+        ) : null}
+      </section>
       <section className="ui-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionTitle icon={<Wallet className="size-4 text-[var(--color-text-muted)]" aria-hidden />}>Shipping at the door</SectionTitle>
@@ -391,11 +499,10 @@ function MoneyTab({ ws }: { ws: OrderWorkspace }) {
       <section className="ui-card p-4">
         <OrderDepositsList orderId={ws.order.id} />
         <p className="mt-2 text-[12px] text-[var(--color-text-muted)]">
-          Goods charges, deposits, invoices and the statement stay on the{' '}
+          Invoices list and the customer statement are on the{' '}
           <Link to={`/customer-orders/${ws.order.id}`} className="inline-flex items-center gap-0.5 font-semibold text-[var(--color-brand-link)] hover:underline">
             classic order page <ExternalLink className="size-3" aria-hidden />
-          </Link>{' '}
-          in this preview.
+          </Link>.
         </p>
       </section>
     </div>

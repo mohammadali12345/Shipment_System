@@ -1,4 +1,5 @@
 import { POST_ARRIVAL_LOAD_STATUSES } from '../workflow/statusTransitions.js'
+import { loadQueueWhere, shipmentQueueWhere } from '../workspace/workQueues.js'
 import { enforceCreateShipmentRule, type CustomerOverride } from '../customer/customerPolicy.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
@@ -67,9 +68,12 @@ export async function listShipments(
     method?: string
     unassigned?: boolean
     includeArchived?: boolean
+    queue?: string
   },
 ) {
   const where = buildShipmentWhere(input)
+  const qw = shipmentQueueWhere(input.queue)
+  if (qw) where.AND = [...((Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []) as object[]), qw] as never
 
   const [total, data, summary] = await Promise.all([
     prisma.shipment.count({ where }),
@@ -541,9 +545,12 @@ export async function listLoads(
     needsProcessing?: boolean
     /** true = loads whose arrival has been checked in; false = not yet checked in. */
     arrivalProcessed?: boolean
+    queue?: string
   },
 ) {
   const where: Prisma.LoadWhereInput = {}
+  const qw = loadQueueWhere(input.queue)
+  if (qw) where.AND = [...((Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []) as object[]), qw] as never
   if (input.status) where.status = input.status as Prisma.EnumLoadStatusFilter['equals']
   if (input.method) where.method = input.method as Prisma.EnumShipmentMethodFilter['equals']
   if (input.needsProcessing) {

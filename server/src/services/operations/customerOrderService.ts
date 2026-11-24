@@ -7,6 +7,7 @@ import {
   ReceivingStatus,
 } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
+import { orderQueueWhere } from '../workspace/workQueues.js'
 import { AppError } from '../../utils/errors.js'
 import { money } from '../../utils/decimal.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
@@ -54,9 +55,12 @@ export async function listCustomerOrders(
     status?: CustomerOrderStatus
     paymentStatus?: PaymentStatus
     customerId?: string
+    queue?: string
   },
 ) {
   const where: Prisma.CustomerOrderWhereInput = {}
+  const qw = orderQueueWhere(input.queue)
+  if (qw) where.AND = [...((Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []) as object[]), qw] as never
 
   if (input.status) where.status = input.status
   if (input.paymentStatus) where.paymentStatus = input.paymentStatus

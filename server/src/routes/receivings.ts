@@ -83,6 +83,7 @@ export async function receivingRoutes(app: FastifyInstance) {
     const pagination = parsePagination(request)
     const query = request.query as Record<string, string | undefined>
     return serialize(await receivingService.listReceivings(app.prisma, {
+      queue: (request.query as Record<string, string | undefined>).queue,
       ...pagination,
       search: parseSearch(request),
       status: query.status,

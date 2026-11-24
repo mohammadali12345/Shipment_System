@@ -37,6 +37,7 @@ export const loadsApi = {
   list: (params: LoadListParams = {}) =>
     apiRequest<LoadListResponse>(
       `/loads${buildQuery({
+        queue: params.queue,
         page: params.page,
         pageSize: params.pageSize,
         search: params.search,

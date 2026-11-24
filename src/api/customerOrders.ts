@@ -181,6 +181,8 @@ export interface UpdateMerchantOrderInput {
 }
 
 export interface CustomerOrderListParams {
+  /** Work queue key (server/src/services/workspace/workQueues.ts). */
+  queue?: string
   page?: number
   pageSize?: number
   search?: string
@@ -193,6 +195,7 @@ export const customerOrdersApi = {
   list: (params: CustomerOrderListParams = {}) =>
     apiRequest<PaginatedResponse<ApiCustomerOrderListItem>>(
       `/customer-orders${buildQuery({
+        queue: params.queue,
         page: params.page,
         pageSize: params.pageSize,
         search: params.search,

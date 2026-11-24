@@ -1,3 +1,4 @@
+import { receivingQueueWhere } from '../workspace/workQueues.js'
 import { enforceCreateShipmentRule, type CustomerOverride } from '../customer/customerPolicy.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
@@ -18,9 +19,13 @@ function buildReceivingWhere(
     goodsTypeId?: string
     receivedFrom?: Date
     receivedTo?: Date
+    /** Work queue (see services/workspace/workQueues.ts). */
+    queue?: string
   },
 ): Prisma.ReceivingWhereInput {
   const where: Prisma.ReceivingWhereInput = {}
+  const qw = receivingQueueWhere(input.queue)
+  if (qw) where.AND = [...((Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []) as object[]), qw] as never
   if (input.status) where.status = input.status as Prisma.EnumReceivingStatusFilter['equals']
   if (input.customerId) where.customerId = input.customerId
   if (input.merchantId) where.merchantId = input.merchantId
@@ -96,6 +101,7 @@ export async function listReceivings(
     goodsTypeId?: string
     receivedFrom?: Date
     receivedTo?: Date
+    queue?: string
   },
 ) {
   const where = buildReceivingWhere(input)
