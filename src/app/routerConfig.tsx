@@ -66,6 +66,9 @@ const TurkeyWorkspacePage = lazy(() =>
 const LebanonWorkspacePage = lazy(() =>
   import('../pages/Work/LebanonWorkspacePage').then((m) => ({ default: m.LebanonWorkspacePage })),
 )
+const FinanceWorkspacePage = lazy(() =>
+  import('../pages/Work/FinanceWorkspacePage').then((m) => ({ default: m.FinanceWorkspacePage })),
+)
 const OrderWorkspacePage = lazy(() =>
   import('../pages/CustomerOrders/OrderWorkspacePage').then((m) => ({ default: m.OrderWorkspacePage })),
 )
@@ -141,6 +144,7 @@ export const router = createBrowserRouter([
       { path: 'customer-orders/:id/workspace', element: suspense(<OrderWorkspacePage />) },
       { path: 'work/turkey', element: suspense(<TurkeyWorkspacePage />) },
       { path: 'work/lebanon', element: suspense(<LebanonWorkspacePage />) },
+      { path: 'work/finance', element: suspense(<FinanceWorkspacePage />) },
       { path: 'reports', element: suspense(<ReportsOverviewPage />) },
       { path: 'reports/:reportKey', element: suspense(<ReportDetailPage />) },
       { path: 'settings', element: suspense(<SettingsPage />) },

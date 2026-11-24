@@ -71,6 +71,11 @@ export interface DataChecksResult {
 export const cashControlApi = {
   reverse: (input: ReverseInput) => apiRequest<{ id: string; reversalNumber: string }>('/reversals', { method: 'POST', body: input }),
 
+  /** Reversals, newest first (who reversed what, and why). */
+  reversals: (params: { page?: number; pageSize?: number } = {}, signal?: AbortSignal) =>
+    apiRequest<{ data: Array<{ id: string; reversalNumber: string; originalType: string; originalId: string; reason: string; createdAt: string; createdBy: { id: string; name: string } | null }>; pagination: { total: number; totalPages: number } }>(
+      `/reversals?page=${params.page ?? 1}&pageSize=${params.pageSize ?? 20}`, { signal }),
+
   summary: (signal?: AbortSignal) => apiRequest<{ data: CashSummaryRow[] }>('/cash/summary', { signal }),
 
   movements: (params: { accountId?: string; page?: number; pageSize?: number }, signal?: AbortSignal) =>

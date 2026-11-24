@@ -1,5 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import type { Permission } from '../../auth/permissions.js'
+import { getOutstandingAccountIdsPaginated } from '../finance/accountBalance.js'
+import { listDriverMoneyOverview } from '../finance/driverFinance.js'
 
 /**
  * Work queues — the department workspaces' "what is waiting for us" lists. READ ONLY.
@@ -123,6 +125,22 @@ export async function getWorkSummary(prisma: PrismaClient, area: WorkArea, permi
       () => prisma.delivery.count({ where: DELIVERY_QUEUES.exceptions }))
     add('collections:read', { key: 'delivered-unpaid', label: 'Delivered, money owed', hint: 'Collect or follow up', to: 'deliveries:delivered-unpaid', tone: 'todo' },
       () => prisma.delivery.count({ where: DELIVERY_QUEUES['delivered-unpaid'] }))
+  }
+
+  if (area === 'finance') {
+    // Same definitions as the finance lists these queues open (accounts list "outstanding", cash counts, hand over).
+    add('finance:read', { key: 'counts-to-approve', label: 'Cash counts to approve', hint: 'A count differs from the system', to: 'counts:PENDING_APPROVAL', tone: 'todo' },
+      () => prisma.cashCount.count({ where: { status: 'PENDING_APPROVAL' } }))
+    add('accounts:read', { key: 'merchants-to-pay', label: 'Merchants we owe', hint: 'Pay from the merchant’s line', to: 'accounts:MERCHANT', tone: 'todo' },
+      async () => (await getOutstandingAccountIdsPaginated(prisma, { type: 'MERCHANT', outstanding: true, skip: 0, take: 1 })).total)
+    add('accounts:read', { key: 'customers-owing', label: 'Customers who owe', hint: 'Record a payment or send a statement', to: 'accounts:CUSTOMER', tone: 'waiting' },
+      async () => (await getOutstandingAccountIdsPaginated(prisma, { type: 'CUSTOMER', outstanding: true, skip: 0, take: 1 })).total)
+    add('handovers:read', { key: 'drivers-holding-cash', label: 'Drivers holding cash', hint: 'Hand over to a cashbox', to: 'drivers:holding', tone: 'todo' },
+      async () => (await listDriverMoneyOverview(prisma)).data.filter((r) => Number(r.money.cashHeld) > 0).length)
+    add('collections:read', { key: 'delivered-unpaid', label: 'Delivered, money owed', hint: 'Collect or follow up', to: 'deliveries:delivered-unpaid', tone: 'todo' },
+      () => prisma.delivery.count({ where: DELIVERY_QUEUES['delivered-unpaid'] }))
+    add('finance:read', { key: 'recent-reversals', label: 'Reversals this week', hint: 'Who reversed what, and why', to: 'reversals:recent', tone: 'waiting' },
+      () => prisma.financialReversal.count({ where: { createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) } } }))
   }
 
   return Promise.all(jobs)

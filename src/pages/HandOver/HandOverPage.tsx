@@ -1,5 +1,6 @@
 import { HandCoins, MoreHorizontal, TriangleAlert, Truck, Wallet } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useUrlParam } from '../../hooks/useUrlState'
 import { apiErrorMessage } from '../../api/client'
 import type { DriverMoneyOverviewRow } from '../../api/driverMoney'
 import { useAuth } from '../../app/providers/AuthProvider'
@@ -79,6 +80,14 @@ export function HandOverPage() {
   const [menuId, setMenuId] = useState<string | null>(null)
 
   const rows = overview.data?.data ?? []
+  // /hand-over?driverId=<id> (from a workspace or a driver's profile) opens that driver's hand over directly.
+  const [driverParam, setDriverParam] = useUrlParam('driverId')
+  useEffect(() => {
+    if (!driverParam || !can('handovers:write')) return
+    const row = rows.find((r) => r.driver.id === driverParam)
+    if (row) { setHandoverFor(row); setDriverParam(null) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driverParam, rows])
   const totals = useMemo(
     () => ({
       holding: sumByCurrency(rows, (r) => r.money.cashHeld),

@@ -73,8 +73,9 @@ const SIDEBAR_GROUPS: SidebarGroupDef[] = [
     items: [
       { label: 'Turkey operations', path: '/work/turkey' },
       { label: 'Lebanon operations', path: '/work/lebanon' },
+      { label: 'Finance', path: '/work/finance' },
     ],
-    roles: ['OWNER', 'ADMIN', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
+    roles: ['OWNER', 'ADMIN', 'FINANCE', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
   },
   {
     id: 'shipping',

@@ -312,7 +312,8 @@ function CountModal({ box, onClose }: { box: CashSummaryRow; onClose: () => void
   )
 }
 
-function DecisionModal({ count, onClose }: { count: CashCountRow; onClose: () => void }) {
+/** Approve or reject a cash count that differs (also used by the Finance workspace). */
+export function DecisionModal({ count, onClose }: { count: CashCountRow; onClose: () => void }) {
   const { showToast } = useApp()
   const decide = useDecideCashCount()
   const [note, setNote] = useState('')

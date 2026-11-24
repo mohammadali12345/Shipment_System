@@ -59,6 +59,24 @@ describe.skipIf(!runIntegration)('Work queues (isolated database)', () => {
     }
   }, 120_000)
 
+  it('finance queue counts equal the finance lists they open', async () => {
+    const summary = JSON.parse((await get('owner', '/api/work/summary?area=finance')).body) as Summary
+    const byKey = Object.fromEntries(summary.queues.map((q) => [q.key, q.count]))
+    const total = async (url: string) => (JSON.parse((await get('owner', url)).body) as { pagination: { total: number } }).pagination.total
+    expect(byKey['counts-to-approve']).toBe(await total('/api/cash/counts?status=PENDING_APPROVAL&pageSize=1'))
+    expect(byKey['merchants-to-pay']).toBe(await total('/api/accounts?type=MERCHANT&outstanding=true&pageSize=1'))
+    expect(byKey['customers-owing']).toBe(await total('/api/accounts?type=CUSTOMER&outstanding=true&pageSize=1'))
+    expect(byKey['delivered-unpaid']).toBe(await total('/api/deliveries?queue=delivered-unpaid&pageSize=1'))
+    const overview = JSON.parse((await get('owner', '/api/handovers/overview')).body) as { data: Array<{ money: { cashHeld: string } }> }
+    expect(byKey['drivers-holding-cash']).toBe(overview.data.filter((r) => Number(r.money.cashHeld) > 0).length)
+    // Turkey staff have no finance queues except none; Finance gets them.
+    const turkeyFinance = (JSON.parse((await get('turkey', '/api/work/summary?area=finance')).body) as Summary).queues.map((q) => q.key)
+    expect(turkeyFinance).not.toContain('counts-to-approve')
+    expect(turkeyFinance).not.toContain('customers-owing')
+    const financeKeys = (JSON.parse((await get('finance', '/api/work/summary?area=finance')).body) as Summary).queues.map((q) => q.key)
+    expect(financeKeys).toEqual(expect.arrayContaining(['counts-to-approve', 'merchants-to-pay', 'customers-owing', 'drivers-holding-cash', 'delivered-unpaid', 'recent-reversals']))
+  }, 120_000)
+
   it('the arrived load and the driverless delivery appear in the Lebanon queues', async () => {
     const summary = JSON.parse((await get('owner', '/api/work/summary?area=lebanon')).body) as Summary
     expect(summary.queues.find((q) => q.key === 'to-check-in')?.count).toBeGreaterThan(0)
