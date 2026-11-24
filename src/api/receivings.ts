@@ -121,10 +121,11 @@ export const receivingsApi = {
       body: { ...input, clientMutationId: input.clientMutationId ?? newClientMutationId() },
     }),
 
-  confirmWeight: (id: string, weightKg: string) =>
+  /** `lineWeights` (by line id) is needed when two or more customers' lines have no weight yet. */
+  confirmWeight: (id: string, weightKg: string, lineWeights?: Record<string, string>) =>
     apiRequest<{ id: string; weightKg: string; status: string }>(`/receivings/${id}/confirm-weight`, {
       method: 'PATCH',
-      body: { weightKg },
+      body: lineWeights ? { weightKg, lineWeights } : { weightKg },
     }),
 
   /** Confirms the weight of several entries; each is checked and saved on its own. */

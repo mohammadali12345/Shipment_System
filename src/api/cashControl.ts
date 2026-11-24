@@ -1,7 +1,7 @@
 import { apiRequest, buildQuery, newClientMutationId } from './client'
 import type { PaginatedResponse } from './types'
 
-export type ReversalKind = 'COLLECTION' | 'EXPENSE' | 'TRANSFER' | 'HANDOVER' | 'GOODS_FUNDING' | 'CASH_MOVEMENT' | 'LEDGER_ENTRY'
+export type ReversalKind = 'COLLECTION' | 'EXPENSE' | 'TRANSFER' | 'HANDOVER' | 'GOODS_FUNDING' | 'CASH_MOVEMENT' | 'LEDGER_ENTRY' | 'ORDER_DEPOSIT'
 
 export interface ReverseInput {
   kind: ReversalKind

@@ -250,6 +250,39 @@ export async function createShipment(
   })
 }
 
+/** The receivings behind these shipments, whether linked directly (single customer) or through a line. */
+async function receivingIdsOf(tx: Prisma.TransactionClient, shipmentIds: string[]): Promise<string[]> {
+  const rows = await tx.shipment.findMany({
+    where: { id: { in: shipmentIds } },
+    select: { receivingId: true, receivingLine: { select: { receivingId: true } } },
+  })
+  return [...new Set(rows.flatMap((r) => [r.receivingId, r.receivingLine?.receivingId]).filter(Boolean) as string[])]
+}
+
+/**
+ * A receiving is "on a load" once every one of its lines has a shipment on a load; it goes back to "shipment
+ * created" when any of them is taken off. Only receivings already past shipment creation are touched.
+ */
+async function syncReceivingLoadStatus(tx: Prisma.TransactionClient, receivingIds: string[]) {
+  if (receivingIds.length === 0) return
+  const receivings = await tx.receiving.findMany({
+    where: { id: { in: receivingIds }, status: { in: ['SHIPMENT_CREATED', 'ASSIGNED_TO_LOAD'] } },
+    select: {
+      id: true,
+      status: true,
+      shipment: { select: { loadId: true } },
+      lines: { select: { shipment: { select: { loadId: true } } } },
+    },
+  })
+  for (const r of receivings) {
+    const lineShipments = r.lines.map((l) => l.shipment)
+    const shipments = lineShipments.length ? lineShipments : [r.shipment]
+    const allOnLoad = shipments.length > 0 && shipments.every((sh) => Boolean(sh?.loadId))
+    const next = allOnLoad ? 'ASSIGNED_TO_LOAD' : 'SHIPMENT_CREATED'
+    if (next !== r.status) await tx.receiving.update({ where: { id: r.id }, data: { status: next } })
+  }
+}
+
 export async function assignShipmentsToLoad(
   prisma: PrismaClient,
   input: { shipmentIds: string[]; loadId: string; userId: string },
@@ -281,10 +314,9 @@ export async function assignShipmentsToLoad(
       data: { loadId: load.id, status: 'LOADING' },
     })
 
-    await tx.receiving.updateMany({
-      where: { id: { in: shipments.map((s) => s.receivingId).filter(Boolean) as string[] } },
-      data: { status: 'ASSIGNED_TO_LOAD' },
-    })
+    // P0-4: a shipment made from one customer's line of a shared receiving has no receivingId, so the receiving
+    // was never moved forward. Work it out from all of the receiving's lines instead.
+    await syncReceivingLoadStatus(tx, await receivingIdsOf(tx, input.shipmentIds))
 
     await writeAudit(prisma, {
       userId: input.userId,
@@ -336,13 +368,7 @@ export async function unassignShipmentsFromLoad(
       data: { loadId: null, status: 'WAITING_FOR_LOAD' },
     })
 
-    await tx.receiving.updateMany({
-      where: {
-        id: { in: shipments.map((s) => s.receivingId).filter(Boolean) as string[] },
-        status: 'ASSIGNED_TO_LOAD',
-      },
-      data: { status: 'SHIPMENT_CREATED' },
-    })
+    await syncReceivingLoadStatus(tx, await receivingIdsOf(tx, input.shipmentIds))
 
     await writeAudit(prisma, {
       userId: input.userId,

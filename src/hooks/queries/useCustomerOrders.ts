@@ -128,3 +128,36 @@ export function useRecordOrderDeposit(customerOrderId: string) {
     },
   })
 }
+
+export function useOrderDeposits(customerOrderId: string) {
+  return useQuery({
+    queryKey: [...customerOrderKeys.detail(customerOrderId), 'deposits'],
+    queryFn: () => customerOrdersApi.listDeposits(customerOrderId),
+    enabled: Boolean(customerOrderId),
+  })
+}
+
+/** P0-6: Admin / Owner reverse one order deposit with a written reason. */
+export function useReverseOrderDeposit(customerOrderId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { entryId: string; reason: string }) =>
+      customerOrdersApi.reverseDeposit(customerOrderId, input.entryId, input.reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(customerOrderId) })
+      queryClient.invalidateQueries({ queryKey: customerOrderKeys.all })
+      for (const key of [['customers'], ['accounts'], ['account-ledger'], ['cashboxes'], ['dashboard'], ['reversals']]) {
+        queryClient.invalidateQueries({ queryKey: key })
+      }
+    },
+  })
+}
+
+/** Order Workspace (preview): the whole chain for one order. Refreshes with the order. */
+export function useOrderWorkspace(customerOrderId: string | undefined) {
+  return useQuery({
+    queryKey: [...customerOrderKeys.detail(customerOrderId ?? ''), 'workspace'],
+    queryFn: () => customerOrdersApi.workspace(customerOrderId!),
+    enabled: Boolean(customerOrderId),
+  })
+}

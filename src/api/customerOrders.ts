@@ -237,4 +237,88 @@ export const customerOrdersApi = {
 
   recordDeposit: (id: string, input: { amount: string; notes?: string; cashboxAccountId: string; clientMutationId: string }) =>
     apiRequest<{ ok: boolean }>(`/customer-orders/${id}/deposit`, { method: 'POST', body: input }),
+
+  /** Order Workspace (preview): the whole chain for one order, read only. */
+  workspace: (id: string) => apiRequest<OrderWorkspace>(`/customer-orders/${id}/workspace`),
+
+  listDeposits: (id: string) =>
+    apiRequest<{ data: OrderDeposit[]; canReverse: boolean }>(`/customer-orders/${id}/deposits`),
+
+  reverseDeposit: (id: string, entryId: string, reason: string) =>
+    apiRequest<{ id: string; reversalNumber: string }>(`/customer-orders/${id}/deposits/${entryId}/reverse`, { method: 'POST', body: { reason } }),
+}
+
+/** One deposit recorded on an order (the customer-side ledger entry). */
+export interface OrderDeposit {
+  id: string
+  entryNumber: string
+  description: string
+  amount: string
+  occurredAt: string
+  reversalId: string | null
+  currency: { code: string }
+  createdBy: { name: string } | null
+  reversal: { reversalNumber: string; reason: string; createdAt: string; createdBy: { name: string } | null } | null
+}
+
+/** Order Workspace (preview). Parts the person may not read are left out; `hidden` says which. */
+export interface OrderWorkspace {
+  order: {
+    id: string
+    orderNumber: string
+    status: string
+    paymentStatus: string
+    createdAt: string
+    customer: { id: string; code: string; name: string; paymentRule: string }
+  }
+  merchantOrders: Array<{
+    id: string
+    merchantOrderNumber: string
+    status: string
+    createdAt: string
+    merchant: { id: string; code: string; name: string }
+    receivings: Array<{
+      id: string
+      receivingNumber: string
+      status: string
+      receivedAt: string
+      weightKg: string | null
+      parcels: number
+      shared: boolean
+      goodsPaymentStatus: string
+      goodsResponsibility: string | null
+      goodsConfirmed: boolean
+      lines: Array<{ id: string; pieces: number; weightKg: string | null; shipmentId: string | null }>
+    }>
+  }>
+  shipments: Array<{
+    id: string
+    shipmentNumber: string
+    status: string
+    method: string
+    weightKg: string
+    parcels: number
+    finalShippingCharge: string
+    receivingId: string | null
+    receivingLineId: string | null
+    createdAt: string
+    shippingCurrency: { code: string }
+    plannedDriver: { id: string; name: string } | null
+    load?: { id: string; loadNumber: string; status: string; arrivalProcessedAt: string | null; readyForDeliveryAt: string | null } | null
+    delivery: {
+      id: string
+      deliveryNumber: string
+      deliveryStatus: string
+      paymentStatus: string
+      amountDue: string
+      amountCollected: string
+      deliveredAt: string | null
+      failureReason: string | null
+      driver: { id: string; name: string } | null
+      plannedDriver: { id: string; name: string } | null
+      officeCredit: string
+      remainingAtDoor: string
+    } | null
+  }>
+  hidden: { shipments: boolean; loads: boolean; deliveries: boolean }
 }

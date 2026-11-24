@@ -284,11 +284,18 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
   const [confirmWeightInput, setConfirmWeightInput] = useState('')
   const [confirmWeightError, setConfirmWeightError] = useState<string | null>(null)
   const [confirmWeightLoading, setConfirmWeightLoading] = useState(false)
+  // P0-4: a receiving shared by several customers needs the weight of each customer's line, not only the total.
+  const [lineWeightInputs, setLineWeightInputs] = useState<Record<string, string>>({})
   const query = useReceiving(receivingId ?? undefined)
   const receiving = query.data
   const status = receiving ? mapApiStatus(apiReceivingStatusMap, receiving.status) : null
   const confirmWhatsapp = useConfirmReceivingWhatsapp(receivingId ?? '')
   const isMultiCustomer = (receiving?.lines?.length ?? 0) > 1
+  const unweighedLines = (receiving?.lines ?? []).filter((l) => l.weightKg == null || l.weightKg === '')
+  const knownLineWeight = (receiving?.lines ?? []).filter((l) => !(l.weightKg == null || l.weightKg === '')).reduce((s, l) => s + Number(l.weightKg), 0)
+  const lineTotal = unweighedLines.length > 1 && unweighedLines.every((l) => Number(lineWeightInputs[l.id]) > 0)
+    ? (knownLineWeight + unweighedLines.reduce((s, l) => s + Number(lineWeightInputs[l.id]), 0)).toFixed(3).replace(/\.?0+$/, '')
+    : null
 
   return (
     <RightDrawer
@@ -384,8 +391,28 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
               <dd className="text-[13px] text-[var(--color-text-muted)]">
                 This receiving is incomplete. Enter the measured weight to mark it as received and allow shipment creation.
               </dd>
+              {unweighedLines.length > 1 ? (
+                <div className="flex flex-col gap-2">
+                  {unweighedLines.map((line) => (
+                    <FormField key={line.id} label={`${line.customer.code} · ${line.customer.name} (kg)`} required>
+                      <input
+                        className={inputClassName}
+                        inputMode="decimal"
+                        placeholder="e.g. 8.5"
+                        value={lineWeightInputs[line.id] ?? ''}
+                        onChange={(e) => { setLineWeightInputs((prev) => ({ ...prev, [line.id]: e.target.value })); setConfirmWeightError(null) }}
+                      />
+                    </FormField>
+                  ))}
+                </div>
+              ) : null}
               <div className="flex items-end gap-2">
                 <div className="flex-1">
+                  {unweighedLines.length > 1 ? (
+                    <FormField label="Total weight (kg)" error={confirmWeightError ?? undefined}>
+                      <input className={inputClassName} value={lineTotal ?? '—'} readOnly aria-readonly />
+                    </FormField>
+                  ) : (
                   <FormField label="Weight (kg)" required error={confirmWeightError ?? undefined}>
                     <input
                       className={inputClassName}
@@ -395,20 +422,34 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
                       onChange={(e) => { setConfirmWeightInput(e.target.value); setConfirmWeightError(null) }}
                     />
                   </FormField>
+                  )}
                 </div>
                 <Button
                   size="sm"
                   variant="primary"
                   disabled={confirmWeightLoading}
                   onClick={async () => {
-                    const err = weightInputError(confirmWeightInput)
-                    if (err) { setConfirmWeightError(err); return }
+                    let total = confirmWeightInput
+                    let lineWeights: Record<string, string> | undefined
+                    if (unweighedLines.length > 1) {
+                      for (const line of unweighedLines) {
+                        const lineErr = weightInputError(lineWeightInputs[line.id] ?? '')
+                        if (lineErr) { setConfirmWeightError(`${line.customer.name}: ${lineErr}`); return }
+                      }
+                      if (lineTotal == null) { setConfirmWeightError('Enter the weight of each customer.'); return }
+                      total = lineTotal
+                      lineWeights = Object.fromEntries(unweighedLines.map((l) => [l.id, lineWeightInputs[l.id]!]))
+                    } else {
+                      const err = weightInputError(confirmWeightInput)
+                      if (err) { setConfirmWeightError(err); return }
+                    }
                     setConfirmWeightLoading(true)
                     try {
-                      await receivingsApi.confirmWeight(receiving.id, confirmWeightInput)
+                      await receivingsApi.confirmWeight(receiving.id, total, lineWeights)
                       await query.refetch()
                       showToast('Weight confirmed. Receiving is now ready.', 'success')
                       setConfirmWeightInput('')
+                      setLineWeightInputs({})
                     } catch (e) {
                       showToast(apiErrorMessage(e, 'Could not confirm weight.'), 'error')
                     } finally {

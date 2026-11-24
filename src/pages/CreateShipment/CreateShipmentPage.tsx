@@ -17,7 +17,7 @@ import {
 import { BusinessDateInput } from '../../components/forms/BusinessDateInput'
 import { SelectedEntityPreview } from '../../components/forms/SelectedEntityPreview'
 import { useCreateShipmentFromReceiving, useReceiving } from '../../hooks/queries/useReceivings'
-import { useCreateShipment } from '../../hooks/queries/useShipments'
+import { useAssignShipmentsToLoad, useCreateShipment } from '../../hooks/queries/useShipments'
 import { isRuleCancelled, useCustomerRuleGuard } from '../../components/customers/useCustomerRuleGuard'
 import { todayIsoDateLocal } from '../../lib/businessDates'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -43,8 +43,9 @@ export function CreateShipmentPage() {
   const { showToast } = useApp()
   const createShipment = useCreateShipment()
   const createFromReceiving = useCreateShipmentFromReceiving()
+  const assignToLoad = useAssignShipmentsToLoad()
   const { run: runGuarded, dialog: ruleDialog } = useCustomerRuleGuard()
-  const saving = createShipment.isPending || createFromReceiving.isPending
+  const saving = createShipment.isPending || createFromReceiving.isPending || assignToLoad.isPending
 
   const locationState = location.state as { customerId?: string; receivingId?: string } | null
   const prefillCustomerId = locationState?.customerId
@@ -213,6 +214,18 @@ export function CreateShipmentPage() {
       let created: { id: string; shipmentNumber: string }
 
       if (selectedReceivingId) {
+        // P0-4: a receiving shared by several customers needs the line of the selected customer.
+        const receivingLines = (selectedReceivingId === prefilledReceiving?.id
+          ? prefilledReceiving?.lines?.map((l) => ({ id: l.id, customerId: l.customerId, shipment: l.shipment ?? null }))
+          : pendingReceivings.find((r) => r.id === selectedReceivingId)?.lines) ?? []
+        let lineId: string | undefined
+        if (receivingLines.length > 1) {
+          lineId = receivingLines.find((l) => l.customerId === selectedCustomerId && !l.shipment)?.id
+          if (!lineId) {
+            showToast('This shared receiving has no goods without a shipment for the selected customer.', 'error')
+            return
+          }
+        }
         created = await runGuarded((overrideReason) =>
           createFromReceiving.mutateAsync({
             receivingId: selectedReceivingId,
@@ -220,9 +233,21 @@ export function CreateShipmentPage() {
               method: apiMethod,
               shippingCurrencyId: defaultCurrency.id,
               overrideReason,
+              lineId,
             },
           }),
         )
+        // P0-5: "Put on a Load" was silently ignored on this path. The shipment is created first; if the load
+        // refuses it, say so plainly (the shipment stays, waiting for a load).
+        if (loadId) {
+          try {
+            await assignToLoad.mutateAsync({ shipmentIds: [created.id], loadId })
+          } catch (loadError) {
+            showToast(`Shipment ${created.shipmentNumber} created, but it could not be put on the load: ${apiErrorMessage(loadError, 'the load refused it')}. Add it to a load from the shipment page.`, 'error')
+            navigate(`/shipments/${created.id}`)
+            return
+          }
+        }
       } else {
         if (!goodsTypeId || !merchantId) {
           showToast('Select a goods type and merchant, or link a pending receiving.', 'error')
@@ -333,7 +358,11 @@ export function CreateShipmentPage() {
                             setMerchantSearch(r.merchant.name)
                           }
                           if (r.goodsType?.id) setGoodsTypeId(r.goodsType.id)
-                          if (r.weightKg) setWeightKg(String(r.weightKg))
+                          const ownLine = (r.lines?.length ?? 0) > 1 ? r.lines!.find((l) => l.customerId === selectedCustomerId && !l.shipment) : undefined
+                          if (ownLine) {
+                            if (ownLine.weightKg) setWeightKg(String(ownLine.weightKg))
+                            setPieces(ownLine.pieces)
+                          } else if (r.weightKg) setWeightKg(String(r.weightKg))
                           if (r.parcels) setParcels(r.parcels as number)
                         }}
                       >

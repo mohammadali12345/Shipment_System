@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { driverScope } from '../utils/driverScope.js'
 import { requirePermission } from '../middleware/auth.js'
 import { logExport } from '../services/export/exportAudit.js'
 import {
@@ -120,9 +121,7 @@ export async function exportRoutes(app: FastifyInstance) {
   app.get('/collections', { preHandler: [app.authenticate, requirePermission('collections:read')] }, async (request, reply) => {
     const query = request.query as Record<string, string | undefined>
     const format = parseFormat(query.format)
-    const driverId = request.authUser!.role === 'DRIVER'
-      ? request.authUser!.driverId ?? undefined
-      : query.driverId
+    const driverId = driverScope(request) ?? query.driverId
     const result = await exportCollections(app.prisma, {
       format,
       search: query.search,
@@ -177,9 +176,7 @@ export async function exportRoutes(app: FastifyInstance) {
   app.get('/deliveries', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request, reply) => {
     const query = request.query as Record<string, string | undefined>
     const format = parseFormat(query.format)
-    const driverId = request.authUser!.role === 'DRIVER'
-      ? request.authUser!.driverId ?? undefined
-      : query.driverId
+    const driverId = driverScope(request) ?? query.driverId
     const result = await exportDeliveries(app.prisma, {
       format,
       search: query.search,

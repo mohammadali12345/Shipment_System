@@ -6,6 +6,8 @@ import { paginationMeta, type PaginationParams } from '../../utils/pagination.js
 import { nextNumber } from '../numberSequence.js'
 import { financialTransaction, isUniqueViolation, lockRow, lockRows } from './concurrency.js'
 import { naturalRange, rangeViolation } from './limits.js'
+import { refreshOrderPayments } from '../operations/orderPayment.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/officeShippingCredit.js'
 
 /**
  * Audited reversals (approved decision D-1).
@@ -23,7 +25,10 @@ import { naturalRange, rangeViolation } from './limits.js'
  *  - the reversal is dated when it is made, so earlier days and closed reports are never rewritten.
  */
 
-export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY'] as const
+export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT'] as const
+
+/** P0-6 (owner decision): only the Admin and the Owner may reverse an order deposit, always with a written reason. */
+export const ORDER_DEPOSIT_REVERSER_ROLES = ['ADMIN', 'OWNER'] as const
 export type ReversalKind = (typeof REVERSAL_KINDS)[number]
 
 /** Manual entries that can be reversed through LEDGER_ENTRY (customer/merchant payment, advances, repayments, driver payouts). */
@@ -158,6 +163,43 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
         },
       }
     }
+    case 'ORDER_DEPOSIT': {
+      // `id` is either leg of one deposit: the customer's ADVANCE credit or the cashbox's COLLECTION debit. Both carry
+      // the order id as their reference and are written in the same instant with the same amount.
+      const leg = await tx.ledgerEntry.findUnique({ where: { id } })
+      if (!leg || leg.referenceType !== 'MANUAL' || !leg.referenceId || !['ADVANCE', 'COLLECTION'].includes(leg.type)) {
+        throw new AppError('NOT_FOUND', 'Deposit not found.', 404)
+      }
+      const orderId = leg.referenceId
+      await lockRow(tx, 'customer_orders', orderId)
+      const order = await tx.customerOrder.findUnique({ where: { id: orderId } })
+      if (!order) throw new AppError('NOT_FOUND', 'Deposit not found (it does not belong to a customer order).', 404)
+      if (leg.reversesEntryId) throw notReversible('This entry is itself a reversal. A reversal cannot be reversed; record a new entry instead.', 'REVERSAL_OF_REVERSAL')
+      if (leg.reversalId) throw alreadyReversed()
+      const amount = leg.type === 'ADVANCE' ? leg.credit : leg.debit
+      const customerLeg = leg.type === 'ADVANCE' ? leg : await tx.ledgerEntry.findFirst({
+        where: { referenceType: 'MANUAL', referenceId: orderId, type: 'ADVANCE', credit: amount, occurredAt: leg.occurredAt, reversalId: null, reversesEntryId: null, account: { type: 'CUSTOMER' } },
+        orderBy: { entryNumber: 'asc' },
+      })
+      const cashLeg = leg.type === 'COLLECTION' ? leg : await tx.ledgerEntry.findFirst({
+        where: { referenceType: 'MANUAL', referenceId: orderId, type: 'COLLECTION', debit: amount, occurredAt: leg.occurredAt, reversalId: null, reversesEntryId: null, account: { type: 'INTERNAL' } },
+        orderBy: { entryNumber: 'asc' },
+      })
+      if (!customerLeg || !cashLeg) throw notReversible('Both postings of this deposit (customer and cashbox) could not be found, so it cannot be reversed safely. Contact support.')
+      return {
+        originalId: customerLeg.id,
+        entries: [customerLeg, cashLeg],
+        describe: `deposit ${customerLeg.entryNumber} on order ${order.orderNumber}`,
+        restore: async (t) => {
+          const fresh = await t.customerOrder.findUniqueOrThrow({ where: { id: orderId } })
+          const before = money(fresh.depositCollected.toString())
+          const after = money(before.minus(amount.toString()))
+          if (after.lt(0)) throw new AppError('REVERSAL_BLOCKED', 'The order shows less deposit than this entry, so it cannot be reversed. Contact support.', 409)
+          await t.customerOrder.update({ where: { id: orderId }, data: { depositCollected: after.toString() } })
+          await refreshOrderPayments(t, [orderId])
+        },
+      }
+    }
     case 'LEDGER_ENTRY': {
       const primary = await tx.ledgerEntry.findUnique({ where: { id } })
       if (!primary) throw new AppError('NOT_FOUND', 'Entry not found.', 404)
@@ -187,6 +229,8 @@ export interface ReverseInput {
   id: string
   reason: string
   actorId: string
+  /** Role of the person reversing. Required for ORDER_DEPOSIT (Admin or Owner only). */
+  actorRole?: string
 }
 
 export async function reverseEvent(prisma: PrismaClient, input: ReverseInput) {
@@ -194,6 +238,9 @@ export async function reverseEvent(prisma: PrismaClient, input: ReverseInput) {
   if (reason.length < 5) throw new AppError('REASON_REQUIRED', 'Write the reason for the reversal (at least 5 characters).', 422)
   if (reason.length > 500) throw new AppError('REASON_TOO_LONG', 'The reason is too long (500 characters at most).', 422)
   if (!(REVERSAL_KINDS as readonly string[]).includes(input.kind)) throw new AppError('INVALID_KIND', 'This kind of record cannot be reversed.', 422)
+  if (input.kind === 'ORDER_DEPOSIT' && !(ORDER_DEPOSIT_REVERSER_ROLES as readonly string[]).includes(input.actorRole ?? '')) {
+    throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can reverse an order deposit.', 403)
+  }
 
   try {
     return await financialTransaction(prisma, async (tx) => {
@@ -263,6 +310,11 @@ export async function reverseEvent(prisma: PrismaClient, input: ReverseInput) {
 
       await original.restore(tx)
 
+      // P0-2: reversing a payment or collection changes what is left at the door of the customer's deliveries.
+      const customerIds = (await tx.account.findMany({ where: { id: { in: [...byAccount.keys()] }, type: 'CUSTOMER' }, select: { customerId: true } }))
+        .map((a) => a.customerId).filter((x): x is string => Boolean(x))
+      if (customerIds.length) await refreshDeliveryPaymentStatuses(tx, customerIds)
+
       await writeAudit(tx, {
         userId: input.actorId,
         action: 'REVERSAL',
@@ -277,6 +329,19 @@ export async function reverseEvent(prisma: PrismaClient, input: ReverseInput) {
           reversalEntries: mirrors.map((m) => m.entryNumber),
         },
       })
+
+      if (input.kind === 'ORDER_DEPOSIT') {
+        const orderId = fresh[0]?.referenceId
+        if (orderId) {
+          await writeAudit(tx, {
+            userId: input.actorId,
+            action: 'REVERSAL',
+            entityType: 'CustomerOrder',
+            entityId: orderId,
+            afterJson: { reversalNumber, depositEntry: original.originalId, amount: fresh[0].credit.toString(), reason },
+          })
+        }
+      }
 
       return { ...reversal, describe: original.describe, entries: mirrors }
     })

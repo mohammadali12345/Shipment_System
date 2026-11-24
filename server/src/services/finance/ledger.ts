@@ -5,6 +5,7 @@ import { nextNumber } from '../numberSequence.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { assertInternalCashboxAccount } from './cashbox.js'
 import { financialTransaction, lockRow } from './concurrency.js'
+import { officeShippingCreditFor, refreshDeliveryPaymentStatuses } from '../customer/officeShippingCredit.js'
 
 export async function getAccountBalance(
   prisma: PrismaClient | Prisma.TransactionClient,
@@ -174,8 +175,15 @@ export async function recordCollection(
 
     const due = d(delivery.amountDue.toString())
     const collected = d(delivery.amountCollected.toString())
-    const remaining = money(due.minus(collected))
-    // Allow overpayment: the amount applied to this delivery is capped at what's remaining.
+    // P0-2: shipping already paid at the office is not collected again. What is left at the door is the delivery's
+    // remaining amount minus its share of the customer's office payments (worked out from the ledger, see
+    // officeShippingCredit.ts). The account is locked so two collections for one customer cannot both use it.
+    const customerAccountForLock = await tx.account.findFirst({ where: { type: 'CUSTOMER', customerId: delivery.customerId, currencyId: delivery.currencyId }, select: { id: true } })
+    if (customerAccountForLock) await lockRow(tx, 'accounts', customerAccountForLock.id)
+    const officeCredit = await officeShippingCreditFor(tx, delivery)
+    const remainingOnDelivery = money(due.minus(collected))
+    const remaining = money(remainingOnDelivery.minus(officeCredit).lt(0) ? 0 : remainingOnDelivery.minus(officeCredit))
+    // Allow overpayment: the amount applied to this delivery is capped at what's left at the door.
     // Any excess is a future-order deposit credited to the customer's account.
     const appliedToDelivery = amount.gt(remaining) ? remaining : amount
     const futureDeposit = money(amount.minus(appliedToDelivery))
@@ -201,7 +209,7 @@ export async function recordCollection(
 
     // Delivery tracking: amountCollected caps at amountDue.
     const newCollected = money(collected.plus(appliedToDelivery))
-    const paymentStatus = computePaymentStatus(due, newCollected)
+    const paymentStatus = computePaymentStatus(due, money(newCollected.plus(officeCredit)))
 
     await tx.delivery.update({
       where: { id: delivery.id },
@@ -286,6 +294,8 @@ export async function recordCollection(
       entityId: collection.id,
       afterJson: collection,
     })
+
+    await refreshDeliveryPaymentStatuses(tx, [delivery.customerId])
 
     return collection
   }, () => (input.clientMutationId ? prisma.collection.findUnique({ where: { clientMutationId: input.clientMutationId } }) : Promise.resolve(null)))

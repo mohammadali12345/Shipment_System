@@ -8,6 +8,8 @@ export interface ReversibleLine {
   referenceId?: string | null
   reversalId?: string | null
   reversesEntryId?: string | null
+  /** Set by the server on both legs of an order deposit (P0-6). */
+  depositOrderId?: string | null
 }
 
 const MANUAL_TYPES = new Set(['PAYMENT', 'ADVANCE', 'REPAYMENT', 'DRIVER_EARNING'])
@@ -20,6 +22,7 @@ export const REVERSAL_KIND_LABEL: Record<ReversalKind, string> = {
   GOODS_FUNDING: 'goods funding',
   CASH_MOVEMENT: 'cash movement',
   LEDGER_ENTRY: 'entry',
+  ORDER_DEPOSIT: 'order deposit',
 }
 
 /**
@@ -28,6 +31,8 @@ export const REVERSAL_KIND_LABEL: Record<ReversalKind, string> = {
  */
 export function reversalTarget(line: ReversibleLine): { kind: ReversalKind; id: string } | null {
   if (line.reversalId || line.reversesEntryId) return null
+  // An order deposit is reversed as one event (customer and cashbox legs together), by the Admin or Owner only.
+  if (line.depositOrderId) return { kind: 'ORDER_DEPOSIT', id: line.id }
   const ref = line.referenceId ?? null
   switch (line.referenceType) {
     case 'COLLECTION': return ref ? { kind: 'COLLECTION', id: ref } : null

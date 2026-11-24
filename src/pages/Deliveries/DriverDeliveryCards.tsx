@@ -60,7 +60,10 @@ function JobCard({
   const code = d.currency.code
   const phone = d.customerPhoneSnapshot ?? d.customer?.phone ?? ''
   const hasAddress = Boolean(d.deliveryAddressSnapshot || d.area?.name)
-  const left = compareDecimalStrings(d.remaining, '0') > 0
+  // P0-2: shipping already paid at the office is not asked for again at the door.
+  const atDoor = d.remainingAtDoor ?? d.remaining
+  const officePaid = d.officeCredit && compareDecimalStrings(d.officeCredit, '0') > 0 ? d.officeCredit : null
+  const left = compareDecimalStrings(atDoor, '0') > 0
   const out = d.deliveryStatus === 'OUT_FOR_DELIVERY'
   const failed = d.deliveryStatus === 'FAILED'
   const held = d.deliveryStatus === 'DELAYED' || d.deliveryStatus === 'RESCHEDULED'
@@ -109,8 +112,9 @@ function JobCard({
       <div className={cn('rounded-[var(--radius-md)] px-3.5 py-3', left ? 'bg-[var(--color-warning-bg)]' : 'bg-[var(--color-success-bg)]')}>
         <p className="text-[12px] font-semibold text-[var(--color-text-secondary)]">{left ? 'Customer still owes' : 'Customer has paid'}</p>
         <p className="text-[1.6rem] leading-tight font-bold tabular-nums text-[var(--color-text-primary)]">
-          {left ? formatMoney(d.remaining, code) : formatMoney(d.amountDue, code)}
+          {left ? formatMoney(atDoor, code) : formatMoney(d.amountDue, code)}
         </p>
+        {officePaid ? <p className="mt-0.5 text-[12px] text-[var(--color-text-secondary)]">{formatMoney(officePaid, code)} already paid at the office. Do not collect it again.</p> : null}
         {Number.parseFloat(earning) > 0 ? <p className="mt-0.5 text-[12px] text-[var(--color-success-text)]">Your earning for this job: {formatMoney(earning, code)}</p> : null}
       </div>
 
@@ -158,7 +162,8 @@ function JobCard({
 }
 
 function DoneRow({ d }: { d: ApiDeliveryListItem }) {
-  const paid = compareDecimalStrings(d.remaining, '0') <= 0
+  const atDoor = d.remainingAtDoor ?? d.remaining
+  const paid = compareDecimalStrings(atDoor, '0') <= 0
   return (
     <li className="ui-card flex items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
@@ -168,7 +173,7 @@ function DoneRow({ d }: { d: ApiDeliveryListItem }) {
       <div className="shrink-0 text-right">
         <p className="text-[13px] font-bold tabular-nums">{formatMoney(d.amountCollected, d.currency.code)}</p>
         <p className={cn('text-[11.5px] font-semibold', paid ? 'text-[var(--color-success-text)]' : 'text-[var(--color-warning-text)]')}>
-          {paid ? 'Paid in full' : `${formatMoney(d.remaining, d.currency.code)} left`}
+          {paid ? 'Paid in full' : `${formatMoney(atDoor, d.currency.code)} left`}
         </p>
       </div>
     </li>

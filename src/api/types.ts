@@ -182,6 +182,8 @@ export interface ApiCustomerDetail extends ApiCustomerListItem {
     parcels?: number
     merchant?: { id: string; code: string; name: string }
     goodsType?: { id: string; name: string }
+    /** Lines of the receiving; more than one means it is shared by several customers. */
+    lines?: Array<{ id: string; customerId: string; pieces: number; weightKg: string | null; shipment: { id: string } | null }>
   }>
   activity: Array<{
     id: string
@@ -459,6 +461,10 @@ export interface ApiDeliveryListItem {
   amountDue: string
   amountCollected: string
   remaining: string
+  /** P0-2: shipping this customer already paid at the office that counts toward this delivery. */
+  officeCredit?: string
+  /** P0-2: what is still to collect at the door (remaining minus the office credit). */
+  remainingAtDoor?: string
   deliveryStatus: string
   paymentStatus: string
   driverEarningAmount?: string | null

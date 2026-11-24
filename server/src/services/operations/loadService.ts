@@ -263,6 +263,21 @@ export async function updateLoadStatus(
       throw new AppError('ARRIVAL_NOT_CHECKED_IN', 'Check this load in on the Arrival page before unloading starts.', 422)
     }
 
+    // P0-1: a load can be closed only after check-in, and only once every shipment on it has its delivery (check-in
+    // creates the deliveries and shipping charges; closing first would strand them, since check-in refuses a closed load).
+    if (newStatus === 'CLOSED') {
+      if (!load.arrivalProcessedAt) {
+        throw new AppError('ARRIVAL_NOT_CHECKED_IN', 'Check this load in on the Arrival page before closing it.', 422)
+      }
+      const shipmentIds = load.shipments.map((s) => s.id)
+      const withDelivery = shipmentIds.length
+        ? await tx.delivery.count({ where: { shipmentId: { in: shipmentIds } } })
+        : 0
+      if (withDelivery < shipmentIds.length) {
+        throw new AppError('LOAD_PROCESSING_INCOMPLETE', 'Some shipments on this load have no delivery yet. Finish the arrival processing before closing it.', 422)
+      }
+    }
+
     if ((newStatus === 'ON_THE_WAY' || newStatus === 'ARRIVED') && load.shipments.length === 0) {
       throw new AppError('LOAD_EMPTY', 'This load has no shipments yet. Add shipments to it before it leaves or arrives.', 422)
     }

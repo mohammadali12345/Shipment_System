@@ -46,7 +46,7 @@ export function NextStepCard({ shipment }: { shipment: ApiShipmentDetail }) {
     can: {
       addToLoad: can('loads:write') && can('shipments:write'),
       processArrival: can('arrival:write'),
-      assignDriver: can('deliveries:write'),
+      assignDriver: can('deliveries:assign'),
       collectPayment: can('collections:write'),
       customerPays: can('finance:write'),
       seeHandOver: can('handovers:read'),

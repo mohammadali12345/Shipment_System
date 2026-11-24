@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { driverScope } from '../utils/driverScope.js'
 import { requirePermission } from '../middleware/auth.js'
 import { logExport } from '../services/export/exportAudit.js'
 import {
@@ -118,9 +119,7 @@ export async function documentRoutes(app: FastifyInstance) {
 
   app.get('/reports/collections', { preHandler: [app.authenticate, requirePermission('collections:read')] }, async (request, reply) => {
     const query = request.query as Record<string, string | undefined>
-    const driverId = request.authUser!.role === 'DRIVER'
-      ? request.authUser!.driverId ?? undefined
-      : query.driverId
+    const driverId = driverScope(request) ?? query.driverId
     const result = await generateCollectionReportPdf(app.prisma, {
       driverId,
       customerId: query.customerId,

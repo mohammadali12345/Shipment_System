@@ -72,6 +72,8 @@ export function RecordCollectionModal({
 }: RecordCollectionModalProps) {
   const [amount, setAmount] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Requirement 15: money above what is left becomes the customer's advance, but only when someone confirms it.
+  const [keepExtra, setKeepExtra] = useState(false)
   // '' = nothing chosen yet, 'DRIVER' = the assigned driver is holding the cash, otherwise a cashbox id.
   const [cashWentTo, setCashWentTo] = useState('')
   // A driver holds the cash until the hand over, so no cashbox list is needed for them.
@@ -82,6 +84,7 @@ export function RecordCollectionModal({
     if (open) {
       setAmount('')
       setError(null)
+      setKeepExtra(false)
       const currencyId = delivery?.currency.id
       const lebanon =
         cashboxes?.find((a) => a.currency.id === currencyId && a.name.toLowerCase().includes('lebanon'))
@@ -93,24 +96,27 @@ export function RecordCollectionModal({
   const currencyCode = delivery?.currency.code ?? 'USD'
   const earning = delivery?.driverEarningAmount ?? '0'
 
+  // P0-2: what is left at the door already takes off shipping the customer paid at the office.
+  const officeCredit = delivery?.officeCredit ?? '0.00'
+  const leftAtDoor = delivery ? (delivery.remainingAtDoor ?? delivery.remaining) : '0.00'
+
   const preview = useMemo(() => {
     if (!delivery) return null
     const collectedNow = amount.trim()
-    const remaining =
-      collectedNow && isPositiveDecimal(collectedNow)
-        ? subtractDecimalStrings(delivery.remaining, collectedNow)
-        : delivery.remaining
+    const valid = Boolean(collectedNow) && isPositiveDecimal(collectedNow)
+    const remaining = valid ? subtractDecimalStrings(leftAtDoor, collectedNow) : leftAtDoor
+    const extra = valid && compareDecimalStrings(collectedNow, leftAtDoor) > 0 ? subtractDecimalStrings(collectedNow, leftAtDoor) : '0.00'
     const status = previewPaymentStatus(
       delivery.amountDue,
-      delivery.amountCollected,
-      collectedNow,
+      addDecimalStrings(delivery.amountCollected, officeCredit),
+      valid ? (compareDecimalStrings(collectedNow, leftAtDoor) > 0 ? leftAtDoor : collectedNow) : '',
     )
-    return { remaining, status }
-  }, [delivery, amount])
+    return { remaining, status, extra }
+  }, [delivery, amount, leftAtDoor, officeCredit])
 
   if (!delivery) return null
 
-  const maxRemaining = delivery.remaining
+  const hasExtra = Boolean(preview && compareDecimalStrings(preview.extra, '0') > 0)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -122,8 +128,8 @@ export function RecordCollectionModal({
       return
     }
     const normalized = parseMoneyInput(trimmed)!
-    if (compareDecimalStrings(normalized, maxRemaining) > 0) {
-      setError('Amount is more than what is left to pay.')
+    if (compareDecimalStrings(normalized, leftAtDoor) > 0 && !keepExtra) {
+      setError(`This is more than what is left to pay (${formatMoney(leftAtDoor, currencyCode)}). Tick the box below to keep the extra as the customer's advance, or lower the amount.`)
       return
     }
     const paymentMethod = String(new FormData(e.currentTarget).get('paymentMethod') ?? 'Cash')
@@ -181,12 +187,19 @@ export function RecordCollectionModal({
             <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Already Paid</p>
             <p className="font-bold">{formatMoney(delivery.amountCollected, currencyCode)}</p>
           </div>
+          {compareDecimalStrings(officeCredit, '0') > 0 ? (
+            <div className="col-span-2">
+              <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Paid at the office (shipping)</p>
+              <p className="font-bold">{formatMoney(officeCredit, currencyCode)}</p>
+              <p className="text-[12px] text-[var(--color-text-muted)]">Do not collect this again. Left to collect: {formatMoney(leftAtDoor, currencyCode)}</p>
+            </div>
+          ) : null}
         </div>
         {driverMode && (
           <div className="grid grid-cols-2 gap-2 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] p-3 text-[12px]">
             <div>
               <p className="text-[var(--color-text-muted)]">Payment to collect</p>
-              <p className="font-semibold">Up to {formatMoney(delivery.remaining, currencyCode)}</p>
+              <p className="font-semibold">{formatMoney(leftAtDoor, currencyCode)}</p>
             </div>
             <div>
               <p className="text-[var(--color-text-muted)]">Your delivery earning</p>
@@ -244,6 +257,15 @@ export function RecordCollectionModal({
             disabled={submitting}
           />
         </FormField>
+        {hasExtra && preview ? (
+          <label className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning-border,var(--color-border))] bg-[var(--color-warning-bg,var(--color-surface-muted))] p-3 text-[12.5px]">
+            <input type="checkbox" checked={keepExtra} onChange={(e) => { setKeepExtra(e.target.checked); setError(null) }} disabled={submitting} className="mt-0.5" />
+            <span>
+              The customer pays {formatMoney(preview.extra, currencyCode)} more than is left. Keep the extra as the customer&apos;s
+              advance (it is recorded on the customer account, not on this delivery).
+            </span>
+          </label>
+        ) : null}
         {preview && (
           <div className="flex items-center justify-between text-[13px]">
             <span className="text-[var(--color-text-muted)]">

@@ -5,6 +5,7 @@ import { apiErrorMessage } from '../../api/client'
 import { documentsApi } from '../../api/documents'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { useApp } from '../../app/providers/AppProvider'
+import { useAuth } from '../../app/providers/AuthProvider'
 import { AssignDriverModal } from '../../components/shared/AssignDriverModal'
 import { BulkActionBar } from '../../components/ui/BulkActionBar'
 import { Button } from '../../components/ui/Button'
@@ -40,6 +41,8 @@ const PAGE_SIZE = 6
 
 export function LebanonArrivalPage() {
   const { showToast } = useApp()
+  // P0-7: only people the API lets assign drivers see Assign Driver.
+  const canAssign = useAuth().can('deliveries:assign')
   const navigate = useNavigate()
 
   const [search, setSearch] = useState('')
@@ -216,9 +219,11 @@ export function LebanonArrivalPage() {
             <Button variant="secondary" size="sm" disabled={docLoading} onClick={printDriverSheet}>
               Print Delivery Sheet
             </Button>
-            <Button size="sm" onClick={() => setAssignOpen(true)}>
-              Assign Driver
-            </Button>
+            {canAssign ? (
+              <Button size="sm" onClick={() => setAssignOpen(true)}>
+                Assign Driver
+              </Button>
+            ) : null}
           </BulkActionBar>
           <FilterToolbar
             embedded
@@ -327,13 +332,13 @@ export function LebanonArrivalPage() {
                           </button>
                         }
                         items={[
-                          {
+                          ...(canAssign ? [{
                             label: 'Assign Driver',
                             onClick: () => {
                               setSelectedIds(new Set([d.id]))
                               setAssignOpen(true)
                             },
-                          },
+                          }] : []),
                           ...(shipmentId
                             ? [{ label: 'View Shipment', onClick: () => navigate(`/shipments/${shipmentId}`) }]
                             : []),

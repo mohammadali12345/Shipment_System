@@ -34,7 +34,7 @@ export async function cashControlRoutes(app: FastifyInstance) {
       id: z.string().uuid(),
       reason: z.string().max(1000),
     }).parse(request.body)
-    return serialize(await reverseEvent(app.prisma, { ...body, actorId: request.authUser!.id }))
+    return serialize(await reverseEvent(app.prisma, { ...body, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
   })
 
   app.get('/reversals', { preHandler: [app.authenticate, requirePermission('finance:read')] }, async (request) => {

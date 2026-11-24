@@ -211,6 +211,8 @@ export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith('/shipments/')) return 'shipments:read'
   if (pathname.startsWith('/merchants/')) return 'merchants:read'
   if (pathname.startsWith('/customer-orders/')) return 'orders:read'
+  // P0-8: report detail pages use the same right as the reports list (each report's API checks its own rights).
+  if (pathname.startsWith('/reports/')) return 'reports:read'
   return ROUTE_PERMISSIONS[pathname] ?? null
 }
 

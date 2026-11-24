@@ -89,6 +89,9 @@ export function DeliveriesCollectionsPage() {
   const { can, role } = useAuth()
   const isDriver = role === 'DRIVER'
   const canWriteDeliveries = can('deliveries:write')
+  // P0-7: giving / planning / taking back a driver, re-opening, rescheduling, cancelling and returning are dispatch
+  // decisions; the API checks deliveries:assign for them (deliveries:write alone is refused).
+  const canAssign = can('deliveries:assign') && !isDriver
   const canWriteCollections = can('collections:write')
   const canReadCollections = can('collections:read')
   const canReverse = can('finance:reverse')
@@ -359,7 +362,7 @@ export function DeliveriesCollectionsPage() {
       return items
     }
 
-    if (d.deliveryStatus === 'READY') {
+    if (d.deliveryStatus === 'READY' && canAssign) {
       items.push({
         label: loadNotReady ? 'Assign Driver (load not ready yet)' : 'Assign Driver',
         disabled: loadNotReady,
@@ -404,13 +407,13 @@ export function DeliveriesCollectionsPage() {
         },
       )
     }
-    if (d.deliveryStatus === 'FAILED' || d.deliveryStatus === 'RETURNED' || d.deliveryStatus === 'CANCELLED') {
+    if (canAssign && (d.deliveryStatus === 'FAILED' || d.deliveryStatus === 'RETURNED' || d.deliveryStatus === 'CANCELLED')) {
       items.push({
         label: d.deliveryStatus === 'FAILED' ? 'Mark Ready' : 'Re-open (Ready)',
         onClick: () => handleStatusUpdate(d.id, 'READY'),
       })
     }
-    if (d.deliveryStatus === 'DELAYED' || d.deliveryStatus === 'RESCHEDULED') {
+    if (canAssign && (d.deliveryStatus === 'DELAYED' || d.deliveryStatus === 'RESCHEDULED')) {
       items.push({ label: 'Take back (Ready)', onClick: () => handleStatusUpdate(d.id, 'READY') })
     }
     // Delayed, Rescheduled, Cancelled and Returned: a reason is always asked for, and no money is changed.
@@ -419,9 +422,9 @@ export function DeliveriesCollectionsPage() {
       setExceptionTarget({ delivery: d, status })
     }
     if (['ASSIGNED', 'OUT_FOR_DELIVERY', 'RESCHEDULED'].includes(d.deliveryStatus)) items.push({ label: 'Delay…', onClick: () => openException('DELAYED') })
-    if (['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELAYED', 'FAILED'].includes(d.deliveryStatus)) items.push({ label: 'Reschedule…', onClick: () => openException('RESCHEDULED') })
-    if (['OUT_FOR_DELIVERY', 'DELAYED', 'FAILED'].includes(d.deliveryStatus)) items.push({ label: 'Mark Returned…', onClick: () => openException('RETURNED') })
-    if (['READY', 'ASSIGNED', 'DELAYED', 'RESCHEDULED', 'FAILED', 'RETURNED'].includes(d.deliveryStatus)) items.push({ label: 'Cancel delivery…', onClick: () => openException('CANCELLED') })
+    if (canAssign && ['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELAYED', 'FAILED'].includes(d.deliveryStatus)) items.push({ label: 'Reschedule…', onClick: () => openException('RESCHEDULED') })
+    if (canAssign && ['OUT_FOR_DELIVERY', 'DELAYED', 'FAILED'].includes(d.deliveryStatus)) items.push({ label: 'Mark Returned…', onClick: () => openException('RETURNED') })
+    if (canAssign && ['READY', 'ASSIGNED', 'DELAYED', 'RESCHEDULED', 'FAILED', 'RETURNED'].includes(d.deliveryStatus)) items.push({ label: 'Cancel delivery…', onClick: () => openException('CANCELLED') })
     if (canWriteCollections && d.deliveryStatus !== 'CANCELLED' && d.deliveryStatus !== 'RETURNED') {
       items.push({
         label: 'Collect Payment',
@@ -432,13 +435,19 @@ export function DeliveriesCollectionsPage() {
       })
     }
     if (!isDriver) {
-      items.push({
-        label: 'Reassign Driver',
-        onClick: () => {
-          setSelectedIds(new Set([d.id]))
-          setAssignOpen(true)
-        },
-      })
+      // P0-7: the server reassigns only Assigned, Failed, Delayed or Rescheduled deliveries (not Out for Delivery,
+      // Delivered, Cancelled or Returned).
+      if (canAssign && ['ASSIGNED', 'FAILED', 'DELAYED', 'RESCHEDULED'].includes(d.deliveryStatus)) {
+        items.push({
+          label: loadNotReady ? 'Reassign Driver (load not ready yet)' : 'Reassign Driver',
+          disabled: loadNotReady,
+          onClick: () => {
+            if (loadNotReady) return
+            setSelectedIds(new Set([d.id]))
+            setAssignOpen(true)
+          },
+        })
+      }
       if (d.deliveryStatus !== 'DELIVERED') {
         items.push({
           label: 'Set driver earning',
@@ -550,7 +559,7 @@ export function DeliveriesCollectionsPage() {
       <TabPanel tabKey={tab}>
         <div className="ui-card overflow-hidden">
           <div className="flex flex-col gap-3 border-b border-[var(--color-border)] p-4">
-            {canWriteDeliveries && !isDriver && (
+            {canAssign && (
               <BulkActionBar
                 count={selectedIds.size}
                 label="deliveries selected"
@@ -719,7 +728,12 @@ export function DeliveriesCollectionsPage() {
                           <td className="px-3 py-3 text-[var(--color-text-secondary)]">{formatDate(d.createdAt)}</td>
                           <td className="px-3 py-3">{formatMoney(d.amountDue, currencyCode)}</td>
                           <td className="px-3 py-3">{formatMoney(d.amountCollected, currencyCode)}</td>
-                          <td className="px-3 py-3">{formatMoney(d.remaining, currencyCode)}</td>
+                          <td className="px-3 py-3">
+                            {formatMoney(d.remainingAtDoor ?? d.remaining, currencyCode)}
+                            {d.officeCredit && Number(d.officeCredit) > 0 ? (
+                              <span className="block text-[11px] text-[var(--color-text-muted)]">{formatMoney(d.officeCredit, currencyCode)} paid at office</span>
+                            ) : null}
+                          </td>
                           <td className="px-3 py-3">
                             <StatusBadge label={ds.label} variant={ds.variant} />
                             {d.exceptionReason && ['DELAYED', 'RESCHEDULED', 'CANCELLED', 'RETURNED'].includes(d.deliveryStatus) ? (

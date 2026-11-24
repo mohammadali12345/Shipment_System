@@ -9,14 +9,32 @@ import { customerOverrideFrom } from '../utils/customerOverride.js'
 import * as deliveryService from '../services/operations/deliveryService.js'
 import { DELIVERY_DISPATCH_ONLY } from '../services/workflow/statusTransitions.js'
 import { zMoney } from '../utils/inputRules.js'
+import { officeShippingCreditByDelivery } from '../services/customer/officeShippingCredit.js'
+import { driverScope } from '../utils/driverScope.js'
+import { d, money } from '../utils/decimal.js'
+
+/** P0-2: adds the customer's office shipping payment share and what is still to collect at the door. */
+async function withOfficeCredit<T extends { id: string; customerId: string; amountDue: unknown; amountCollected: unknown }>(
+  prisma: FastifyInstance['prisma'],
+  rows: T[],
+): Promise<Array<T & { officeCredit: string; remainingAtDoor: string }>> {
+  const credit = await officeShippingCreditByDelivery(prisma, rows.map((r) => r.customerId))
+  return rows.map((r) => {
+    const office = credit.get(r.id) ?? money(0)
+    const remaining = money(d(String(r.amountDue)).minus(String(r.amountCollected)).minus(office))
+    return {
+      ...r,
+      officeCredit: office.toFixed(2),
+      remainingAtDoor: (remaining.gt(0) ? remaining : money(0)).toFixed(2),
+    }
+  })
+}
 
 export async function deliveryRoutes(app: FastifyInstance) {
   app.get('/', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
     const pagination = parsePagination(request)
     const query = request.query as Record<string, string | undefined>
-    const driverId = request.authUser!.role === 'DRIVER'
-      ? request.authUser!.driverId ?? undefined
-      : query.driverId
+    const driverId = driverScope(request) ?? query.driverId
 
     const unassigned = query.assignment === 'unassigned'
       ? true
@@ -24,7 +42,7 @@ export async function deliveryRoutes(app: FastifyInstance) {
         ? false
         : undefined
 
-    return serialize(await deliveryService.listDeliveries(app.prisma, {
+    const page = await deliveryService.listDeliveries(app.prisma, {
       ...pagination,
       search: parseSearch(request),
       status: query.status,
@@ -36,7 +54,8 @@ export async function deliveryRoutes(app: FastifyInstance) {
       method: query.method,
       unassigned,
       arrivalView: query.view === 'arrival',
-    }))
+    })
+    return serialize({ ...page, data: await withOfficeCredit(app.prisma, page.data) })
   })
 
   app.post('/bulk-assign-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
@@ -88,7 +107,9 @@ export async function deliveryRoutes(app: FastifyInstance) {
     const where: Record<string, unknown> = {
       deliveryStatus: { in: ['READY', 'ASSIGNED'] },
     }
-    if (query.driverId) where.driverId = query.driverId
+    const ownDriver = driverScope(request)
+    if (ownDriver) where.driverId = ownDriver
+    else if (query.driverId) where.driverId = query.driverId
     if (query.loadId) where.loadId = query.loadId
     if (query.status) where.deliveryStatus = query.status
 
@@ -141,15 +162,13 @@ export async function deliveryRoutes(app: FastifyInstance) {
 
   app.get('/:id', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
     const { id } = request.params as { id: string }
+    const ownDriver = driverScope(request)
     const detail = await deliveryService.getDeliveryDetail(app.prisma, id)
-    if (
-      request.authUser!.role === 'DRIVER'
-      && request.authUser!.driverId
-      && detail.driverId !== request.authUser!.driverId
-    ) {
-      throw new (await import('../utils/errors.js')).AppError('FORBIDDEN', 'Delivery is not assigned to you.', 403)
+    if (ownDriver && detail.driverId !== ownDriver) {
+      throw new AppError('FORBIDDEN', 'Delivery is not assigned to you.', 403)
     }
-    return serialize(detail)
+    const [withCredit] = await withOfficeCredit(app.prisma, [detail])
+    return serialize(withCredit)
   })
 
   app.post('/:id/assign-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {

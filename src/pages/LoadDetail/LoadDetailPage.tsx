@@ -74,6 +74,13 @@ const STATUS_ACTIONS: Array<{ key: LoadStatus; api: 'PREPARING' | 'LOADING' | 'O
   { key: 'arrived', api: 'ARRIVED' },
 ]
 
+/** P0-7: the same moves the server allows (server/src/services/workflow/statusTransitions.ts). */
+const ALLOWED_NEXT: Partial<Record<LoadStatus, Array<'PREPARING' | 'LOADING' | 'ON_THE_WAY' | 'ARRIVED'>>> = {
+  preparing: ['LOADING', 'ON_THE_WAY'],
+  loading: ['ON_THE_WAY', 'PREPARING'],
+  'on-the-way': ['ARRIVED'],
+}
+
 function loadStepIndex(status: LoadStatus): number {
   const map: Record<LoadStatus, number> = {
     preparing: 0,
@@ -275,29 +282,41 @@ export function LoadDetailPage() {
     )
   }
 
+  const runCheckIn = () => {
+    processArrival.mutate(undefined, {
+      onSuccess: (result) => {
+        const created = result.created?.length ?? 0
+        showToast(
+          created > 0
+            ? `Load checked in. ${created} delivery record(s) created.`
+            : result.idempotent
+              ? 'Arrival was already processed. No duplicate deliveries or charges were created.'
+              : 'Load checked in.',
+          'success',
+        )
+      },
+      onError: (error) => {
+        showToast(apiErrorMessage(error, 'Failed to process load arrival.'), 'error')
+      },
+    })
+  }
+
   const handleStatusChange = (apiStatus: 'PREPARING' | 'LOADING' | 'ON_THE_WAY' | 'ARRIVED' | 'UNLOADING' | 'READY_FOR_DELIVERY') => {
+    // B2-11 / P0-7: arriving and checking in is ONE server call (it moves the load to Arrived and creates the
+    // deliveries together), so the load can never be left Arrived but not checked in.
+    if (apiStatus === 'ARRIVED' && can('arrival:write')) {
+      runCheckIn()
+      return
+    }
     updateStatus.mutate(apiStatus, {
       onSuccess: () => {
         const label = apiLoadStatusMap[apiStatus]?.label ?? apiStatus
-        showToast(`Load status → ${label}`, 'success')
-        if (apiStatus === 'ARRIVED') {
-          processArrival.mutate(undefined, {
-            onSuccess: (result) => {
-              const created = result.created?.length ?? 0
-              showToast(
-                created > 0
-                  ? `${created} delivery record(s) created.`
-                  : result.idempotent
-                    ? 'Arrival was already processed. No duplicate deliveries or charges were created.'
-                    : 'Load marked as arrived.',
-                'success',
-              )
-            },
-            onError: (error) => {
-              showToast(apiErrorMessage(error, 'Failed to process load arrival.'), 'error')
-            },
-          })
-        }
+        showToast(
+          apiStatus === 'ARRIVED'
+            ? 'Load marked as Arrived. The Lebanon office checks it in on the Arrival page.'
+            : `Load status → ${label}`,
+          'success',
+        )
       },
       onError: (error) => {
         showToast(apiErrorMessage(error, 'Failed to update load status.'), 'error')
@@ -801,7 +820,10 @@ export function LoadDetailPage() {
           </span>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             {(uiStatus === 'preparing' || uiStatus === 'loading' || uiStatus === 'on-the-way') &&
-              STATUS_ACTIONS.map(({ key, api }) => (
+              STATUS_ACTIONS.filter(({ api }) =>
+                (ALLOWED_NEXT[uiStatus] ?? []).includes(api) &&
+                (api === 'ARRIVED' ? can('loads:write') || can('arrival:write') : can('loads:write')),
+              ).map(({ key, api }) => (
                 <Button
                   key={key}
                   className="w-full sm:w-auto"
@@ -820,27 +842,12 @@ export function LoadDetailPage() {
               ))}
             {uiStatus === 'arrived' && (
               <>
-                {!load.arrivalProcessedAt ? (
+                {!load.arrivalProcessedAt && can('arrival:write') ? (
                   <Button
                     className="w-full sm:w-auto"
                     size="sm"
                     disabled={processArrival.isPending}
-                    onClick={() => {
-                      processArrival.mutate(undefined, {
-                        onSuccess: (result) => {
-                          const created = result.created?.length ?? 0
-                          showToast(
-                            created > 0
-                              ? `${created} delivery record(s) created.`
-                              : 'Arrival was already processed. No duplicate deliveries or charges were created.',
-                            'success',
-                          )
-                        },
-                        onError: (error) => {
-                          showToast(apiErrorMessage(error, 'Failed to process load arrival.'), 'error')
-                        },
-                      })
-                    }}
+                    onClick={runCheckIn}
                   >
                     Process Arrival
                   </Button>
@@ -855,15 +862,18 @@ export function LoadDetailPage() {
                     Start Unloading
                   </Button>
                 ) : null}
-                <Button
-                  className="w-full sm:w-auto"
-                  variant="secondary"
-                  size="sm"
-                  disabled={updateStatus.isPending}
-                  onClick={() => setCloseConfirm(true)}
-                >
-                  Close Load
-                </Button>
+                {/* P0-1: closing before check-in stranded the shipments; the server now refuses it too. */}
+                {load.arrivalProcessedAt && can('loads:write') ? (
+                  <Button
+                    className="w-full sm:w-auto"
+                    variant="secondary"
+                    size="sm"
+                    disabled={updateStatus.isPending}
+                    onClick={() => setCloseConfirm(true)}
+                  >
+                    Close Load
+                  </Button>
+                ) : null}
               </>
             )}
             {uiStatus === 'unloading' && can('arrival:write') ? (
@@ -876,7 +886,7 @@ export function LoadDetailPage() {
                 Mark Ready for Delivery
               </Button>
             ) : null}
-            {uiStatus === 'ready-for-delivery' && (
+            {uiStatus === 'ready-for-delivery' && can('loads:write') && (
               <Button
                 className="w-full sm:w-auto"
                 size="sm"

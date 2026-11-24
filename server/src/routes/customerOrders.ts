@@ -10,6 +10,8 @@ import { refreshOrderPayments } from '../services/operations/orderPayment.js'
 import { notifyCustomerOrderCreated, notifyMerchantOrderUpdate } from '../services/notifications/whatsapp.js'
 import * as invoiceService from '../services/documents/invoiceService.js'
 import { AppError } from '../utils/errors.js'
+import { ORDER_DEPOSIT_REVERSER_ROLES, reverseEvent } from '../services/finance/reversalService.js'
+import { getOrderWorkspace } from '../services/operations/orderWorkspaceService.js'
 
 const emptyToNull = (v: unknown) => (v === '' ? null : v)
 
@@ -205,6 +207,47 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       userId: request.authUser!.id,
     })
     return serialize({ ok: true })
+  })
+
+  // Order Workspace (preview): read-only view of the whole chain for one order. Parts the person may not read are
+  // left out (see orderWorkspaceService).
+  app.get('/:id/workspace', { preHandler: [app.authenticate, requirePermission('orders:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    return serialize(await getOrderWorkspace(app.prisma, id, request.authUser!.permissions))
+  })
+
+  // P0-6: the deposits recorded on this order (customer leg), with whether each was reversed.
+  app.get('/:id/deposits', { preHandler: [app.authenticate, requirePermission('orders:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const rows = await app.prisma.ledgerEntry.findMany({
+      where: { referenceType: 'MANUAL', referenceId: id, type: 'ADVANCE', reversesEntryId: null, account: { type: 'CUSTOMER' } },
+      orderBy: [{ occurredAt: 'asc' }, { entryNumber: 'asc' }],
+      select: {
+        id: true, entryNumber: true, description: true, credit: true, occurredAt: true, reversalId: true,
+        currency: { select: { code: true } },
+        createdBy: { select: { name: true } },
+        reversal: { select: { reversalNumber: true, reason: true, createdAt: true, createdBy: { select: { name: true } } } },
+      },
+    })
+    const role = request.authUser!.role
+    return serialize({
+      data: rows.map((r) => ({ ...r, amount: r.credit })),
+      canReverse: (ORDER_DEPOSIT_REVERSER_ROLES as readonly string[]).includes(role),
+    })
+  })
+
+  // P0-6: reverse one deposit. Admin and Owner only (checked again in the service), with a written reason. The
+  // original stays in the history; cancelling entries are added and the order's deposit figure is put back.
+  app.post('/:id/deposits/:entryId/reverse', { preHandler: [app.authenticate, requirePermission('orders:read')] }, async (request) => {
+    const { id, entryId } = request.params as { id: string; entryId: string }
+    const body = z.object({ reason: z.string().max(1000) }).parse(request.body)
+    const role = request.authUser!.role
+    if (!(ORDER_DEPOSIT_REVERSER_ROLES as readonly string[]).includes(role)) {
+      throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can reverse an order deposit.', 403)
+    }
+    const entry = await app.prisma.ledgerEntry.findUnique({ where: { id: entryId }, select: { referenceId: true } })
+    if (!entry || entry.referenceId !== id) throw new AppError('NOT_FOUND', 'Deposit not found on this order.', 404)
+    return serialize(await reverseEvent(app.prisma, { kind: 'ORDER_DEPOSIT', id: entryId, reason: body.reason, actorId: request.authUser!.id, actorRole: role }))
   })
 
   // ─── Order-scoped invoice ─────────────────────────────────────────────────────

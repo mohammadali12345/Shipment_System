@@ -60,6 +60,9 @@ const CustomerOrdersPage = lazy(() =>
 const CustomerOrderDetailPage = lazy(() =>
   import('../pages/CustomerOrders/CustomerOrderDetailPage').then((m) => ({ default: m.CustomerOrderDetailPage })),
 )
+const OrderWorkspacePage = lazy(() =>
+  import('../pages/CustomerOrders/OrderWorkspacePage').then((m) => ({ default: m.OrderWorkspacePage })),
+)
 
 function PageFallback() {
   return <PageSkeleton />
@@ -128,6 +131,8 @@ export const router = createBrowserRouter([
       { path: 'merchants/:id', element: suspense(<MerchantProfilePage />) },
       { path: 'customer-orders', element: suspense(<CustomerOrdersPage />) },
       { path: 'customer-orders/:id', element: suspense(<CustomerOrderDetailPage />) },
+      // Order Workspace preview (awaiting the owner's approval; the classic page above is unchanged).
+      { path: 'customer-orders/:id/workspace', element: suspense(<OrderWorkspacePage />) },
       { path: 'reports', element: suspense(<ReportsOverviewPage />) },
       { path: 'reports/:reportKey', element: suspense(<ReportDetailPage />) },
       { path: 'settings', element: suspense(<SettingsPage />) },

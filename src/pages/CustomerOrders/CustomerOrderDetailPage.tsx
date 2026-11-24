@@ -18,6 +18,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiErrorMessage, newClientMutationId } from '../../api/client'
 import { CashboxSelect } from '../../components/finance/CashboxSelect'
 import { paymentStatusLabel, type ApiReceivingFinancial } from '../../api/customerOrders'
+import { OrderDepositsList } from '../../components/orders/OrderDepositsList'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
 import { PageSkeleton } from '../../components/ui/Skeleton'
@@ -209,6 +210,12 @@ export function CustomerOrderDetailPage() {
               </span>
             )}
           </div>
+          <Link
+            to={`/customer-orders/${order.id}/workspace`}
+            className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--color-brand-link)] hover:underline"
+          >
+            Open the new Order Workspace (preview) <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
         </div>
         {canWrite && (
           <div className="shrink-0">
@@ -396,7 +403,8 @@ export function CustomerOrderDetailPage() {
             Financial Summary — This Order
           </h2>
           <div className="flex items-center gap-3">
-            {canWrite && (
+            {/* P0-7: the API needs invoices:write, not orders:write (Turkey staff saw a button that was refused). */}
+            {can('invoices:write') && (
               <Button
                 size="sm"
                 variant="ghost"
@@ -485,6 +493,8 @@ export function CustomerOrderDetailPage() {
               </p>
             </div>
           </div>
+
+          <OrderDepositsList orderId={order.id} />
 
           {/* Deposit form */}
           {canWrite && (

@@ -10,6 +10,7 @@ import { paginationMeta, type PaginationParams } from '../../utils/pagination.js
 import { financialTransaction, lockRow, lockRows } from './concurrency.js'
 import { assertInternalCashboxAccount } from './cashbox.js'
 import { assertCashAvailable, enforceApprovalThreshold } from './limits.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/officeShippingCredit.js'
 
 function mapAccountParty(account: {
   type: string
@@ -272,7 +273,16 @@ export async function getAccountLedger(
   })
 
   const total = filtered.length
-  const data = filtered.slice(input.skip, input.skip + input.take)
+  const page = filtered.slice(input.skip, input.skip + input.take)
+  // P0-6: mark the two legs of an order deposit, so the screen reverses them as a deposit (not as a plain entry).
+  const manualRefs = [...new Set(page.filter((e) => e.referenceType === 'MANUAL' && e.referenceId).map((e) => e.referenceId!))]
+  const orderIds = manualRefs.length
+    ? new Set((await prisma.customerOrder.findMany({ where: { id: { in: manualRefs } }, select: { id: true } })).map((o) => o.id))
+    : new Set<string>()
+  const data = page.map((e) => ({
+    ...e,
+    depositOrderId: e.referenceType === 'MANUAL' && e.referenceId && orderIds.has(e.referenceId) ? e.referenceId : null,
+  }))
   const balance = await getAccountBalance(prisma, accountId)
   const party = mapAccountParty(account)
 
@@ -410,6 +420,9 @@ export async function recordPayment(
       entityId: entry.id,
       afterJson: entry,
     })
+
+    // P0-2: a shipping payment at the office changes what is left at the door of this customer's deliveries.
+    if (customerPays && account.customerId) await refreshDeliveryPaymentStatuses(tx, [account.customerId])
 
     return entry
   }, () => (input.clientMutationId ? prisma.ledgerEntry.findUnique({ where: { clientMutationId: input.clientMutationId } }) : Promise.resolve(null)))

@@ -207,14 +207,19 @@ export async function getCustomerDetail(prisma: PrismaClient, id: string) {
     }),
     prisma.receiving.findMany({
       where: {
-        customerId: id,
         status: { in: ['RECEIVED', 'WAITING_FOR_SHIPMENT'] },
         shipment: { is: null },
+        // P0-4: also a shared (multi-customer) receiving where this customer has a line without a shipment.
+        OR: [
+          { customerId: id, lines: { none: { customerId: { not: id } } } },
+          { lines: { some: { customerId: id, shipment: { is: null } } } },
+        ],
       },
       orderBy: { receivedAt: 'desc' },
       include: {
         merchant: { select: { id: true, code: true, name: true } },
         goodsType: { select: { id: true, name: true } },
+        lines: { select: { id: true, customerId: true, pieces: true, weightKg: true, shipment: { select: { id: true } } }, orderBy: { sortOrder: 'asc' } },
       },
     }),
     prisma.collection.findMany({

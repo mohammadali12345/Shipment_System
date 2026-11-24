@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { driverScope } from '../utils/driverScope.js'
 import { requirePermission } from '../middleware/auth.js'
 import { humanizeKey, optionalText } from '../utils/optionalText.js'
 import { parsePagination } from '../utils/pagination.js'
@@ -87,9 +88,7 @@ export async function financeRoutes(app: FastifyInstance) {
   app.get('/collections', { preHandler: [app.authenticate, requirePermission('collections:read')] }, async (request) => {
     const pagination = parsePagination(request)
     const query = request.query as Record<string, string | undefined>
-    const driverId = request.authUser!.role === 'DRIVER'
-      ? request.authUser!.driverId ?? undefined
-      : query.driverId
+    const driverId = driverScope(request) ?? query.driverId
 
     return serialize(await financeService.listCollections(app.prisma, {
       ...pagination,
@@ -117,7 +116,7 @@ export async function financeRoutes(app: FastifyInstance) {
     const collection = await financeService.recordCollection(app.prisma, {
       ...body,
       createdById: request.authUser!.id,
-      actingDriverId: request.authUser!.role === 'DRIVER' ? request.authUser!.driverId : undefined,
+      actingDriverId: driverScope(request),
     })
     return serialize(collection)
   })
