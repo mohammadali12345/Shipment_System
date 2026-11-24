@@ -1,0 +1,169 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { apiErrorMessage } from '../../api/client'
+import type { ApiDeliveryListItem } from '../../api/types'
+import { useApp } from '../../app/providers/AppProvider'
+import { useAuth } from '../../app/providers/AuthProvider'
+import { useRecordCollection } from '../../hooks/queries/useCollections'
+import { useDeliveries } from '../../hooks/queries/useDeliveries'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { apiDeliveryStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
+import { cn } from '../../lib/cn'
+import { formatMoney } from '../../lib/formatters'
+import { AssignDriverModal } from '../shared/AssignDriverModal'
+import { RecordCollectionModal } from '../shared/RecordCollectionModal'
+import { BulkActionBar } from '../ui/BulkActionBar'
+import { Button } from '../ui/Button'
+import { EmptyState } from '../ui/EmptyState'
+import { Pagination } from '../ui/Pagination'
+import { TableSkeleton } from '../ui/Skeleton'
+import { StatusBadge } from '../ui/StatusBadge'
+
+const PAGE_SIZE = 20
+const LOAD_READY = new Set(['READY_FOR_DELIVERY', 'CLOSED'])
+const ASSIGNABLE = new Set(['READY', 'ASSIGNED', 'FAILED', 'DELAYED', 'RESCHEDULED'])
+
+/**
+ * Deliveries to work on, in place: select several and give them to a driver (the planned driver is preselected), or
+ * collect at the door. Used by the Lebanon workspace queues and by the Load workspace. Every action goes through the
+ * existing endpoints and modals (release rule, office payments, overpayment confirmation, driver scoping).
+ */
+export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onChanged }: {
+  queue?: string
+  loadId?: string
+  search?: string
+  emptyText?: string
+  onChanged?: () => void
+}) {
+  const { can } = useAuth()
+  const { showToast } = useApp()
+  const [page, setPage] = useState(1)
+  useEffect(() => { setPage(1) }, [queue, loadId, search])
+  const debounced = useDebouncedValue(search, 250)
+  const query = useDeliveries({ queue, loadId, search: debounced || undefined, page, pageSize: PAGE_SIZE })
+  const rows = useMemo(() => query.data?.data ?? [], [query.data])
+  const canAssign = can('deliveries:assign')
+  const canCollect = can('collections:write')
+
+  // A driver can be given a delivery only once its load is Ready for Delivery (same rule as the server).
+  const assignable = (d: ApiDeliveryListItem) => ASSIGNABLE.has(d.deliveryStatus) && (!d.load || LOAD_READY.has(d.load.status))
+  const whyNot = (d: ApiDeliveryListItem) =>
+    !ASSIGNABLE.has(d.deliveryStatus) ? `A ${d.deliveryStatus.toLowerCase().replace(/_/g, ' ')} delivery cannot be given to a driver.` : 'The load is not Ready for Delivery yet.'
+  const [ids, setIds] = useState<Set<string>>(new Set())
+  useEffect(() => { setIds((prev) => new Set([...prev].filter((id) => rows.some((r) => r.id === id && assignable(r))))) }, [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  const selected = rows.filter((r) => ids.has(r.id))
+  const eligible = rows.filter(assignable)
+  const allChecked = eligible.length > 0 && eligible.every((r) => ids.has(r.id))
+  const [assignFor, setAssignFor] = useState<ApiDeliveryListItem[] | null>(null)
+  const plannedFor = (list: ApiDeliveryListItem[]) => {
+    const planned = [...new Set(list.map((d) => d.plannedDriverId ?? d.plannedDriver?.id ?? ''))]
+    return planned.length === 1 && planned[0] ? planned[0] : undefined
+  }
+  const areaFor = (list: ApiDeliveryListItem[]) => {
+    const areas = [...new Set(list.map((d) => d.areaId).filter(Boolean))]
+    return areas.length === 1 ? (areas[0] as string) : undefined
+  }
+
+  const recordCollection = useRecordCollection()
+  const [collectFor, setCollectFor] = useState<ApiDeliveryListItem | null>(null)
+
+  if (query.isLoading) return <div className="p-4"><TableSkeleton rows={6} cols={7} /></div>
+  if (rows.length === 0) return <div className="p-6"><EmptyState title={search ? 'No matches' : 'All done here'} message={search ? `Nothing matches “${search}”.` : emptyText ?? 'Nothing waiting here.'} /></div>
+
+  return (
+    <div>
+      {canAssign ? (
+        <div className="px-4 pt-3">
+          <BulkActionBar count={ids.size} label={ids.size === 1 ? 'delivery selected' : 'deliveries selected'} onClear={() => setIds(new Set())}>
+            <Button size="sm" onClick={() => setAssignFor(selected)}>Assign driver</Button>
+          </BulkActionBar>
+        </div>
+      ) : null}
+      <div className="overflow-x-auto">
+        <table className="ui-table min-w-[820px]">
+          <thead>
+            <tr>
+              {canAssign ? <th className="w-10"><input type="checkbox" aria-label="Select all deliveries that can be assigned" checked={allChecked} disabled={eligible.length === 0} onChange={() => setIds(allChecked ? new Set() : new Set(eligible.map((r) => r.id)))} /></th> : null}
+              <th>Shipment</th><th>Customer</th><th>Area</th><th>Driver</th><th>Status</th><th className="text-right">Left at door</th><th className="text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((d) => {
+              const st = mapApiStatus(apiDeliveryStatusMap, d.deliveryStatus)
+              const ok = assignable(d)
+              const atDoor = d.remainingAtDoor ?? d.remaining
+              const owes = Number(atDoor) > 0
+              const code = d.currency.code
+              return (
+                <tr key={d.id} className={cn(ids.has(d.id) && 'bg-[var(--color-info-bg)]')}>
+                  {canAssign ? (
+                    <td><input type="checkbox" aria-label={`Select ${d.shipment?.shipmentNumber ?? d.deliveryNumber}`} checked={ids.has(d.id)} disabled={!ok} title={ok ? undefined : whyNot(d)} onChange={() => setIds((p) => { const n = new Set(p); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); return n })} /></td>
+                  ) : null}
+                  <td className="cell-primary">
+                    {d.shipment ? <Link to={`/shipments/${d.shipment.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{d.shipment.shipmentNumber}</Link> : d.deliveryNumber}
+                    {d.load ? <span className="block text-[11.5px] text-[var(--color-text-muted)]">{d.load.loadNumber}</span> : null}
+                  </td>
+                  <td>{d.customer ? <Link to={`/customers/${d.customer.id}?tab=deliveries`} className="hover:underline">{d.customer.code} · {d.customer.name}</Link> : '—'}</td>
+                  <td>{d.area?.name ?? '—'}</td>
+                  <td>
+                    {d.driver?.name ?? (d.plannedDriver ? <span>{d.plannedDriver.name} <span className="text-[var(--color-text-muted)]">(planned)</span></span> : <span className="text-[var(--color-text-muted)]">None</span>)}
+                  </td>
+                  <td>
+                    <StatusBadge label={st.label} variant={st.variant} />
+                    {d.exceptionReason || d.failureReason ? <span className="mt-0.5 block max-w-[200px] truncate text-[11.5px] text-[var(--color-text-muted)]" title={d.exceptionReason ?? d.failureReason ?? ''}>{d.exceptionReason ?? d.failureReason}</span> : null}
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {formatMoney(atDoor, code)}
+                    {Number(d.officeCredit ?? 0) > 0 ? <span className="block text-[11px] text-[var(--color-text-muted)]">{formatMoney(d.officeCredit, code)} paid at office</span> : null}
+                  </td>
+                  <td className="text-right">
+                    <div className="flex justify-end gap-1.5">
+                      {canAssign && ok && !d.driver ? <Button size="sm" variant="secondary" onClick={() => setAssignFor([d])}>{d.plannedDriver ? `Assign ${d.plannedDriver.name.split(' ')[0]}` : 'Assign'}</Button> : null}
+                      {canCollect && owes && !['CANCELLED', 'RETURNED'].includes(d.deliveryStatus) ? <Button size="sm" variant="secondary" onClick={() => setCollectFor(d)}>Collect</Button> : null}
+                      {['FAILED', 'DELAYED', 'RESCHEDULED', 'RETURNED'].includes(d.deliveryStatus) ? (
+                        <Link to={`/deliveries?q=${encodeURIComponent(d.shipment?.shipmentNumber ?? '')}`} className="inline-flex h-8 items-center rounded-[var(--radius-md)] border border-[var(--color-border)] px-2.5 text-[12.5px] font-semibold hover:bg-[var(--color-surface-muted)]">Re-plan</Link>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="px-4 py-3">
+        <Pagination page={page} totalPages={query.data?.pagination.totalPages ?? 1} totalItems={query.data?.pagination.total ?? 0} pageSize={PAGE_SIZE} onPageChange={setPage} />
+      </div>
+
+      <AssignDriverModal
+        open={assignFor !== null}
+        onClose={() => setAssignFor(null)}
+        deliveryIds={(assignFor ?? []).map((d) => d.id)}
+        suggestedAreaId={areaFor(assignFor ?? [])}
+        plannedDriverId={plannedFor(assignFor ?? [])}
+        onAssigned={() => { showToast('Driver assigned.', 'success'); setIds(new Set()); void query.refetch(); onChanged?.() }}
+      />
+      <RecordCollectionModal
+        open={collectFor !== null}
+        onClose={() => setCollectFor(null)}
+        delivery={collectFor}
+        customerName={collectFor?.customer?.name}
+        shipmentNumber={collectFor?.shipment?.shipmentNumber}
+        submitting={recordCollection.isPending}
+        onSubmit={async (amount, paymentMethod, notes, cashboxAccountId) => {
+          if (!collectFor) return
+          try {
+            await recordCollection.mutateAsync({ deliveryId: collectFor.id, amount, paymentMethod: paymentMethod ?? 'Cash', notes: notes || undefined, cashboxAccountId })
+            showToast(`Payment of ${formatMoney(amount, collectFor.currency.code)} recorded.`, 'success')
+            setCollectFor(null)
+            void query.refetch()
+            onChanged?.()
+          } catch (error) {
+            showToast(apiErrorMessage(error, 'Could not save the payment.'), 'error')
+            throw error
+          }
+        }}
+      />
+    </div>
+  )
+}

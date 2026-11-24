@@ -63,6 +63,9 @@ const CustomerOrderDetailPage = lazy(() =>
 const TurkeyWorkspacePage = lazy(() =>
   import('../pages/Work/TurkeyWorkspacePage').then((m) => ({ default: m.TurkeyWorkspacePage })),
 )
+const LebanonWorkspacePage = lazy(() =>
+  import('../pages/Work/LebanonWorkspacePage').then((m) => ({ default: m.LebanonWorkspacePage })),
+)
 const OrderWorkspacePage = lazy(() =>
   import('../pages/CustomerOrders/OrderWorkspacePage').then((m) => ({ default: m.OrderWorkspacePage })),
 )
@@ -137,6 +140,7 @@ export const router = createBrowserRouter([
       // Order Workspace preview (awaiting the owner's approval; the classic page above is unchanged).
       { path: 'customer-orders/:id/workspace', element: suspense(<OrderWorkspacePage />) },
       { path: 'work/turkey', element: suspense(<TurkeyWorkspacePage />) },
+      { path: 'work/lebanon', element: suspense(<LebanonWorkspacePage />) },
       { path: 'reports', element: suspense(<ReportsOverviewPage />) },
       { path: 'reports/:reportKey', element: suspense(<ReportDetailPage />) },
       { path: 'settings', element: suspense(<SettingsPage />) },

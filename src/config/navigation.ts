@@ -72,8 +72,9 @@ const SIDEBAR_GROUPS: SidebarGroupDef[] = [
     icon: Briefcase,
     items: [
       { label: 'Turkey operations', path: '/work/turkey' },
+      { label: 'Lebanon operations', path: '/work/lebanon' },
     ],
-    roles: ['OWNER', 'ADMIN', 'TURKEY_OPERATIONS'],
+    roles: ['OWNER', 'ADMIN', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
   },
   {
     id: 'shipping',

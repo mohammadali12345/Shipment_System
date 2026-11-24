@@ -33,6 +33,7 @@ import { RecordExpenseModal } from '../../components/shared/RecordExpenseModal'
 import { AssignDriverModal } from '../../components/shared/AssignDriverModal'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader, SectionHeading } from '../../components/ui/Card'
+import { DeliveryWorkTable } from '../../components/workspace/DeliveryWorkTable'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
 import { DataTable } from '../../components/ui/DataTable'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -520,6 +521,24 @@ export function LoadDetailPage() {
         </div>
       </section>
 
+      {/* Load Workspace: once checked in, this load's deliveries are worked here (assign drivers, collect). ------- */}
+      {load.arrivalProcessedAt && can('deliveries:read') ? (
+        <section>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <SectionHeading label="Deliveries on this load" accent="delivery" />
+            <Link to={`/deliveries?loadId=${load.id}`} className="text-[12.5px] font-semibold text-[var(--color-brand-link)] hover:underline">Open on the deliveries board</Link>
+          </div>
+          <Card accent="delivery" className="overflow-hidden">
+            {uiStatus !== 'ready-for-delivery' && uiStatus !== 'closed' ? (
+              <p className="border-b border-[var(--color-border)] bg-[var(--color-warning-bg)] px-4 py-2 text-[12.5px] text-[var(--color-warning-text)]">
+                Drivers can be given these deliveries once the load is Ready for Delivery. Planned drivers are kept and preselected.
+              </p>
+            ) : null}
+            <DeliveryWorkTable loadId={load.id} emptyText="No deliveries on this load." />
+          </Card>
+        </section>
+      ) : null}
+
       {/* Manifest + financials ----------------------------------------- */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <Card accent="transport" className="overflow-hidden xl:col-span-2">
@@ -912,8 +931,8 @@ export function LoadDetailPage() {
             {load.arrivalProcessedAt && can('arrival:read') ? (
               <>
                 {' '}
-                <Link to="/lebanon-arrival" className="font-semibold text-[var(--color-brand-link)] hover:underline">
-                  Open Arrival
+                <Link to="/work/lebanon" className="font-semibold text-[var(--color-brand-link)] hover:underline">
+                  Lebanon workspace
                 </Link>
               </>
             ) : null}
