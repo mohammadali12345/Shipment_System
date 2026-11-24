@@ -9,6 +9,7 @@ import { parseWeightInput, parseWeightInputOptional, resolveGoodsValue } from '.
 import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExceptionRate } from './shippingRate.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 import { financialTransaction, lockRow } from '../finance/concurrency.js'
+import { assertCustomerCanBeChargedIn } from '../finance/ledger.js'
 
 function buildReceivingWhere(
   input: PaginationParams & {
@@ -227,6 +228,10 @@ export async function createReceiving(
 
   // For multi-customer receiving, the header customer is the first line's customer
   const headerCustomerId = linesToCreate[0].customerId
+  // Acceptance audit D2: a header customer that has no line of its own would be silently replaced and its goods lost.
+  if (input.lines && input.lines.length > 0 && input.customerId && !input.lines.some((l) => l.customerId === input.customerId)) {
+    throw new AppError('HEADER_CUSTOMER_NOT_IN_LINES', 'The customer of this receiving must have its own line. Add a line for this customer.', 422)
+  }
 
   return prisma.$transaction(async (tx) => {
     if (input.clientMutationId) {
@@ -244,6 +249,15 @@ export async function createReceiving(
           `Bag / barcode number "${input.packageBagNumber}" is already recorded on receiving ${dup.receivingNumber}. Each parcel must have a unique number.`,
           409,
         )
+      }
+    }
+
+    // Acceptance audit D1: goods can only fill a merchant order of the same merchant.
+    if (input.merchantOrderId) {
+      const merchantOrder = await tx.merchantOrder.findUnique({ where: { id: input.merchantOrderId }, select: { merchantId: true } })
+      if (!merchantOrder) throw new AppError('MERCHANT_ORDER_NOT_FOUND', 'The merchant order was not found.', 404)
+      if (merchantOrder.merchantId !== input.merchantId) {
+        throw new AppError('MERCHANT_ORDER_MISMATCH', 'This merchant order belongs to another merchant. Choose a merchant order of the merchant who sent the goods.', 422)
       }
     }
 
@@ -432,6 +446,12 @@ export async function createShipmentFromReceiving(
       )
     }
 
+    // Acceptance audit D4: a retried request (same client id) returns the shipment it already created.
+    if (input.clientMutationId) {
+      const existing = await tx.shipment.findUnique({ where: { clientMutationId: input.clientMutationId } })
+      if (existing) return existing
+    }
+
     // Resolve which line we're creating a shipment for
     let line: (typeof receiving.lines)[0] | null = null
     const isMultiCustomer = receiving.lines.length > 1
@@ -457,13 +477,9 @@ export async function createShipmentFromReceiving(
       throw new AppError('LINE_NOT_FOUND', 'No receiving line found. The receiving may not have been migrated correctly.', 500)
     }
 
-    if (input.clientMutationId) {
-      const existing = await tx.shipment.findUnique({ where: { clientMutationId: input.clientMutationId } })
-      if (existing) return existing
-    }
-
     // Load the customer for this line
     const lineCustomer = await tx.customer.findUniqueOrThrow({ where: { id: line.customerId } })
+    await assertCustomerCanBeChargedIn(tx, line.customerId, input.shippingCurrencyId)
 
     const lineGoodsTypeId = line.goodsTypeId ?? null
     // Sequential awaits avoid Prisma 6 batching inside $transaction, which sends enum

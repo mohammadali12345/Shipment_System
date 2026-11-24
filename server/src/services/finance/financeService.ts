@@ -327,6 +327,15 @@ export async function recordPayment(
 ) {
   return financialTransaction(prisma, async (tx) => {
     await lockRows(tx, 'accounts', [input.accountId, ...(input.cashboxAccountId ? [input.cashboxAccountId] : [])])
+    // Acceptance audit D5: a retried payment (same client id, e.g. after a network timeout) returns the payment
+    // already recorded instead of re-running the overpayment checks against the new balance and failing.
+    if (input.clientMutationId) {
+      const done = await tx.ledgerEntry.findUnique({ where: { clientMutationId: input.clientMutationId } })
+      if (done) {
+        if (done.accountId !== input.accountId) throw new AppError('DUPLICATE_REQUEST_ID', 'This request id was already used for another account.', 409)
+        return done
+      }
+    }
     const account = await tx.account.findUnique({ where: { id: input.accountId } })
     if (!account) throw new AppError('ACCOUNT_NOT_FOUND', 'Account not found.', 404)
 

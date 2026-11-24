@@ -1,0 +1,239 @@
+[
+  {
+    "area": "security",
+    "name": "Owner cannot manage user accounts (Admin-only rule)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "security",
+    "name": "Finance cannot create users",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "security",
+    "name": "Lebanon staff cannot create merchants",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "A-customer",
+    "name": "Rejects missing name",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "A-customer",
+    "name": "Rejects missing phone",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "A-customer",
+    "name": "Rejects invalid phone",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "A-customer",
+    "name": "Rejects negative rate",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "A-customer",
+    "name": "Rejects bad area id",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "A-customer",
+    "name": "Rejects bad enum",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "A-customer",
+    "name": "Rejects 3 decimals money",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "A-customer",
+    "name": "Lebanon staff creating a customer",
+    "expected": "",
+    "actual": "status 403 (refused)",
+    "result": "INFO"
+  },
+  {
+    "area": "security",
+    "name": "Driver cannot create customers",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot set payment rule/credit limit (c1)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot set payment rule/credit limit (c2)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot set payment rule/credit limit (c3)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot set payment rule/credit limit (c4)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot set payment rule/credit limit (c5)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "A-customer",
+    "name": "Replaying a create with the same clientMutationId returns the same customer",
+    "expected": "0c004eac-26b3-4e94-ab5b-d09925870e32",
+    "actual": "0c004eac-26b3-4e94-ab5b-d09925870e32",
+    "result": "PASS",
+    "evidence": "replay status 200"
+  },
+  {
+    "area": "A-customer",
+    "name": "Duplicate check finds the existing customer by phone/name",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "{\"phoneMatches\":[{\"id\":\"3c08ab51-6825-4da8-a116-f86ac259aa9e\",\"code\":\"C-021\",\"name\":\"Acc Customer Layla Haddad\",\"phone\":\"+96171300001\"}],\"similarNames\":[{\"id\":\"3c08ab51-6825-4da8-a116-f86ac259aa9e\",\"c"
+  },
+  {
+    "area": "A-customer",
+    "name": "Creating an exact duplicate (same name + phone)",
+    "expected": "",
+    "actual": "status 200 C-027 — allowed (warning only in UI)",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "A-customer",
+    "name": "Search customer by name",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "Layla Haddad"
+  },
+  {
+    "area": "A-customer",
+    "name": "Search customer by phone",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "71300001"
+  },
+  {
+    "area": "A-customer",
+    "name": "Search customer by code",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "C-021"
+  },
+  {
+    "area": "A-customer",
+    "name": "Edit customer address",
+    "expected": "Fictional street 2, Achrafieh",
+    "actual": "Fictional street 2, Achrafieh",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Driver cannot edit customers",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "A-customer",
+    "name": "c1 has a customer account",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "USD"
+  },
+  {
+    "area": "A-customer",
+    "name": "c2 has a customer account",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "USD"
+  },
+  {
+    "area": "A-customer",
+    "name": "c3 has a customer account",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "USD"
+  },
+  {
+    "area": "A-customer",
+    "name": "c4 has a customer account",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "USD"
+  },
+  {
+    "area": "A-customer",
+    "name": "c5 has a customer account",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "USD"
+  }
+]

@@ -102,9 +102,9 @@ export function useBulkConfirmReceivings() {
     onSettled: refresh,
   })
   const goods = useMutation({
-    mutationFn: async (input: { ids: string[]; responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES' }) => {
+    mutationFn: async (input: { ids: string[]; responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES'; commissionPercent?: number | string }) => {
       await online()
-      return receivingsApi.bulkConfirmGoods(input.ids, input.responsibility)
+      return receivingsApi.bulkConfirmGoods(input.ids, input.responsibility, input.commissionPercent)
     },
     onSettled: refresh,
   })

@@ -78,6 +78,25 @@ export async function ensureCustomerAccount(
   })
 }
 
+/**
+ * Acceptance audit D7: a customer has one account in one currency, so a shipment priced in another currency could never
+ * be charged — its load check-in would fail for every shipment on that load. Refuse such a shipment when it is created.
+ */
+export async function assertCustomerCanBeChargedIn(
+  tx: Prisma.TransactionClient,
+  customerId: string,
+  currencyId: string,
+) {
+  const account = await tx.account.findUnique({ where: { customerId }, include: { currency: true } })
+  if (account && account.currencyId !== currencyId) {
+    throw new AppError(
+      'SHIPPING_CURRENCY_NOT_SUPPORTED',
+      `This customer's account is in ${account.currency.code}. Price the shipment in ${account.currency.code}.`,
+      422,
+    )
+  }
+}
+
 export async function ensureMerchantAccount(
   tx: Prisma.TransactionClient,
   merchantId: string,

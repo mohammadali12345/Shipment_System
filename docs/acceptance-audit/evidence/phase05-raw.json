@@ -1,0 +1,212 @@
+{
+  "c2preview": {
+    "version": 1,
+    "company": {
+      "name": "SKY CARGO SERVICES",
+      "subtitle": "AIR · SEA · LOGISTICS"
+    },
+    "customer": {
+      "id": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+      "code": "C-022",
+      "name": "Acc Customer Omar Khalil",
+      "phone": "+96171300002",
+      "address": "Fictional street 1, Beirut",
+      "area": "Dahieh"
+    },
+    "currency": "USD",
+    "notes": null,
+    "shipments": [
+      {
+        "shipmentId": "55dea1cc-f29e-4de0-8e6b-b12f16e9622c",
+        "shipmentNumber": "SHP-00023",
+        "date": "2026-11-24T15:34:38.326Z",
+        "method": "SEA",
+        "parcels": 1,
+        "weightKg": "8.0",
+        "ratePerKg": "4.50",
+        "goodsType": "Clothes",
+        "description": "ACC textiles",
+        "shippingCharge": "36.00",
+        "deliveryFee": "5.00",
+        "additionalFees": "0.00",
+        "discount": "2.00",
+        "total": "39.00",
+        "charged": true,
+        "paidRecorded": "0.00",
+        "paidEstimated": "39.00",
+        "goods": {
+          "receivingNumber": "RCV-0029",
+          "merchant": "Acc Merchant Istanbul Textiles",
+          "currency": "USD",
+          "value": "150.00",
+          "state": "COMPANY_FUNDED",
+          "paidByCustomer": "0.00",
+          "fundedByCompany": "150.00",
+          "commissionPercent": "1",
+          "commission": "1.50",
+          "owed": "151.50",
+          "paidEstimated": "151.50"
+        }
+      },
+      {
+        "shipmentId": "bb1d3f4f-fe4b-42a0-8d58-9de4f8c95d00",
+        "shipmentNumber": "SHP-00024",
+        "date": "2026-11-24T15:34:38.379Z",
+        "method": "SEA",
+        "parcels": 1,
+        "weightKg": "1.5",
+        "ratePerKg": "4.50",
+        "goodsType": "Clothes",
+        "description": "ACC phone",
+        "shippingCharge": "6.75",
+        "deliveryFee": "0.00",
+        "additionalFees": "0.00",
+        "discount": "0.00",
+        "total": "6.75",
+        "charged": true,
+        "paidRecorded": "0.00",
+        "paidEstimated": "6.75",
+        "goods": {
+          "receivingNumber": "RCV-0030",
+          "merchant": "Acc Merchant Bursa Electronics",
+          "currency": "USD",
+          "value": "600.00",
+          "state": "COMPANY_FUNDED",
+          "paidByCustomer": "0.00",
+          "fundedByCompany": "600.00",
+          "commissionPercent": "1",
+          "commission": "6.00",
+          "owed": "606.00",
+          "paidEstimated": "148.50"
+        }
+      },
+      {
+        "shipmentId": "2ca8a9cb-bce8-4450-8ecc-91a7f36a7ed2",
+        "shipmentNumber": "SHP-00025",
+        "date": "2026-11-24T15:34:42.584Z",
+        "method": "SEA",
+        "parcels": 1,
+        "weightKg": "4.0",
+        "ratePerKg": "4.50",
+        "goodsType": "Clothes",
+        "description": "ACC kitchen set",
+        "shippingCharge": "18.00",
+        "deliveryFee": "0.00",
+        "additionalFees": "0.00",
+        "discount": "0.00",
+        "total": "18.00",
+        "charged": true,
+        "paidRecorded": "13.75",
+        "paidEstimated": "4.25",
+        "goods": {
+          "receivingNumber": "RCV-0037",
+          "merchant": "Acc Merchant Izmir Home",
+          "currency": "USD",
+          "value": "80.00",
+          "state": "CUSTOMER_PAID_DIRECT",
+          "paidByCustomer": "80.00",
+          "fundedByCompany": "0.00",
+          "commissionPercent": "0",
+          "commission": "0.00",
+          "owed": "0.00",
+          "paidEstimated": "0.00"
+        }
+      }
+    ],
+    "totals": {
+      "shipping": "60.75",
+      "deliveryFees": "5.00",
+      "additionalFees": "0.00",
+      "discounts": "2.00",
+      "shippingTotal": "63.75",
+      "goodsFunded": "750.00",
+      "commission": "7.50",
+      "goodsOwed": "757.50",
+      "grandTotal": "821.25",
+      "paidRecorded": "13.75",
+      "paidEstimatedShipping": "50.00",
+      "paidEstimatedGoods": "300.00",
+      "paidTotal": "363.75",
+      "remaining": "457.50"
+    },
+    "remarks": [
+      "\"Estimated\" payments come from payments on your account that are not tied to one shipment. They are spread oldest first for this invoice only. Your account statement is the exact record."
+    ]
+  },
+  "c4preview": {
+    "version": 1,
+    "company": {
+      "name": "SKY CARGO SERVICES",
+      "subtitle": "AIR · SEA · LOGISTICS"
+    },
+    "customer": {
+      "id": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+      "code": "C-024",
+      "name": "Acc Customer Tarek Nassar",
+      "phone": "+96171300004",
+      "address": "Fictional street 1, Beirut",
+      "area": "Beirut"
+    },
+    "currency": "USD",
+    "notes": null,
+    "shipments": [
+      {
+        "shipmentId": "13215199-3e13-43da-83c7-ea3c81d7f160",
+        "shipmentNumber": "SHP-00030",
+        "date": "2026-11-24T15:34:43.660Z",
+        "method": "SEA",
+        "parcels": 1,
+        "weightKg": "12.0",
+        "ratePerKg": "5.00",
+        "goodsType": "Clothes",
+        "description": "ACC curtains for c4",
+        "shippingCharge": "60.00",
+        "deliveryFee": "0.00",
+        "additionalFees": "0.00",
+        "discount": "0.00",
+        "total": "60.00",
+        "charged": true,
+        "paidRecorded": "60.00",
+        "paidEstimated": "0.00",
+        "goods": null
+      }
+    ],
+    "totals": {
+      "shipping": "60.00",
+      "deliveryFees": "0.00",
+      "additionalFees": "0.00",
+      "discounts": "0.00",
+      "shippingTotal": "60.00",
+      "goodsFunded": "0.00",
+      "commission": "0.00",
+      "goodsOwed": "0.00",
+      "grandTotal": "60.00",
+      "paidRecorded": "60.00",
+      "paidEstimatedShipping": "0.00",
+      "paidEstimatedGoods": "0.00",
+      "paidTotal": "60.00",
+      "remaining": "0.00"
+    },
+    "remarks": []
+  },
+  "c3": {
+    "invoice": {
+      "shipping": "21.00",
+      "deliveryFees": "0.00",
+      "additionalFees": "0.00",
+      "discounts": "0.00",
+      "shippingTotal": "21.00",
+      "goodsFunded": "0.00",
+      "commission": "0.00",
+      "goodsOwed": "0.00",
+      "grandTotal": "21.00",
+      "paidRecorded": "0.00",
+      "paidEstimatedShipping": "21.00",
+      "paidEstimatedGoods": "0.00",
+      "paidTotal": "21.00",
+      "remaining": "0.00"
+    },
+    "workspaceMoney": null,
+    "ledger": "-121.00"
+  }
+}

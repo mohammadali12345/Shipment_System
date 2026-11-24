@@ -1,0 +1,31 @@
+            db            |   host    | port |              now              
+--------------------------+-----------+------+-------------------------------
+ ship_erp_acceptance_test | 127.0.0.1 | 5437 | 2026-11-24 17:11:16.478371+02
+(1 row)
+
+   type   | cur | accounts | entries |  debit  | credit  
+----------+-----+----------+---------+---------+---------
+ CUSTOMER | USD |       20 |      12 |  675.00 |  121.50
+ DRIVER   | USD |        8 |       4 |  121.50 |    0.00
+ EMPLOYEE | USD |        5 |       2 |  500.00 |  200.00
+ INTERNAL | USD |        2 |       2 | 1000.00 | 1000.00
+(4 rows)
+
+         label         | code | debit_minus_credit 
+-----------------------+------+--------------------
+ Lebanon Cashbox (USD) | USD  |            1000.00
+ Turkey Cashbox (USD)  | USD  |           -1000.00
+(2 rows)
+
+  ?column?  | count 
+------------+-------
+ customers  |    20
+ merchants  |     8
+ drivers    |     8
+ shipments  |    20
+ deliveries |     8
+ loads      |     5
+ invoices   |     0
+ users      |     6
+(8 rows)
+

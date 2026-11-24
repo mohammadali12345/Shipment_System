@@ -134,8 +134,8 @@ export const receivingsApi = {
     apiRequest<BulkConfirmResult>('/receivings/bulk/confirm-weight', { method: 'POST', body: { items } }),
 
   /** Says who pays the merchant for several entries; each posts its goods money once, on its own. */
-  bulkConfirmGoods: (ids: string[], responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES') =>
-    apiRequest<BulkConfirmResult>('/receivings/bulk/confirm-goods', { method: 'POST', body: { ids, responsibility } }),
+  bulkConfirmGoods: (ids: string[], responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES', commissionPercent?: number | string) =>
+    apiRequest<BulkConfirmResult>('/receivings/bulk/confirm-goods', { method: 'POST', body: { ids, responsibility, ...(commissionPercent != null ? { commissionPercent } : {}) } }),
 
   confirmWhatsapp: (id: string) =>
     apiRequest<{ id: string; whatsappNotifiedAt: string }>(`/receivings/${id}/confirm-whatsapp`, {

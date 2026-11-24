@@ -1,0 +1,673 @@
+[
+  {
+    "area": "D-cash",
+    "name": "Seed left the Turkey cashbox at -1000.00 (seed transfer without opening balance)",
+    "expected": "",
+    "actual": "-1000.00",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "D-cash",
+    "name": "Finance recording an opening balance",
+    "expected": "",
+    "actual": "status 403 (cash:write is Admin by default)",
+    "result": "INFO"
+  },
+  {
+    "area": "D-cash",
+    "name": "A second opening balance on the same cashbox is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 OPENING_BALANCE_EXISTS"
+  },
+  {
+    "area": "D-cash",
+    "name": "Second identical cash movement within 30 s is held as a possible duplicate",
+    "expected": "409",
+    "actual": "409",
+    "result": "PASS",
+    "evidence": "POSSIBLE_DUPLICATE"
+  },
+  {
+    "area": "B-goods",
+    "name": "Customer-direct goods confirmed in bulk (6 entries)",
+    "expected": "6",
+    "actual": "6",
+    "result": "PASS"
+  },
+  {
+    "area": "B-goods",
+    "name": "Confirming goods money twice is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 GOODS_ALREADY_POSTED"
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot record cash paid to a merchant",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "B-goods",
+    "name": "r2b goods payment status PARTIAL after 200 of 600 paid",
+    "expected": "PARTIAL",
+    "actual": "PARTIAL",
+    "result": "PASS"
+  },
+  {
+    "area": "B-goods",
+    "name": "Shared carton funding charges c4 only its 300.00 (+commission)",
+    "expected": "303.00",
+    "actual": "353.50",
+    "result": "FAIL",
+    "evidence": "c1 delta 0.00"
+  },
+  {
+    "area": "B-goods",
+    "name": "Shared carton funding charges c1 its 50.00 (+commission)",
+    "expected": "50.50",
+    "actual": "0.00",
+    "result": "FAIL"
+  },
+  {
+    "area": "security",
+    "name": "Finance reversing goods funding",
+    "expected": "",
+    "actual": "status 403 (finance:reverse is Admin by default)",
+    "result": "PASS"
+  },
+  {
+    "area": "C-reversal",
+    "name": "Reversing the same goods funding twice is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 NOT_REVERSIBLE"
+  },
+  {
+    "area": "C-reversal",
+    "name": "After reversal c4 is back to its balance",
+    "expected": "0.00",
+    "actual": "0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "C-reversal",
+    "name": "After reversal c1 is back to its balance",
+    "expected": "0.00",
+    "actual": "0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "B-goods",
+    "name": "Re-funding 300.00 on the shared carton charges c4 300.00 + commission",
+    "expected": "303.00",
+    "actual": "303.00",
+    "result": "PASS"
+  },
+  {
+    "area": "B-merchant",
+    "name": "Paying a merchant more than we owe is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 MERCHANT_OVERPAYMENT"
+  },
+  {
+    "area": "security",
+    "name": "Lebanon staff cannot pay merchants",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "B-merchant",
+    "name": "Retrying the same merchant payment does not pay twice",
+    "expected": "2",
+    "actual": "2",
+    "result": "PASS",
+    "evidence": "replay status 200 "
+  },
+  {
+    "area": "B-merchant",
+    "name": "Retry of a successful merchant payment (same clientMutationId) answers",
+    "expected": "",
+    "actual": "status 200 ",
+    "result": "PASS"
+  },
+  {
+    "area": "B-merchant",
+    "name": "m2 still owed 600 − 200 − 150 = 250.00",
+    "expected": "250.00",
+    "actual": "250.00",
+    "result": "PASS"
+  },
+  {
+    "area": "B-merchant",
+    "name": "m1 settled to 0.00",
+    "expected": "0.00",
+    "actual": "0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Finance reversing a merchant payment",
+    "expected": "",
+    "actual": "status 403",
+    "result": "PASS"
+  },
+  {
+    "area": "C-reversal",
+    "name": "Reversal without a proper reason is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 REASON_REQUIRED"
+  },
+  {
+    "area": "C-reversal",
+    "name": "After reversal we owe m1 again",
+    "expected": "450.00",
+    "actual": "450.00",
+    "result": "PASS"
+  },
+  {
+    "area": "C-reversal",
+    "name": "Reversing an already reversed payment is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 ALREADY_REVERSED"
+  },
+  {
+    "area": "C-reversal",
+    "name": "Reversing a reversal entry is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 REVERSAL_OF_REVERSAL"
+  },
+  {
+    "area": "C-reversal",
+    "name": "Reversal record keeps reason and who reversed",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "Paid from the wrong cashbox by 775255c2-9dad-4520-87a0-ed6a7dfeba8d"
+  },
+  {
+    "area": "C-reversal",
+    "name": "Audit log entry exists for the reversal",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s1a charge = 50",
+    "expected": "50.00",
+    "actual": "50.00",
+    "result": "PASS",
+    "evidence": "10 kg"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s1b charge = 54",
+    "expected": "54.00",
+    "actual": "54.00",
+    "result": "PASS",
+    "evidence": "6 kg"
+  },
+  {
+    "area": "A-credit",
+    "name": "Credit limit stops s2a for c2 until a manager approves",
+    "expected": "409",
+    "actual": "409",
+    "result": "PASS",
+    "evidence": "This would take the customer to 796.50, above the credit limit of 500.00. A manager must approve this."
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot override the credit limit (s2a)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s2a charge = 39",
+    "expected": "39.00",
+    "actual": "39.00",
+    "result": "PASS",
+    "evidence": "8 kg"
+  },
+  {
+    "area": "A-credit",
+    "name": "Credit limit stops s2b for c2 until a manager approves",
+    "expected": "409",
+    "actual": "409",
+    "result": "PASS",
+    "evidence": "This would take the customer to 803.25, above the credit limit of 500.00. A manager must approve this."
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot override the credit limit (s2b)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s2b charge = 6.75",
+    "expected": "6.75",
+    "actual": "6.75",
+    "result": "PASS",
+    "evidence": "1.5 kg"
+  },
+  {
+    "area": "A-credit",
+    "name": "Credit limit stops s2c for c2 until a manager approves",
+    "expected": "409",
+    "actual": "409",
+    "result": "PASS",
+    "evidence": "This would take the customer to 821.25, above the credit limit of 500.00. A manager must approve this."
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot override the credit limit (s2c)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s2c charge = 18",
+    "expected": "18.00",
+    "actual": "18.00",
+    "result": "PASS",
+    "evidence": "4 kg"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s3 charge = 21",
+    "expected": "21.00",
+    "actual": "21.00",
+    "result": "PASS",
+    "evidence": "3 kg"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s5a charge = 11",
+    "expected": "11.00",
+    "actual": "11.00",
+    "result": "PASS",
+    "evidence": "2 kg"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s5b charge = 11",
+    "expected": "11.00",
+    "actual": "11.00",
+    "result": "PASS",
+    "evidence": "2 kg"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s5c charge = 11",
+    "expected": "11.00",
+    "actual": "11.00",
+    "result": "PASS",
+    "evidence": "2 kg"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s4 (shared line c4, 12 kg × 5.00) = 60.00",
+    "expected": "60.00",
+    "actual": "60.00",
+    "result": "PASS"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s4 belongs to c4",
+    "expected": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+    "actual": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+    "result": "PASS"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s1c (shared line c1, 3 kg × 5.00) = 15.00",
+    "expected": "15.00",
+    "actual": "15.00",
+    "result": "PASS"
+  },
+  {
+    "area": "D-shipment",
+    "name": "s1c belongs to c1",
+    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "result": "PASS"
+  },
+  {
+    "area": "D-shipment",
+    "name": "A second shipment from the same goods entry is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 SHIPMENT_ALREADY_EXISTS"
+  },
+  {
+    "area": "D-shipment",
+    "name": "A second shipment from the same shared line is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 SHIPMENT_ALREADY_EXISTS"
+  },
+  {
+    "area": "D-shipment",
+    "name": "Shared receiving without choosing a line is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 LINE_REQUIRED"
+  },
+  {
+    "area": "D-shipment",
+    "name": "Retrying a successful create-shipment (same clientMutationId)",
+    "expected": "",
+    "actual": "status 200 ",
+    "result": "PASS"
+  },
+  {
+    "area": "D-shipment",
+    "name": "No shipping charge is posted before the load is checked in",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Lebanon staff cannot create shipments",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "D-load",
+    "name": "An AIR shipment cannot go on a SEA load",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 METHOD_MISMATCH"
+  },
+  {
+    "area": "D-load",
+    "name": "s5c reassigned from L3 to L1",
+    "expected": "ff22aa53-0088-483f-b5f1-9cfea6bd5318",
+    "actual": "ff22aa53-0088-483f-b5f1-9cfea6bd5318",
+    "result": "PASS"
+  },
+  {
+    "area": "D-load",
+    "name": "Assigning a shipment already on L1 to L3 (move between preparing loads)",
+    "expected": "",
+    "actual": "status 200 ",
+    "result": "INFO"
+  },
+  {
+    "area": "D-load",
+    "name": "L1 has 10 shipments",
+    "expected": "10",
+    "actual": "10",
+    "result": "PASS"
+  },
+  {
+    "area": "E-load",
+    "name": "Closing a load that has not left is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 LOAD_INVALID_STATUS_TRANSITION"
+  },
+  {
+    "area": "E-load",
+    "name": "Dispatching an empty load is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 LOAD_EMPTY"
+  },
+  {
+    "area": "E-load",
+    "name": "Checking in a load that is still preparing is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 LOAD_NOT_ARRIVED"
+  },
+  {
+    "area": "E-load",
+    "name": "Removing a shipment from a load already on the way is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 LOAD_SHIPMENT_LOCKED"
+  },
+  {
+    "area": "E-load",
+    "name": "Shipments follow the load to ON_THE_WAY",
+    "expected": "ON_THE_WAY",
+    "actual": "ON_THE_WAY",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot check in a load",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "E-load",
+    "name": "Closing an arrived load before check-in is refused (P0 rule)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 ARRIVAL_NOT_CHECKED_IN"
+  },
+  {
+    "area": "E-load",
+    "name": "Unloading before check-in is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 ARRIVAL_NOT_CHECKED_IN"
+  },
+  {
+    "area": "E-load",
+    "name": "At least one simultaneous check-in succeeds",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "E-load",
+    "name": "Exactly one shipping charge per shipment after concurrent + repeated check-in",
+    "expected": "10",
+    "actual": "10",
+    "result": "PASS"
+  },
+  {
+    "area": "E-load",
+    "name": "Exactly one delivery per shipment",
+    "expected": "10",
+    "actual": "10",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s1a delivery amount due = shipping charge 50.00",
+    "expected": "50.00",
+    "actual": "50.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s1a delivery belongs to c1",
+    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s2a delivery amount due = shipping charge 39.00",
+    "expected": "39.00",
+    "actual": "39.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s2a delivery belongs to c2",
+    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s2b delivery amount due = shipping charge 6.75",
+    "expected": "6.75",
+    "actual": "6.75",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s2b delivery belongs to c2",
+    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s2c delivery amount due = shipping charge 18.00",
+    "expected": "18.00",
+    "actual": "18.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s2c delivery belongs to c2",
+    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s3 delivery amount due = shipping charge 21.00",
+    "expected": "21.00",
+    "actual": "21.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s3 delivery belongs to c3",
+    "expected": "411fcea6-2fb0-40f4-9dc1-2998e3e5e109",
+    "actual": "411fcea6-2fb0-40f4-9dc1-2998e3e5e109",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s4 delivery amount due = shipping charge 60.00",
+    "expected": "60.00",
+    "actual": "60.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s4 delivery belongs to c4",
+    "expected": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+    "actual": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s1c delivery amount due = shipping charge 15.00",
+    "expected": "15.00",
+    "actual": "15.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s1c delivery belongs to c1",
+    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s5a delivery amount due = shipping charge 11.00",
+    "expected": "11.00",
+    "actual": "11.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s5a delivery belongs to c5",
+    "expected": "ac463451-8266-42fe-b551-441cfe47c398",
+    "actual": "ac463451-8266-42fe-b551-441cfe47c398",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s5b delivery amount due = shipping charge 11.00",
+    "expected": "11.00",
+    "actual": "11.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s5b delivery belongs to c5",
+    "expected": "ac463451-8266-42fe-b551-441cfe47c398",
+    "actual": "ac463451-8266-42fe-b551-441cfe47c398",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s5c delivery amount due = shipping charge 11.00",
+    "expected": "11.00",
+    "actual": "11.00",
+    "result": "PASS"
+  },
+  {
+    "area": "E-delivery",
+    "name": "s5c delivery belongs to c5",
+    "expected": "ac463451-8266-42fe-b551-441cfe47c398",
+    "actual": "ac463451-8266-42fe-b551-441cfe47c398",
+    "result": "PASS"
+  },
+  {
+    "area": "E-load",
+    "name": "Closing while unloading is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 LOAD_INVALID_STATUS_TRANSITION"
+  },
+  {
+    "area": "E-load",
+    "name": "No audit shipment is left without a delivery",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  }
+]

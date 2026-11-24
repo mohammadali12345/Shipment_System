@@ -1,0 +1,481 @@
+[
+  {
+    "area": "security",
+    "name": "Turkey staff cannot assign drivers",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "security",
+    "name": "Finance assigning a driver",
+    "expected": "",
+    "actual": "status 403",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Driver d1 sees exactly his 3 deliveries",
+    "expected": "3",
+    "actual": "3",
+    "result": "PASS",
+    "evidence": 3
+  },
+  {
+    "area": "security",
+    "name": "Driver d2 sees none of d1’s deliveries",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Driver d2 cannot open d1’s delivery directly",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "security",
+    "name": "Driver d2 cannot collect on d1’s delivery",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 DELIVERY_DRIVER_MISMATCH"
+  },
+  {
+    "area": "F-delivery",
+    "name": "Driver changing a delivery to Out for delivery himself",
+    "expected": "",
+    "actual": "status 200 ",
+    "result": "INFO"
+  },
+  {
+    "area": "security",
+    "name": "Driver cannot read finance accounts",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "F-delivery",
+    "name": "s1a delivered and PAID, nothing left at door",
+    "expected": "DELIVERED/PAID/0.00",
+    "actual": "DELIVERED/PAID/0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "F-delivery",
+    "name": "s1c delivered and PAID, nothing left at door",
+    "expected": "DELIVERED/PAID/0.00",
+    "actual": "DELIVERED/PAID/0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "F-delivery",
+    "name": "s1b delivered and PAID, nothing left at door",
+    "expected": "DELIVERED/PAID/0.00",
+    "actual": "DELIVERED/PAID/0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "F-delivery",
+    "name": "Collecting again on a fully paid delivery",
+    "expected": "",
+    "actual": "status 200  — accepted; the whole 5.00 is booked as customer advance",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "C-customer",
+    "name": "c1 balance: 119.00 charged − 119.00 collected − extra advance",
+    "expected": "-5.00",
+    "actual": "-5.00",
+    "result": "PASS"
+  },
+  {
+    "area": "F-delivery",
+    "name": "A delivered delivery cannot be reopened",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 DELIVERY_INVALID_STATUS_TRANSITION"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "s2a: office credit allocated oldest first = 39.00",
+    "expected": "39.00",
+    "actual": "39.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "s2a: left at door = due − credit",
+    "expected": "0.00",
+    "actual": "0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "s2b: office credit allocated oldest first = 6.75",
+    "expected": "6.75",
+    "actual": "6.75",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "s2b: left at door = due − credit",
+    "expected": "0.00",
+    "actual": "0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "s2c: office credit allocated oldest first = 4.25",
+    "expected": "4.25",
+    "actual": "4.25",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "s2c: left at door = due − credit",
+    "expected": "13.75",
+    "actual": "13.75",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "The 50.00 office payment is counted exactly once across the three deliveries",
+    "expected": "50.00",
+    "actual": "50.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "Allocation is the same on a second read",
+    "expected": "39.00,6.75,4.25",
+    "actual": "39.00,6.75,4.25",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-allocation",
+    "name": "A goods payment does not change what is left at the door",
+    "expected": "39.00,6.75,4.25",
+    "actual": "39.00,6.75,4.25",
+    "result": "PASS"
+  },
+  {
+    "area": "F-delivery",
+    "name": "s2c delivered with partial payment → PARTIAL",
+    "expected": "PARTIAL",
+    "actual": "PARTIAL",
+    "result": "PASS"
+  },
+  {
+    "area": "F-delivery",
+    "name": "s2c still owes 6.87 at the door",
+    "expected": "6.87",
+    "actual": "6.87",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-release",
+    "name": "Pay-before-release customer: release refused while unpaid",
+    "expected": "409",
+    "actual": "409",
+    "result": "PASS",
+    "evidence": "PAYMENT_REQUIRED_BEFORE_RELEASE"
+  },
+  {
+    "area": "3A-deposit",
+    "name": "Retrying the same deposit does not record it twice",
+    "expected": "1",
+    "actual": "1",
+    "result": "PASS",
+    "evidence": "replay 200"
+  },
+  {
+    "area": "DECISION",
+    "name": "Deposit 100.00 vs door/invoice (open deposits/advances rule)",
+    "expected": "",
+    "actual": "ledger -79.00 (credit), door still asks 21.00, release status 409",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "DECISION",
+    "name": "Paying the shipping of a customer who has a deposit",
+    "expected": "",
+    "actual": "status 422 CUSTOMER_OVERPAYMENT",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "3A-release",
+    "name": "After paying at the office, release is allowed and nothing is left at the door",
+    "expected": "0.00",
+    "actual": "0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-release",
+    "name": "Driver tries to collect again what was paid at the office",
+    "expected": "",
+    "actual": "status 200 ; accepted as customer ADVANCE (not as shipping) — no double shipping income, but cash taken twice",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "F-delivery",
+    "name": "s4 overpaid: PAID, collected amount stays 60.00 on the delivery",
+    "expected": "PAID/60.00",
+    "actual": "PAID/60.00",
+    "result": "PASS"
+  },
+  {
+    "area": "C-customer",
+    "name": "c4: 303.00 goods + 60.00 shipping − 60.00 − 20.00 advance = 283.00",
+    "expected": "283.00",
+    "actual": "283.00",
+    "result": "PASS"
+  },
+  {
+    "area": "F-delivery",
+    "name": "Failed without a reason is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 DELIVERY_FAILURE_REASON_REQUIRED"
+  },
+  {
+    "area": "F-delivery",
+    "name": "Collecting on a FAILED delivery",
+    "expected": "",
+    "actual": "status 200 ",
+    "result": "INFO"
+  },
+  {
+    "area": "F-delivery",
+    "name": "Rescheduling without a date is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 RESCHEDULE_DATE_REQUIRED"
+  },
+  {
+    "area": "F-delivery",
+    "name": "Collecting on a CANCELLED delivery is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 DELIVERY_NOT_COLLECTABLE"
+  },
+  {
+    "area": "F-delivery",
+    "name": "Collecting on a RETURNED delivery is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 DELIVERY_NOT_COLLECTABLE"
+  },
+  {
+    "area": "DECISION",
+    "name": "Shipping charge of cancelled / returned parcels stays on the customer",
+    "expected": "",
+    "actual": "c5 balance 11.00 = 33.00 charged − 11.00 paid; the 22.00 for the cancelled and returned parcels has no credit-note path",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "6-idempotency",
+    "name": "Retrying a successful payment after a timeout returns success, not an error",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "200 "
+  },
+  {
+    "area": "6-idempotency",
+    "name": "The retried payment is recorded once",
+    "expected": "1",
+    "actual": "1",
+    "result": "PASS"
+  },
+  {
+    "area": "6-concurrency",
+    "name": "Double-click with the same request id records one payment",
+    "expected": "1",
+    "actual": "1",
+    "result": "PASS",
+    "evidence": "200/200"
+  },
+  {
+    "area": "6-concurrency",
+    "name": "Two simultaneous collections never apply more than the amount due",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "collected 13.75 due 18"
+  },
+  {
+    "area": "3C-driver",
+    "name": "d1 holds exactly what he collected",
+    "expected": "124.00",
+    "actual": "124.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3C-driver",
+    "name": "d1 earned 3 × 3.00",
+    "expected": "9.00",
+    "actual": "9.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3C-driver",
+    "name": "A shortage without a reason is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "security",
+    "name": "Lebanon staff cannot net earnings/advances out of a hand-over",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "security",
+    "name": "Finance netting earnings/shortage out of a hand-over",
+    "expected": "",
+    "actual": "status 403 (handovers:net is Owner/Admin only)",
+    "result": "INFO"
+  },
+  {
+    "area": "3C-driver",
+    "name": "A second hand-over with nothing held is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 NOTHING_TO_HAND_OVER"
+  },
+  {
+    "area": "3C-driver",
+    "name": "d1 after hand-over: holds 0.00, owes 5.00 shortage, earnings 0.00",
+    "expected": "0.00/5.00/0.00",
+    "actual": "0.00/5.00/0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "C-reversal",
+    "name": "Admin can reverse a hand-over with a reason",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "200 "
+  },
+  {
+    "area": "3C-driver",
+    "name": "After the reversal d2 holds the cash again",
+    "expected": "6.88",
+    "actual": "6.88",
+    "result": "PASS"
+  },
+  {
+    "area": "3C-driver",
+    "name": "Repaying more advance than owed is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 REPAYMENT_EXCEEDS_OUTSTANDING"
+  },
+  {
+    "area": "3C-driver",
+    "name": "d3 after hand-over: holds 0.00, advance left 5.00, earnings 0.00",
+    "expected": "0.00/5.00/0.00",
+    "actual": "0.00/5.00/0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3C-driver",
+    "name": "Driver repays a shortage",
+    "expected": "",
+    "actual": "No endpoint settles DRIVER_SHORTAGE (only transfers could move it); decision #6",
+    "result": "UNSUPPORTED"
+  },
+  {
+    "area": "3D-cashbox",
+    "name": "A transfer larger than the cash in the box is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 INSUFFICIENT_CASH"
+  },
+  {
+    "area": "6-concurrency",
+    "name": "Simultaneous withdrawals cannot take the cashbox below zero",
+    "expected": "1",
+    "actual": "1",
+    "result": "PASS"
+  },
+  {
+    "area": "3D-cashbox",
+    "name": "Turkey cashbox never negative",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "698.00"
+  },
+  {
+    "area": "3D-cashbox",
+    "name": "The person who counted cannot approve his own count",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "security",
+    "name": "Owner approving a cash count",
+    "expected": "",
+    "actual": "status 403 (finance:approve is not in the Owner role by default)",
+    "result": "INFO"
+  },
+  {
+    "area": "3D-cashbox",
+    "name": "Approved count: book balance now equals counted cash",
+    "expected": "2019.62",
+    "actual": "2019.62",
+    "result": "PASS"
+  },
+  {
+    "area": "3D-cashbox",
+    "name": "A rejected count does not change the ledger",
+    "expected": "2019.62",
+    "actual": "2019.62",
+    "result": "PASS"
+  },
+  {
+    "area": "3D-cashbox",
+    "name": "A decided count cannot be decided again",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 ALREADY_DECIDED"
+  },
+  {
+    "area": "3D-cashbox",
+    "name": "Approving a count after cash moved",
+    "expected": "",
+    "actual": "applied the stale −1.00; balance 2058.62 (= counted 2018.62 + 40.00 moved since). Correct in this case, but the count is not re-checked.",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "3D-cashbox",
+    "name": "Cashbox closing / reopening / period lock",
+    "expected": "",
+    "actual": "There is no day/period close: a counted cashbox keeps accepting transactions; back-dating is not blocked by a close.",
+    "result": "UNSUPPORTED"
+  }
+]

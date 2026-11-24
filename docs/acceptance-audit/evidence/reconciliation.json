@@ -1,0 +1,447 @@
+{
+  "auditStart": "2026-11-24T15:34:12.643Z",
+  "accounts": [
+    {
+      "account": "cashbox Turkey (USD)",
+      "opening": "-1000.00",
+      "expectedMovement": "1698.00",
+      "actualMovement": "1698.00",
+      "expectedBalance": "698.00",
+      "actualBalance": "698.00",
+      "difference": "0.00",
+      "entries": 12,
+      "expectedEntries": 12
+    },
+    {
+      "account": "cashbox Lebanon (USD)",
+      "opening": "1000.00",
+      "expectedMovement": "988.62",
+      "actualMovement": "988.62",
+      "expectedBalance": "1988.62",
+      "actualBalance": "1988.62",
+      "difference": "0.00",
+      "entries": 24,
+      "expectedEntries": 23
+    },
+    {
+      "account": "customer c2 Omar Khalil (USD)",
+      "opening": "0.00",
+      "expectedMovement": "450.63",
+      "actualMovement": "450.63",
+      "expectedBalance": "450.63",
+      "actualBalance": "450.63",
+      "difference": "0.00",
+      "entries": 12,
+      "expectedEntries": 12
+    },
+    {
+      "account": "merchant m1 Istanbul Textiles",
+      "opening": "0.00",
+      "expectedMovement": "0.00",
+      "actualMovement": "0.00",
+      "expectedBalance": "0.00",
+      "actualBalance": "0.00",
+      "difference": "0.00",
+      "entries": 7,
+      "expectedEntries": 7
+    },
+    {
+      "account": "merchant m2 Bursa Electronics",
+      "opening": "0.00",
+      "expectedMovement": "250.00",
+      "actualMovement": "250.00",
+      "expectedBalance": "250.00",
+      "actualBalance": "250.00",
+      "difference": "0.00",
+      "entries": 3,
+      "expectedEntries": 3
+    },
+    {
+      "account": "customer c4 Tarek Nassar (USD)",
+      "opening": "0.00",
+      "expectedMovement": "353.00",
+      "actualMovement": "353.00",
+      "expectedBalance": "353.00",
+      "actualBalance": "353.00",
+      "difference": "0.00",
+      "entries": 12,
+      "expectedEntries": 12
+    },
+    {
+      "account": "customer c1 Layla Haddad (USD)",
+      "opening": "0.00",
+      "expectedMovement": "-5.00",
+      "actualMovement": "-5.00",
+      "expectedBalance": "-5.00",
+      "actualBalance": "-5.00",
+      "difference": "0.00",
+      "entries": 7,
+      "expectedEntries": 7
+    },
+    {
+      "account": "customer c3 Rima Saad (USD)",
+      "opening": "0.00",
+      "expectedMovement": "-121.00",
+      "actualMovement": "-121.00",
+      "expectedBalance": "-121.00",
+      "actualBalance": "-121.00",
+      "difference": "0.00",
+      "entries": 4,
+      "expectedEntries": 4
+    },
+    {
+      "account": "customer c5 Hiba Fares (USD)",
+      "opening": "0.00",
+      "expectedMovement": "0.00",
+      "actualMovement": "0.00",
+      "expectedBalance": "0.00",
+      "actualBalance": "0.00",
+      "difference": "0.00",
+      "entries": 6,
+      "expectedEntries": 6
+    },
+    {
+      "account": "driver d1 MAIN",
+      "opening": "0.00",
+      "expectedMovement": "28.85",
+      "actualMovement": "28.85",
+      "expectedBalance": "28.85",
+      "actualBalance": "28.85",
+      "difference": "0.00",
+      "entries": 8,
+      "expectedEntries": 8
+    },
+    {
+      "account": "driver d1 DRIVER_EARNINGS",
+      "opening": "0.00",
+      "expectedMovement": "-3.00",
+      "actualMovement": "-3.00",
+      "expectedBalance": "-3.00",
+      "actualBalance": "-3.00",
+      "difference": "0.00",
+      "entries": 5,
+      "expectedEntries": 5
+    },
+    {
+      "account": "driver d2 DRIVER_EARNINGS",
+      "opening": "0.00",
+      "expectedMovement": "-9.00",
+      "actualMovement": "-9.00",
+      "expectedBalance": "-9.00",
+      "actualBalance": "-9.00",
+      "difference": "0.00",
+      "entries": 3,
+      "expectedEntries": 3
+    },
+    {
+      "account": "driver d2 MAIN",
+      "opening": "0.00",
+      "expectedMovement": "0.00",
+      "actualMovement": "0.00",
+      "expectedBalance": "0.00",
+      "actualBalance": "0.00",
+      "difference": "0.00",
+      "entries": 4,
+      "expectedEntries": 4
+    },
+    {
+      "account": "driver d3 MAIN",
+      "opening": "0.00",
+      "expectedMovement": "0.00",
+      "actualMovement": "0.00",
+      "expectedBalance": "0.00",
+      "actualBalance": "0.00",
+      "difference": "0.00",
+      "entries": 6,
+      "expectedEntries": 6
+    },
+    {
+      "account": "driver d3 DRIVER_EARNINGS",
+      "opening": "0.00",
+      "expectedMovement": "0.00",
+      "actualMovement": "0.00",
+      "expectedBalance": "0.00",
+      "actualBalance": "0.00",
+      "difference": "0.00",
+      "entries": 4,
+      "expectedEntries": 4
+    },
+    {
+      "account": "driver d1 DRIVER_SHORTAGE",
+      "opening": "0.00",
+      "expectedMovement": "5.00",
+      "actualMovement": "5.00",
+      "expectedBalance": "5.00",
+      "actualBalance": "5.00",
+      "difference": "0.00",
+      "entries": 1,
+      "expectedEntries": 1
+    },
+    {
+      "account": "driver d3 DRIVER_ADVANCE",
+      "opening": "0.00",
+      "expectedMovement": "5.00",
+      "actualMovement": "5.00",
+      "expectedBalance": "5.00",
+      "actualBalance": "5.00",
+      "difference": "0.00",
+      "entries": 3,
+      "expectedEntries": 3
+    },
+    {
+      "account": "customer c6 Deposit Example (USD)",
+      "opening": "0.00",
+      "expectedMovement": "50.00",
+      "actualMovement": "50.00",
+      "expectedBalance": "50.00",
+      "actualBalance": "50.00",
+      "difference": "0.00",
+      "entries": 3,
+      "expectedEntries": 3
+    },
+    {
+      "account": "customer ui Acc UI Customer Nour Aziz (USD)",
+      "opening": "0.00",
+      "expectedMovement": "136.86",
+      "actualMovement": "135.90",
+      "expectedBalance": "136.86",
+      "actualBalance": "135.90",
+      "difference": "-0.96",
+      "entries": 6,
+      "expectedEntries": 7
+    },
+    {
+      "account": "merchant m3 Izmir Home",
+      "opening": "0.00",
+      "expectedMovement": "135.50",
+      "actualMovement": "135.50",
+      "expectedBalance": "135.50",
+      "actualBalance": "135.50",
+      "difference": "0.00",
+      "entries": 2,
+      "expectedEntries": 2
+    }
+  ],
+  "typeMismatches": [
+    {
+      "account": "customer ui Acc UI Customer Nour Aziz (USD)",
+      "type": "COMMISSION",
+      "expectedDebit": "1.36",
+      "actualDebit": "0.40",
+      "expectedCredit": "0.00",
+      "actualCredit": "0.00"
+    }
+  ],
+  "unexplainedAccounts": 1,
+  "precisionViolations": 0,
+  "currencyMismatches": 0,
+  "badReversals": 0,
+  "deliveries": [
+    {
+      "shipment": "s1a",
+      "delivery": "DEL-0018",
+      "customer": "c1",
+      "status": "DELIVERED",
+      "due": "50.00",
+      "expectedDue": "50.00",
+      "collectedOnDelivery": "50.00",
+      "collectedPerLedger": "50.00",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s1b",
+      "delivery": "DEL-0019",
+      "customer": "c1",
+      "status": "DELIVERED",
+      "due": "54.00",
+      "expectedDue": "54.00",
+      "collectedOnDelivery": "54.00",
+      "collectedPerLedger": "54.00",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s2a",
+      "delivery": "DEL-0009",
+      "customer": "c2",
+      "status": "DELIVERED",
+      "due": "39.00",
+      "expectedDue": "39.00",
+      "collectedOnDelivery": "0.00",
+      "collectedPerLedger": "0.00",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s2b",
+      "delivery": "DEL-0010",
+      "customer": "c2",
+      "status": "DELIVERED",
+      "due": "6.75",
+      "expectedDue": "6.75",
+      "collectedOnDelivery": "0.00",
+      "collectedPerLedger": "0.00",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s2c",
+      "delivery": "DEL-0011",
+      "customer": "c2",
+      "status": "DELIVERED",
+      "due": "18.00",
+      "expectedDue": "18.00",
+      "collectedOnDelivery": "13.75",
+      "collectedPerLedger": "13.75",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s3",
+      "delivery": "DEL-0013",
+      "customer": "c3",
+      "status": "DELIVERED",
+      "due": "21.00",
+      "expectedDue": "21.00",
+      "collectedOnDelivery": "0.00",
+      "collectedPerLedger": "0.00",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s5a",
+      "delivery": "DEL-0014",
+      "customer": "c5",
+      "status": "RETURNED",
+      "due": "11.00",
+      "expectedDue": "11.00",
+      "collectedOnDelivery": "11.00",
+      "collectedPerLedger": "11.00",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s5b",
+      "delivery": "DEL-0015",
+      "customer": "c5",
+      "status": "DELIVERED",
+      "due": "11.00",
+      "expectedDue": "11.00",
+      "collectedOnDelivery": "11.00",
+      "collectedPerLedger": "11.00",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s5c",
+      "delivery": "DEL-0012",
+      "customer": "c5",
+      "status": "CANCELLED",
+      "due": "11.00",
+      "expectedDue": "11.00",
+      "collectedOnDelivery": "0.00",
+      "collectedPerLedger": "0.00",
+      "paymentStatus": "UNPAID",
+      "ok": true
+    },
+    {
+      "shipment": "s4",
+      "delivery": "DEL-0016",
+      "customer": "c4",
+      "status": "DELIVERED",
+      "due": "60.00",
+      "expectedDue": "60.00",
+      "collectedOnDelivery": "0.00",
+      "collectedPerLedger": "0.00",
+      "paymentStatus": "UNPAID",
+      "ok": true
+    },
+    {
+      "shipment": "s1c",
+      "delivery": "DEL-0017",
+      "customer": "c1",
+      "status": "DELIVERED",
+      "due": "15.00",
+      "expectedDue": "15.00",
+      "collectedOnDelivery": "15.00",
+      "collectedPerLedger": "15.00",
+      "paymentStatus": "PAID",
+      "ok": true
+    },
+    {
+      "shipment": "s6",
+      "delivery": "DEL-0020",
+      "customer": "c6",
+      "status": "READY",
+      "due": "50.00",
+      "expectedDue": "50.00",
+      "collectedOnDelivery": "0.00",
+      "collectedPerLedger": "0.00",
+      "paymentStatus": "UNPAID",
+      "ok": true
+    },
+    {
+      "shipment": "ui",
+      "delivery": "DEL-0021",
+      "customer": "ui",
+      "status": "DELIVERED",
+      "due": "38.85",
+      "expectedDue": "38.85",
+      "collectedOnDelivery": "28.85",
+      "collectedPerLedger": "28.85",
+      "paymentStatus": "PAID",
+      "ok": true
+    }
+  ],
+  "totals": [
+    {
+      "type": "CUSTOMER",
+      "code": "USD",
+      "debit": "2115.50",
+      "credit": "1251.97"
+    },
+    {
+      "type": "DRIVER",
+      "code": "USD",
+      "debit": "252.61",
+      "credit": "225.76"
+    },
+    {
+      "type": "INTERNAL",
+      "code": "USD",
+      "debit": "4961.50",
+      "credit": "2274.88"
+    },
+    {
+      "type": "MERCHANT",
+      "code": "USD",
+      "debit": "1985.50",
+      "credit": "1600.00"
+    }
+  ],
+  "cash": [
+    {
+      "account": "cashbox Turkey (USD)",
+      "opening": "-1000.00",
+      "expectedMovement": "1698.00",
+      "actualMovement": "1698.00",
+      "expectedBalance": "698.00",
+      "actualBalance": "698.00",
+      "difference": "0.00",
+      "entries": 12,
+      "expectedEntries": 12
+    },
+    {
+      "account": "cashbox Lebanon (USD)",
+      "opening": "1000.00",
+      "expectedMovement": "988.62",
+      "actualMovement": "988.62",
+      "expectedBalance": "1988.62",
+      "actualBalance": "1988.62",
+      "difference": "0.00",
+      "entries": 24,
+      "expectedEntries": 23
+    }
+  ]
+}

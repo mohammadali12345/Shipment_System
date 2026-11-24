@@ -1,0 +1,502 @@
+[
+  {
+    "area": "3E-invoice",
+    "name": "Finance employee preparing an invoice",
+    "expected": "",
+    "actual": "status 403 — invoices:write is Owner/Admin only; Finance can read invoices but not issue them",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice shipping total = Σ shipment charges",
+    "expected": "63.75",
+    "actual": "63.75",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice goods funded = 750.00",
+    "expected": "750.00",
+    "actual": "750.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice commission",
+    "expected": "7.50",
+    "actual": "7.50",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice paid at the door = Σ delivery collections",
+    "expected": "13.75",
+    "actual": "13.75",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice office shipping payment estimated = 50.00",
+    "expected": "50.00",
+    "actual": "50.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice goods payments estimated = 300.00",
+    "expected": "300.00",
+    "actual": "300.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice grand total",
+    "expected": "821.25",
+    "actual": "821.25",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice remaining",
+    "expected": "457.50",
+    "actual": "457.50",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c2 invoice remaining equals the customer ledger balance (no other activity)",
+    "expected": "450.63",
+    "actual": "457.50",
+    "result": "FAIL",
+    "evidence": "advances from the collection race are excluded by the invoice"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "Issuing an invoice posts nothing to the ledger",
+    "expected": "450.63",
+    "actual": "450.63",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "A second invoice for an invoiced shipment is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 SHIPMENT_ALREADY_INVOICED"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "Invoicing another customer’s shipment is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 SHIPMENT_NOT_ON_CUSTOMER"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "Invoice PDF downloads as a PDF",
+    "expected": "%PDF",
+    "actual": "%PDF",
+    "result": "PASS",
+    "evidence": "3685 bytes"
+  },
+  {
+    "area": "security",
+    "name": "Owner voiding an invoice",
+    "expected": "",
+    "actual": "status 403 (invoices:void is Admin by default)",
+    "result": "INFO"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "A voided invoice can be replaced with the same shipments",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "INV-0002"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "Voiding a voided invoice is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 ALREADY_VOID"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "Invoices cannot be deleted",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "404"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c4 invoice (shared carton line) shows the 300.00 goods the company funded",
+    "expected": "300.00",
+    "actual": "0.00",
+    "result": "FAIL",
+    "evidence": "goodsFunded 0.00, ledger balance 273.00"
+  },
+  {
+    "area": "DECISION",
+    "name": "Deposit example: ledger shows the customer in credit by 50.00",
+    "expected": "-50.00",
+    "actual": "-50.00",
+    "result": "PASS"
+  },
+  {
+    "area": "DECISION",
+    "name": "Deposit example: the door still asks for 50.00 and the invoice says 50.00 remaining",
+    "expected": "",
+    "actual": "door 50.00, invoice remaining 50.00, paying at the office: 422 CUSTOMER_OVERPAYMENT",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "security",
+    "name": "Finance cannot reverse an order deposit",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "security",
+    "name": "Turkey staff cannot reverse an order deposit",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "C-reversal",
+    "name": "An order deposit cannot be reversed twice",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 ALREADY_REVERSED"
+  },
+  {
+    "area": "C-reversal",
+    "name": "After the deposit reversal c6 owes the 50.00 shipping",
+    "expected": "50.00",
+    "actual": "50.00",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Lebanon staff cannot reverse a collection",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "C-reversal",
+    "name": "After reversing c4’s collection the delivery is unpaid again",
+    "expected": "0.00/UNPAID",
+    "actual": "0.00/UNPAID",
+    "result": "PASS"
+  },
+  {
+    "area": "C-reversal",
+    "name": "c4 owes again 303.00 + 60.00 − 10.00 goods payment",
+    "expected": "353.00",
+    "actual": "353.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3F-currency",
+    "name": "Customer account currencies",
+    "expected": "",
+    "actual": "a new customer gets: USD — no LBP account can be opened",
+    "result": "UNSUPPORTED"
+  },
+  {
+    "area": "3F-currency",
+    "name": "Funding LBP goods on a USD-only account is refused (no silent mixing)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 ACCOUNT_CURRENCY_MISMATCH"
+  },
+  {
+    "area": "3F-currency",
+    "name": "A shipment priced in LBP for a USD-only customer is refused when it is created (D7)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 SHIPPING_CURRENCY_NOT_SUPPORTED"
+  },
+  {
+    "area": "3F-currency",
+    "name": "A payment body cannot choose another currency",
+    "expected": "",
+    "actual": "status 422 — the account currency is always used",
+    "result": "INFO"
+  },
+  {
+    "area": "3F-currency",
+    "name": "Exchange rates",
+    "expected": "",
+    "actual": "No exchange-rate table or conversion; every account is single-currency (USD for customers and drivers).",
+    "result": "UNSUPPORTED"
+  },
+  {
+    "area": "3F-currency",
+    "name": "Amounts with 3 decimals are refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400"
+  },
+  {
+    "area": "3F-currency",
+    "name": "Negative amounts are refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400"
+  },
+  {
+    "area": "3F-currency",
+    "name": "A float like 0.30000000000000004 is refused, not rounded silently",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read finance accounts",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:no finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read money overview",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:no finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read cash summary",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:no finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read merchant payables",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:no finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read the audit log",
+    "expected": "",
+    "actual": "owner:no admin:yes turkey1:no lebanon1:no finance:no d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read reversals",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:no finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read customer orders",
+    "expected": "",
+    "actual": "finance: EXPECTED ALLOW but got denied",
+    "result": "REVIEW"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read deliveries list",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:yes finance:no d1:yes",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read receivings",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:yes lebanon1:no finance:no d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read another driver’s money",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:yes finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read customer statement PDF",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:yes lebanon1:yes finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Read users",
+    "expected": "",
+    "actual": "owner:no admin:yes turkey1:no lebanon1:no finance:no d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Change approval limits",
+    "expected": "",
+    "actual": "owner:no admin:yes turkey1:no lebanon1:no finance:no d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Record an expense",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:yes lebanon1:yes finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Record a customer payment",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:no finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Post a manual charge",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:no finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Transfer between cashboxes",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:no finance:yes d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Reverse anything",
+    "expected": "",
+    "actual": "owner:no admin:yes turkey1:no lebanon1:no finance:no d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Check in a load",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:yes finance:no d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "5-roles",
+    "name": "Create a load",
+    "expected": "",
+    "actual": "owner:yes admin:yes turkey1:yes lebanon1:no finance:no d1:no",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Unauthenticated request is refused",
+    "expected": "401",
+    "actual": "401",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Forged token is refused",
+    "expected": "401",
+    "actual": "401",
+    "result": "PASS"
+  },
+  {
+    "area": "6-edge",
+    "name": "A customer with financial history cannot be deleted",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 CUSTOMER_DELETE_BLOCKED"
+  },
+  {
+    "area": "6-edge",
+    "name": "A delivered, charged shipment cannot be deleted",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 SHIPMENT_DELETE_BLOCKED"
+  },
+  {
+    "area": "6-edge",
+    "name": "A charged shipment’s weight cannot be edited",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "409 SHIPMENT_FIELD_LOCKED"
+  },
+  {
+    "area": "6-edge",
+    "name": "s1a charge unchanged at 50.00",
+    "expected": "50.00",
+    "actual": "50.00",
+    "result": "PASS"
+  },
+  {
+    "area": "6-edge",
+    "name": "Two employees edit the same customer at the same time",
+    "expected": "",
+    "actual": "both 200/200; last write wins (\"Address written by Emre\") — no edit-conflict warning",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "6-edge",
+    "name": "Scanning the same barcode twice at the same moment records it once",
+    "expected": "1",
+    "actual": "1",
+    "result": "PASS",
+    "evidence": "200/409 DUPLICATE_BAG_NUMBER"
+  },
+  {
+    "area": "6-edge",
+    "name": "Second simultaneous scan answer",
+    "expected": "",
+    "actual": "200/409 — clean refusal",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "A driver cannot deliver a parcel that is not his",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "6-edge",
+    "name": "READY → DELIVERED (skipping the driver) is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 DELIVERY_INVALID_STATUS_TRANSITION"
+  },
+  {
+    "area": "6-edge",
+    "name": "A collection without an amount is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400"
+  }
+]

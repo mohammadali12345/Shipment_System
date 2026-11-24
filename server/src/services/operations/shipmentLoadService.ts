@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
+import { assertCustomerCanBeChargedIn } from '../finance/ledger.js'
 import { calculateShippingCharge, d, money, weight } from '../../utils/decimal.js'
 import { parseWeightInput, resolveGoodsValue } from '../../utils/validation.js'
 import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExceptionRate } from './shippingRate.js'
@@ -155,6 +156,7 @@ export async function createShipment(
     }
 
     const customer = await tx.customer.findUniqueOrThrow({ where: { id: input.customerId } })
+    await assertCustomerCanBeChargedIn(tx, input.customerId, input.shippingCurrencyId)
 
     if (input.loadId) {
       const load = await tx.load.findUnique({ where: { id: input.loadId } })

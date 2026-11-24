@@ -1,0 +1,341 @@
+[
+  {
+    "area": "A-order",
+    "name": "o1 linked to c1",
+    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "result": "PASS"
+  },
+  {
+    "area": "A-order",
+    "name": "o1 has an order number",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "CO-0001"
+  },
+  {
+    "area": "A-order",
+    "name": "o1 starts in a draft/open status",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "OPEN"
+  },
+  {
+    "area": "A-order",
+    "name": "o2 linked to c2",
+    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "result": "PASS"
+  },
+  {
+    "area": "A-order",
+    "name": "o2 has an order number",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "CO-0002"
+  },
+  {
+    "area": "A-order",
+    "name": "o2 starts in a draft/open status",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "OPEN"
+  },
+  {
+    "area": "A-order",
+    "name": "o3 linked to c3",
+    "expected": "411fcea6-2fb0-40f4-9dc1-2998e3e5e109",
+    "actual": "411fcea6-2fb0-40f4-9dc1-2998e3e5e109",
+    "result": "PASS"
+  },
+  {
+    "area": "A-order",
+    "name": "o3 has an order number",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "CO-0003"
+  },
+  {
+    "area": "A-order",
+    "name": "o3 starts in a draft/open status",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "OPEN"
+  },
+  {
+    "area": "A-order",
+    "name": "o4 linked to c4",
+    "expected": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+    "actual": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+    "result": "PASS"
+  },
+  {
+    "area": "A-order",
+    "name": "o4 has an order number",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "CO-0004"
+  },
+  {
+    "area": "A-order",
+    "name": "o4 starts in a draft/open status",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "OPEN"
+  },
+  {
+    "area": "A-order",
+    "name": "o5 linked to c5",
+    "expected": "ac463451-8266-42fe-b551-441cfe47c398",
+    "actual": "ac463451-8266-42fe-b551-441cfe47c398",
+    "result": "PASS"
+  },
+  {
+    "area": "A-order",
+    "name": "o5 has an order number",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "CO-0005"
+  },
+  {
+    "area": "A-order",
+    "name": "o5 starts in a draft/open status",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "OPEN"
+  },
+  {
+    "area": "A-order",
+    "name": "Order for a non-existent customer is refused",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "security",
+    "name": "Lebanon staff cannot create customer orders",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Rejects missing customer",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Rejects negative weight",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 INVALID_WEIGHT"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Rejects text weight",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 INVALID_WEIGHT"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Rejects zero parcels",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "400 VALIDATION_ERROR"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Rejects negative goods value",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 NEGATIVE_GOODS_VALUE"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Rejects absurd weight 100000kg",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 GOODS_VALUE_REQUIRED"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Receiving for customer c1 linked to customer c2’s merchant order",
+    "expected": "",
+    "actual": "status 200  — ALLOWED by the server (open decision #2)",
+    "result": "OBSERVATION"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Merchant order of merchant m1 cannot be linked to goods from merchant m2",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "422 MERCHANT_ORDER_MISMATCH"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Replayed receiving (same clientMutationId) does not create a second entry",
+    "expected": "a6ad0a82-24ee-4779-af9c-1aa0d45ff1e8",
+    "actual": "a6ad0a82-24ee-4779-af9c-1aa0d45ff1e8",
+    "result": "PASS",
+    "evidence": "replay 200"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Shared receiving holds a line for each customer",
+    "expected": "2",
+    "actual": "2",
+    "result": "PASS",
+    "evidence": "[{\"c\":\"afba9a85-b481-4dee-825b-f8f2a87e3c76\",\"w\":\"12\"},{\"c\":\"3c08ab51-6825-4da8-a116-f86ac259aa9e\",\"w\":\"3\"}]"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Bulk weight: r2a confirmed",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Bulk weight: r2b confirmed",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Bulk weight: already-weighed r1a refused, weight unchanged",
+    "expected": "false",
+    "actual": "false",
+    "result": "PASS",
+    "evidence": "WEIGHT_ALREADY_SET"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r1a weight still 10 kg after refused bulk",
+    "expected": "10",
+    "actual": "10",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Second weight confirmation is refused (no silent overwrite)",
+    "expected": "false",
+    "actual": "false",
+    "result": "PASS",
+    "evidence": "WEIGHT_ALREADY_SET"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r2a weight stays 8 kg",
+    "expected": "8",
+    "actual": "8",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Correcting a confirmed weight (1.5 → 2.5) through confirm-weight",
+    "expected": "",
+    "actual": "status 409 WEIGHT_ALREADY_SET",
+    "result": "INFO"
+  },
+  {
+    "area": "security",
+    "name": "Lebanon staff cannot confirm Turkey weights",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r1a belongs to c1 and mo1",
+    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e/e4cbe7e1-b75f-4769-8ef1-fd453bae3fca",
+    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e/e4cbe7e1-b75f-4769-8ef1-fd453bae3fca",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r1b belongs to c1 and mo1",
+    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e/e4cbe7e1-b75f-4769-8ef1-fd453bae3fca",
+    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e/e4cbe7e1-b75f-4769-8ef1-fd453bae3fca",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r2a belongs to c2 and mo2a",
+    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2/a0020ab1-8328-4cf5-93b3-f5ce9f3b4c19",
+    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2/a0020ab1-8328-4cf5-93b3-f5ce9f3b4c19",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r2b belongs to c2 and mo2b",
+    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2/6c35f294-d7b3-4c34-a8b3-b371426bf9aa",
+    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2/6c35f294-d7b3-4c34-a8b3-b371426bf9aa",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r3 belongs to c3 and mo3",
+    "expected": "411fcea6-2fb0-40f4-9dc1-2998e3e5e109/b16c4954-620e-4b00-9c3d-623aed5eeeae",
+    "actual": "411fcea6-2fb0-40f4-9dc1-2998e3e5e109/b16c4954-620e-4b00-9c3d-623aed5eeeae",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r5a belongs to c5 and mo5",
+    "expected": "ac463451-8266-42fe-b551-441cfe47c398/45c5f2ec-9eaf-4835-a681-7c774a3918a3",
+    "actual": "ac463451-8266-42fe-b551-441cfe47c398/45c5f2ec-9eaf-4835-a681-7c774a3918a3",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r5b belongs to c5 and mo5",
+    "expected": "ac463451-8266-42fe-b551-441cfe47c398/45c5f2ec-9eaf-4835-a681-7c774a3918a3",
+    "actual": "ac463451-8266-42fe-b551-441cfe47c398/45c5f2ec-9eaf-4835-a681-7c774a3918a3",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "r5c belongs to c5 and mo5",
+    "expected": "ac463451-8266-42fe-b551-441cfe47c398/45c5f2ec-9eaf-4835-a681-7c774a3918a3",
+    "actual": "ac463451-8266-42fe-b551-441cfe47c398/45c5f2ec-9eaf-4835-a681-7c774a3918a3",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "shared belongs to c4 and mo4",
+    "expected": "afba9a85-b481-4dee-825b-f8f2a87e3c76/661db2e0-9499-49a9-937a-ba5bcd25c877",
+    "actual": "afba9a85-b481-4dee-825b-f8f2a87e3c76/661db2e0-9499-49a9-937a-ba5bcd25c877",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Order o2 shows merchant m3 with nothing received (partial order)",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  }
+]

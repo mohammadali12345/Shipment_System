@@ -87,7 +87,10 @@ export function BulkConfirmModal({
         finish(await weight.mutateAsync(entries.map((r) => ({ id: r.id, weightKg: parseWeightInput(weights[r.id])! }))))
       } else {
         if (!responsibility) return setError('Choose who deals with the merchant.')
-        finish(await goods.mutateAsync({ ids: entries.map((r) => r.id), responsibility }))
+        if (responsibility === 'COMPANY_ADVANCES' && commission.data?.percent == null) return setError('The standard commission is still loading. Try again in a moment.')
+        // Acceptance audit D8: send the standard commission the screen announces; the API treats a missing percent
+        // as 0%, so bulk "We pay the merchant" used to charge no commission at all.
+        finish(await goods.mutateAsync({ ids: entries.map((r) => r.id), responsibility, ...(responsibility === 'COMPANY_ADVANCES' ? { commissionPercent: commission.data?.percent } : {}) }))
       }
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not confirm the selected entries.'))
