@@ -99,7 +99,7 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
                   {canAssign ? (
                     <td><input type="checkbox" aria-label={`Select ${d.shipment?.shipmentNumber ?? d.deliveryNumber}`} checked={ids.has(d.id)} disabled={!ok} title={ok ? undefined : whyNot(d)} onChange={() => setIds((p) => { const n = new Set(p); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); return n })} /></td>
                   ) : null}
-                  <td className="cell-primary">
+                  <td className="cell-primary whitespace-nowrap">
                     {d.shipment ? <Link to={`/shipments/${d.shipment.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{d.shipment.shipmentNumber}</Link> : d.deliveryNumber}
                     {d.load ? <span className="block text-[11.5px] text-[var(--color-text-muted)]">{d.load.loadNumber}</span> : null}
                   </td>

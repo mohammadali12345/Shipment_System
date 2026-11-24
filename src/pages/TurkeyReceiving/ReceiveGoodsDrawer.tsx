@@ -63,6 +63,10 @@ interface ReceiveGoodsDrawerProps {
   onClose: () => void
   onSaved?: () => void
   initialCustomerId?: string
+  /** Opened from an order's merchant: the merchant and its merchant order are filled in (when no draft is waiting). */
+  initialMerchantId?: string
+  initialMerchantName?: string
+  initialMerchantOrderId?: string
 }
 
 export interface ReceivingFormDraft {
@@ -110,7 +114,7 @@ function emptyReceivingDraft(): ReceivingFormDraft {
   }
 }
 
-export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }: ReceiveGoodsDrawerProps) {
+export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, initialMerchantId, initialMerchantName, initialMerchantOrderId }: ReceiveGoodsDrawerProps) {
   const { showToast } = useApp()
   const { can } = useAuth()
   const navigate = useNavigate()
@@ -190,9 +194,14 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId }
     else {
       const base = emptyReceivingDraft()
       if (initialCustomerId) base.customerId = initialCustomerId
+      if (initialMerchantId) {
+        base.merchantId = initialMerchantId
+        if (initialMerchantName) setMerchantSearch(initialMerchantName)
+      }
+      if (initialMerchantOrderId) base.merchantOrderId = initialMerchantOrderId
       setForm(base)
     }
-  }, [open, loadDraft, initialCustomerId])
+  }, [open, loadDraft, initialCustomerId, initialMerchantId, initialMerchantName, initialMerchantOrderId])
 
   useEffect(() => {
     if (!open) return

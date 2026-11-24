@@ -41,9 +41,9 @@ export function LebanonWorkspacePage() {
     <div className="page-container flex flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold tracking-wide text-[var(--color-text-faint)] uppercase">Workspace</p>
-          <h1 className="text-[1.4rem] font-bold tracking-tight text-[var(--color-text-primary)]">Lebanon operations</h1>
-          <p className="text-[13px] text-[var(--color-text-secondary)]">
+          {/* The top bar already shows the workspace name; this heading is for screen readers. */}
+          <h1 className="sr-only">Lebanon operations</h1>
+          <p className="text-[13.5px] font-medium text-[var(--color-text-secondary)]">
             {summary.isLoading ? 'Loading your queues…' : total > 0 ? `${total} item${total === 1 ? '' : 's'} waiting for action.` : 'Nothing waiting for action right now.'}
           </p>
         </div>
@@ -97,7 +97,7 @@ function LoadQueue({ queue, search, page, setPage, onChanged }: { queue: string;
               const st = mapApiStatus(apiLoadStatusMap, l.status)
               return (
                 <tr key={l.id} className="is-clickable" onClick={() => navigate(`/loads/${l.id}`)}>
-                  <td className="cell-primary font-semibold text-[var(--color-brand-link)]">{l.loadNumber}</td>
+                  <td className="cell-primary whitespace-nowrap font-semibold text-[var(--color-brand-link)]">{l.loadNumber}</td>
                   <td>{mapMethodLabel(l.method)}</td>
                   <td><StatusBadge label={st.label} variant={st.variant} /></td>
                   <td className="text-right tabular-nums">{l._count?.shipments ?? '—'}</td>

@@ -49,9 +49,9 @@ export function FinanceWorkspacePage() {
     <div className="page-container flex flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold tracking-wide text-[var(--color-text-faint)] uppercase">Workspace</p>
-          <h1 className="text-[1.4rem] font-bold tracking-tight text-[var(--color-text-primary)]">Finance & accounting</h1>
-          <p className="text-[13px] text-[var(--color-text-secondary)]">Decisions, payments and checks waiting for the finance office.</p>
+          {/* The top bar already shows the workspace name; this heading is for screen readers. */}
+          <h1 className="sr-only">Finance & accounting</h1>
+          <p className="text-[13.5px] font-medium text-[var(--color-text-secondary)]">Decisions, payments and checks waiting for the finance office.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {can('finance:sensitive') ? <Button size="sm" variant="secondary" icon={<BarChart3 className="size-4" />} onClick={() => navigate('/money')}>Financial overview</Button> : null}
@@ -101,7 +101,7 @@ function CountsQueue({ status, page, setPage, onChanged }: { status: string; pag
           <tbody>
             {rows.map((c) => (
               <tr key={c.id}>
-                <td className="cell-primary">{c.countNumber}<span className="block text-[11.5px] text-[var(--color-text-muted)]">{formatDateTime(c.countedAt)}</span></td>
+                <td className="cell-primary whitespace-nowrap">{c.countNumber}<span className="block text-[11.5px] text-[var(--color-text-muted)]">{formatDateTime(c.countedAt)}</span></td>
                 <td>{c.account.label ?? 'Cashbox'}</td>
                 <td className="text-right tabular-nums">{formatMoney(c.countedAmount, c.currency.code)}</td>
                 <td className="text-right tabular-nums">{formatMoney(c.systemBalance, c.currency.code)}</td>
@@ -145,7 +145,7 @@ function AccountsQueue({ type, search, page, setPage, onChanged }: { type: strin
               const partyId = a.partyId
               return (
                 <tr key={a.id}>
-                  <td className="cell-primary">
+                  <td className="cell-primary whitespace-nowrap">
                     {partyId ? <Link to={merchants ? `/merchants/${partyId}` : `/customers/${partyId}?tab=ledger`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{a.name}</Link> : a.name}
                   </td>
                   <td>{a.code}</td>
@@ -200,7 +200,7 @@ function DriversQueue() {
         <tbody>
           {rows.map((r) => (
             <tr key={r.driver.id}>
-              <td className="cell-primary"><Link to={`/drivers/${r.driver.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{r.driver.name}</Link></td>
+              <td className="cell-primary whitespace-nowrap"><Link to={`/drivers/${r.driver.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{r.driver.name}</Link></td>
               <td className="text-right font-semibold tabular-nums">{formatMoney(r.money.cashHeld)}</td>
               <td className="text-right tabular-nums">{Number(r.money.shortage) > 0 ? formatMoney(r.money.shortage) : '—'}</td>
               <td>{r.lastHandover ? formatDateTime(r.lastHandover.handedOverAt) : 'Never'}</td>
@@ -226,7 +226,7 @@ function ReversalsQueue({ page, setPage }: { page: number; setPage: (p: number) 
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className="cell-primary">{r.reversalNumber}</td>
+                <td className="cell-primary whitespace-nowrap">{r.reversalNumber}</td>
                 <td>{r.originalType.toLowerCase().replace(/_/g, ' ')}</td>
                 <td className="max-w-[280px] truncate" title={r.reason}>{r.reason}</td>
                 <td>{r.createdBy?.name ?? '—'}</td>

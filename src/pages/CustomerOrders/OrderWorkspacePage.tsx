@@ -81,6 +81,7 @@ export function OrderWorkspacePage() {
       case 'add-to-load': setLoadTarget({ shipmentIds: action.shipmentIds, method: action.method, weightKg: action.weightKg }); return
       case 'assign-driver': setDriverTarget({ deliveryIds: action.deliveryIds, plannedDriverId: action.plannedDriverId }); return
       case 'create-shipment': navigate('/shipments/new', { state: { receivingId: action.receivingId, customerId: action.customerId } }); return
+      case 'receive-goods': navigate('/turkey-receiving', { state: { customerId: action.customerId, merchantId: action.merchantId, merchantName: action.merchantName, merchantOrderId: action.merchantOrderId } }); return
       case 'link': navigate(action.to); return
     }
   }
@@ -202,7 +203,7 @@ export function OrderWorkspacePage() {
         ]}
       />
 
-      {tab === 'goods' ? <GoodsTab ws={ws} onOpenReceiving={(rid) => setReceivingId(rid, { push: true })} onAddMerchant={can('orders:write') ? () => setAddMerchantOpen(true) : undefined} /> : null}
+      {tab === 'goods' ? <GoodsTab ws={ws} onReceive={can('receiving:write') ? (mo) => run({ kind: 'receive-goods', customerId: ws.order.customer.id, merchantId: mo.merchant.id, merchantName: mo.merchant.name, merchantOrderId: mo.id }) : undefined} onOpenReceiving={(rid) => setReceivingId(rid, { push: true })} onAddMerchant={can('orders:write') ? () => setAddMerchantOpen(true) : undefined} /> : null}
       {tab === 'transport' ? <TransportTab ws={ws} /> : null}
       {tab === 'money' ? <MoneyTab ws={ws} /> : null}
       {tab === 'activity' ? <ActivityTab ws={ws} /> : null}
@@ -249,7 +250,7 @@ function SectionTitle({ icon, children }: { icon: React.ReactNode; children: Rea
   return <h2 className="flex items-center gap-2 text-[13px] font-semibold text-[var(--color-text-primary)]">{icon}{children}</h2>
 }
 
-function GoodsTab({ ws, onOpenReceiving, onAddMerchant }: { ws: OrderWorkspace; onOpenReceiving: (id: string) => void; onAddMerchant?: () => void }) {
+function GoodsTab({ ws, onOpenReceiving, onAddMerchant, onReceive }: { ws: OrderWorkspace; onOpenReceiving: (id: string) => void; onAddMerchant?: () => void; onReceive?: (mo: OrderWorkspace['merchantOrders'][number]) => void }) {
   const shipmentNumber = new Map(ws.shipments.map((s) => [s.id, s.shipmentNumber]))
   return (
     <div className="flex flex-col gap-3">
@@ -263,7 +264,10 @@ function GoodsTab({ ws, onOpenReceiving, onAddMerchant }: { ws: OrderWorkspace; 
               <Link to={`/merchants/${mo.merchant.id}`} className="hover:underline">{mo.merchant.name}</Link>
               <span className="font-normal text-[var(--color-text-muted)]">· {mo.merchantOrderNumber}</span>
             </SectionTitle>
-            <MerchantOrderStatusBadge status={mo.status as never} />
+            <span className="flex items-center gap-2">
+              {onReceive && mo.status !== 'SHIPPED' ? <Button size="sm" variant="secondary" onClick={() => onReceive(mo)}>Receive goods</Button> : null}
+              <MerchantOrderStatusBadge status={mo.status as never} />
+            </span>
           </div>
           {mo.receivings.length === 0 ? (
             <p className="mt-2 text-[12.5px] text-[var(--color-text-muted)]">Nothing received yet.</p>

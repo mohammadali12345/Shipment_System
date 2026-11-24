@@ -86,6 +86,48 @@ export async function searchRoutes(app: FastifyInstance) {
           })),
       )
     }
+    if (can('orders:read')) {
+      jobs.push(
+        app.prisma.customerOrder
+          .findMany({
+            where: { OR: [{ orderNumber: ci }, { description: ci }, { customer: { name: ci } }, { customer: { code: ci } }] },
+            take: LIMIT,
+            orderBy: { createdAt: 'desc' },
+            select: { id: true, orderNumber: true, status: true, customer: { select: { name: true, code: true } } },
+          })
+          .then((rows) => ({
+            type: 'orders',
+            label: 'Customer orders',
+            items: rows.map((o) => ({
+              id: o.id,
+              title: o.orderNumber,
+              subtitle: `${o.customer.code} · ${o.customer.name} · ${o.status.toLowerCase().replace(/_/g, ' ')}`,
+              to: `/customer-orders/${o.id}/workspace`,
+            })),
+          })),
+      )
+    }
+    if (can('receiving:read')) {
+      jobs.push(
+        app.prisma.receiving
+          .findMany({
+            where: { OR: [{ receivingNumber: ci }, { externalDocumentNumber: ci }, { packageBagNumber: ci }, { customer: { name: ci } }] },
+            take: LIMIT,
+            orderBy: { receivedAt: 'desc' },
+            select: { id: true, receivingNumber: true, status: true, customer: { select: { name: true } }, merchant: { select: { name: true } } },
+          })
+          .then((rows) => ({
+            type: 'receivings',
+            label: 'Goods received',
+            items: rows.map((r) => ({
+              id: r.id,
+              title: r.receivingNumber,
+              subtitle: `${r.customer?.name ?? 'Customer'} · ${r.merchant?.name ?? 'Merchant'} · ${r.status.toLowerCase().replace(/_/g, ' ')}`,
+              to: `/turkey-receiving?receiving=${r.id}`,
+            })),
+          })),
+      )
+    }
     if (can('drivers:read')) {
       jobs.push(
         app.prisma.driver

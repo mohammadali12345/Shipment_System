@@ -81,7 +81,8 @@ export async function officeShippingCreditByDelivery(db: Db, customerIds: string
     db.delivery.findMany({
       where: { customerId: { in: ids }, deliveryStatus: { in: [...OPEN_DELIVERY_STATES] } },
       select: { id: true, customerId: true, currencyId: true, amountDue: true, amountCollected: true, createdAt: true },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      // Oldest first; deliveries made in the same check-in share a time, so their sequential number decides.
+      orderBy: [{ createdAt: 'asc' }, { deliveryNumber: 'asc' }, { id: 'asc' }],
     }),
   ])
 

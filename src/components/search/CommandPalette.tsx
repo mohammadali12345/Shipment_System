@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, CornerDownLeft, Search, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Briefcase, Package, PlaneTakeoff, Store, Truck, Users } from 'lucide-react'
+import { Briefcase, ClipboardList, Package, PackageOpen, PlaneTakeoff, Store, Truck, Users } from 'lucide-react'
 import { searchApi, type SearchGroup } from '../../api/search'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -20,6 +20,7 @@ export const useCommandPalette = () => useContext(PaletteContext)
 
 const GROUP_ICON: Record<string, LucideIcon> = {
   customers: Users, shipments: Package, loads: PlaneTakeoff, drivers: Truck, merchants: Store,
+  orders: ClipboardList, receivings: PackageOpen,
 }
 
 type Row =

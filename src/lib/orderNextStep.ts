@@ -27,6 +27,7 @@ export type WorkspaceAction =
   | { kind: 'create-shipment'; receivingId: string; customerId: string }
   | { kind: 'add-to-load'; shipmentIds: string[]; method: 'AIR' | 'SEA'; weightKg: string }
   | { kind: 'assign-driver'; deliveryIds: string[]; plannedDriverId?: string | null }
+  | { kind: 'receive-goods'; customerId: string; merchantId: string; merchantName: string; merchantOrderId: string }
   | { kind: 'link'; to: string }
 
 export interface OrderNextStep {
@@ -108,7 +109,7 @@ export function orderProgress(ws: OrderWorkspace, can: Can): OrderProgress {
     return step(1, {
       tone: 'todo', title: `Receive the goods from ${waitingMo.merchant.name}`,
       text: `Merchant order ${waitingMo.merchantOrderNumber} has no goods received yet. Link the receiving to this merchant order.`,
-      ...offer('receiving:write', 'Turkey operations', { kind: 'link', to: '/turkey-receiving', label: 'Open Turkey Receiving' }),
+      ...offer('receiving:write', 'Turkey operations', { kind: 'receive-goods', customerId: ws.order.customer.id, merchantId: waitingMo.merchant.id, merchantName: waitingMo.merchant.name, merchantOrderId: waitingMo.id, label: 'Receive goods' }),
     })
   }
   if (waitingMo && !waitingMo.receivings.some((r) => r.status === 'INCOMPLETE')) {

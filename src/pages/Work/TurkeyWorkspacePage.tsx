@@ -58,9 +58,9 @@ export function TurkeyWorkspacePage() {
     <div className="page-container flex flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold tracking-wide text-[var(--color-text-faint)] uppercase">Workspace</p>
-          <h1 className="text-[1.4rem] font-bold tracking-tight text-[var(--color-text-primary)]">Turkey operations</h1>
-          <p className="text-[13px] text-[var(--color-text-secondary)]">
+          {/* The top bar already shows the workspace name; this heading is for screen readers. */}
+          <h1 className="sr-only">Turkey operations</h1>
+          <p className="text-[13.5px] font-medium text-[var(--color-text-secondary)]">
             {summary.isLoading ? 'Loading your queues…' : total > 0 ? `${total} item${total === 1 ? '' : 's'} waiting for action.` : 'Nothing waiting for action right now.'}
           </p>
         </div>
@@ -205,7 +205,7 @@ function ReceivingQueue({ queue, search, page, setPage, openReceiving, onChanged
                       />
                     </td>
                   ) : null}
-                  <td className="cell-primary">
+                  <td className="cell-primary whitespace-nowrap">
                     <span className="font-semibold text-[var(--color-brand-link)]">{r.receivingNumber}</span>
                     {(r.lines?.length ?? 0) > 1 ? <span className="ml-1.5 rounded bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--color-text-muted)]">shared</span> : null}
                     <span className="block text-[11.5px] text-[var(--color-text-muted)]">{formatDate(r.receivedAt)}</span>
@@ -281,7 +281,7 @@ function ShipmentQueue({ queue, search, page, setPage, onChanged }: { queue: str
             {rows.map((s: ApiShipmentListItem) => (
               <tr key={s.id} className={cn(sel.ids.has(s.id) && 'bg-[var(--color-info-bg)]')}>
                 {canAssign ? <td><input type="checkbox" aria-label={`Select ${s.shipmentNumber}`} checked={sel.ids.has(s.id)} onChange={() => sel.toggle(s.id)} /></td> : null}
-                <td className="cell-primary"><Link to={`/shipments/${s.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{s.shipmentNumber}</Link></td>
+                <td className="cell-primary whitespace-nowrap"><Link to={`/shipments/${s.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{s.shipmentNumber}</Link></td>
                 <td>{s.customer ? <Link to={`/customers/${s.customerId}`} className="hover:underline">{s.customer.code} · {s.customer.name}</Link> : '—'}</td>
                 <td>{mapMethodLabel(s.method)}</td>
                 <td className="text-right tabular-nums">{formatWeightKg(s.weightKg)} kg</td>
@@ -335,7 +335,7 @@ function OrderQueue({ queue, search, page, setPage }: { queue: string; search: s
           <tbody>
             {rows.map((o) => (
               <tr key={o.id} className="is-clickable" onClick={() => navigate(`/customer-orders/${o.id}/workspace`)}>
-                <td className="cell-primary font-semibold text-[var(--color-brand-link)]">{o.orderNumber}</td>
+                <td className="cell-primary whitespace-nowrap font-semibold text-[var(--color-brand-link)]">{o.orderNumber}</td>
                 <td>{o.customer.code} · {o.customer.name}</td>
                 <td>{o.merchantOrders.length === 0 ? <span className="text-[var(--color-warning-text)]">None yet</span> : o.merchantOrders.map((m) => m.merchant?.name).filter(Boolean).join(', ')}</td>
                 <td><CustomerOrderStatusBadge status={o.status} /></td>
@@ -368,7 +368,7 @@ function LoadQueue({ queue, search, page, setPage }: { queue: string; search: st
               const st = mapApiStatus(apiLoadStatusMap, l.status)
               return (
                 <tr key={l.id} className="is-clickable" onClick={() => navigate(`/loads/${l.id}`)}>
-                  <td className="cell-primary font-semibold text-[var(--color-brand-link)]">{l.loadNumber}</td>
+                  <td className="cell-primary whitespace-nowrap font-semibold text-[var(--color-brand-link)]">{l.loadNumber}</td>
                   <td>{mapMethodLabel(l.method)}</td>
                   <td><StatusBadge label={st.label} variant={st.variant} /></td>
                   <td className="text-right tabular-nums">{l._count?.shipments ?? '—'}</td>
