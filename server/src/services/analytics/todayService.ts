@@ -288,15 +288,15 @@ export async function getAlerts(prisma: PrismaClient, role: UserRole, permission
       const waiting = await prisma.receiving.count({
         where: { status: { in: ['RECEIVED', 'WAITING_FOR_SHIPMENT'] }, shipment: { is: null }, receivedAt: { lt: twoDaysAgo } },
       })
-      if (waiting > 0) alerts.push({ id: 'goods-waiting', level: 'warning', text: `${plural(waiting, 'delivery of goods has', 'deliveries of goods have')} waited over 2 days for a shipment`, to: '/turkey-receiving?status=received' })
+      if (waiting > 0) alerts.push({ id: 'goods-waiting', level: 'warning', text: `${plural(waiting, 'delivery of goods has', 'deliveries of goods have')} waited over 2 days for a shipment`, to: '/work/turkey?queue=no-shipment' })
     }
     }),
     group(async (alerts) => {
     if (can('arrival:read')) {
       const toProcess = await prisma.load.count({ where: { status: 'ARRIVED', arrivalProcessedAt: null } })
-      if (toProcess > 0) alerts.push({ id: 'loads-arrived', level: 'warning', text: `${plural(toProcess, 'load has', 'loads have')} arrived and not been processed`, to: '/lebanon-arrival' })
+      if (toProcess > 0) alerts.push({ id: 'loads-arrived', level: 'warning', text: `${plural(toProcess, 'load has', 'loads have')} arrived and not been processed`, to: '/work/lebanon?queue=to-check-in' })
       const notReady = await prisma.load.count({ where: { status: { in: ['ARRIVED', 'UNLOADING'] }, arrivalProcessedAt: { not: null } } })
-      if (notReady > 0) alerts.push({ id: 'loads-not-ready', level: 'warning', text: `${plural(notReady, 'load is', 'loads are')} checked in but not yet Ready for Delivery`, to: '/lebanon-arrival' })
+      if (notReady > 0) alerts.push({ id: 'loads-not-ready', level: 'warning', text: `${plural(notReady, 'load is', 'loads are')} checked in but not yet Ready for Delivery`, to: '/work/lebanon?queue=to-unload' })
     }
     }),
     group(async (alerts) => {

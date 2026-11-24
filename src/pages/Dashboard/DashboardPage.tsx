@@ -38,6 +38,7 @@ import { LifecycleRail, LOAD_LIFECYCLE, MethodChip } from '../../components/ui/S
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { TodayPanel } from '../../components/dashboard/TodayPanel'
 import { ControlTowerHero, type CorridorStation } from '../../components/dashboard/ControlTowerHero'
+import { MyWorkPanel } from '../../components/dashboard/MyWorkPanel'
 import { DonutChart, MiniTrend, MoneyFlowChart, ShipmentFlowChart, type DonutSlice } from '../../components/dashboard/Charts'
 import { RingGauge } from '../../components/dashboard/RingGauge'
 import { useCanOpen } from '../../config/useCanOpen'
@@ -315,6 +316,9 @@ export function DashboardPage() {
             onClick: () => navigate(a.to, a.intent ? { state: { quick: a.intent } } : undefined),
           }))}
         />
+
+        {/* 1b — My work: the role's queues, each opening the exact records in its workspace ---------- */}
+        <MyWorkPanel />
 
         {/* 2 — Headline numbers ---------------------------------------------- */}
         {summary && (
