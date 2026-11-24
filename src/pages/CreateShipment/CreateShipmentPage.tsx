@@ -48,7 +48,9 @@ export function CreateShipmentPage() {
   const { run: runGuarded, dialog: ruleDialog } = useCustomerRuleGuard()
   const saving = createShipment.isPending || createFromReceiving.isPending || assignToLoad.isPending
 
-  const locationState = location.state as { customerId?: string; receivingId?: string } | null
+  // returnTo: opened from a workspace queue -> go back there after saving, so the person keeps their place.
+  const locationState = location.state as { customerId?: string; receivingId?: string; returnTo?: string } | null
+  const returnTo = locationState?.returnTo
   const prefillCustomerId = locationState?.customerId
   const prefillReceivingId = locationState?.receivingId
 
@@ -286,7 +288,7 @@ export function CreateShipmentPage() {
       }
 
       showToast(`Shipment ${created.shipmentNumber} created.`, 'success')
-      navigate(`/shipments/${created.id}`)
+      navigate(returnTo ?? `/shipments/${created.id}`)
     } catch (error) {
       if (isRuleCancelled(error)) return
       showToast(apiErrorMessage(error, 'Failed to create shipment.'), 'error')

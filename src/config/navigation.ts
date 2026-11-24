@@ -1,10 +1,11 @@
 import type { LucideIcon } from 'lucide-react'
-import { BarChart3, Banknote, LayoutDashboard, Package, Settings, Truck, Users } from 'lucide-react'
+import { BarChart3, Banknote, Briefcase, LayoutDashboard, Package, Settings, Truck, Users } from 'lucide-react'
 import type { AccentFamily } from '../lib/accents'
 
 /** Colour family of each sidebar group's icon tile. */
 export const GROUP_ACCENT: Record<string, AccentFamily> = {
   dashboard: 'ops',
+  work: 'ops',
   shipping: 'transport',
   deliveries: 'delivery',
   people: 'ops',
@@ -16,6 +17,7 @@ export const GROUP_ACCENT: Record<string, AccentFamily> = {
 /** Short labels for the mobile bottom bar. */
 export const GROUP_SHORT_LABEL: Record<string, string> = {
   dashboard: 'Home',
+  work: 'Work',
   shipping: 'Shipping',
   deliveries: 'Delivery',
   people: 'People',
@@ -62,6 +64,16 @@ const SIDEBAR_GROUPS: SidebarGroupDef[] = [
     directPath: '/',
     items: [],
     roles: ['OWNER', 'ADMIN', 'FINANCE', 'TURKEY_OPERATIONS', 'LEBANON_OPERATIONS'],
+  },
+  {
+    // Department workspaces: where each office does its day's work without moving between pages.
+    id: 'work',
+    label: 'Workspaces',
+    icon: Briefcase,
+    items: [
+      { label: 'Turkey operations', path: '/work/turkey' },
+    ],
+    roles: ['OWNER', 'ADMIN', 'TURKEY_OPERATIONS'],
   },
   {
     id: 'shipping',

@@ -14,6 +14,11 @@ function SkeletonBlock({ className, style }: { className?: string; style?: CSSPr
   )
 }
 
+/** A single placeholder block (for custom layouts). */
+export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <SkeletonBlock className={className} style={style} />
+}
+
 /** Stagger helper — keeps skeleton appearance hierarchical rather than uniform. */
 const delay = (index: number): CSSProperties => ({ animationDelay: `${index * 55}ms` })
 

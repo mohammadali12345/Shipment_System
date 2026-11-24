@@ -204,6 +204,21 @@ const pageMeta: Record<string, PageMeta> = {
     subtitle: 'Pre-arrival orders: track goods before they reach Turkey.',
     icon: ClipboardList,
   },
+  '/work/turkey': {
+    title: 'Turkey Workspace',
+    subtitle: 'Orders, goods, shipments and loads waiting for the Turkey office.',
+    icon: PackageCheck,
+  },
+  '/work/lebanon': {
+    title: 'Lebanon Workspace',
+    subtitle: 'Arrivals, unloading, drivers, deliveries and collections.',
+    icon: Truck,
+  },
+  '/work/finance': {
+    title: 'Finance Workspace',
+    subtitle: 'Money waiting for a decision, a payment or a check.',
+    icon: BarChart3,
+  },
 }
 
 function resolvePageMeta(pathname: string): PageMeta {
@@ -227,8 +242,8 @@ function resolvePageMeta(pathname: string): PageMeta {
   }
   if (pathname.startsWith('/customer-orders/') && pathname !== '/customer-orders') {
     return {
-      title: 'Customer Order',
-      subtitle: 'Order details, merchant orders and delivery progress.',
+      title: pathname.endsWith('/workspace') ? 'Order Workspace' : 'Customer Order',
+      subtitle: pathname.endsWith('/workspace') ? 'Where this order is, what is next and who does it.' : 'Order details, merchant orders and delivery progress.',
       icon: ClipboardList,
     }
   }

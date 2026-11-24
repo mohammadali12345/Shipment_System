@@ -201,6 +201,10 @@ export const ROUTE_PERMISSIONS: Record<string, Permission> = {
   '/warehouse-distribution': 'deliveries:read',
   '/merchant-payables': 'finance:read',
   '/cashboxes/daily': 'finance:read',
+  // Department workspaces (each queue inside is also limited by the person's own read rights).
+  '/work/turkey': 'receiving:read',
+  '/work/lebanon': 'arrival:read',
+  '/work/finance': 'finance:read',
 }
 
 export function permissionForPath(pathname: string): Permission | null {
