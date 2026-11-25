@@ -15,6 +15,8 @@ const plan = {
     ['03-order-CO-0006-deposit-money', `/customer-orders/${o6}`],
     ['04-customer-c2-deliveries', `/customers/${state.customers.c2.id}?tab=deliveries`],
     ['05-customer-c3-deliveries', `/customers/${state.customers.c3.id}?tab=deliveries`],
+    ['06-shipment-credit-notes', `/shipments/${state.shp.s5a.id}`],
+    ['07-customer-c5-statement-tab', `/customers/${state.customers.c5.id}?tab=payments`],
   ],
   turkey1: [['10-turkey-workspace', '/work/turkey'], ['11-shared-carton-split', `/turkey-receiving?receiving=${state.rcv.shared.id}`], ['12-screen-shared-carton-two-merchants', `/turkey-receiving?receiving=${state.rcv.uiShared.id}`]],
   lebanon1: [['20-lebanon-workspace', '/work/lebanon'], ['21-deliveries-deposit-door', '/deliveries?q=SHP-00032']],

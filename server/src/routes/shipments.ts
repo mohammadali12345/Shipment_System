@@ -14,6 +14,8 @@ import { MAX_NAME } from '../utils/inputRules.js'
 import { zWeightKg } from '../utils/validation.js'
 import { notifyShipmentDispatched } from '../services/notifications/whatsapp.js'
 import { AppError } from '../utils/errors.js'
+import { issueCreditNote, listCreditNotes, CREDIT_NOTE_ROLES } from '../services/finance/creditNoteService.js'
+import { reverseEvent } from '../services/finance/reversalService.js'
 
 const assignLoadSchema = z.object({
   shipmentIds: z.array(z.string().uuid()).min(1),
@@ -47,6 +49,31 @@ const createShipmentDirectSchema = z.object({
 })
 
 export async function shipmentRoutes(app: FastifyInstance) {
+  // ─── Shipping credit notes (owner decisions 25 Nov 2026) ───
+  app.get('/:id/credit-notes', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    return serialize({ data: await listCreditNotes(app.prisma, { shipmentId: id }), canIssue: (CREDIT_NOTE_ROLES as readonly string[]).includes(request.authUser!.role) })
+  })
+  app.post('/:id/credit-notes', { preHandler: [app.authenticate, requirePermission('invoices:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({
+      amount: z.string().min(1).max(30),
+      reason: z.string().max(1000),
+      exceptional: z.boolean().optional(),
+      clientMutationId: z.string().max(128).optional(),
+    }).parse(request.body)
+    return serialize(await issueCreditNote(app.prisma, { shipmentId: id, ...body, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
+  })
+  app.post('/:id/credit-notes/:entryId/reverse', { preHandler: [app.authenticate, requirePermission('invoices:write')] }, async (request) => {
+    const { id, entryId } = request.params as { id: string; entryId: string }
+    const body = z.object({ reason: z.string().max(1000) }).parse(request.body)
+    const role = request.authUser!.role
+    if (!(CREDIT_NOTE_ROLES as readonly string[]).includes(role)) throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can reverse a credit note.', 403)
+    const entry = await app.prisma.ledgerEntry.findUnique({ where: { id: entryId }, select: { referenceId: true } })
+    if (!entry || entry.referenceId !== id) throw new AppError('NOT_FOUND', 'Credit note not found on this shipment.', 404)
+    return serialize(await reverseEvent(app.prisma, { kind: 'CREDIT_NOTE', id: entryId, reason: body.reason, actorId: request.authUser!.id, actorRole: role }))
+  })
+
   app.get('/', { preHandler: [app.authenticate, requirePermission('shipments:read')] }, async (request) => {
     const pagination = parsePagination(request)
     const query = request.query as Record<string, string | undefined>

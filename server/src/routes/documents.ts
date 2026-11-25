@@ -7,6 +7,7 @@ import {
   generateCollectionReceiptPdf,
   generateCollectionReportPdf,
   generateCustomerStatementPdf,
+  generateCreditNotePdf,
   generateDriverDeliverySheetPdf,
   generateFinancialReportPdf,
   generateLoadManifestPdf,
@@ -36,6 +37,13 @@ export async function documentRoutes(app: FastifyInstance) {
       format: 'pdf',
       filters: query,
     })
+    return sendPdf(reply, result)
+  })
+
+  app.get('/credit-notes/:id/pdf', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request, reply) => {
+    const { id } = request.params as { id: string }
+    const result = await generateCreditNotePdf(app.prisma, id)
+    await logExport(app.prisma, { userId: request.authUser!.id, documentType: 'credit-note-pdf', entityType: 'CreditNote', entityId: id, format: 'pdf', filters: {} })
     return sendPdf(reply, result)
   })
 

@@ -32,6 +32,7 @@ import {
 import { apiShipmentStatusMap, mapApiStatus, mapMethodLabel } from '../../lib/apiStatusMaps'
 import { formatDate, formatDateTime, formatWeightKg } from '../../lib/formatters'
 import { EditShipmentDrawer } from './EditShipmentDrawer'
+import { CreditNotesPanel } from './CreditNotesPanel'
 
 function InfoBlock({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -268,6 +269,11 @@ export function ShipmentDetailPage() {
           </p>
         </DetailCard>
       ) : null}
+
+      <CreditNotesPanel
+        shipmentId={shipment.id}
+        delivery={delivery ? { id: delivery.id, deliveryStatus: delivery.deliveryStatus, amountDue: delivery.amountDue, driverId: delivery.driver?.id ?? null } : null}
+      />
 
       <EditShipmentDrawer
         open={editOpen}

@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client'
 import { allocateCustomerCredit } from '../customer/customerCredit.js'
+import { listCreditNotes } from '../finance/creditNoteService.js'
 import { getReport, type ReportFilters } from '../analytics/reportService.js'
 import type { UserRole } from '@prisma/client'
 import { buildLedgerWithRunningBalance } from '../finance/accountLedger.js'
@@ -578,4 +579,47 @@ export function pdfResponseHeaders(filename: string) {
     'Content-Type': 'application/pdf',
     'Content-Disposition': `attachment; filename="${sanitizeFilename(filename)}"`,
   }
+}
+
+/**
+ * Credit-note document (owner decision 25 Nov 2026, rule 4): a separate document, numbered CN-…, linked to the original
+ * invoice of the shipment. It is built from the credit note's ledger entry and the audit record written when it was
+ * issued, so a reprint is always the same. The original invoice is never changed.
+ */
+export async function generateCreditNotePdf(prisma: PrismaClient, creditNoteId: string) {
+  const [cn] = await listCreditNotes(prisma, { ids: [creditNoteId] })
+  if (!cn) throw new AppError('NOT_FOUND', 'Credit note not found.', 404)
+  const company = await getCompanyInfo(prisma)
+  const customer = await prisma.customer.findUniqueOrThrow({ where: { id: cn.customerId }, include: { area: true } })
+  const doc = createPdfDocument()
+  drawDocumentHeader(doc, company, {
+    title: 'Credit Note',
+    reference: cn.number,
+    dateLabel: formatDateTimeDMY(new Date(cn.issuedAt)),
+    partyLines: [customer.name, customer.code, customer.phone, customer.address ?? '', customer.area?.name ?? ''].filter(Boolean),
+  })
+  const category = cn.category === 'CANCELLED' ? 'Cancelled parcel' : cn.category === 'RETURNED' ? 'Returned parcel' : cn.category === 'EXCEPTIONAL_DELIVERED' ? 'Delivered parcel (exceptional credit)' : '—'
+  drawTable(
+    doc,
+    [
+      { header: 'Item', width: 170 },
+      { header: 'Details', width: 305 },
+    ],
+    [
+      ['Credit note', cn.number],
+      ['Original invoice', cn.invoiceNumber ?? 'Not invoiced yet — the credit is shown on the next invoice'],
+      ['Shipment', cn.shipmentNumber ?? cn.shipmentId],
+      ['Type', category],
+      ['Reason', cn.reason],
+      ['Issued by', cn.issuedBy?.name ?? '—'],
+      ['Status', cn.reversed ? `Cancelled — ${cn.reversal?.reason ?? ''}` : 'In force'],
+    ],
+  )
+  doc.moveDown(0.6)
+  doc.fontSize(12).font('Helvetica-Bold').text(`Shipping credited: ${cn.currencyCode} ${money(cn.amount).toFixed(2)}`, { align: 'right' })
+  doc.moveDown(0.4)
+  doc.fontSize(9).font('Helvetica').text('This credit reduces the shipping charged on the shipment above. If that shipping was already paid, the amount stays on your account as credit for your next charges. Goods are not part of this credit note.')
+  drawDocumentFooter(doc, 'Credit notes are issued only by the Admin or the Owner. The original invoice is not changed.')
+  const body = await pdfToBuffer(doc)
+  return { body, filename: `Credit-Note-${sanitizeFilename(cn.number)}.pdf` }
 }

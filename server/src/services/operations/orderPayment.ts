@@ -107,7 +107,7 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
   // Office payments (owner decision 25 Nov 2026): the part given to the order's own deliveries and goods counts too, so
   // the order agrees with the door, the invoice and the ledger.
   for (const orderId of orderIds) {
-    for (const [currencyId, amount] of [...(credit.depositToOrder.get(orderId) ?? []), ...(credit.officeToOrder.get(orderId) ?? [])]) {
+    for (const [currencyId, amount] of [...(credit.depositToOrder.get(orderId) ?? []), ...(credit.officeToOrder.get(orderId) ?? []), ...(credit.creditedToOrder.get(orderId) ?? [])]) {
       const perCurrency = sums.get(orderId) ?? new Map<string, Acc>()
       const acc = perCurrency.get(currencyId)
       if (!acc) continue // nothing charged to this order in that currency (cannot happen: credit only goes to charges)

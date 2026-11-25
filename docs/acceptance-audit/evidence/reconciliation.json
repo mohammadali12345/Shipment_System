@@ -1,5 +1,5 @@
 {
-  "auditStart": "2026-11-25T17:20:46.058Z",
+  "auditStart": "2026-11-25T18:37:20.771Z",
   "orders": [
     {
       "order": "CO-0002",
@@ -23,6 +23,13 @@
       "ok": true
     },
     {
+      "order": "CO-0006",
+      "remaining": "50.00",
+      "openOnCharges": "50.00",
+      "cancelledOrReturned": 0,
+      "ok": true
+    },
+    {
       "order": "CO-0003",
       "remaining": "0.00",
       "openOnCharges": "0.00",
@@ -35,21 +42,14 @@
       "openOnCharges": "30.00",
       "cancelledOrReturned": 0,
       "ok": true
-    },
-    {
-      "order": "CO-0006",
-      "remaining": "0.00",
-      "openOnCharges": "0.00",
-      "cancelledOrReturned": 0,
-      "ok": true
     }
   ],
   "orderProblems": 0,
   "statements": [
     {
       "customer": "c1",
-      "statementClosing": "70.50",
-      "ledger": "70.50",
+      "statementClosing": "60.50",
+      "ledger": "60.50",
       "ok": true
     },
     {
@@ -72,14 +72,14 @@
     },
     {
       "customer": "c5",
-      "statementClosing": "0.00",
-      "ledger": "0.00",
+      "statementClosing": "-22.00",
+      "ledger": "-22.00",
       "ok": true
     },
     {
       "customer": "c6",
-      "statementClosing": "-10.00",
-      "ledger": "-10.00",
+      "statementClosing": "50.00",
+      "ledger": "50.00",
       "ok": true
     }
   ],
@@ -87,8 +87,8 @@
   "credit": [
     {
       "customer": "c1",
-      "creditInForce": "0.00",
-      "applied": "0.00",
+      "creditInForce": "10.00",
+      "applied": "10.00",
       "unused": "0.00",
       "overCovered": 0,
       "ok": true
@@ -119,17 +119,17 @@
     },
     {
       "customer": "c5",
-      "creditInForce": "31.20",
-      "applied": "31.20",
-      "unused": "0.00",
+      "creditInForce": "42.20",
+      "applied": "20.20",
+      "unused": "22.00",
       "overCovered": 0,
       "ok": true
     },
     {
       "customer": "c6",
-      "creditInForce": "10.00",
+      "creditInForce": "0.00",
       "applied": "0.00",
-      "unused": "10.00",
+      "unused": "0.00",
       "overCovered": 0,
       "ok": true
     }
@@ -150,13 +150,13 @@
     {
       "account": "cashbox Lebanon (USD)",
       "opening": "1000.00",
-      "expectedMovement": "1014.95",
-      "actualMovement": "1014.95",
-      "expectedBalance": "2014.95",
-      "actualBalance": "2014.95",
+      "expectedMovement": "954.95",
+      "actualMovement": "954.95",
+      "expectedBalance": "1954.95",
+      "actualBalance": "1954.95",
       "difference": "0.00",
-      "entries": 23,
-      "expectedEntries": 23
+      "entries": 22,
+      "expectedEntries": 22
     },
     {
       "account": "customer c2 Omar Khalil (USD)",
@@ -205,13 +205,13 @@
     {
       "account": "customer c1 Layla Haddad (USD)",
       "opening": "0.00",
-      "expectedMovement": "70.50",
-      "actualMovement": "70.50",
-      "expectedBalance": "70.50",
-      "actualBalance": "70.50",
+      "expectedMovement": "60.50",
+      "actualMovement": "60.50",
+      "expectedBalance": "60.50",
+      "actualBalance": "60.50",
       "difference": "0.00",
-      "entries": 14,
-      "expectedEntries": 14
+      "entries": 15,
+      "expectedEntries": 15
     },
     {
       "account": "customer c3 Rima Saad (USD)",
@@ -227,13 +227,13 @@
     {
       "account": "customer c5 Hiba Fares (USD)",
       "opening": "0.00",
-      "expectedMovement": "0.00",
-      "actualMovement": "0.00",
-      "expectedBalance": "0.00",
-      "actualBalance": "0.00",
+      "expectedMovement": "-22.00",
+      "actualMovement": "-22.00",
+      "expectedBalance": "-22.00",
+      "actualBalance": "-22.00",
       "difference": "0.00",
-      "entries": 8,
-      "expectedEntries": 8
+      "entries": 13,
+      "expectedEntries": 13
     },
     {
       "account": "merchant m3 Izmir Home",
@@ -293,13 +293,13 @@
     {
       "account": "driver d3 DRIVER_EARNINGS",
       "opening": "0.00",
-      "expectedMovement": "0.00",
-      "actualMovement": "0.00",
-      "expectedBalance": "0.00",
-      "actualBalance": "0.00",
+      "expectedMovement": "-2.00",
+      "actualMovement": "-2.00",
+      "expectedBalance": "-2.00",
+      "actualBalance": "-2.00",
       "difference": "0.00",
-      "entries": 4,
-      "expectedEntries": 4
+      "entries": 5,
+      "expectedEntries": 5
     },
     {
       "account": "driver d3 MAIN",
@@ -337,13 +337,13 @@
     {
       "account": "customer c6 Deposit Example (USD)",
       "opening": "0.00",
-      "expectedMovement": "-10.00",
-      "actualMovement": "-10.00",
-      "expectedBalance": "-10.00",
-      "actualBalance": "-10.00",
+      "expectedMovement": "50.00",
+      "actualMovement": "50.00",
+      "expectedBalance": "50.00",
+      "actualBalance": "50.00",
       "difference": "0.00",
-      "entries": 5,
-      "expectedEntries": 5
+      "entries": 3,
+      "expectedEntries": 3
     }
   ],
   "typeMismatches": [],
@@ -354,7 +354,7 @@
   "deliveries": [
     {
       "shipment": "s1a",
-      "delivery": "DEL-0017",
+      "delivery": "DEL-0018",
       "customer": "c1",
       "status": "DELIVERED",
       "due": "50.00",
@@ -414,7 +414,7 @@
     },
     {
       "shipment": "s3",
-      "delivery": "DEL-0012",
+      "delivery": "DEL-0013",
       "customer": "c3",
       "status": "DELIVERED",
       "due": "21.00",
@@ -426,7 +426,7 @@
     },
     {
       "shipment": "s5a",
-      "delivery": "DEL-0013",
+      "delivery": "DEL-0014",
       "customer": "c5",
       "status": "RETURNED",
       "due": "11.00",
@@ -438,7 +438,7 @@
     },
     {
       "shipment": "s5b",
-      "delivery": "DEL-0014",
+      "delivery": "DEL-0015",
       "customer": "c5",
       "status": "DELIVERED",
       "due": "11.00",
@@ -450,7 +450,7 @@
     },
     {
       "shipment": "s5c",
-      "delivery": "DEL-0018",
+      "delivery": "DEL-0012",
       "customer": "c5",
       "status": "CANCELLED",
       "due": "11.00",
@@ -462,7 +462,7 @@
     },
     {
       "shipment": "s4",
-      "delivery": "DEL-0015",
+      "delivery": "DEL-0016",
       "customer": "c4",
       "status": "DELIVERED",
       "due": "60.00",
@@ -474,7 +474,7 @@
     },
     {
       "shipment": "s1c",
-      "delivery": "DEL-0016",
+      "delivery": "DEL-0017",
       "customer": "c1",
       "status": "DELIVERED",
       "due": "15.00",
@@ -491,9 +491,9 @@
       "status": "READY",
       "due": "50.00",
       "expectedDue": "50.00",
-      "collectedOnDelivery": "50.00",
-      "collectedPerLedger": "50.00",
-      "paymentStatus": "PAID",
+      "collectedOnDelivery": "0.00",
+      "collectedPerLedger": "0.00",
+      "paymentStatus": "UNPAID",
       "ok": true
     }
   ],
@@ -501,19 +501,19 @@
     {
       "type": "CUSTOMER",
       "code": "USD",
-      "debit": "2134.25",
-      "credit": "1269.45"
+      "debit": "2139.25",
+      "credit": "1246.45"
     },
     {
       "type": "DRIVER",
       "code": "USD",
       "debit": "197.76",
-      "credit": "196.76"
+      "credit": "198.76"
     },
     {
       "type": "INTERNAL",
       "code": "USD",
-      "debit": "5057.83",
+      "debit": "4997.83",
       "credit": "2349.88"
     },
     {
@@ -538,13 +538,13 @@
     {
       "account": "cashbox Lebanon (USD)",
       "opening": "1000.00",
-      "expectedMovement": "1014.95",
-      "actualMovement": "1014.95",
-      "expectedBalance": "2014.95",
-      "actualBalance": "2014.95",
+      "expectedMovement": "954.95",
+      "actualMovement": "954.95",
+      "expectedBalance": "1954.95",
+      "actualBalance": "1954.95",
       "difference": "0.00",
-      "entries": 23,
-      "expectedEntries": 23
+      "entries": 22,
+      "expectedEntries": 22
     }
   ]
 }

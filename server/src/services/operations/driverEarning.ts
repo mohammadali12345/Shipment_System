@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { money } from '../../utils/decimal.js'
+import { AppError } from '../../utils/errors.js'
 import { createLedgerEntry, ensureDriverAccount } from '../finance/ledger.js'
 
 /** Post DRIVER_COST expense once when delivery is marked delivered. */
@@ -75,5 +76,42 @@ export async function postDriverEarningIfNeeded(
     entityType: 'Expense',
     entityId: expense.id,
     afterJson: { source: 'driver_earning', deliveryId: delivery.id },
+  })
+}
+
+/**
+ * Rule 5 (owner decision 25 Nov 2026): a cancelled or returned delivery earns the driver nothing automatically. As an
+ * exception the Admin or the Owner may grant compensation, with an amount and a reason. It is posted exactly like a
+ * delivery earning (expense + driver earnings credit) and only once per delivery.
+ */
+export async function grantDriverCompensation(
+  prisma: PrismaClient,
+  input: { deliveryId: string; amount: string; reason: string; actorId: string; actorRole: string },
+) {
+  if (!['ADMIN', 'OWNER'].includes(input.actorRole)) {
+    throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can grant a driver compensation.', 403)
+  }
+  const reason = input.reason.trim()
+  if (reason.length < 5) throw new AppError('REASON_REQUIRED', 'Write the reason for the compensation (at least 5 characters).', 422)
+  const amount = money(input.amount)
+  if (amount.lte(0)) throw new AppError('INVALID_AMOUNT', 'The compensation must be greater than zero.', 422)
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM deliveries WHERE id = ${input.deliveryId}::uuid FOR UPDATE`
+    const delivery = await tx.delivery.findUnique({ where: { id: input.deliveryId } })
+    if (!delivery) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
+    if (!['CANCELLED', 'RETURNED'].includes(delivery.deliveryStatus)) {
+      throw new AppError('COMPENSATION_NOT_ALLOWED', 'A compensation is granted only on a cancelled or returned delivery. A delivered parcel earns the driver the normal delivery earning.', 422)
+    }
+    if (!delivery.driverId) throw new AppError('NO_DRIVER', 'No driver was assigned to this delivery.', 422)
+    if (delivery.driverEarningExpenseId) throw new AppError('ALREADY_COMPENSATED', 'The driver was already paid an earning or a compensation for this delivery.', 409)
+    await postDriverEarningIfNeeded(tx, prisma, { ...delivery, driverEarningAmount: amount }, input.actorId)
+    await writeAudit(tx, {
+      userId: input.actorId,
+      action: 'APPROVAL',
+      entityType: 'Delivery',
+      entityId: delivery.id,
+      afterJson: { driverCompensation: amount.toFixed(2), reason, deliveryStatus: delivery.deliveryStatus, driverId: delivery.driverId },
+    })
+    return tx.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
   })
 }

@@ -53,6 +53,7 @@ export interface ApiInvoiceDraft {
     paidEstimatedShipping: string
     paidEstimatedGoods: string
     paidDeposit?: string
+    creditNotes?: string
     paidTotal: string
     remaining: string
   }

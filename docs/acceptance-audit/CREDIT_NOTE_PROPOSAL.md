@@ -1,6 +1,26 @@
 # Cancelled and returned deliveries — credit notes (investigation, for your decision)
 
-Status: **investigation only. Nothing has been changed and no charge is cancelled automatically.**
+Status: **approved 25 Nov 2026 and implemented** (shipping credit notes and the driver-compensation exception).
+Merchant goods refunds (rule 6) are **not** implemented yet; they need their own rules (see the report, update 4).
+
+**The approved rules and how they are built:**
+1. Credit notes are allowed on cancelled and returned parcels. On a delivered parcel they are an exception: the
+   "exceptional" confirmation is required.
+2. Admin and Owner only. The route needs `invoices:write` and the role is checked again in the service.
+3. Full or partial, with a required reason. A credit can never exceed the shipment's shipping charge minus the credit
+   notes already in force (the delivery row is locked, so two credits at once cannot both pass).
+4. Each credit note is its own document, `CN-0001…` (PDF), linked to the shipment's latest non-void invoice. Issued
+   invoices are frozen and never changed; later invoices show a "Credit notes (shipping)" line.
+5. No automatic driver compensation for cancelled or returned parcels. Admin/Owner can grant one, with an amount and
+   a reason, once per delivery. It is posted as a normal driver earning.
+6. Shipping only; goods are not touched.
+
+**Posting** (existing ledger, no migration):
+- one customer credit, `ADJUSTMENT` / `SHIPMENT`, with an idempotent request id;
+- no cashbox movement;
+- the details are in the audit log;
+- a reversal is a mistake correction only: Admin/Owner, with a reason, never twice, and a reversal cannot itself be
+  reversed.
 
 ## 1. What the system does today
 

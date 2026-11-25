@@ -17,7 +17,7 @@ import { d, money } from '../utils/decimal.js'
 async function withOfficeCredit<T extends { id: string; customerId: string; amountDue: unknown; amountCollected: unknown }>(
   prisma: FastifyInstance['prisma'],
   rows: T[],
-): Promise<Array<T & { officeCredit: string; depositCredit: string; remainingAtDoor: string }>> {
+): Promise<Array<T & { officeCredit: string; depositCredit: string; creditNoteCredit: string; remainingAtDoor: string }>> {
   // Office shipping payments and deposits/customer credit given to each delivery (customerCredit.ts).
   const credit = await allocateCustomerCredit(prisma, rows.map((r) => r.customerId))
   return rows.map((r) => {
@@ -26,12 +26,21 @@ async function withOfficeCredit<T extends { id: string; customerId: string; amou
       ...r,
       officeCredit: (c?.office ?? money(0)).toFixed(2),
       depositCredit: (c?.deposit ?? money(0)).toFixed(2),
+      creditNoteCredit: (c?.credited ?? money(0)).toFixed(2),
       remainingAtDoor: leftAtDoor({ amountDue: String(r.amountDue), amountCollected: String(r.amountCollected) }, c).toFixed(2),
     }
   })
 }
 
 export async function deliveryRoutes(app: FastifyInstance) {
+  // Rule 5 (owner decision 25 Nov 2026): compensation for a cancelled / returned delivery — Admin or Owner, with reason.
+  app.post('/:id/driver-compensation', { preHandler: [app.authenticate, requirePermission('deliveries:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ amount: z.string().min(1).max(30), reason: z.string().max(1000) }).parse(request.body)
+    const { grantDriverCompensation } = await import('../services/operations/driverEarning.js')
+    return serialize(await grantDriverCompensation(app.prisma, { deliveryId: id, ...body, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
+  })
+
   app.get('/', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
     const pagination = parsePagination(request)
     const query = request.query as Record<string, string | undefined>

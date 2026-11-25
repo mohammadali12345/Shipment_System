@@ -576,5 +576,151 @@
     "actual": "true",
     "result": "PASS",
     "evidence": "PARTIAL"
+  },
+  {
+    "area": "CN",
+    "name": "finance cannot issue a credit note",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "CN",
+    "name": "turkey1 cannot issue a credit note",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "CN",
+    "name": "lebanon1 cannot issue a credit note",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "CN",
+    "name": "d3 cannot issue a credit note",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "403 FORBIDDEN"
+  },
+  {
+    "area": "CN",
+    "name": "A credit above the shipping charge is refused",
+    "expected": "422 CREDIT_EXCEEDS_CHARGE",
+    "actual": "422 CREDIT_EXCEEDS_CHARGE",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Credit note number issued",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "CN-0001"
+  },
+  {
+    "area": "CN",
+    "name": "A fully credited parcel cannot be credited again",
+    "expected": "422 CREDIT_EXCEEDS_CHARGE",
+    "actual": "422 CREDIT_EXCEEDS_CHARGE",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "c5 after the credit note: −11.00 (customer credit)",
+    "expected": "-11.00",
+    "actual": "-11.00",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Finance cannot reverse a credit note",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "A credit note cannot be reversed twice",
+    "expected": "409",
+    "actual": "409",
+    "result": "PASS",
+    "evidence": "ALREADY_REVERSED"
+  },
+  {
+    "area": "CN",
+    "name": "c5 after both credit notes: −16.00",
+    "expected": "-16.00",
+    "actual": "-16.00",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Delivered parcel needs the exceptional flag",
+    "expected": "422 CREDIT_NOTE_EXCEPTION_REQUIRED",
+    "actual": "422 CREDIT_NOTE_EXCEPTION_REQUIRED",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "A parcel still to deliver cannot be credited",
+    "expected": "422 CREDIT_NOTE_NOT_ALLOWED",
+    "actual": "422 CREDIT_NOTE_NOT_ALLOWED",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Credit notes move no cash (Turkey cashbox unchanged)",
+    "expected": "693.00",
+    "actual": "693.00",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Credit notes move no cash (Lebanon cashbox unchanged)",
+    "expected": "1954.95",
+    "actual": "1954.95",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Credit-note PDF is produced",
+    "expected": "%PDF",
+    "actual": "%PDF",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Credit note audit record keeps reason and category",
+    "expected": "CANCELLED",
+    "actual": "CANCELLED",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Returned s5a earned the driver nothing automatically",
+    "expected": "null",
+    "actual": "null",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "Finance cannot grant driver compensation",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "CN",
+    "name": "A delivery is compensated only once",
+    "expected": "409 ALREADY_COMPENSATED",
+    "actual": "409 ALREADY_COMPENSATED",
+    "result": "PASS"
   }
 ]

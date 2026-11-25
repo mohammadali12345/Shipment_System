@@ -24,7 +24,7 @@ export async function refreshDeliveryPaymentStatuses(db: Db, customerIds: string
   let changed = 0
   for (const dl of open) {
     const c = credit.byDelivery.get(dl.id)
-    const paid = d(dl.amountCollected.toString()).plus(c?.office ?? 0).plus(c?.deposit ?? 0)
+    const paid = d(dl.amountCollected.toString()).plus(c?.credited ?? 0).plus(c?.office ?? 0).plus(c?.deposit ?? 0)
     const due = d(dl.amountDue.toString())
     const status = paid.lte(0) ? 'UNPAID' : paid.lt(due) ? 'PARTIAL' : 'PAID'
     if (status !== dl.paymentStatus) {

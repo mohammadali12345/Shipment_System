@@ -223,7 +223,7 @@ export async function enforceReleaseRule(
   // P0-2: shipping the customer already paid at the office counts as paid for this delivery, and so does the part of
   // the customer's deposits/credit given to it (owner decision 25 Nov 2026, customerCredit.ts).
   const doorCredit = await doorCreditFor(tx, input.delivery)
-  const officeCredit = doorCredit.office.plus(doorCredit.deposit)
+  const officeCredit = doorCredit.office.plus(doorCredit.deposit).plus(doorCredit.credited ?? 0)
   const decision = decideReleaseDelivery({
     status: customer.status,
     paymentRule: customer.paymentRule,

@@ -86,7 +86,7 @@ let creditProblems = 0
     const accId = c.accounts.USD
     const active = await db.ledgerEntry.findMany({ where: { accountId: accId, type: 'ADVANCE', reversalId: null, reversesEntryId: null } })
     // Credit in force = deposits and overpayments not reversed + office money no delivery / goods item could take.
-    const inForce = active.reduce((t, e) => t.plus(e.credit), D(0)).plus(D(alloc.officeLeftover.get(`${c.id}|${state.cur.USD}`) ?? 0))
+    const inForce = active.reduce((t, e) => t.plus(e.credit), D(0)).plus(D(alloc.officeLeftover.get(`${c.id}|${state.cur.USD}`) ?? 0)).plus(D(alloc.creditNoteExcess.get(`${c.id}|${state.cur.USD}`) ?? 0))
     const dels = await db.delivery.findMany({ where: { customerId: c.id } })
     let applied = D(0); let over = 0
     for (const dl of dels) {
@@ -147,7 +147,7 @@ const orderRows = []
       if (!x.delivery) continue
       if (['CANCELLED', 'RETURNED'].includes(x.delivery.deliveryStatus)) {
         // Still charged (no credit note yet): open = due − collected − office money that settled it.
-        open = open.plus(D(x.delivery.amountDue).minus(x.delivery.amountCollected).minus(D(alloc.closedSettled.get(x.delivery.id) ?? 0)))
+        open = open.plus(D(x.delivery.amountDue).minus(x.delivery.amountCollected).minus(D(alloc.byDelivery.get(x.delivery.id)?.credited ?? 0)).minus(D(alloc.closedSettled.get(x.delivery.id) ?? 0)))
       } else open = open.plus(leftAtDoor(x.delivery, alloc.byDelivery.get(x.delivery.id)))
     }
     for (const g of alloc.byGoods.values()) if (g.orderId === o.id) open = open.plus(D(g.funded).plus(g.commission).minus(g.office).minus(g.deposit))

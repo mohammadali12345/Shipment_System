@@ -91,6 +91,8 @@ export interface InvoiceSnapshot {
     paidEstimatedGoods: string
     /** Deposits / customer credit applied to the charges on this invoice. Older invoices have none. */
     paidDeposit?: string
+    /** Shipping credit notes on these shipments (CN-…). Older invoices have none. */
+    creditNotes?: string
     paidTotal: string
     remaining: string
   }
@@ -157,7 +159,7 @@ export async function buildInvoiceDraft(
 
   let shipping = money(0), deliveryFees = money(0), additional = money(0), discounts = money(0), shippingTotal = money(0)
   let goodsFunded = money(0), commission = money(0), goodsOwed = money(0)
-  let paidRecorded = money(0), paidEstShipping = money(0), paidEstGoods = money(0), paidDeposit = money(0)
+  let paidRecorded = money(0), paidEstShipping = money(0), paidEstGoods = money(0), paidDeposit = money(0), creditNotes = money(0)
 
   const out: InvoiceShipmentLine[] = lines.map((s) => {
     const charged = Boolean(s.delivery)
@@ -166,6 +168,7 @@ export async function buildInvoiceDraft(
     const estimated = doorCredit?.office ?? money(0)
     const fromDeposit = doorCredit?.deposit ?? money(0)
     paidDeposit = paidDeposit.plus(fromDeposit)
+    creditNotes = creditNotes.plus(doorCredit?.credited ?? 0)
     shipping = shipping.plus(s.baseShippingCharge.toString())
     deliveryFees = deliveryFees.plus(s.deliveryFee.toString())
     additional = additional.plus(s.additionalFees.toString())
@@ -242,7 +245,7 @@ export async function buildInvoiceDraft(
   })
 
   const grand = money(shippingTotal.plus(goodsOwed))
-  const paidTotal = money(paidRecorded.plus(paidEstShipping).plus(paidEstGoods).plus(paidDeposit))
+  const paidTotal = money(paidRecorded.plus(paidEstShipping).plus(paidEstGoods).plus(paidDeposit).plus(creditNotes))
   const remaining = grand.minus(paidTotal).lt(0) ? money(0) : money(grand.minus(paidTotal))
 
   const remarks: string[] = []
@@ -251,6 +254,7 @@ export async function buildInvoiceDraft(
   if (paidEstShipping.gt(0) || paidEstGoods.gt(0)) {
     remarks.push('"Estimated" payments come from payments on your account that are not tied to one shipment. Your account statement is the exact record.')
   }
+  if (creditNotes.gt(0)) remarks.push('Credit notes reduce the shipping of the parcels above; each credit note is a separate document (CN-…).')
   if (paidDeposit.gt(0)) remarks.push('Your deposit is used first for the goods and shipping of the order it was paid for, then for your other charges, oldest first.')
   const unusedCredit = credit.unused.get(`${customer.id}|${lines[0].shippingCurrencyId}`)
   if (unusedCredit && unusedCredit.gt(0)) remarks.push(`Credit still available on your account: ${currency} ${unusedCredit.toFixed(2)}.`)
@@ -271,7 +275,7 @@ export async function buildInvoiceDraft(
       shipping: s2(shipping), deliveryFees: s2(deliveryFees), additionalFees: s2(additional), discounts: s2(discounts),
       shippingTotal: s2(shippingTotal), goodsFunded: s2(goodsFunded), commission: s2(commission), goodsOwed: s2(goodsOwed),
       grandTotal: s2(grand), paidRecorded: s2(paidRecorded), paidEstimatedShipping: s2(paidEstShipping),
-      paidEstimatedGoods: s2(paidEstGoods), paidDeposit: s2(paidDeposit), paidTotal: s2(paidTotal), remaining: s2(remaining),
+      paidEstimatedGoods: s2(paidEstGoods), paidDeposit: s2(paidDeposit), creditNotes: s2(creditNotes), paidTotal: s2(paidTotal), remaining: s2(remaining),
     },
     remarks,
   }

@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
+import { creditNotesByShipment } from '../finance/creditNoteService.js'
 import { Decimal, d, money } from '../../utils/decimal.js'
 
 /**
@@ -50,6 +51,8 @@ async function shippingFigures(db: Db, customerIds: string[]): Promise<Map<strin
         { type: 'SHIPPING_CHARGE' },
         { type: 'COLLECTION' },
         { type: 'PAYMENT', appliesTo: 'SHIPPING' },
+        // Shipping credit notes (and their reversals) change the shipping owed.
+        { type: 'ADJUSTMENT', referenceType: { in: ['SHIPMENT', 'REVERSAL'] } },
       ],
     },
     _sum: { debit: true, credit: true },
@@ -80,15 +83,22 @@ export async function officeShippingCreditByDelivery(db: Db, customerIds: string
     shippingFigures(db, ids),
     db.delivery.findMany({
       where: { customerId: { in: ids }, deliveryStatus: { in: [...OPEN_DELIVERY_STATES] } },
-      select: { id: true, customerId: true, currencyId: true, amountDue: true, amountCollected: true, createdAt: true },
+      select: { id: true, customerId: true, currencyId: true, amountDue: true, amountCollected: true, createdAt: true, shipmentId: true },
       // Oldest first; deliveries made in the same check-in share a time, so their sequential number decides.
       orderBy: [{ createdAt: 'asc' }, { deliveryNumber: 'asc' }, { id: 'asc' }],
     }),
   ])
 
+  // A credit note lowers what the delivery can still owe (creditNoteService.ts).
+  const notes = await creditNotesByShipment(db, open.map((dl) => dl.shipmentId))
+  const remainingOf = new Map(open.map((dl) => {
+    const credited = (notes.get(dl.shipmentId) ?? []).reduce((t, n) => t.plus(n.amount), d(0))
+    const left = money(d(dl.amountDue.toString()).minus(dl.amountCollected.toString()).minus(credited))
+    return [dl.id, left.gt(0) ? left : money(0)]
+  }))
   const groups = new Map<string, typeof open>()
   for (const dl of open) {
-    const remaining = money(d(dl.amountDue.toString()).minus(dl.amountCollected.toString()))
+    const remaining = remainingOf.get(dl.id)!
     if (remaining.lte(0)) continue
     const k = pairKey(dl.customerId, dl.currencyId)
     const list = groups.get(k) ?? []
@@ -97,7 +107,7 @@ export async function officeShippingCreditByDelivery(db: Db, customerIds: string
   }
 
   for (const [k, list] of groups) {
-    const openRemaining = list.reduce((s, dl) => s.plus(d(dl.amountDue.toString()).minus(dl.amountCollected.toString())), d(0))
+    const openRemaining = list.reduce((s, dl) => s.plus(remainingOf.get(dl.id)!), d(0))
     const fig = figures.get(k)
     if (!fig || fig.officePaid.lte(0)) continue // no shipping paid at the office: nothing changes at the door
     const balance = fig.balance
@@ -108,7 +118,7 @@ export async function officeShippingCreditByDelivery(db: Db, customerIds: string
     if (pool.lte(0)) continue
     for (const dl of list) {
       if (pool.lte(0)) break
-      const remaining = money(d(dl.amountDue.toString()).minus(dl.amountCollected.toString()))
+      const remaining = remainingOf.get(dl.id)!
       const share = remaining.lt(pool) ? remaining : pool
       result.set(dl.id, share)
       pool = money(pool.minus(share))

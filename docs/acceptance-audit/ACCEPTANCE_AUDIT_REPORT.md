@@ -2,6 +2,84 @@
 
 Date: 24 Nov 2026 · Branch `feature/p0-workflow-fixes` · nothing pushed, nothing deployed.
 
+## Update 4 — 25 Nov 2026: shipping credit notes and driver compensation (approved rules 1–5)
+
+**Built on the existing ledger** (no migration; details in CREDIT_NOTE_PROPOSAL.md).
+- A credit note is a customer credit (`ADJUSTMENT`, linked to the shipment), numbered `CN-…`, with its own PDF. It is
+  linked to the shipment's original invoice, which is never changed.
+- It settles that shipment's charge first. Anything above what was still owed (the parcel was already paid at the
+  door, at the office or by deposit) becomes customer credit. No cash is paid out, and the cashboxes do not move.
+- The same allocation (`customerCredit.ts`) carries it into the door amount, collections, the release rule, delivery
+  and order payment status, order money, invoices (a new "Credit notes (shipping)" line) and statements.
+- Office money that had settled a cancelled parcel's charge becomes customer credit once that charge is credited.
+- **Screens:** the shipment page has a "Credit notes (shipping)" panel. Admin/Owner can issue (partial or full, with
+  the exceptional confirmation for delivered parcels), reverse with a reason, and download the PDF. A driver
+  compensation button appears on cancelled or returned deliveries. Other roles only see the list.
+
+**Verified:**
+- New `credit-notes` integration test (12 steps, hand-calculated, ledger invariants after every step). It covers:
+  - who may issue and reverse;
+  - reason required;
+  - the limit (full and partial);
+  - idempotency, and two credits at once never exceeding the charge;
+  - unpaid cancelled, returned with a return fee kept, partly paid then returned (extra → credit), fully paid at the
+    office then cancelled (no cash out), and both exceptional delivered cases (paid, and unpaid with a collection
+    limit);
+  - a parcel still in delivery is refused;
+  - reversal and re-issue;
+  - an issued invoice snapshot byte-for-byte unchanged, the credit-note link to it, a new invoice showing the credit,
+    and the PDF;
+  - driver compensation (once, Admin/Owner only, never for delivered parcels);
+  - the statement equals the ledger.
+- **Full server suite on a freshly rebuilt test database: 617 tests pass.**
+  - The only failure is the known bag-number race baseline.
+  - The K18 settlement baseline passes on a fresh database.
+  - A cash-control test that timed out on the old test database (13 s data checks over about 56,000 accumulated
+    ledger rows from today's runs) passes on the fresh one. It shares no code with these changes.
+- Client: 14 tests pass, the build succeeds.
+- **Full acceptance audit replayed from an empty database: 318 checks pass, 0 fail.**
+  - New audit steps:
+    - Hiba's cancelled, office-paid parcel was fully credited, so her 11.00 became credit;
+    - her returned parcel got a partial credit keeping a 6.00 return fee, which was reversed as a mistake and issued
+      again;
+    - Layla's delivered parcel got an exceptional 10.00 goodwill credit;
+    - non-Admin/Owner roles were refused;
+    - the limit held;
+    - both cashboxes were unchanged;
+    - the PDF was produced;
+    - the audit record exists;
+    - the driver compensation was granted once.
+  - Reconciliation: 0 unexplained, 0 credit, 0 statement, 0 order problems, and 12 of 12 deliveries agree.
+- **Browser** (Owner, shipment SHP-00027):
+  - The panel lists the in-force and the reversed credit notes.
+  - Issuing 7.00 was refused on screen ("At most 6.00 can still be credited … charged 11.00, already credited 5.00");
+    6.00 was issued as CN-0005.
+  - A second driver compensation was refused on screen.
+  - Hiba's account is now −22.00: two parcels she had paid for are fully credited, so she holds 22.00 of credit.
+    Account, credit, statement and order all agree at 0.00 difference.
+
+**Business-rule points to confirm (implemented with the safest reading, or not implemented):**
+1. **Merchant goods refunds (rule 6) — not implemented; I need your rules.**
+   - When goods are returned to the merchant, does the merchant refund the company (cash into a cashbox) or reduce
+     what we owe them?
+   - Is the customer's goods charge credited in full or in part?
+   - Is the commission refunded?
+   - Who approves?
+   - Partial returns?
+2. A credit note on a shipment that is **not invoiced yet** stands alone; the next invoice shows it as a credit line.
+3. A credit note on a charge **already paid** becomes customer credit for the next charges (no cash refund, in line
+   with "no refund action").
+4. **Failed, delayed or rescheduled** parcels cannot be credited until they are cancelled or returned.
+5. **Driver compensation amount:** any positive amount the Admin/Owner enters (once per delivery). Should it be capped,
+   for example at the driver's normal delivery earning?
+6. A credit note covers the shipment's **check-in shipping charge** only. Manual fees on that shipment are not
+   credited by it.
+
+**Small finding:** document footers print the generation time in UTC while headers use local time (Beirut). This is
+cosmetic and pre-existing.
+
+---
+
 ## Update 3 — 25 Nov 2026: order balances, manual fees, duplicate collections; credit notes investigated
 
 **1. Office payments now count in order balances (approved).**

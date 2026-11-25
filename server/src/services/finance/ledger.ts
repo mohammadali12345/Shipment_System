@@ -208,7 +208,7 @@ export async function recordCollection(
     if (customerAccountForLock) await lockRow(tx, 'accounts', customerAccountForLock.id)
     // Deposits / customer credit (owner decision 25 Nov 2026, customerCredit.ts) are not collected again either.
     const doorCredit = await doorCreditFor(tx, delivery)
-    const officeCredit = money(doorCredit.office.plus(doorCredit.deposit))
+    const officeCredit = money(doorCredit.office.plus(doorCredit.deposit).plus(doorCredit.credited ?? 0))
     const remainingOnDelivery = money(due.minus(collected))
     const remaining = money(remainingOnDelivery.minus(officeCredit).lt(0) ? 0 : remainingOnDelivery.minus(officeCredit))
     // Allow overpayment: the amount applied to this delivery is capped at what's left at the door.

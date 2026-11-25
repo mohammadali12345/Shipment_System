@@ -25,7 +25,7 @@ import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh
  *  - the reversal is dated when it is made, so earlier days and closed reports are never rewritten.
  */
 
-export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT'] as const
+export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT', 'CREDIT_NOTE'] as const
 
 /** P0-6 (owner decision): only the Admin and the Owner may reverse an order deposit, always with a written reason. */
 export const ORDER_DEPOSIT_REVERSER_ROLES = ['ADMIN', 'OWNER'] as const
@@ -163,6 +163,17 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
         },
       }
     }
+    case 'CREDIT_NOTE': {
+      // A shipping credit note (creditNoteService.ts): one customer ADJUSTMENT credit referencing the shipment. Reversing
+      // it (a mistake) puts the shipping charge back; the original stays in the history.
+      const entry = await tx.ledgerEntry.findUnique({ where: { id }, include: { account: { select: { type: true } } } })
+      if (!entry || entry.type !== 'ADJUSTMENT' || entry.referenceType !== 'SHIPMENT' || entry.account.type !== 'CUSTOMER' || !entry.credit.gt(0)) {
+        if (entry?.reversesEntryId) throw notReversible('This entry is itself a reversal. A reversal cannot be reversed; record a new entry instead.', 'REVERSAL_OF_REVERSAL')
+        throw new AppError('NOT_FOUND', 'Credit note not found.', 404)
+      }
+      if (entry.reversalId) throw alreadyReversed()
+      return { originalId: entry.id, entries: [entry], describe: `credit note ${entry.description.split(' — ')[0].replace('Credit note ', '')}`, restore: async () => {} }
+    }
     case 'ORDER_DEPOSIT': {
       // `id` is either leg of one deposit: the customer's ADVANCE credit or the cashbox's COLLECTION debit. Both carry
       // the order id as their reference and are written in the same instant with the same amount.
@@ -240,6 +251,9 @@ export async function reverseEvent(prisma: PrismaClient, input: ReverseInput) {
   if (!(REVERSAL_KINDS as readonly string[]).includes(input.kind)) throw new AppError('INVALID_KIND', 'This kind of record cannot be reversed.', 422)
   if (input.kind === 'ORDER_DEPOSIT' && !(ORDER_DEPOSIT_REVERSER_ROLES as readonly string[]).includes(input.actorRole ?? '')) {
     throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can reverse an order deposit.', 403)
+  }
+  if (input.kind === 'CREDIT_NOTE' && !(ORDER_DEPOSIT_REVERSER_ROLES as readonly string[]).includes(input.actorRole ?? '')) {
+    throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can reverse a credit note.', 403)
   }
 
   try {

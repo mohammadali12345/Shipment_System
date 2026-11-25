@@ -285,6 +285,65 @@ const o1line = (o1.payment?.byCurrency ?? o1.money?.byCurrency ?? [])[0]
 note('3A-fees', 'Order o1 after the 30.00 fee on s1a', { paymentStatus: o1.paymentStatus, line: o1line })
 check('3A-fees', 'Order o1 counts the fee on its shipment as still owed', true, o1.paymentStatus !== 'PAID', { kind: 'true', evidence: o1.paymentStatus })
 
+// ---------- shipping credit notes (owner decisions 25 Nov 2026) ----------
+setSection('CN-credit-notes')
+const cnUrl = (k) => `/shipments/${S[k].id}/credit-notes`
+const cnList = async (k) => (await ok('owner', 'GET', cnUrl(k))).data
+const cbTurkey0 = (await ledgerBalance(state.cb.turkey)).net; const cbLeb0 = (await ledgerBalance(LB)).net
+// Who may issue: Admin/Owner only.
+for (const role of ['finance', 'turkey1', 'lebanon1', 'd3']) {
+  const r = await call(role, 'POST', cnUrl('s5c'), { amount: '11.00', reason: 'Cancelled parcel credit' })
+  check('CN', `${role} cannot issue a credit note`, true, r.status === 403, { kind: 'true', evidence: `${r.status} ${r.code ?? ''}` })
+}
+// s5c (Hiba) was cancelled and its 11.00 was paid at the office (settled by office money). By hand: a full credit note
+// of 11.00 → the office money becomes unused customer credit; c5 ledger 0.00 − 11.00 = −11.00. No cashbox movement.
+const tooMuch = await call('owner', 'POST', cnUrl('s5c'), { amount: '11.01', reason: 'Cancelled parcel credit' })
+check('CN', 'A credit above the shipping charge is refused', '422 CREDIT_EXCEEDS_CHARGE', `${tooMuch.status} ${tooMuch.code ?? ''}`)
+expectPost(cust('c5'), 'ADJUSTMENT', 0, '11.00', 'Credit note on cancelled s5c')
+const cn5c = await ok('owner', 'POST', cnUrl('s5c'), { amount: '11.00', reason: 'Cancelled by the customer before delivery', clientMutationId: uid('cn-s5c') })
+check('CN', 'Credit note number issued', true, /^CN-\d+/.test(cn5c.number), { kind: 'true', evidence: cn5c.number })
+const again5c = await call('admin', 'POST', cnUrl('s5c'), { amount: '0.01', reason: 'Second credit on the same parcel' })
+check('CN', 'A fully credited parcel cannot be credited again', '422 CREDIT_EXCEEDS_CHARGE', `${again5c.status} ${again5c.code ?? ''}`)
+check('CN', 'c5 after the credit note: −11.00 (customer credit)', '-11.00', (await ledgerBalance(cust('c5'))).net.toFixed(2), { kind: 'money' })
+// s5a (Hiba) was returned after 11.00 was collected at the door. Partial credit 5.00 (return fee 6.00 kept): nothing was
+// owed any more, so the 5.00 is customer credit. Then reversed as a mistake (Admin) and issued again.
+expectPost(cust('c5'), 'ADJUSTMENT', 0, '5.00', 'Credit note on returned s5a (return fee kept)')
+const cn5a = await ok('admin', 'POST', cnUrl('s5a'), { amount: '5.00', reason: 'Returned parcel, return fee 6.00 kept', clientMutationId: uid('cn-s5a') })
+expectPost(cust('c5'), 'ADJUSTMENT', '5.00', 0, 'Reversal of the s5a credit note (entered by mistake)')
+const revFin = await call('finance', 'POST', `${cnUrl('s5a')}/${cn5a.id}/reverse`, { reason: 'Entered by mistake' })
+check('CN', 'Finance cannot reverse a credit note', 403, revFin.status)
+await ok('owner', 'POST', `${cnUrl('s5a')}/${cn5a.id}/reverse`, { reason: 'Entered by mistake, wrong amount' })
+const rev2 = await call('owner', 'POST', `${cnUrl('s5a')}/${cn5a.id}/reverse`, { reason: 'Entered by mistake, wrong amount' })
+check('CN', 'A credit note cannot be reversed twice', 409, rev2.status, { evidence: rev2.code })
+expectPost(cust('c5'), 'ADJUSTMENT', 0, '5.00', 'Credit note on returned s5a issued again')
+await ok('owner', 'POST', cnUrl('s5a'), { amount: '5.00', reason: 'Returned parcel, return fee 6.00 kept', clientMutationId: uid('cn-s5a-2') })
+check('CN', 'c5 after both credit notes: −16.00', '-16.00', (await ledgerBalance(cust('c5'))).net.toFixed(2), { kind: 'money' })
+// Exceptional credit on a delivered, paid parcel (c1 s1a): refused without the exception flag; 10.00 goodwill with it.
+const noFlag = await call('owner', 'POST', cnUrl('s1a'), { amount: '10.00', reason: 'Late delivery goodwill' })
+check('CN', 'Delivered parcel needs the exceptional flag', '422 CREDIT_NOTE_EXCEPTION_REQUIRED', `${noFlag.status} ${noFlag.code ?? ''}`)
+expectPost(cust('c1'), 'ADJUSTMENT', 0, '10.00', 'Exceptional goodwill credit on delivered s1a')
+await ok('owner', 'POST', cnUrl('s1a'), { amount: '10.00', reason: 'Late delivery goodwill', exceptional: true, clientMutationId: uid('cn-s1a') })
+const inDelivery = await call('owner', 'POST', cnUrl('s6'), { amount: '5.00', reason: 'Not cancelled or returned' })
+check('CN', 'A parcel still to deliver cannot be credited', '422 CREDIT_NOTE_NOT_ALLOWED', `${inDelivery.status} ${inDelivery.code ?? ''}`)
+check('CN', 'Credit notes move no cash (Turkey cashbox unchanged)', cbTurkey0.toFixed(2), (await ledgerBalance(state.cb.turkey)).net.toFixed(2), { kind: 'money' })
+check('CN', 'Credit notes move no cash (Lebanon cashbox unchanged)', cbLeb0.toFixed(2), (await ledgerBalance(LB)).net.toFixed(2), { kind: 'money' })
+const pdfRes = await fetch(`${API}/documents/credit-notes/${cn5c.id}/pdf`, { headers: { authorization: `Bearer ${(await login('owner', state.users.owner.email)).token}` } })
+const pdfBuf = Buffer.from(await pdfRes.arrayBuffer())
+writeFileSync(join(EVIDENCE, `credit-note-${cn5c.number}.pdf`), pdfBuf)
+check('CN', 'Credit-note PDF is produced', '%PDF', pdfBuf.subarray(0, 4).toString())
+const auditCn = await db.auditLog.findFirst({ where: { entityType: 'CreditNote', entityId: cn5c.id } })
+check('CN', 'Credit note audit record keeps reason and category', 'CANCELLED', auditCn?.afterJson?.category ?? '')
+raw.creditNotes = { s5c: await cnList('s5c'), s5a: await cnList('s5a'), s1a: await cnList('s1a') }
+// Driver: no automatic compensation on the returned s5a; Admin/Owner exception once (by hand: d3 earnings +2.00).
+const d3earn = await db.account.findFirst({ where: { driverId: state.drivers.d3.id, purpose: 'DRIVER_EARNINGS' } })
+check('CN', 'Returned s5a earned the driver nothing automatically', 'null', String((await db.delivery.findUnique({ where: { id: S.s5a.deliveryId } })).driverEarningExpenseId))
+const compFin = await call('finance', 'POST', `/deliveries/${S.s5a.deliveryId}/driver-compensation`, { amount: '2.00', reason: 'Two delivery attempts' })
+check('CN', 'Finance cannot grant driver compensation', 403, compFin.status)
+expectPost(d3earn.id, 'DRIVER_EARNING', 0, '2.00', 'Owner-approved compensation for returned s5a')
+await ok('owner', 'POST', `/deliveries/${S.s5a.deliveryId}/driver-compensation`, { amount: '2.00', reason: 'Two delivery attempts' })
+const comp2 = await call('admin', 'POST', `/deliveries/${S.s5a.deliveryId}/driver-compensation`, { amount: '2.00', reason: 'Two delivery attempts' })
+check('CN', 'A delivery is compensated only once', '409 ALREADY_COMPENSATED', `${comp2.status} ${comp2.code ?? ''}`)
+
 writeFileSync(join(EVIDENCE, 'phase05-raw.json'), JSON.stringify(raw, null, 2))
 saveState()
 saveResults('results-05-invoices-currency-security.json')

@@ -221,6 +221,7 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
       ? [{ label: 'Estimated from payments on your account', value: `-${amount(money(t.paidEstimatedShipping).plus(t.paidEstimatedGoods).toFixed(2))}` }]
       : []),
     ...(money(t.paidDeposit ?? 0).gt(0) ? [{ label: 'Paid from your deposit', value: `-${amount(t.paidDeposit!)}` }] : []),
+    ...(money(t.creditNotes ?? 0).gt(0) ? [{ label: 'Credit notes (shipping)', value: `-${amount(t.creditNotes!)}` }] : []),
     { label: 'Balance Due', value: `${cur} ${amount(t.remaining)}`, bold: true, rule: true },
   ]
   ensure(totalRows.length * 15 + 30)
