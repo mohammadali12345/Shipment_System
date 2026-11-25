@@ -320,6 +320,7 @@ export interface OrderWorkspace {
       driver: { id: string; name: string } | null
       plannedDriver: { id: string; name: string } | null
       officeCredit: string
+      depositCredit?: string
       remainingAtDoor: string
     } | null
   }>

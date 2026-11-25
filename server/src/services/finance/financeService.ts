@@ -10,7 +10,7 @@ import { paginationMeta, type PaginationParams } from '../../utils/pagination.js
 import { financialTransaction, lockRow, lockRows } from './concurrency.js'
 import { assertInternalCashboxAccount } from './cashbox.js'
 import { assertCashAvailable, enforceApprovalThreshold } from './limits.js'
-import { refreshDeliveryPaymentStatuses } from '../customer/officeShippingCredit.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
 function mapAccountParty(account: {
   type: string

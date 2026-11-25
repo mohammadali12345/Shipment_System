@@ -5,7 +5,8 @@ import { nextNumber } from '../numberSequence.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { assertInternalCashboxAccount } from './cashbox.js'
 import { financialTransaction, lockRow } from './concurrency.js'
-import { officeShippingCreditFor, refreshDeliveryPaymentStatuses } from '../customer/officeShippingCredit.js'
+import { doorCreditFor } from '../customer/customerCredit.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
 export async function getAccountBalance(
   prisma: PrismaClient | Prisma.TransactionClient,
@@ -199,7 +200,9 @@ export async function recordCollection(
     // officeShippingCredit.ts). The account is locked so two collections for one customer cannot both use it.
     const customerAccountForLock = await tx.account.findFirst({ where: { type: 'CUSTOMER', customerId: delivery.customerId, currencyId: delivery.currencyId }, select: { id: true } })
     if (customerAccountForLock) await lockRow(tx, 'accounts', customerAccountForLock.id)
-    const officeCredit = await officeShippingCreditFor(tx, delivery)
+    // Deposits / customer credit (owner decision 25 Nov 2026, customerCredit.ts) are not collected again either.
+    const doorCredit = await doorCreditFor(tx, delivery)
+    const officeCredit = money(doorCredit.office.plus(doorCredit.deposit))
     const remainingOnDelivery = money(due.minus(collected))
     const remaining = money(remainingOnDelivery.minus(officeCredit).lt(0) ? 0 : remainingOnDelivery.minus(officeCredit))
     // Allow overpayment: the amount applied to this delivery is capped at what's left at the door.

@@ -134,6 +134,8 @@ export interface ApiCustomerDetail extends ApiCustomerListItem {
     remaining: string
     /** Shipping paid at the office counted toward this delivery (P0-2). */
     officeCredit?: string
+    /** Deposit / customer credit counted toward this delivery. */
+    depositCredit?: string
     /** What is still to collect at the door. */
     remainingAtDoor?: string
     currency: ApiCurrency
@@ -477,6 +479,8 @@ export interface ApiDeliveryListItem {
   remaining: string
   /** P0-2: shipping this customer already paid at the office that counts toward this delivery. */
   officeCredit?: string
+  /** The customer's deposit / credit that counts toward this delivery (not collected again). */
+  depositCredit?: string
   /** P0-2: what is still to collect at the door (remaining minus the office credit). */
   remainingAtDoor?: string
   deliveryStatus: string

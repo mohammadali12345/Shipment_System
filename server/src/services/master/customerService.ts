@@ -7,7 +7,7 @@ import { getAccountBalance } from '../finance/ledger.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { getOutstandingCustomerIds } from '../finance/customerBalance.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
-import { officeShippingCreditByDelivery } from '../customer/officeShippingCredit.js'
+import { allocateCustomerCredit, leftAtDoor } from '../customer/customerCredit.js'
 
 /** `CURRENT` means every customer that is not archived (Active, On Hold and Blocked). */
 export function customerStatusFilter(status?: string): Prisma.CustomerWhereInput['status'] | undefined {
@@ -182,7 +182,7 @@ export async function getCustomerDetail(prisma: PrismaClient, id: string) {
   })
   if (!customer) throw new AppError('CUSTOMER_NOT_FOUND', 'Customer not found.', 404)
 
-  const officeCredit = await officeShippingCreditByDelivery(prisma, [id])
+  const customerCredit = await allocateCustomerCredit(prisma, [id])
   const [shipments, deliveries, receivings, pendingReceivings, collections] = await Promise.all([
     prisma.shipment.findMany({
       where: { customerId: id },
@@ -327,8 +327,8 @@ export async function getCustomerDetail(prisma: PrismaClient, id: string) {
     pendingReceivings,
     shipments,
     deliveries: deliveries.map((d) => {
-      const office = officeCredit.get(d.id) ?? money(0)
-      const atDoor = money(d.amountDue.toString()).minus(d.amountCollected.toString()).minus(office)
+      const credit = customerCredit.byDelivery.get(d.id)
+      const office = credit?.office ?? money(0)
       return {
         ...d,
         amountDue: money(d.amountDue.toString()).toFixed(2),
@@ -336,7 +336,8 @@ export async function getCustomerDetail(prisma: PrismaClient, id: string) {
         remaining: money(d.amountDue.toString()).minus(d.amountCollected.toString()).toFixed(2),
         // P0-2: shipping paid at the office and what is still to collect at the door.
         officeCredit: office.toFixed(2),
-        remainingAtDoor: (atDoor.gt(0) ? atDoor : money(0)).toFixed(2),
+        depositCredit: (credit?.deposit ?? money(0)).toFixed(2),
+        remainingAtDoor: leftAtDoor(d, credit).toFixed(2),
       }
     }),
     collections: collections.map((c) => ({

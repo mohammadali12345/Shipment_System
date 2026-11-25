@@ -16,6 +16,7 @@ import { money } from '../../utils/decimal.js'
 
 import { createLedgerEntry, ensureCustomerAccount } from '../finance/ledger.js'
 import { financialTransaction, lockRow } from '../finance/concurrency.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
 
 
@@ -225,6 +226,8 @@ export async function processLoadArrival(
 
 
 
+    // New deliveries may be paid at once by office payments or deposits already on the customers' accounts.
+    await refreshDeliveryPaymentStatuses(tx, [...new Set(createdDeliveries.map((dl) => dl.customerId))])
     return { load: updatedLoad, deliveries: createdDeliveries, created: createdDeliveries, idempotent: false }
 
   })

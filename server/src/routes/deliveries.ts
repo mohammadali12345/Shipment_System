@@ -9,7 +9,7 @@ import { customerOverrideFrom } from '../utils/customerOverride.js'
 import * as deliveryService from '../services/operations/deliveryService.js'
 import { DELIVERY_DISPATCH_ONLY } from '../services/workflow/statusTransitions.js'
 import { zMoney } from '../utils/inputRules.js'
-import { officeShippingCreditByDelivery } from '../services/customer/officeShippingCredit.js'
+import { allocateCustomerCredit, leftAtDoor } from '../services/customer/customerCredit.js'
 import { driverScope } from '../utils/driverScope.js'
 import { d, money } from '../utils/decimal.js'
 
@@ -17,15 +17,16 @@ import { d, money } from '../utils/decimal.js'
 async function withOfficeCredit<T extends { id: string; customerId: string; amountDue: unknown; amountCollected: unknown }>(
   prisma: FastifyInstance['prisma'],
   rows: T[],
-): Promise<Array<T & { officeCredit: string; remainingAtDoor: string }>> {
-  const credit = await officeShippingCreditByDelivery(prisma, rows.map((r) => r.customerId))
+): Promise<Array<T & { officeCredit: string; depositCredit: string; remainingAtDoor: string }>> {
+  // Office shipping payments and deposits/customer credit given to each delivery (customerCredit.ts).
+  const credit = await allocateCustomerCredit(prisma, rows.map((r) => r.customerId))
   return rows.map((r) => {
-    const office = credit.get(r.id) ?? money(0)
-    const remaining = money(d(String(r.amountDue)).minus(String(r.amountCollected)).minus(office))
+    const c = credit.byDelivery.get(r.id)
     return {
       ...r,
-      officeCredit: office.toFixed(2),
-      remainingAtDoor: (remaining.gt(0) ? remaining : money(0)).toFixed(2),
+      officeCredit: (c?.office ?? money(0)).toFixed(2),
+      depositCredit: (c?.deposit ?? money(0)).toFixed(2),
+      remainingAtDoor: leftAtDoor({ amountDue: String(r.amountDue), amountCollected: String(r.amountCollected) }, c).toFixed(2),
     }
   })
 }

@@ -117,34 +117,5 @@ export async function officeShippingCreditByDelivery(db: Db, customerIds: string
   return result
 }
 
-/** Office credit for one delivery (0 when none). */
-export async function officeShippingCreditFor(db: Db, delivery: { id: string; customerId: string }): Promise<Decimal> {
-  const map = await officeShippingCreditByDelivery(db, [delivery.customerId])
-  return map.get(delivery.id) ?? money(0)
-}
-
-/**
- * Keeps each open delivery's stored payment status (used by list filters) in line with the office credit, after any
- * money event that can change it: an office payment, a collection, or a reversal. Only the status column is written;
- * amounts are never changed here.
- */
-export async function refreshDeliveryPaymentStatuses(db: Db, customerIds: string[]): Promise<number> {
-  const ids = [...new Set(customerIds)].filter(Boolean)
-  if (ids.length === 0) return 0
-  const credit = await officeShippingCreditByDelivery(db, ids)
-  const open = await db.delivery.findMany({
-    where: { customerId: { in: ids }, deliveryStatus: { in: [...OPEN_DELIVERY_STATES] } },
-    select: { id: true, amountDue: true, amountCollected: true, paymentStatus: true },
-  })
-  let changed = 0
-  for (const dl of open) {
-    const paid = d(dl.amountCollected.toString()).plus(credit.get(dl.id) ?? 0)
-    const due = d(dl.amountDue.toString())
-    const status = paid.lte(0) ? 'UNPAID' : paid.lt(due) ? 'PARTIAL' : 'PAID'
-    if (status !== dl.paymentStatus) {
-      await db.delivery.update({ where: { id: dl.id }, data: { paymentStatus: status } })
-      changed++
-    }
-  }
-  return changed
-}
+// The single-delivery helper and the payment-status refresh now include deposits: see customerCredit.ts
+// (doorCreditFor, leftAtDoor) and paymentStatusRefresh.ts (refreshDeliveryPaymentStatuses).

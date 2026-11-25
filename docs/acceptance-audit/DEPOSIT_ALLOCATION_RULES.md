@@ -1,7 +1,24 @@
 # Customer deposits — how they work today, and the exact rules proposed for approval
 
-Status: **documentation only. Nothing about deposits has been changed.** The allocation will be implemented only
-after you approve the exact rules in section 3.
+Status: **approved 25 Nov 2026 and implemented** (`server/src/services/customer/customerCredit.ts`).
+
+The decisions:
+- **A:** an order's deposit pays its own order first.
+- **B:** inside that order, goods first, then shipping.
+- **C:** no refund action; Admin/Owner reversals are only for correcting mistakes.
+- Unused deposit stays customer credit. The same money is never allocated twice.
+
+**One refinement made during implementation — time order (rule 6 in the code).** Credit is applied in the order
+events happened:
+- When a deposit or overpayment is received, it follows A and B among the charges that exist at that moment.
+- A charge that arises later takes only credit that is still unused, the same order's deposits first.
+
+Why: with a purely static allocation, a new parcel on order O2 pulled O2's deposit back to itself (rule A). That made
+an already settled delivery of another order (D1) ask for money again (found by `deposit-allocation` step 7). The time
+order keeps rules A and B for every deposit and never moves money already applied.
+
+Consequence: if goods are funded *after* the deposit was already applied to that order's shipping, the shipping stays
+paid and the goods take only what is left.
 
 ## 1. Where customer credit comes from today
 

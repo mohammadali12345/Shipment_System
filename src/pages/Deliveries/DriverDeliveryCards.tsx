@@ -63,6 +63,7 @@ function JobCard({
   // P0-2: shipping already paid at the office is not asked for again at the door.
   const atDoor = d.remainingAtDoor ?? d.remaining
   const officePaid = d.officeCredit && compareDecimalStrings(d.officeCredit, '0') > 0 ? d.officeCredit : null
+  const depositPaid = d.depositCredit && compareDecimalStrings(d.depositCredit, '0') > 0 ? d.depositCredit : null
   const left = compareDecimalStrings(atDoor, '0') > 0
   const out = d.deliveryStatus === 'OUT_FOR_DELIVERY'
   const failed = d.deliveryStatus === 'FAILED'
@@ -115,6 +116,7 @@ function JobCard({
           {left ? formatMoney(atDoor, code) : formatMoney(d.amountDue, code)}
         </p>
         {officePaid ? <p className="mt-0.5 text-[12px] text-[var(--color-text-secondary)]">{formatMoney(officePaid, code)} already paid at the office. Do not collect it again.</p> : null}
+        {depositPaid ? <p className="mt-0.5 text-[12px] text-[var(--color-text-secondary)]">{formatMoney(depositPaid, code)} paid from the customer's deposit. Do not collect it again.</p> : null}
         {Number.parseFloat(earning) > 0 ? <p className="mt-0.5 text-[12px] text-[var(--color-success-text)]">Your earning for this job: {formatMoney(earning, code)}</p> : null}
       </div>
 

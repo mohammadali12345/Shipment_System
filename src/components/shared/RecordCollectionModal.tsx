@@ -97,7 +97,10 @@ export function RecordCollectionModal({
   const earning = delivery?.driverEarningAmount ?? '0'
 
   // P0-2: what is left at the door already takes off shipping the customer paid at the office.
-  const officeCredit = delivery?.officeCredit ?? '0.00'
+  // Deposits / customer credit given to this delivery are not collected again either.
+  const officeOnly = delivery?.officeCredit ?? '0.00'
+  const depositCredit = delivery?.depositCredit ?? '0.00'
+  const officeCredit = addDecimalStrings(officeOnly, depositCredit)
   const leftAtDoor = delivery ? (delivery.remainingAtDoor ?? delivery.remaining) : '0.00'
 
   const preview = useMemo(() => {
@@ -187,12 +190,20 @@ export function RecordCollectionModal({
             <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Already Paid</p>
             <p className="font-bold">{formatMoney(delivery.amountCollected, currencyCode)}</p>
           </div>
-          {compareDecimalStrings(officeCredit, '0') > 0 ? (
+          {compareDecimalStrings(officeOnly, '0') > 0 ? (
             <div className="col-span-2">
               <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Paid at the office (shipping)</p>
-              <p className="font-bold">{formatMoney(officeCredit, currencyCode)}</p>
-              <p className="text-[12px] text-[var(--color-text-muted)]">Do not collect this again. Left to collect: {formatMoney(leftAtDoor, currencyCode)}</p>
+              <p className="font-bold">{formatMoney(officeOnly, currencyCode)}</p>
             </div>
+          ) : null}
+          {compareDecimalStrings(depositCredit, '0') > 0 ? (
+            <div className="col-span-2">
+              <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Paid from the customer's deposit</p>
+              <p className="font-bold">{formatMoney(depositCredit, currencyCode)}</p>
+            </div>
+          ) : null}
+          {compareDecimalStrings(officeCredit, '0') > 0 ? (
+            <p className="col-span-2 text-[12px] text-[var(--color-text-muted)]">Do not collect this again. Left to collect: {formatMoney(leftAtDoor, currencyCode)}</p>
           ) : null}
         </div>
         {driverMode && (

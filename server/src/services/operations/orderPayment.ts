@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient, PaymentStatus } from '@prisma/client'
 import { d, money } from '../../utils/decimal.js'
+import { allocateCustomerCredit } from '../customer/customerCredit.js'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -11,7 +12,7 @@ export interface OrderMoneyLine {
   shipping: string
   /** Goods funded for the customer, commission and shipping charged for this order (after reversals). */
   charged: string
-  /** Deposits for this order and collections applied to its shipments (after reversals). Overpayments are not counted: they are the customer's advance. */
+  /** Collections applied to its shipments, plus deposits/customer credit applied to its charges (after reversals). */
   paid: string
   /** charged − paid, never below zero. */
   remaining: string
@@ -25,7 +26,8 @@ export interface OrderPayment {
 /**
  * The payment status of customer orders, taken from the ledger (customer accounts only), per currency:
  *  - charges: GOODS_CHARGE / COMMISSION posted on the order's receivings, SHIPPING_CHARGE posted on its shipments;
- *  - payments: deposits recorded on the order, and the part of each collection applied to its shipments;
+ *  - payments: the part of each collection applied to its shipments, and the customer's deposits/credit applied to
+ *    the order's charges (customerCredit.ts);
  *  - a reversal cancels the entry it reverses.
  * Nothing charged and nothing paid → UNPAID. Everything charged is paid → PAID. Otherwise PARTIAL.
  */
@@ -72,7 +74,6 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
       OR: [
         { referenceType: 'RECEIVING', referenceId: { in: receivingIds }, type: { in: ['GOODS_CHARGE', 'COMMISSION'] } },
         { referenceType: 'SHIPMENT', referenceId: { in: shipmentIds }, type: 'SHIPPING_CHARGE' },
-        { referenceType: 'MANUAL', referenceId: { in: orderIds }, type: 'ADVANCE' },
         // Only the applied part (type COLLECTION); an overpayment is posted separately as ADVANCE and belongs to no order.
         { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, type: 'COLLECTION' },
       ],
@@ -96,6 +97,22 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
     acc.paid = acc.paid.plus(e.credit.toString())
     perCurrency.set(e.currencyId, acc)
     sums.set(orderId, perCurrency)
+  }
+
+  // Deposits and customer credit (owner decision 25 Nov 2026, customerCredit.ts): an order counts as paid by the part
+  // of the customer's credit applied to its own charges — its own deposit first (goods, then shipping), then any
+  // credit left from the customer's other deposits and overpayments. A deposit larger than its order's charges is
+  // therefore not counted twice: the extra stays customer credit or pays another order's charges.
+  const credit = await allocateCustomerCredit(prisma, [...new Set(orderCustomer.values())])
+  for (const orderId of orderIds) {
+    for (const [currencyId, amount] of credit.depositToOrder.get(orderId) ?? []) {
+      const perCurrency = sums.get(orderId) ?? new Map<string, Acc>()
+      const acc = perCurrency.get(currencyId)
+      if (!acc) continue // nothing charged to this order in that currency (cannot happen: credit only goes to charges)
+      acc.paid = acc.paid.plus(amount)
+      perCurrency.set(currencyId, acc)
+      sums.set(orderId, perCurrency)
+    }
   }
 
   for (const orderId of orderIds) {

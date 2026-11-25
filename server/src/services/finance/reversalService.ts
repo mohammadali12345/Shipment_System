@@ -7,7 +7,7 @@ import { nextNumber } from '../numberSequence.js'
 import { financialTransaction, isUniqueViolation, lockRow, lockRows } from './concurrency.js'
 import { naturalRange, rangeViolation } from './limits.js'
 import { refreshOrderPayments } from '../operations/orderPayment.js'
-import { refreshDeliveryPaymentStatuses } from '../customer/officeShippingCredit.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
 /**
  * Audited reversals (approved decision D-1).

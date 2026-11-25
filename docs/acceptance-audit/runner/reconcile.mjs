@@ -2,7 +2,8 @@
 // ledger table, per account and per entry type, plus balances, per-currency totals, deliveries and cashboxes.
 import { writeFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { D, EVIDENCE, assertIsolated, db, state } from './lib.mjs'
+import { pathToFileURL } from 'node:url'
+import { D, EVIDENCE, ROOT as ROOT_DIR, assertIsolated, db, state } from './lib.mjs'
 
 await assertIsolated()
 const journal = readFileSync(join(EVIDENCE, 'journal.ndjson'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
@@ -71,9 +72,58 @@ const totals = await db.$queryRaw`select a.type::text, c.code, sum(l.debit)::tex
 // Cash conservation: every cashbox movement is explained by an expected posting
 const cashRows = rows.filter((r) => r.account.startsWith('cashbox'))
 
-const out = { auditStart, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
+// Deposits / customer credit (approved rules, 25 Nov): recompute through the application's allocation and check it
+// independently against the ledger: (1) credit is conserved — applied + unused = credit in force, never more;
+// (2) no charge is covered twice — on every delivery collected + office + deposit ≤ amount due, and on every goods
+// item office + deposit ≤ funded + commission.
+const creditRows = []
+let creditProblems = 0
+{
+  const { allocateCustomerCredit } = await import(pathToFileURL(join(ROOT_DIR, 'server', 'src', 'services', 'customer', 'customerCredit.ts')).href)
+  const custIds = Object.values(state.customers).map((c) => c.id)
+  const alloc = await allocateCustomerCredit(db, custIds)
+  for (const [k, c] of Object.entries(state.customers)) {
+    const accId = c.accounts.USD
+    const active = await db.ledgerEntry.findMany({ where: { accountId: accId, type: 'ADVANCE', reversalId: null, reversesEntryId: null } })
+    const inForce = active.reduce((t, e) => t.plus(e.credit), D(0))
+    const dels = await db.delivery.findMany({ where: { customerId: c.id } })
+    let applied = D(0); let over = 0
+    for (const dl of dels) {
+      const x = alloc.byDelivery.get(dl.id)
+      if (!x) continue
+      applied = applied.plus(x.deposit)
+      if (D(dl.amountCollected).plus(x.office).plus(x.deposit).gt(D(dl.amountDue))) over++
+    }
+    for (const g of alloc.byGoods.values()) {
+      if (g.customerId !== c.id) continue
+      applied = applied.plus(g.deposit)
+      if (D(g.office).plus(g.deposit).gt(D(g.funded).plus(g.commission))) over++
+    }
+    const unused = D(alloc.unused.get(`${c.id}|${state.cur.USD}`) ?? 0)
+    const ok = applied.plus(unused).equals(inForce) && over === 0
+    if (!ok) creditProblems++
+    creditRows.push({ customer: k, creditInForce: inForce.toFixed(2), applied: applied.toFixed(2), unused: unused.toFixed(2), overCovered: over, ok })
+  }
+}
+
+// Statements (D11): each customer's statement closing balance must equal the ledger balance.
+const statementRows = []
+{
+  const { getCustomerStatementData } = await import(pathToFileURL(join(ROOT_DIR, 'server', 'src', 'services', 'export', 'exportService.ts')).href)
+  for (const [k, c] of Object.entries(state.customers)) {
+    const { sections } = await getCustomerStatementData(db, c.id, {})
+    const ledger = (await db.ledgerEntry.findMany({ where: { accountId: c.accounts.USD } })).reduce((t, e) => t.plus(e.debit).minus(e.credit), D(0))
+    const closing = sections[0]?.closingBalance ?? '0.00'
+    statementRows.push({ customer: k, statementClosing: closing, ledger: ledger.toFixed(2), ok: D(closing).equals(ledger) })
+  }
+}
+const statementProblems = statementRows.filter((r) => !r.ok).length
+
+const out = { auditStart, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
 writeFileSync(join(EVIDENCE, 'reconciliation.json'), JSON.stringify(out, null, 2))
 console.table(rows.map((r) => ({ account: r.account, expBal: r.expectedBalance, actBal: r.actualBalance, diff: r.difference })))
 if (typeRows.length) console.table(typeRows)
-console.log({ unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
+if (creditRows.length) console.table(creditRows)
+console.table(statementRows)
+console.log({ statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
 await db.$disconnect()

@@ -6,6 +6,7 @@ import { assertInternalCashboxAccount } from './cashbox.js'
 import { allocateSharedGoods, isSharedReceiving, planGoodsPosting, sharesByCustomer } from './goodsPlan.js'
 import { createLedgerEntry, ensureCustomerAccount, ensureMerchantAccount } from './ledger.js'
 import { financialTransaction, lockRow } from './concurrency.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 import { assertCashAvailable, enforceApprovalThreshold } from './limits.js'
 
 /**
@@ -198,6 +199,8 @@ export async function confirmGoodsPayment(
         ...(lineSplit.length ? { sharedSplit: lineSplit.map((x) => ({ lineId: x.lineId, customerId: x.customerId, value: x.value.toFixed(2), funded: x.funded.toFixed(2), commission: x.commission.toFixed(2) })) } : {}),
       },
     })
+    // Funded goods are charges a deposit pays first (goods before shipping), so what is left at the door can change.
+    if (plan.responsibility === 'COMPANY_ADVANCES') await refreshDeliveryPaymentStatuses(tx, customerParts.map((p) => p.customerId))
     return updated
   })
 }

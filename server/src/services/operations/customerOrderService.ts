@@ -16,6 +16,7 @@ import { createLedgerEntry, ensureCustomerAccount } from '../finance/ledger.js'
 import { assertInternalCashboxAccount } from '../finance/cashbox.js'
 import { financialTransaction, lockRow } from '../finance/concurrency.js'
 import { refreshOrderPayments } from './orderPayment.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
 type Tx = Prisma.TransactionClient | PrismaClient
 
@@ -512,7 +513,8 @@ export async function recordOrderDeposit(
       beforeJson: before,
       afterJson: { depositCollected: newDeposit.toString(), addedAmount: input.amount, notes: input.notes },
     })
-    await refreshOrderPayments(tx, [customerOrderId])
+    // A deposit pays the order's own charges first, then the customer's others: refresh deliveries and all orders.
+    await refreshDeliveryPaymentStatuses(tx, [order.customerId])
   })
 }
 

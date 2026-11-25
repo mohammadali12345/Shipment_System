@@ -57,18 +57,24 @@
   },
   {
     "area": "3E-invoice",
+    "name": "c2 invoice: the race overpayment (customer credit) is applied once",
+    "expected": "6.87",
+    "actual": "6.87",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
     "name": "c2 invoice remaining",
-    "expected": "457.50",
-    "actual": "457.50",
+    "expected": "450.63",
+    "actual": "450.63",
     "result": "PASS"
   },
   {
     "area": "3E-invoice",
     "name": "c2 invoice remaining equals the customer ledger balance (no other activity)",
     "expected": "450.63",
-    "actual": "457.50",
-    "result": "FAIL",
-    "evidence": "advances from the collection race are excluded by the invoice"
+    "actual": "450.63",
+    "result": "PASS"
   },
   {
     "area": "3E-invoice",
@@ -99,7 +105,7 @@
     "expected": "%PDF",
     "actual": "%PDF",
     "result": "PASS",
-    "evidence": "3685 bytes"
+    "evidence": "4471 bytes"
   },
   {
     "area": "security",
@@ -162,18 +168,40 @@
     "result": "PASS"
   },
   {
-    "area": "DECISION",
+    "area": "3A-deposit",
     "name": "Deposit example: ledger shows the customer in credit by 50.00",
     "expected": "-50.00",
     "actual": "-50.00",
     "result": "PASS"
   },
   {
-    "area": "DECISION",
-    "name": "Deposit example: the door still asks for 50.00 and the invoice says 50.00 remaining",
-    "expected": "",
-    "actual": "door 50.00, invoice remaining 50.00, paying at the office: 422 CUSTOMER_OVERPAYMENT",
-    "result": "OBSERVATION"
+    "area": "3A-deposit",
+    "name": "Deposit example: nothing is asked at the door",
+    "expected": "0.00",
+    "actual": "0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-deposit",
+    "name": "Deposit example: invoice paid from deposit 50.00, remaining 0.00",
+    "expected": "50.00/0.00",
+    "actual": "50.00/0.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-deposit",
+    "name": "Deposit example: the office does not take the shipping again (nothing owed)",
+    "expected": "422",
+    "actual": "422",
+    "result": "PASS",
+    "evidence": "CUSTOMER_OVERPAYMENT"
+  },
+  {
+    "area": "3A-deposit",
+    "name": "Deposit example: order o6 is PAID",
+    "expected": "PAID",
+    "actual": "PAID",
+    "result": "PASS"
   },
   {
     "area": "security",
@@ -478,7 +506,7 @@
     "area": "6-edge",
     "name": "Two employees edit the same customer at the same time",
     "expected": "",
-    "actual": "both 200/200; last write wins (\"Address written by Selin\") — no edit-conflict warning",
+    "actual": "both 200/200; last write wins (\"Address written by Emre\") — no edit-conflict warning",
     "result": "OBSERVATION"
   },
   {

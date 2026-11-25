@@ -120,29 +120,25 @@ const depCm = uid('dep-o3')
 await ok('turkey1', 'POST', `/customer-orders/${state.orders.o3.id}/deposit`, { amount: '100.00', cashboxAccountId: state.cb.turkey, clientMutationId: depCm })
 const depReplay = await call('turkey1', 'POST', `/customer-orders/${state.orders.o3.id}/deposit`, { amount: '100.00', cashboxAccountId: state.cb.turkey, clientMutationId: depCm })
 check('3A-deposit', 'Retrying the same deposit does not record it twice', 1, await db.ledgerEntry.count({ where: { accountId: cust('c3'), type: 'ADVANCE' } }), { evidence: `replay ${depReplay.status}` })
+// Approved deposit rules (25 Nov): the deposit pays order o3's own charges first (shipping 21.00 on s3), and the rest
+// (79.00) pays c3's other open charges oldest first: the goods c3 owes from the shared carton (80.80) → 1.80 left.
+// Expected by hand: door 0.00, release allowed, invoice remaining 0.00, order o3 PAID, ledger 21 + 80.80 − 100 = 1.80.
 const ws3 = await dget(S.s3.deliveryId)
-state.depositRule = { ledgerBalance: (await ledgerBalance(cust('c3'))).net.toFixed(2), doorDue: D(ws3.remainingAtDoor).toFixed(2), officeCredit: D(ws3.officeCredit).toFixed(2) }
-const stillBlocked = await refused('lebanon1', 'POST', '/deliveries/bulk-assign-driver', { deliveryIds: [S.s3.deliveryId], driverId: DR.d3.id })
-state.depositRule.releaseAfterDeposit = stillBlocked.status
-const inv3 = await call('finance', 'POST', '/invoices/preview', { customerId: C.c3.id, shipmentIds: [S.s3.id] })
-state.depositRule.invoice = inv3.body?.totals ?? inv3.body
-const ord3 = await ok('owner', 'GET', `/customer-orders/${state.orders.o3.id}/workspace`)
-state.depositRule.orderPayment = ord3.payment ?? ord3.money ?? null
-note('3A-deposit-rule', 'c3 after deposit 100 and shipping 21', state.depositRule)
-record('DECISION', 'Deposit 100.00 vs door/invoice (open deposits/advances rule)', 'OBSERVATION', `ledger ${state.depositRule.ledgerBalance} (credit), door still asks ${state.depositRule.doorDue}, release status ${stillBlocked.status}`)
-// Paying the 21.00 shipping now requires "keep as credit" because the ledger already shows a credit.
-const pay3 = await call('finance', 'POST', '/payments', { accountId: cust('c3'), amount: S.s3.expectCharge, paymentMethod: 'Cash', cashboxAccountId: LB, appliesTo: 'SHIPPING', clientMutationId: uid('pay-c3') })
-record('DECISION', 'Paying the shipping of a customer who has a deposit', pay3.status < 300 ? 'INFO' : 'OBSERVATION', `status ${pay3.status} ${pay3.code ?? ''}`)
-if (pay3.status >= 300) {
-  const pay3b = await ok('finance', 'POST', '/payments', { accountId: cust('c3'), amount: S.s3.expectCharge, paymentMethod: 'Cash', cashboxAccountId: LB, appliesTo: 'SHIPPING', allowCredit: true, clientMutationId: uid('pay-c3b') })
-}
-expectPost(cust('c3'), 'PAYMENT', 0, S.s3.expectCharge, 'c3 pays shipping at the office', 'SHIPPING'); expectPost(LB, 'PAYMENT', S.s3.expectCharge, 0, 'Lebanon cashbox receives c3 shipping')
+check('3A-deposit', 'Deposit pays its own order first: s3 shipping covered by the deposit', '21.00', D(ws3.depositCredit ?? 0).toFixed(2), { kind: 'money' })
+check('3A-deposit', 'Nothing is left to collect at the door for s3', '0.00', D(ws3.remainingAtDoor).toFixed(2), { kind: 'money' })
+check('3A-deposit', 'c3 ledger after the deposit: 21.00 + 80.80 − 100.00 = 1.80', '1.80', (await ledgerBalance(cust('c3'))).net.toFixed(2), { kind: 'money' })
+const inv3 = await ok('owner', 'POST', '/invoices/preview', { customerId: C.c3.id, shipmentIds: [S.s3.id] })
+check('3A-deposit', 'Invoice for s3: paid from deposit 21.00, remaining 0.00', '21.00/0.00', `${inv3.totals.paidDeposit}/${inv3.totals.remaining}`)
+const o3pay = (await ok('owner', 'GET', `/customer-orders/${state.orders.o3.id}`))
+check('3A-deposit', 'Order o3 is PAID by its deposit', 'PAID', o3pay.paymentStatus)
+state.depositRule = { ledgerBalance: (await ledgerBalance(cust('c3'))).net.toFixed(2), doorDue: D(ws3.remainingAtDoor).toFixed(2), depositCredit: D(ws3.depositCredit ?? 0).toFixed(2), invoice: inv3.totals, orderStatus: o3pay.paymentStatus }
+note('3A-deposit-rule', 'c3 after deposit 100 (rules approved 25 Nov)', state.depositRule)
 await assign(['s3'], 'd3')
 await status('s3', 'OUT_FOR_DELIVERY')
 const d3s = await dget(S.s3.deliveryId)
-check('3A-release', 'After paying at the office, release is allowed and nothing is left at the door', '0.00', D(d3s.remainingAtDoor).toFixed(2), { kind: 'money' })
+check('3A-release', 'Pay-before-release customer whose deposit covers the shipping: released, nothing left at the door', '0.00', D(d3s.remainingAtDoor).toFixed(2), { kind: 'money' })
 const dbl = await call('d3', 'POST', '/collections', { deliveryId: S.s3.deliveryId, amount: S.s3.expectCharge, paymentMethod: 'Cash', clientMutationId: uid('col-s3-double') })
-record('3A-release', 'Driver tries to collect again what was paid at the office', dbl.status < 300 ? 'OBSERVATION' : 'PASS', `status ${dbl.status} ${dbl.code ?? ''}; ${dbl.status < 300 ? 'accepted as customer ADVANCE (not as shipping) — no double shipping income, but cash taken twice' : 'refused'}`)
+record('3A-release', 'Driver collects again what the deposit already paid', dbl.status < 300 ? 'OBSERVATION' : 'PASS', `status ${dbl.status} ${dbl.code ?? ''}; ${dbl.status < 300 ? 'accepted as customer ADVANCE (not as shipping) — no double shipping income, but cash taken twice' : 'refused'}`)
 if (dbl.status < 300) { expectPost(cust('c3'), 'ADVANCE', 0, S.s3.expectCharge, 'Second collection kept as advance'); expectPost(await drvAcc('d3'), 'COLLECTION', S.s3.expectCharge, 0, 'd3 holds the second collection') }
 await delivered('s3', 'd3')
 saveState()

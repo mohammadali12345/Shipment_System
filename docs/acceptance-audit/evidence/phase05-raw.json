@@ -6,7 +6,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "07e32d7a-60e3-476a-8598-3f6ae51358fa",
+      "id": "71184b18-b90f-4b8d-8806-1b15a4673fc2",
       "code": "C-022",
       "name": "Acc Customer Omar Khalil",
       "phone": "+96171300002",
@@ -17,9 +17,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "1f62d53d-e54a-4d2b-8f0b-51357d3acd06",
+        "shipmentId": "0fa915b4-b11e-4f75-bc00-783e15f60d7a",
         "shipmentNumber": "SHP-00023",
-        "date": "2026-11-25T09:12:47.638Z",
+        "date": "2026-11-25T12:47:34.040Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "8.0",
@@ -34,6 +34,7 @@
         "charged": true,
         "paidRecorded": "0.00",
         "paidEstimated": "39.00",
+        "paidDeposit": "0.00",
         "goods": {
           "receivingNumber": "RCV-0029",
           "merchant": "Acc Merchant Istanbul Textiles",
@@ -45,13 +46,14 @@
           "commissionPercent": "1",
           "commission": "1.50",
           "owed": "151.50",
-          "paidEstimated": "151.50"
+          "paidEstimated": "151.50",
+          "paidDeposit": "0.00"
         }
       },
       {
-        "shipmentId": "62378b57-34cc-4972-a273-4d69242a6544",
+        "shipmentId": "39e94fc8-6160-451b-8c11-384ad2fe75f6",
         "shipmentNumber": "SHP-00024",
-        "date": "2026-11-25T09:12:47.703Z",
+        "date": "2026-11-25T12:47:34.081Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "1.5",
@@ -66,6 +68,7 @@
         "charged": true,
         "paidRecorded": "0.00",
         "paidEstimated": "6.75",
+        "paidDeposit": "0.00",
         "goods": {
           "receivingNumber": "RCV-0030",
           "merchant": "Acc Merchant Bursa Electronics",
@@ -77,13 +80,14 @@
           "commissionPercent": "1",
           "commission": "6.00",
           "owed": "606.00",
-          "paidEstimated": "148.50"
+          "paidEstimated": "148.50",
+          "paidDeposit": "6.87"
         }
       },
       {
-        "shipmentId": "d83310ac-d40c-4d14-a9e6-085e64511618",
+        "shipmentId": "b4df3c00-e2cd-4488-aff2-185a3855fdee",
         "shipmentNumber": "SHP-00025",
-        "date": "2026-11-25T09:12:55.006Z",
+        "date": "2026-11-25T12:47:38.611Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "4.0",
@@ -98,6 +102,7 @@
         "charged": true,
         "paidRecorded": "13.75",
         "paidEstimated": "4.25",
+        "paidDeposit": "0.00",
         "goods": {
           "receivingNumber": "RCV-0038",
           "merchant": "Acc Merchant Izmir Home",
@@ -126,11 +131,13 @@
       "paidRecorded": "13.75",
       "paidEstimatedShipping": "50.00",
       "paidEstimatedGoods": "300.00",
-      "paidTotal": "363.75",
-      "remaining": "457.50"
+      "paidDeposit": "6.87",
+      "paidTotal": "370.62",
+      "remaining": "450.63"
     },
     "remarks": [
-      "\"Estimated\" payments come from payments on your account that are not tied to one shipment. They are spread oldest first for this invoice only. Your account statement is the exact record."
+      "\"Estimated\" payments come from payments on your account that are not tied to one shipment. Your account statement is the exact record.",
+      "Your deposit is used first for the goods and shipping of the order it was paid for, then for your other charges, oldest first."
     ]
   },
   "c4preview": {
@@ -140,7 +147,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "1404cb25-f458-4dc2-a2ac-93a81e637bee",
+      "id": "4780fe9a-0769-42a1-b3d1-55c7fd846528",
       "code": "C-024",
       "name": "Acc Customer Tarek Nassar",
       "phone": "+96171300004",
@@ -151,9 +158,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "34edcdf2-3078-451b-8719-8e979525e898",
+        "shipmentId": "69747fd2-94cb-48ca-bdaf-542232c5a2e1",
         "shipmentNumber": "SHP-00030",
-        "date": "2026-11-25T09:12:47.960Z",
+        "date": "2026-11-25T12:47:34.303Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "12.0",
@@ -168,6 +175,7 @@
         "charged": true,
         "paidRecorded": "60.00",
         "paidEstimated": "0.00",
+        "paidDeposit": "0.00",
         "goods": {
           "receivingNumber": "RCV-0035",
           "merchant": "Acc Merchant Istanbul Textiles",
@@ -179,7 +187,8 @@
           "commissionPercent": "1",
           "commission": "3.00",
           "owed": "303.00",
-          "paidEstimated": "10.00"
+          "paidEstimated": "10.00",
+          "paidDeposit": "20.00"
         }
       }
     ],
@@ -196,11 +205,13 @@
       "paidRecorded": "60.00",
       "paidEstimatedShipping": "0.00",
       "paidEstimatedGoods": "10.00",
-      "paidTotal": "70.00",
-      "remaining": "293.00"
+      "paidDeposit": "20.00",
+      "paidTotal": "90.00",
+      "remaining": "273.00"
     },
     "remarks": [
-      "\"Estimated\" payments come from payments on your account that are not tied to one shipment. They are spread oldest first for this invoice only. Your account statement is the exact record."
+      "\"Estimated\" payments come from payments on your account that are not tied to one shipment. Your account statement is the exact record.",
+      "Your deposit is used first for the goods and shipping of the order it was paid for, then for your other charges, oldest first."
     ]
   },
   "c1sharedPreview": {
@@ -210,7 +221,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "a12a1823-0849-44ea-8ab9-75c24c356c1d",
+      "id": "c1a8870f-f5df-454f-851f-8f0db9e4363d",
       "code": "C-021",
       "name": "Acc Customer Layla Haddad",
       "phone": "+96171300001",
@@ -221,9 +232,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "d0ea8a98-e511-473c-8bcd-23564b1f617d",
+        "shipmentId": "c38d9f95-eaf7-44c8-8ee8-133d9cf15d99",
         "shipmentNumber": "SHP-00031",
-        "date": "2026-11-25T09:12:47.960Z",
+        "date": "2026-11-25T12:47:34.303Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "3.0",
@@ -238,6 +249,7 @@
         "charged": true,
         "paidRecorded": "15.00",
         "paidEstimated": "0.00",
+        "paidDeposit": "0.00",
         "goods": {
           "receivingNumber": "RCV-0035",
           "merchant": "Acc Merchant Istanbul Textiles",
@@ -249,7 +261,8 @@
           "commissionPercent": "1",
           "commission": "0.50",
           "owed": "50.50",
-          "paidEstimated": "0.00"
+          "paidEstimated": "0.00",
+          "paidDeposit": "5.00"
         }
       }
     ],
@@ -266,10 +279,13 @@
       "paidRecorded": "15.00",
       "paidEstimatedShipping": "0.00",
       "paidEstimatedGoods": "0.00",
-      "paidTotal": "15.00",
-      "remaining": "50.50"
+      "paidDeposit": "5.00",
+      "paidTotal": "20.00",
+      "remaining": "45.50"
     },
-    "remarks": []
+    "remarks": [
+      "Your deposit is used first for the goods and shipping of the order it was paid for, then for your other charges, oldest first."
+    ]
   },
   "c3": {
     "invoice": {
@@ -283,12 +299,13 @@
       "goodsOwed": "0.00",
       "grandTotal": "21.00",
       "paidRecorded": "0.00",
-      "paidEstimatedShipping": "21.00",
+      "paidEstimatedShipping": "0.00",
       "paidEstimatedGoods": "0.00",
+      "paidDeposit": "21.00",
       "paidTotal": "21.00",
       "remaining": "0.00"
     },
     "workspaceMoney": null,
-    "ledger": "-40.20"
+    "ledger": "-19.20"
   }
 }

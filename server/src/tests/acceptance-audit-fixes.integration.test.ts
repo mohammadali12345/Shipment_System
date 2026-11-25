@@ -101,6 +101,17 @@ describe.skipIf(!runIntegration)('Acceptance audit fixes (isolated database)', (
     expect((await call('finance', 'POST', '/payments', { ...body, accountId: other.id })).code).toBe('DUPLICATE_REQUEST_ID')
   }, 60_000)
 
+  it('D11: the customer statement closing balance is the balance after the newest entry', async () => {
+    const { getCustomerStatementData } = await import('../services/export/exportService.js')
+    const account = await prisma.account.findFirstOrThrow({ where: { customerId: c1 } })
+    await ok('finance', 'POST', '/charges', { accountId: account.id, amount: '80.00', type: 'ADDITIONAL_FEE', description: 'statement test fee', clientMutationId: uid('st1') })
+    await ok('finance', 'POST', '/payments', { accountId: account.id, amount: '30.00', paymentMethod: 'Cash', cashboxAccountId: cashbox, appliesTo: 'SHIPPING', clientMutationId: uid('st2') })
+    const ledger = (await prisma.ledgerEntry.findMany({ where: { accountId: account.id } })).reduce((t, e) => t + Number(e.debit) - Number(e.credit), 0)
+    const { sections } = await getCustomerStatementData(prisma, c1, {})
+    expect(sections[0].closingBalance).toBe(ledger.toFixed(2))
+    expect((sections[0].entries[0] as { runningBalance: string }).runningBalance).toBe(ledger.toFixed(2)) // newest first
+  }, 60_000)
+
   it('D7: a shipment cannot be priced in a currency the customer account cannot hold', async () => {
     const r = (await ok('turkey', 'POST', '/receivings', { ...base(), customerId: c2, merchantId: m1 })).id
     const res = await call('turkey', 'POST', `/receivings/${r}/create-shipment`, { method: 'SEA', shippingCurrencyId: lbp })

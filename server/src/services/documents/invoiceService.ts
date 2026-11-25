@@ -5,9 +5,9 @@ import { Decimal, d, money } from '../../utils/decimal.js'
 import { nextNumber } from '../numberSequence.js'
 import { financialTransaction, lockRow } from '../finance/concurrency.js'
 import { formatDateTimeDMY } from '../../utils/dateFormat.js'
-import { allocateOldestFirst, formatInvoiceRate, formatInvoiceWeight } from './invoiceMath.js'
+import { formatInvoiceRate, formatInvoiceWeight } from './invoiceMath.js'
 import { getCompanyInfo } from './pdfBuilder.js'
-import { postedSharedShares } from '../finance/goodsPlan.js'
+import { allocateCustomerCredit } from '../customer/customerCredit.js'
 
 /**
  * Customer invoices.
@@ -18,8 +18,10 @@ import { postedSharedShares } from '../finance/goodsPlan.js'
  *
  * Payments on the invoice come in two clearly separate kinds:
  *  - RECORDED: collections the driver recorded against the shipment (exact).
- *  - ESTIMATED: payments recorded on the customer's account (not tied to one shipment), spread oldest first
- *    over what the customer owes. This is for display only and never changes the ledger.
+ *  - ESTIMATED: office payments on the customer's account (not tied to one shipment): shipping as given to each
+ *    delivery at the door, goods oldest first.
+ *  - DEPOSIT: the customer's deposits/credit given to these charges (customerCredit.ts — the same allocation the door,
+ *    the release rule and the order use, so the invoice can never count money that went elsewhere).
  */
 
 export interface InvoiceGoodsLine {
@@ -37,6 +39,8 @@ export interface InvoiceGoodsLine {
   /** Funded part + commission: what the customer owes us for goods on this receiving. */
   owed: string
   paidEstimated: string
+  /** Deposit / customer credit applied to these goods. */
+  paidDeposit?: string
 }
 
 export interface InvoiceShipmentLine {
@@ -58,6 +62,8 @@ export interface InvoiceShipmentLine {
   charged: boolean
   paidRecorded: string
   paidEstimated: string
+  /** Deposit / customer credit applied to this shipment's delivery. */
+  paidDeposit?: string
   goods: InvoiceGoodsLine | null
 }
 
@@ -83,6 +89,8 @@ export interface InvoiceSnapshot {
     paidRecorded: string
     paidEstimatedShipping: string
     paidEstimatedGoods: string
+    /** Deposits / customer credit applied to the charges on this invoice. Older invoices have none. */
+    paidDeposit?: string
     paidTotal: string
     remaining: string
   }
@@ -142,72 +150,22 @@ export async function buildInvoiceDraft(
     const row = paymentRows.find((r) => r.appliesTo === purpose)
     return money(d(row?._sum.credit?.toString() ?? '0').minus(row?._sum.debit?.toString() ?? '0'))
   }
-  const shippingPool = net('SHIPPING')
-  const goodsPool = net('GOODS')
   const unsorted = net(null)
 
-  // Estimated allocation over everything the customer owes, oldest first (the invoice shows its own share).
-  const chargedShipments = all.filter((s) => s.delivery)
-  const shippingAlloc = allocateOldestFirst(
-    chargedShipments.map((s) => ({
-      key: s.id,
-      order: (s.receiving?.receivedAt ?? s.createdAt).toISOString(),
-      owed: money(d(s.finalShippingCharge.toString()).minus(recordedByShipment.get(s.id) ?? 0)),
-    })),
-    shippingPool,
-  )
-  // Goods the company funded for THIS customer, oldest first. On a shared receiving only the customer's own part counts
-  // (the same split as the ledger posting — acceptance audit D3/D6).
-  type GoodsPart = { funded: Decimal; commission: Decimal; value: Decimal; firstLineId: string | null }
-  const fundedReceivings = await prisma.receiving.findMany({
-    where: {
-      goodsPostedAt: { not: null },
-      goodsResponsibility: 'COMPANY_ADVANCES',
-      OR: [{ customerId: customer.id }, { lines: { some: { customerId: customer.id } } }],
-    },
-    select: {
-      id: true, customerId: true, receivedAt: true, goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true,
-      goodsResponsibility: true, goodsPostedAt: true,
-      lines: { select: { id: true, customerId: true, goodsInvoiceValue: true, noGoodsValue: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
-    },
-  })
-  const partOf = new Map<string, GoodsPart>()
-  for (const r of fundedReceivings) {
-    const shares = postedSharedShares(r)
-    if (shares) {
-      const mine = shares.filter((x) => x.customerId === customer.id)
-      if (mine.length === 0) continue
-      partOf.set(r.id, {
-        funded: money(mine.reduce((t, x) => t.plus(x.funded), d(0))),
-        commission: money(mine.reduce((t, x) => t.plus(x.commission), d(0))),
-        value: money(mine.reduce((t, x) => t.plus(x.value), d(0))),
-        firstLineId: mine[0].lineId,
-      })
-    } else if (r.customerId === customer.id) {
-      partOf.set(r.id, {
-        funded: money((r.goodsFundedAmount ?? r.goodsInvoiceValue).toString()),
-        commission: money(r.goodsCommissionAmount?.toString() ?? '0'),
-        value: money(r.goodsInvoiceValue.toString()),
-        firstLineId: null,
-      })
-    }
-  }
-  const goodsAlloc = allocateOldestFirst(
-    fundedReceivings.filter((r) => partOf.has(r.id)).map((r) => {
-      const part = partOf.get(r.id)!
-      return { key: r.id, order: r.receivedAt.toISOString(), owed: money(part.funded.plus(part.commission)) }
-    }),
-    goodsPool,
-  )
+  // Office payments and deposits, exactly as given to each charge everywhere else (door, release, order money).
+  const credit = await allocateCustomerCredit(prisma, [customer.id])
 
   let shipping = money(0), deliveryFees = money(0), additional = money(0), discounts = money(0), shippingTotal = money(0)
   let goodsFunded = money(0), commission = money(0), goodsOwed = money(0)
-  let paidRecorded = money(0), paidEstShipping = money(0), paidEstGoods = money(0)
+  let paidRecorded = money(0), paidEstShipping = money(0), paidEstGoods = money(0), paidDeposit = money(0)
 
   const out: InvoiceShipmentLine[] = lines.map((s) => {
     const charged = Boolean(s.delivery)
     const recorded = recordedByShipment.get(s.id) ?? money(0)
-    const estimated = charged ? (shippingAlloc.byKey.get(s.id) ?? money(0)) : money(0)
+    const doorCredit = s.delivery ? credit.byDelivery.get(s.delivery.id) : undefined
+    const estimated = doorCredit?.office ?? money(0)
+    const fromDeposit = doorCredit?.deposit ?? money(0)
+    paidDeposit = paidDeposit.plus(fromDeposit)
     shipping = shipping.plus(s.baseShippingCharge.toString())
     deliveryFees = deliveryFees.plus(s.deliveryFee.toString())
     additional = additional.plus(s.additionalFees.toString())
@@ -221,7 +179,7 @@ export async function buildInvoiceDraft(
     // A customer with several lines in one shared receiving sees those goods once, on their first line's shipment.
     const r = s.receiving ?? s.receivingLine?.receiving ?? null
     const line = s.receiving ? null : s.receivingLine
-    const part = r ? partOf.get(r.id) : undefined
+    const part = r ? credit.byGoods.get(`${r.id}|${customer.id}`) : undefined
     const showsGoods = r && (!line || !part || part.firstLineId === null || part.firstLineId === line.id)
     if (r && showsGoods) {
       const value = line ? money(line.noGoodsValue ? 0 : line.goodsInvoiceValue.toString()) : money(r.goodsInvoiceValue.toString())
@@ -238,7 +196,8 @@ export async function buildInvoiceDraft(
           throw new AppError('MIXED_CURRENCIES', 'Goods and shipping are in different currencies on this customer. Make a separate invoice.', 422)
         }
         const owed = money(part.funded.plus(part.commission))
-        const est = goodsAlloc.byKey.get(r.id) ?? money(0)
+        const est = part.office
+        paidDeposit = paidDeposit.plus(part.deposit)
         goodsFunded = goodsFunded.plus(part.funded)
         commission = commission.plus(part.commission)
         goodsOwed = goodsOwed.plus(owed)
@@ -252,6 +211,7 @@ export async function buildInvoiceDraft(
           commission: s2(part.commission),
           owed: s2(owed),
           paidEstimated: s2(est),
+          paidDeposit: s2(part.deposit),
         }
       } else {
         goods = { ...base, state: 'CUSTOMER_PAID_DIRECT', paidByCustomer: s2(part ? part.value : value), fundedByCompany: '0.00', commissionPercent: '0', commission: '0.00', owed: '0.00', paidEstimated: '0.00' }
@@ -276,20 +236,24 @@ export async function buildInvoiceDraft(
       charged,
       paidRecorded: s2(recorded),
       paidEstimated: s2(estimated),
+      paidDeposit: s2(fromDeposit),
       goods,
     }
   })
 
   const grand = money(shippingTotal.plus(goodsOwed))
-  const paidTotal = money(paidRecorded.plus(paidEstShipping).plus(paidEstGoods))
+  const paidTotal = money(paidRecorded.plus(paidEstShipping).plus(paidEstGoods).plus(paidDeposit))
   const remaining = grand.minus(paidTotal).lt(0) ? money(0) : money(grand.minus(paidTotal))
 
   const remarks: string[] = []
   if (out.some((l) => !l.charged)) remarks.push('Shipments marked "Not charged yet" are added to your account when their load arrives in Lebanon.')
   if (out.some((l) => l.goods?.state === 'NOT_CONFIRMED')) remarks.push('Goods whose payment is not confirmed yet are shown for information only and are not in the total.')
   if (paidEstShipping.gt(0) || paidEstGoods.gt(0)) {
-    remarks.push('"Estimated" payments come from payments on your account that are not tied to one shipment. They are spread oldest first for this invoice only. Your account statement is the exact record.')
+    remarks.push('"Estimated" payments come from payments on your account that are not tied to one shipment. Your account statement is the exact record.')
   }
+  if (paidDeposit.gt(0)) remarks.push('Your deposit is used first for the goods and shipping of the order it was paid for, then for your other charges, oldest first.')
+  const unusedCredit = credit.unused.get(`${customer.id}|${lines[0].shippingCurrencyId}`)
+  if (unusedCredit && unusedCredit.gt(0)) remarks.push(`Credit still available on your account: ${currency} ${unusedCredit.toFixed(2)}.`)
   if (unsorted.gt(0)) remarks.push('Older payments on your account that were not marked as Shipping or Goods are not included in this invoice.')
 
   const company = await getCompanyInfo(prisma)
@@ -307,7 +271,7 @@ export async function buildInvoiceDraft(
       shipping: s2(shipping), deliveryFees: s2(deliveryFees), additionalFees: s2(additional), discounts: s2(discounts),
       shippingTotal: s2(shippingTotal), goodsFunded: s2(goodsFunded), commission: s2(commission), goodsOwed: s2(goodsOwed),
       grandTotal: s2(grand), paidRecorded: s2(paidRecorded), paidEstimatedShipping: s2(paidEstShipping),
-      paidEstimatedGoods: s2(paidEstGoods), paidTotal: s2(paidTotal), remaining: s2(remaining),
+      paidEstimatedGoods: s2(paidEstGoods), paidDeposit: s2(paidDeposit), paidTotal: s2(paidTotal), remaining: s2(remaining),
     },
     remarks,
   }

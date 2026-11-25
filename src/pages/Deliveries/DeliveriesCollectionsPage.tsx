@@ -761,6 +761,9 @@ export function DeliveriesCollectionsPage() {
                             {d.officeCredit && Number(d.officeCredit) > 0 ? (
                               <span className="block text-[11px] text-[var(--color-text-muted)]">{formatMoney(d.officeCredit, currencyCode)} paid at office</span>
                             ) : null}
+                            {d.depositCredit && Number(d.depositCredit) > 0 ? (
+                              <span className="block text-[11px] text-[var(--color-text-muted)]">{formatMoney(d.depositCredit, currencyCode)} from deposit</span>
+                            ) : null}
                           </td>
                           <td className="px-3 py-3">
                             <StatusBadge label={ds.label} variant={ds.variant} />

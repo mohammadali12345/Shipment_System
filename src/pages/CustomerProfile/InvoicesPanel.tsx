@@ -66,6 +66,7 @@ function DraftSummary({ draft }: { draft: ApiInvoiceDraft }) {
         {row('Amount Due', formatMoney(t.grandTotal, c), true)}
         {Number(t.paidRecorded) > 0 ? row('Amount Paid', `-${formatMoney(t.paidRecorded, c)}`) : null}
         {estimated !== '0.00' ? row('Estimated payments (display only)', `-${formatMoney(estimated, c)}`) : null}
+        {Number(t.paidDeposit ?? 0) > 0 ? row('Paid from deposit', `-${formatMoney(t.paidDeposit!, c)}`) : null}
         {row('Balance Due', formatMoney(t.remaining, c), true)}
       </div>
       {draft.remarks.map((r) => (

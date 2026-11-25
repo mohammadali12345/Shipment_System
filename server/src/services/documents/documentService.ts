@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client'
+import { allocateCustomerCredit } from '../customer/customerCredit.js'
 import { getReport, type ReportFilters } from '../analytics/reportService.js'
 import type { UserRole } from '@prisma/client'
 import { buildLedgerWithRunningBalance } from '../finance/accountLedger.js'
@@ -39,6 +40,7 @@ export async function generateCustomerStatementPdf(
 ) {
   const company = await getCompanyInfo(prisma)
   const { customer, sections } = await getCustomerStatementData(prisma, customerId, input)
+  const [credit, currencies] = await Promise.all([allocateCustomerCredit(prisma, [customerId]), prisma.currency.findMany({ select: { id: true, code: true } })])
   const doc = createPdfDocument()
 
   const rangeLabel = [
@@ -97,6 +99,16 @@ export async function generateCustomerStatementPdf(
     )
     doc.moveDown(0.3)
     doc.fontSize(9).font('Helvetica-Bold').text(`Closing Balance: ${section.closingBalance} ${section.code}`)
+    // Deposits / customer credit as of today (customerCredit.ts — the same allocation the door and the invoice use).
+    const currency = currencies.find((c) => c.code === section.code)
+    if (currency) {
+      const applied = [...credit.byDelivery.values()].filter((x) => x.currencyId === currency.id).reduce((t, x) => t.plus(x.deposit), money(0))
+        .plus([...credit.byGoods.values()].filter((g) => g.currencyId === currency.id).reduce((t, x) => t.plus(x.deposit), money(0)))
+      const unused = credit.unused.get(`${customerId}|${currency.id}`) ?? money(0)
+      if (applied.gt(0) || unused.gt(0)) {
+        doc.fontSize(9).font('Helvetica').text(`Today: deposits/credit applied to your open charges ${money(applied).toFixed(2)} ${section.code}; credit not yet used ${unused.toFixed(2)} ${section.code}.`)
+      }
+    }
   }
 
   drawDocumentFooter(doc, 'This statement shows ledger movements per currency. Totals are never combined across currencies.')

@@ -8,7 +8,7 @@ import type {
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { Decimal, d, money } from '../../utils/decimal.js'
-import { officeShippingCreditFor } from './officeShippingCredit.js'
+import { doorCreditFor } from './customerCredit.js'
 
 /**
  * Customer rules, enforced in the backend.
@@ -220,8 +220,10 @@ export async function enforceReleaseRule(
   if (approved) return
 
   const customer = await tx.customer.findUniqueOrThrow({ where: { id: input.delivery.customerId } })
-  // P0-2: shipping the customer already paid at the office counts as paid for this delivery.
-  const officeCredit = await officeShippingCreditFor(tx, input.delivery)
+  // P0-2: shipping the customer already paid at the office counts as paid for this delivery, and so does the part of
+  // the customer's deposits/credit given to it (owner decision 25 Nov 2026, customerCredit.ts).
+  const doorCredit = await doorCreditFor(tx, input.delivery)
+  const officeCredit = doorCredit.office.plus(doorCredit.deposit)
   const decision = decideReleaseDelivery({
     status: customer.status,
     paymentRule: customer.paymentRule,

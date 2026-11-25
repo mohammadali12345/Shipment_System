@@ -490,7 +490,10 @@ function MoneyTab({ ws }: { ws: OrderWorkspace }) {
                       <td className="py-2 pr-3 font-semibold">{dl.deliveryNumber} <span className="font-normal text-[var(--color-text-muted)]">· {s.shipmentNumber}</span></td>
                       <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(dl.amountDue, c)}</td>
                       <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(dl.amountCollected, c)}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{Number(dl.officeCredit) > 0 ? formatMoney(dl.officeCredit, c) : '—'}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">
+                        {Number(dl.officeCredit) > 0 ? formatMoney(dl.officeCredit, c) : '—'}
+                        {Number(dl.depositCredit ?? 0) > 0 ? <span className="block text-[11px] text-[var(--color-text-muted)]">+{formatMoney(dl.depositCredit!, c)} from deposit</span> : null}
+                      </td>
                       <td className="py-2 text-right font-semibold tabular-nums">{formatMoney(dl.remainingAtDoor, c)}</td>
                     </tr>
                   )

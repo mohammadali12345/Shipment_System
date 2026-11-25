@@ -2,6 +2,83 @@
 
 Date: 24 Nov 2026 · Branch `feature/p0-workflow-fixes` · nothing pushed, nothing deployed.
 
+## Update 2 — 25 Nov 2026: deposit rules implemented; statement defect D11 found and fixed
+
+**Implemented: deposits** (approved decisions A, B, C; details in DEPOSIT_ALLOCATION_RULES.md).
+- One computed allocation (`customerCredit.ts`, never stored, so no migration) decides, for every customer and
+  currency:
+  - office payments first, with their existing rules;
+  - then deposits and door overpayments, in time order: the order's own charges first (goods, then shipping), then
+    the customer's other charges, oldest first;
+  - the rest stays unused credit.
+- **The same allocation is used everywhere:**
+  - door "left to collect";
+  - the collection limit (the excess still becomes credit);
+  - the pay-before-release rule;
+  - delivery payment status;
+  - order money and order payment status (an order counts the credit applied to its own charges, whichever deposit it
+    came from);
+  - invoices (new "Paid from deposit" line, with the PDF and the screen);
+  - customer statements (new line: credit applied / not yet used);
+  - the Deliveries board, the Lebanon workspace, the Collect dialog, the driver app and the Order and Customer
+    workspaces ("from deposit").
+- Statuses are refreshed after every money event: deposit, collection, payment, goods funding, check-in,
+  cancel/return, reversal.
+
+**Found and fixed: D11 (customer statement closing balance wrong).**
+- The statement printed the balance after the *oldest* entry as the closing balance. Rima's statement said 80.00
+  when the ledger is −19.20.
+- Cause: `Array.reverse()` works in place, and the closing balance was read after the rows were reversed.
+- It has been wrong on every customer statement with more than one entry since the feature was written.
+- Fixed. The regression test is in `acceptance-audit-fixes` (D11), and the reconciliation now compares every
+  customer's statement closing balance with the ledger.
+
+**Verified:**
+- New `deposit-allocation` integration test: 10 steps with hand-calculated figures. It covers:
+  - a partial deposit with mixed goods and shipping;
+  - two orders, and leftover credit flowing to the other order;
+  - multiple deliveries;
+  - release allowed or held;
+  - the invoice counting the deposit once;
+  - a door overpayment becoming credit and paying a later charge;
+  - an office payment on top;
+  - a reversal;
+  - a deposit larger than everything owed.
+- After *every* step it proves two things against the ledger table:
+  - credit applied + unused = credit in force (nothing applied twice);
+  - ledger balance = left at the doors + open goods − unused credit.
+- Server: **600 tests pass**. The only failures are the 2 known baselines. Client: 14 tests pass, the build succeeds.
+- **Full acceptance audit replayed from an empty database: 290 checks pass, 0 fail.**
+  - All 19 accounts reconcile at 0.00, and 12 of 12 deliveries agree.
+  - Credit is conserved for every customer, with no charge covered twice.
+  - Every statement closing balance equals the ledger.
+- **Browser** (real forms, the database checked after each step):
+  - Turkey recorded a 30.00 deposit on order CO-0006, which owes 50.00 shipping.
+  - The order page shows paid 30.00 / remaining 20.00.
+  - The Deliveries board shows "20.00 left · 30.00 from deposit · Partial".
+  - The Collect dialog says "Paid from the customer's deposit 30.00 — left to collect 20.00".
+  - Collecting 20.00 made the delivery PAID.
+  - The hand-declared postings reconcile at 0.00.
+  - Screenshots: `evidence/screens/` (13 files), and `evidence/statement-c3.pdf`.
+
+**Remaining financial discrepancies (reported before any deployment request):**
+1. **Order money does not count office payments.** The door and the invoice do. Example (from the deposit test, step
+   8): every charge is paid, but order O1 still shows 6.00 remaining, because the 6.00 was paid at the office (not as
+   a deposit).
+   - The customer's ledger, door, invoice and statement are right; only the order summary is wrong.
+   - Fix ready to apply: count the office allocation already computed per delivery and goods item, exactly as the
+     deposit is.
+   - **Needs your approval** (this was open decision #1 of the transformation report).
+2. Manual charges (Finance "charge" / additional fees) are not eligible for deposits under the approved rules (only
+   shipping and funded goods are). Credit therefore stays "unused" next to such a fee. The ledger balance is still
+   correct.
+3. The shipping charge of a cancelled or returned delivery stays on the customer. It is not eligible for deposits,
+   and there is no credit note (open decision).
+4. Collecting on a delivery that is already paid (by deposit or at the office) is accepted and kept as customer
+   credit. No money is lost, but the cash is taken twice (open decision).
+
+---
+
 ## Update — 25 Nov 2026: shared cartons fixed (D3, D6, plus D9, D10); deposit rules documented
 
 Following your approval of customer-level allocation for shared cartons:

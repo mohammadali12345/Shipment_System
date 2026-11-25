@@ -877,11 +877,15 @@ export async function getCustomerStatementData(
         running = running.plus(entry.debit).minus(entry.credit)
         return { ...entry, runningBalance: money(running).toFixed(2) }
       })
+      // Acceptance audit D11: the closing balance is the running balance after the NEWEST entry. It must be read before
+      // the rows are put newest-first: Array.reverse() works in place, and the closing balance used to be read after it
+      // (so it showed the balance after the OLDEST entry).
+      const closingBalance = withBalance.length ? withBalance[withBalance.length - 1].runningBalance : money(openingBalance).toFixed(2)
       return {
         code,
         openingBalance: money(openingBalance).toFixed(2),
-        entries: withBalance.reverse(),
-        closingBalance: withBalance.length ? withBalance[withBalance.length - 1].runningBalance : money(openingBalance).toFixed(2),
+        entries: [...withBalance].reverse(),
+        closingBalance,
       }
     }),
   )

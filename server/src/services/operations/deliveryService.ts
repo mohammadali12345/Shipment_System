@@ -9,6 +9,7 @@ import { startOfBusinessDayIso } from '../../utils/businessDate.js'
 import { postDriverEarningIfNeeded } from './driverEarning.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 import { financialTransaction, lockRow, lockRows } from '../finance/concurrency.js'
+import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
 export type DeliveryListInput = PaginationParams & {
   search?: string
@@ -515,6 +516,11 @@ export async function updateDeliveryStatus(
       beforeJson: { deliveryStatus: delivery.deliveryStatus },
       afterJson: { deliveryStatus: updated.deliveryStatus, reason, rescheduledFor: input.rescheduledFor },
     })
+
+    // A cancelled or returned delivery takes no money: credit given to it moves to the customer's other charges.
+    if (['CANCELLED', 'RETURNED', 'READY'].includes(input.status) || ['CANCELLED', 'RETURNED'].includes(delivery.deliveryStatus)) {
+      await refreshDeliveryPaymentStatuses(tx, [delivery.customerId])
+    }
 
     return updated
   })

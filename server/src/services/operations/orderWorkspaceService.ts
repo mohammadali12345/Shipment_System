@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { AppError } from '../../utils/errors.js'
 import { d, money } from '../../utils/decimal.js'
-import { officeShippingCreditByDelivery } from '../customer/officeShippingCredit.js'
+import { allocateCustomerCredit, leftAtDoor } from '../customer/customerCredit.js'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -85,7 +85,7 @@ export async function getOrderWorkspace(prisma: Db, orderId: string, permissions
       })
     : []
 
-  const credit = canDeliveries ? await officeShippingCreditByDelivery(prisma, [order.customerId]) : new Map()
+  const credit = canDeliveries ? (await allocateCustomerCredit(prisma, [order.customerId])).byDelivery : new Map<string, { office: ReturnType<typeof money>; deposit: ReturnType<typeof money> }>()
 
   const lineToShipment = new Map<string, string>()
   const receivingToShipment = new Map<string, string>()
@@ -118,15 +118,15 @@ export async function getOrderWorkspace(prisma: Db, orderId: string, permissions
     })),
     shipments: shipmentRows.map((s) => {
       const delivery = 'delivery' in s && s.delivery ? s.delivery : null
-      const office = delivery ? credit.get(delivery.id) : undefined
-      const remaining = delivery ? money(d(delivery.amountDue.toString()).minus(delivery.amountCollected.toString()).minus(office ? office.toString() : 0)) : null
+      const doorCredit = delivery ? credit.get(delivery.id) : undefined
       return {
         ...s,
         delivery: delivery
           ? {
               ...delivery,
-              officeCredit: office ? office.toFixed(2) : '0.00',
-              remainingAtDoor: remaining && remaining.gt(0) ? remaining.toFixed(2) : '0.00',
+              officeCredit: doorCredit ? doorCredit.office.toFixed(2) : '0.00',
+              depositCredit: doorCredit ? doorCredit.deposit.toFixed(2) : '0.00',
+              remainingAtDoor: leftAtDoor(delivery, doorCredit).toFixed(2),
             }
           : null,
       }

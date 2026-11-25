@@ -115,6 +115,7 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
                   <td className="text-right tabular-nums">
                     {formatMoney(atDoor, code)}
                     {Number(d.officeCredit ?? 0) > 0 ? <span className="block text-[11px] text-[var(--color-text-muted)]">{formatMoney(d.officeCredit, code)} paid at office</span> : null}
+                    {Number(d.depositCredit ?? 0) > 0 ? <span className="block text-[11px] text-[var(--color-text-muted)]">{formatMoney(d.depositCredit, code)} from deposit</span> : null}
                   </td>
                   <td className="text-right">
                     <div className="flex justify-end gap-1.5">

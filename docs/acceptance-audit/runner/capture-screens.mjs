@@ -6,15 +6,20 @@ import { EVIDENCE, accPassword, db, state } from './lib.mjs'
 
 const BASE = 'http://127.0.0.1:5177'
 const out = join(EVIDENCE, 'screens'); mkdirSync(out, { recursive: true })
-const order = await db.customerOrder.findFirst({ where: { customer: { code: 'C-030' } } })
-const c030 = state.customers.ui.id
-const load = await db.load.findFirst({ where: { loadNumber: 'SEA-0004' } })
+const o3 = state.orders.o3.id
+const o6 = (await db.customerOrder.findFirst({ where: { customer: { code: 'C-028' } } })).id
 const plan = {
-  owner: [['01-owner-dashboard', '/'], ['02-order-workspace-CO', `/customer-orders/${order.id}/workspace`], ['03-customer-C030', `/customers/${c030}`], ['04-customer-c2-deliveries', `/customers/${state.customers.c2.id}?tab=deliveries`]],
-  turkey1: [['10-turkey-workspace', '/work/turkey'], ['11-load-SEA-0004', `/loads/${load.id}`]],
-  lebanon1: [['20-lebanon-workspace', '/work/lebanon'], ['21-lebanon-with-drivers', '/work/lebanon?queue=out']],
-  finance: [['30-finance-workspace', '/work/finance'], ['31-finance-customers-owing', '/work/finance?queue=customers-owing'], ['32-cash-summary', '/cash-control']],
-  d1: [['40-driver-my-deliveries', '/deliveries']],
+  owner: [
+    ['01-owner-dashboard', '/'],
+    ['02-order-workspace-o3-deposit', `/customer-orders/${o3}/workspace`],
+    ['03-order-CO-0006-deposit-money', `/customer-orders/${o6}`],
+    ['04-customer-c2-deliveries', `/customers/${state.customers.c2.id}?tab=deliveries`],
+    ['05-customer-c3-deliveries', `/customers/${state.customers.c3.id}?tab=deliveries`],
+  ],
+  turkey1: [['10-turkey-workspace', '/work/turkey'], ['11-shared-carton-split', `/turkey-receiving?receiving=${state.rcv.shared.id}`], ['12-screen-shared-carton-two-merchants', `/turkey-receiving?receiving=${state.rcv.uiShared.id}`]],
+  lebanon1: [['20-lebanon-workspace', '/work/lebanon'], ['21-deliveries-deposit-door', '/deliveries?q=SHP-00032']],
+  finance: [['30-finance-workspace', '/work/finance'], ['31-finance-customers-owing', '/work/finance?queue=customers-owing']],
+  d3: [['40-driver-my-deliveries', '/deliveries']],
 }
 const browser = await chromium.launch()
 for (const [key, shots] of Object.entries(plan)) {

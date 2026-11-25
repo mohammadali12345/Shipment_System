@@ -776,6 +776,9 @@ export function CustomerProfilePage() {
                       {d.officeCredit && Number(d.officeCredit) > 0 ? (
                         <span className="block text-[11px] text-[var(--color-text-muted)]">{d.officeCredit} paid at office</span>
                       ) : null}
+                      {d.depositCredit && Number(d.depositCredit) > 0 ? (
+                        <span className="block text-[11px] text-[var(--color-text-muted)]">{d.depositCredit} from deposit</span>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

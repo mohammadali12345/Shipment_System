@@ -32,10 +32,13 @@ check('3E-invoice', 'c2 invoice office shipping payment estimated = 50.00', '50.
 check('3E-invoice', 'c2 invoice goods payments estimated = 300.00', '300.00', t.paidEstimatedGoods, { kind: 'money' })
 const grand = expShip.plus(expGoods).plus(expCom)
 check('3E-invoice', 'c2 invoice grand total', grand.toFixed(2), t.grandTotal, { kind: 'money' })
-const expRemain = grand.minus(D(t.paidRecorded)).minus(50).minus(300)
+// The 6.87 collected twice in the race was kept as c2's credit; under the approved deposit rules it pays c2's oldest
+// open charge, so the invoice counts it once as "paid from deposit".
+check('3E-invoice', 'c2 invoice: the race overpayment (customer credit) is applied once', D(state.c2PartialLeft).toFixed(2), D(t.paidDeposit ?? 0).toFixed(2), { kind: 'money' })
+const expRemain = grand.minus(D(t.paidRecorded)).minus(50).minus(300).minus(D(state.c2PartialLeft))
 check('3E-invoice', 'c2 invoice remaining', expRemain.toFixed(2), t.remaining, { kind: 'money' })
 const bal2 = (await ledgerBalance(cust('c2'))).net
-check('3E-invoice', 'c2 invoice remaining equals the customer ledger balance (no other activity)', bal2.toFixed(2), t.remaining, { kind: 'money', evidence: 'advances from the collection race are excluded by the invoice' })
+check('3E-invoice', 'c2 invoice remaining equals the customer ledger balance (no other activity)', bal2.toFixed(2), t.remaining, { kind: 'money' })
 const inv = await ok('owner', 'POST', '/invoices', { customerId: C.c2.id, shipmentIds: c2ids, clientMutationId: uid('inv-c2') })
 state.invC2 = { id: inv.id, number: inv.invoiceNumber }
 check('3E-invoice', 'Issuing an invoice posts nothing to the ledger', bal2.toFixed(2), (await ledgerBalance(cust('c2'))).net.toFixed(2), { kind: 'money' })
@@ -99,13 +102,19 @@ state.depositExample = {
   ledgerBalance: (await ledgerBalance(cust('c6'))).net.toFixed(2),
   doorLeftToCollect: D(d6.remainingAtDoor).toFixed(2),
   doorOfficeCredit: D(d6.officeCredit).toFixed(2),
+  doorDepositCredit: D(d6.depositCredit ?? 0).toFixed(2),
   invoice: { grandTotal: inv6.totals.grandTotal, paidTotal: inv6.totals.paidTotal, remaining: inv6.totals.remaining },
   orderWorkspaceMoney: ow6.money ?? ow6.payment ?? null,
   payingShippingAtOffice: `${pay6.status} ${pay6.code ?? ''}`,
 }
 note('DECISION', 'Deposit example (c6)', state.depositExample)
-check('DECISION', 'Deposit example: ledger shows the customer in credit by 50.00', '-50.00', state.depositExample.ledgerBalance, { kind: 'money' })
-record('DECISION', 'Deposit example: the door still asks for 50.00 and the invoice says 50.00 remaining', 'OBSERVATION', `door ${state.depositExample.doorLeftToCollect}, invoice remaining ${inv6.totals.remaining}, paying at the office: ${state.depositExample.payingShippingAtOffice}`)
+// Approved rules (25 Nov): the deposit (received before the charge) is kept as o6 credit; when the shipping charge
+// arises it takes that credit first. By hand: door 0.00, invoice paid from deposit 50.00, remaining 0.00, unused 50.00.
+check('3A-deposit', 'Deposit example: ledger shows the customer in credit by 50.00', '-50.00', state.depositExample.ledgerBalance, { kind: 'money' })
+check('3A-deposit', 'Deposit example: nothing is asked at the door', '0.00', state.depositExample.doorLeftToCollect, { kind: 'money' })
+check('3A-deposit', 'Deposit example: invoice paid from deposit 50.00, remaining 0.00', '50.00/0.00', `${inv6.totals.paidDeposit}/${inv6.totals.remaining}`)
+check('3A-deposit', 'Deposit example: the office does not take the shipping again (nothing owed)', 422, pay6.status, { evidence: pay6.code })
+check('3A-deposit', 'Deposit example: order o6 is PAID', 'PAID', (await ok('owner', 'GET', `/customer-orders/${o6.id}`)).paymentStatus)
 saveState()
 
 // ---------- reversals: deposit (Owner) and collection (Admin) ----------
