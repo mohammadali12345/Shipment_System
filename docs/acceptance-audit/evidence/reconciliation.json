@@ -1,13 +1,13 @@
 {
-  "auditStart": "2026-11-24T15:34:12.643Z",
+  "auditStart": "2026-11-25T09:12:28.243Z",
   "accounts": [
     {
       "account": "cashbox Turkey (USD)",
       "opening": "-1000.00",
-      "expectedMovement": "1698.00",
-      "actualMovement": "1698.00",
-      "expectedBalance": "698.00",
-      "actualBalance": "698.00",
+      "expectedMovement": "1673.00",
+      "actualMovement": "1673.00",
+      "expectedBalance": "673.00",
+      "actualBalance": "673.00",
       "difference": "0.00",
       "entries": 12,
       "expectedEntries": 12
@@ -15,10 +15,10 @@
     {
       "account": "cashbox Lebanon (USD)",
       "opening": "1000.00",
-      "expectedMovement": "988.62",
-      "actualMovement": "988.62",
-      "expectedBalance": "1988.62",
-      "actualBalance": "1988.62",
+      "expectedMovement": "1008.82",
+      "actualMovement": "1008.82",
+      "expectedBalance": "2008.82",
+      "actualBalance": "2008.82",
       "difference": "0.00",
       "entries": 24,
       "expectedEntries": 23
@@ -48,13 +48,13 @@
     {
       "account": "merchant m2 Bursa Electronics",
       "opening": "0.00",
-      "expectedMovement": "250.00",
-      "actualMovement": "250.00",
-      "expectedBalance": "250.00",
-      "actualBalance": "250.00",
+      "expectedMovement": "330.00",
+      "actualMovement": "330.00",
+      "expectedBalance": "330.00",
+      "actualBalance": "330.00",
       "difference": "0.00",
-      "entries": 3,
-      "expectedEntries": 3
+      "entries": 4,
+      "expectedEntries": 4
     },
     {
       "account": "customer c4 Tarek Nassar (USD)",
@@ -70,24 +70,24 @@
     {
       "account": "customer c1 Layla Haddad (USD)",
       "opening": "0.00",
-      "expectedMovement": "-5.00",
-      "actualMovement": "-5.00",
-      "expectedBalance": "-5.00",
-      "actualBalance": "-5.00",
+      "expectedMovement": "35.50",
+      "actualMovement": "35.50",
+      "expectedBalance": "35.50",
+      "actualBalance": "35.50",
       "difference": "0.00",
-      "entries": 7,
-      "expectedEntries": 7
+      "entries": 14,
+      "expectedEntries": 14
     },
     {
       "account": "customer c3 Rima Saad (USD)",
       "opening": "0.00",
-      "expectedMovement": "-121.00",
-      "actualMovement": "-121.00",
-      "expectedBalance": "-121.00",
-      "actualBalance": "-121.00",
+      "expectedMovement": "-40.20",
+      "actualMovement": "-40.20",
+      "expectedBalance": "-40.20",
+      "actualBalance": "-40.20",
       "difference": "0.00",
-      "entries": 4,
-      "expectedEntries": 4
+      "entries": 6,
+      "expectedEntries": 6
     },
     {
       "account": "customer c5 Hiba Fares (USD)",
@@ -97,30 +97,41 @@
       "expectedBalance": "0.00",
       "actualBalance": "0.00",
       "difference": "0.00",
-      "entries": 6,
-      "expectedEntries": 6
-    },
-    {
-      "account": "driver d1 MAIN",
-      "opening": "0.00",
-      "expectedMovement": "28.85",
-      "actualMovement": "28.85",
-      "expectedBalance": "28.85",
-      "actualBalance": "28.85",
-      "difference": "0.00",
       "entries": 8,
       "expectedEntries": 8
     },
     {
+      "account": "merchant m3 Izmir Home",
+      "opening": "0.00",
+      "expectedMovement": "20.00",
+      "actualMovement": "20.00",
+      "expectedBalance": "20.00",
+      "actualBalance": "20.00",
+      "difference": "0.00",
+      "entries": 1,
+      "expectedEntries": 1
+    },
+    {
+      "account": "driver d1 MAIN",
+      "opening": "0.00",
+      "expectedMovement": "0.00",
+      "actualMovement": "0.00",
+      "expectedBalance": "0.00",
+      "actualBalance": "0.00",
+      "difference": "0.00",
+      "entries": 7,
+      "expectedEntries": 7
+    },
+    {
       "account": "driver d1 DRIVER_EARNINGS",
       "opening": "0.00",
-      "expectedMovement": "-3.00",
-      "actualMovement": "-3.00",
-      "expectedBalance": "-3.00",
-      "actualBalance": "-3.00",
+      "expectedMovement": "0.00",
+      "actualMovement": "0.00",
+      "expectedBalance": "0.00",
+      "actualBalance": "0.00",
       "difference": "0.00",
-      "entries": 5,
-      "expectedEntries": 5
+      "entries": 4,
+      "expectedEntries": 4
     },
     {
       "account": "driver d2 DRIVER_EARNINGS",
@@ -198,41 +209,10 @@
       "difference": "0.00",
       "entries": 3,
       "expectedEntries": 3
-    },
-    {
-      "account": "customer ui Acc UI Customer Nour Aziz (USD)",
-      "opening": "0.00",
-      "expectedMovement": "136.86",
-      "actualMovement": "135.90",
-      "expectedBalance": "136.86",
-      "actualBalance": "135.90",
-      "difference": "-0.96",
-      "entries": 6,
-      "expectedEntries": 7
-    },
-    {
-      "account": "merchant m3 Izmir Home",
-      "opening": "0.00",
-      "expectedMovement": "135.50",
-      "actualMovement": "135.50",
-      "expectedBalance": "135.50",
-      "actualBalance": "135.50",
-      "difference": "0.00",
-      "entries": 2,
-      "expectedEntries": 2
     }
   ],
-  "typeMismatches": [
-    {
-      "account": "customer ui Acc UI Customer Nour Aziz (USD)",
-      "type": "COMMISSION",
-      "expectedDebit": "1.36",
-      "actualDebit": "0.40",
-      "expectedCredit": "0.00",
-      "actualCredit": "0.00"
-    }
-  ],
-  "unexplainedAccounts": 1,
+  "typeMismatches": [],
+  "unexplainedAccounts": 0,
   "precisionViolations": 0,
   "currencyMismatches": 0,
   "badReversals": 0,
@@ -380,54 +360,42 @@
       "collectedPerLedger": "0.00",
       "paymentStatus": "UNPAID",
       "ok": true
-    },
-    {
-      "shipment": "ui",
-      "delivery": "DEL-0021",
-      "customer": "ui",
-      "status": "DELIVERED",
-      "due": "38.85",
-      "expectedDue": "38.85",
-      "collectedOnDelivery": "28.85",
-      "collectedPerLedger": "28.85",
-      "paymentStatus": "PAID",
-      "ok": true
     }
   ],
   "totals": [
     {
       "type": "CUSTOMER",
       "code": "USD",
-      "debit": "2115.50",
-      "credit": "1251.97"
+      "debit": "2092.25",
+      "credit": "1243.32"
     },
     {
       "type": "DRIVER",
       "code": "USD",
-      "debit": "252.61",
-      "credit": "225.76"
+      "debit": "223.76",
+      "credit": "222.76"
     },
     {
       "type": "INTERNAL",
       "code": "USD",
-      "debit": "4961.50",
-      "credit": "2274.88"
+      "debit": "5031.70",
+      "credit": "2349.88"
     },
     {
       "type": "MERCHANT",
       "code": "USD",
-      "debit": "1985.50",
-      "credit": "1600.00"
+      "debit": "2050.00",
+      "credit": "1700.00"
     }
   ],
   "cash": [
     {
       "account": "cashbox Turkey (USD)",
       "opening": "-1000.00",
-      "expectedMovement": "1698.00",
-      "actualMovement": "1698.00",
-      "expectedBalance": "698.00",
-      "actualBalance": "698.00",
+      "expectedMovement": "1673.00",
+      "actualMovement": "1673.00",
+      "expectedBalance": "673.00",
+      "actualBalance": "673.00",
       "difference": "0.00",
       "entries": 12,
       "expectedEntries": 12
@@ -435,10 +403,10 @@
     {
       "account": "cashbox Lebanon (USD)",
       "opening": "1000.00",
-      "expectedMovement": "988.62",
-      "actualMovement": "988.62",
-      "expectedBalance": "1988.62",
-      "actualBalance": "1988.62",
+      "expectedMovement": "1008.82",
+      "actualMovement": "1008.82",
+      "expectedBalance": "2008.82",
+      "actualBalance": "2008.82",
       "difference": "0.00",
       "entries": 24,
       "expectedEntries": 23

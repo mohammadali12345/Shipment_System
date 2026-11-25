@@ -60,6 +60,11 @@ check('3E-invoice', 'Invoices cannot be deleted', true, del2.status >= 400, { ki
 const p4 = await ok('owner', 'POST', '/invoices/preview', { customerId: C.c4.id, shipmentIds: [S.s4.id] })
 raw.c4preview = p4
 check('3E-invoice', 'c4 invoice (shared carton line) shows the 300.00 goods the company funded', '300.00', D(p4.totals.goodsFunded).toFixed(2), { kind: 'money', evidence: `goodsFunded ${p4.totals.goodsFunded}, ledger balance ${(await ledgerBalance(cust('c4'))).net.toFixed(2)}` })
+check('3E-invoice', 'c4 invoice (shared carton line): commission is only on c4’s part', r2(D(300).times(pct).div(100)).toFixed(2), D(p4.totals.commission).toFixed(2), { kind: 'money' })
+const p1c = await ok('owner', 'POST', '/invoices/preview', { customerId: C.c1.id, shipmentIds: [S.s1c.id] })
+raw.c1sharedPreview = p1c
+check('3E-invoice', 'c1 invoice (shared carton line) shows only c1’s 50.00 goods', '50.00', D(p1c.totals.goodsFunded).toFixed(2), { kind: 'money' })
+check('3E-invoice', 'c1 invoice (shared carton line): grand total = 15.00 shipping + 50.00 goods + own commission', D(15).plus(50).plus(r2(D(50).times(pct).div(100))).toFixed(2), D(p1c.totals.grandTotal).toFixed(2), { kind: 'money' })
 
 // ---------- the deposits/advances rule, reproducible example ----------
 setSection('DECISION-deposit-rule')
@@ -162,8 +167,12 @@ if (s7.status < 300) {
   check('3F-currency', 'An LBP shipment does not block the check-in of the other customers on the same load', true, arr.status < 300 && made === 2, { kind: 'true', evidence: `${arr.status} ${arr.code ?? ''} deliveries ${made} charges ${ch}` })
   if (ch > 0) { const es = await db.ledgerEntry.findMany({ where: { type: 'SHIPPING_CHARGE', referenceId: { in: [s7.body.id, s8.id] } } }); for (const e of es) expectPost(e.accountId, e.type, e.debit, e.credit, 'L5 charge as posted', e.appliesTo) }
 }
-const xfer = await refused('finance', 'POST', '/payments', { accountId: cust('c1'), amount: '10.00', paymentMethod: 'Cash', cashboxAccountId: LB, appliesTo: 'SHIPPING', currencyId: LBP })
-record('3F-currency', 'A payment body cannot choose another currency', 'INFO', `status ${xfer.status} — the account currency is always used`)
+// A payment that names another currency: the extra field must be ignored and the money posted in the account's USD.
+expectPost(cust('c1'), 'PAYMENT', 0, '10.00', 'c1 pays 10.00 for goods; the LBP field in the request is ignored', 'GOODS'); expectPost(LB, 'PAYMENT', '10.00', 0, 'Lebanon cashbox receives 10.00 USD')
+const xfer = await call('finance', 'POST', '/payments', { accountId: cust('c1'), amount: '10.00', paymentMethod: 'Cash', cashboxAccountId: LB, appliesTo: 'GOODS', currencyId: LBP, clientMutationId: uid('pay-c1-lbp') })
+const xferEntry = xfer.status < 300 ? await db.ledgerEntry.findUnique({ where: { id: xfer.body.id }, include: { currency: true } }) : null
+if (xfer.status >= 300) state.expected.splice(-2, 2)
+check('3F-currency', 'A payment cannot choose another currency: it is posted in the account currency (USD)', 'USD', xferEntry?.currency.code ?? `refused ${xfer.status}`)
 record('3F-currency', 'Exchange rates', 'UNSUPPORTED', 'No exchange-rate table or conversion; every account is single-currency (USD for customers and drivers).')
 const prec = await refused('finance', 'POST', '/payments', { accountId: cust('c2'), amount: '0.005', paymentMethod: 'Cash', cashboxAccountId: LB, appliesTo: 'SHIPPING' })
 check('3F-currency', 'Amounts with 3 decimals are refused', true, prec.refused, { kind: 'true', evidence: `${prec.status}` })

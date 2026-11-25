@@ -10,6 +10,8 @@ import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExce
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 import { financialTransaction, lockRow } from '../finance/concurrency.js'
 import { assertCustomerCanBeChargedIn } from '../finance/ledger.js'
+import { parseMoneyInput } from '../../utils/moneyString.js'
+import { postedSharedShares } from '../finance/goodsPlan.js'
 
 function buildReceivingWhere(
   input: PaginationParams & {
@@ -163,7 +165,15 @@ export async function getReceivingDetail(prisma: PrismaClient, id: string) {
     },
   })
   if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)
-  return receiving
+  // On a funded shared receiving: what each customer was charged (D3), the same split as the ledger posting.
+  const shares = postedSharedShares(receiving)
+  const goodsSplit = shares
+    ? shares.map((x) => {
+      const line = receiving.lines.find((l) => l.id === x.lineId)
+      return { lineId: x.lineId, customerId: x.customerId, customerCode: line?.customer.code ?? null, customerName: line?.customer.name ?? null, value: x.value.toFixed(2), funded: x.funded.toFixed(2), commission: x.commission.toFixed(2) }
+    })
+    : null
+  return { ...receiving, goodsSplit }
 }
 
 export type ReceivingLineInput = {
@@ -176,6 +186,14 @@ export type ReceivingLineInput = {
   goodsInvoiceValue?: string
   noGoodsValue?: boolean
   goodsCurrencyId: string
+  /** The merchant of this line's goods. Null or absent = the receiving's merchant. */
+  merchantId?: string | null
+}
+
+/** Reads a typed total (e.g. "1,250.50") without accepting a negative or a malformed number. */
+function normalizeGoodsTotal(raw: string): string {
+  if (/^-/.test(raw)) throw new AppError('NEGATIVE_GOODS_VALUE', 'The goods value cannot be negative.', 422)
+  return parseMoneyInput(raw, { allowZero: true })
 }
 
 export async function createReceiving(
@@ -209,9 +227,29 @@ export async function createReceiving(
     lines?: ReceivingLineInput[]
   },
 ) {
+  // Acceptance audit D2: a header customer that has no line of its own would be silently replaced and its goods lost.
+  if (input.lines && input.lines.length > 0 && input.customerId && !input.lines.some((l) => l.customerId === input.customerId)) {
+    throw new AppError('HEADER_CUSTOMER_NOT_IN_LINES', 'The customer of this receiving must have its own line. Add a line for this customer.', 422)
+  }
   const cleanWeight = parseWeightInputOptional(input.weightKg ?? null)
-  const noGoodsValue = input.noGoodsValue === true
-  const cleanGoodsValue = resolveGoodsValue({ value: input.goodsInvoiceValue, noGoodsValue })
+  // Acceptance audit D9: on a shared (multi-customer) receiving the goods values are entered per line and the screen
+  // sends "0" for the whole carton. The carton's value is the sum of its lines, so the lines and the total always
+  // reconcile (needed to split the goods money per customer, D3). A different non-zero total is refused.
+  const multiLine = Boolean(input.lines && input.lines.length > 0)
+  let noGoodsValue = input.noGoodsValue === true
+  let cleanGoodsValue: string
+  if (multiLine) {
+    const lineValues = input.lines!.map((l) => resolveGoodsValue({ value: l.goodsInvoiceValue, noGoodsValue: l.noGoodsValue === true }))
+    const total = lineValues.reduce((sum, v) => sum.plus(v), money(0))
+    noGoodsValue = input.lines!.every((l) => l.noGoodsValue === true)
+    const given = (input.goodsInvoiceValue ?? '').trim()
+    if (given !== '' && !noGoodsValue && !money(normalizeGoodsTotal(given)).isZero() && !money(normalizeGoodsTotal(given)).equals(total)) {
+      throw new AppError('GOODS_VALUE_MISMATCH', `The lines add up to ${total.toFixed(2)} but the total entered is ${money(normalizeGoodsTotal(given)).toFixed(2)}. The total must be the sum of the lines.`, 422)
+    }
+    cleanGoodsValue = total.toFixed(2)
+  } else {
+    cleanGoodsValue = resolveGoodsValue({ value: input.goodsInvoiceValue, noGoodsValue })
+  }
 
   // Determine lines to create
   const linesToCreate: ReceivingLineInput[] = input.lines && input.lines.length > 0
@@ -228,10 +266,6 @@ export async function createReceiving(
 
   // For multi-customer receiving, the header customer is the first line's customer
   const headerCustomerId = linesToCreate[0].customerId
-  // Acceptance audit D2: a header customer that has no line of its own would be silently replaced and its goods lost.
-  if (input.lines && input.lines.length > 0 && input.customerId && !input.lines.some((l) => l.customerId === input.customerId)) {
-    throw new AppError('HEADER_CUSTOMER_NOT_IN_LINES', 'The customer of this receiving must have its own line. Add a line for this customer.', 422)
-  }
 
   return prisma.$transaction(async (tx) => {
     if (input.clientMutationId) {
@@ -317,6 +351,7 @@ export async function createReceiving(
           goodsInvoiceValue: lineGoodsValue,
           noGoodsValue: lineNoGoodsValue,
           goodsCurrencyId: line.goodsCurrencyId,
+          merchantId: line.merchantId && line.merchantId !== input.merchantId ? line.merchantId : null,
           sortOrder: i,
         },
       })
@@ -613,6 +648,10 @@ export async function addReceivingLines(
     if (receiving.status === 'SHIPMENT_CREATED' || receiving.status === 'ASSIGNED_TO_LOAD') {
       throw new AppError('RECEIVING_LOCKED', 'Cannot add lines to a receiving that already has shipments.', 422)
     }
+    // Acceptance audit D3/D9: once goods money is confirmed its split per customer is fixed; a new line would change it.
+    if (receiving.goodsPostedAt) {
+      throw new AppError('RECEIVING_LOCKED', 'Goods money is already confirmed for this receiving. Reverse it first, then add the line.', 422)
+    }
 
     const nextSort = receiving.lines.length
     const created = []
@@ -632,11 +671,20 @@ export async function addReceivingLines(
           goodsInvoiceValue: lineGoodsValue,
           noGoodsValue: lineNoGoodsValue,
           goodsCurrencyId: line.goodsCurrencyId,
+          merchantId: line.merchantId && line.merchantId !== receiving.merchantId ? line.merchantId : null,
           sortOrder: nextSort + i,
         },
       })
       created.push(row)
     }
+
+    // The receiving's goods value stays the sum of its lines (D9), so the split per customer reconciles exactly.
+    const allLines = [...receiving.lines, ...created]
+    const total = allLines.reduce((sum, l) => sum.plus(l.noGoodsValue ? 0 : l.goodsInvoiceValue.toString()), money(0))
+    await tx.receiving.update({
+      where: { id: receivingId },
+      data: { goodsInvoiceValue: total.toFixed(2), noGoodsValue: allLines.every((l) => l.noGoodsValue) },
+    })
 
     await writeAudit(prisma, {
       userId,

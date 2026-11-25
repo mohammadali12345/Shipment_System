@@ -63,16 +63,30 @@
     "area": "B-goods",
     "name": "Shared carton funding charges c4 only its 300.00 (+commission)",
     "expected": "303.00",
-    "actual": "353.50",
-    "result": "FAIL",
-    "evidence": "c1 delta 0.00"
+    "actual": "303.00",
+    "result": "PASS",
+    "evidence": "c1 delta 50.50"
   },
   {
     "area": "B-goods",
     "name": "Shared carton funding charges c1 its 50.00 (+commission)",
     "expected": "50.50",
-    "actual": "0.00",
-    "result": "FAIL"
+    "actual": "50.50",
+    "result": "PASS"
+  },
+  {
+    "area": "B-goods",
+    "name": "Customer goods charges on the shared carton add up to the carton value (no duplicate, no missing)",
+    "expected": "350.00",
+    "actual": "350.00",
+    "result": "PASS"
+  },
+  {
+    "area": "B-goods",
+    "name": "Receiving detail shows the per-customer split",
+    "expected": "300.00+3.00,50.00+0.50",
+    "actual": "300.00+3.00,50.00+0.50",
+    "result": "PASS"
   },
   {
     "area": "security",
@@ -105,9 +119,30 @@
   },
   {
     "area": "B-goods",
-    "name": "Re-funding 300.00 on the shared carton charges c4 300.00 + commission",
+    "name": "Re-funding after the reversal splits again: c4 +303.00",
     "expected": "303.00",
     "actual": "303.00",
+    "result": "PASS"
+  },
+  {
+    "area": "B-goods",
+    "name": "Re-funding after the reversal splits again: c1 +50.50",
+    "expected": "50.50",
+    "actual": "50.50",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "Shared carton sent like the screen (total \"0\") is saved with total = sum of lines (D9)",
+    "expected": "200/100.00",
+    "actual": "200/100.00",
+    "result": "PASS"
+  },
+  {
+    "area": "C-receiving",
+    "name": "The second line keeps its own merchant (D10)",
+    "expected": "null,7e06b213-dc6b-400e-93a6-db55d79a3fc4",
+    "actual": "null,7e06b213-dc6b-400e-93a6-db55d79a3fc4",
     "result": "PASS"
   },
   {
@@ -143,9 +178,9 @@
   },
   {
     "area": "B-merchant",
-    "name": "m2 still owed 600 − 200 − 150 = 250.00",
-    "expected": "250.00",
-    "actual": "250.00",
+    "name": "m2 still owed 600 − 200 − 150 + 80.00 (screen carton line) = 330.00",
+    "expected": "330.00",
+    "actual": "330.00",
     "result": "PASS"
   },
   {
@@ -173,8 +208,8 @@
   {
     "area": "C-reversal",
     "name": "After reversal we owe m1 again",
-    "expected": "450.00",
-    "actual": "450.00",
+    "expected": "500.00",
+    "actual": "500.00",
     "result": "PASS"
   },
   {
@@ -199,7 +234,7 @@
     "expected": "true",
     "actual": "true",
     "result": "PASS",
-    "evidence": "Paid from the wrong cashbox by 775255c2-9dad-4520-87a0-ed6a7dfeba8d"
+    "evidence": "Paid from the wrong cashbox by 2ae4f9fd-d183-4c62-af29-86b02af9b2b6"
   },
   {
     "area": "C-reversal",
@@ -338,8 +373,8 @@
   {
     "area": "D-shipment",
     "name": "s4 belongs to c4",
-    "expected": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
-    "actual": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+    "expected": "1404cb25-f458-4dc2-a2ac-93a81e637bee",
+    "actual": "1404cb25-f458-4dc2-a2ac-93a81e637bee",
     "result": "PASS"
   },
   {
@@ -352,8 +387,8 @@
   {
     "area": "D-shipment",
     "name": "s1c belongs to c1",
-    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
-    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "expected": "a12a1823-0849-44ea-8ab9-75c24c356c1d",
+    "actual": "a12a1823-0849-44ea-8ab9-75c24c356c1d",
     "result": "PASS"
   },
   {
@@ -413,8 +448,8 @@
   {
     "area": "D-load",
     "name": "s5c reassigned from L3 to L1",
-    "expected": "ff22aa53-0088-483f-b5f1-9cfea6bd5318",
-    "actual": "ff22aa53-0088-483f-b5f1-9cfea6bd5318",
+    "expected": "8d561f6b-4cdc-4646-b44b-0335b5425248",
+    "actual": "8d561f6b-4cdc-4646-b44b-0335b5425248",
     "result": "PASS"
   },
   {
@@ -525,8 +560,8 @@
   {
     "area": "E-delivery",
     "name": "s1a delivery belongs to c1",
-    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
-    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "expected": "a12a1823-0849-44ea-8ab9-75c24c356c1d",
+    "actual": "a12a1823-0849-44ea-8ab9-75c24c356c1d",
     "result": "PASS"
   },
   {
@@ -539,8 +574,8 @@
   {
     "area": "E-delivery",
     "name": "s2a delivery belongs to c2",
-    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
-    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "expected": "07e32d7a-60e3-476a-8598-3f6ae51358fa",
+    "actual": "07e32d7a-60e3-476a-8598-3f6ae51358fa",
     "result": "PASS"
   },
   {
@@ -553,8 +588,8 @@
   {
     "area": "E-delivery",
     "name": "s2b delivery belongs to c2",
-    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
-    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "expected": "07e32d7a-60e3-476a-8598-3f6ae51358fa",
+    "actual": "07e32d7a-60e3-476a-8598-3f6ae51358fa",
     "result": "PASS"
   },
   {
@@ -567,8 +602,8 @@
   {
     "area": "E-delivery",
     "name": "s2c delivery belongs to c2",
-    "expected": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
-    "actual": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+    "expected": "07e32d7a-60e3-476a-8598-3f6ae51358fa",
+    "actual": "07e32d7a-60e3-476a-8598-3f6ae51358fa",
     "result": "PASS"
   },
   {
@@ -581,8 +616,8 @@
   {
     "area": "E-delivery",
     "name": "s3 delivery belongs to c3",
-    "expected": "411fcea6-2fb0-40f4-9dc1-2998e3e5e109",
-    "actual": "411fcea6-2fb0-40f4-9dc1-2998e3e5e109",
+    "expected": "2a3b3819-836c-47a4-b388-763072c2005d",
+    "actual": "2a3b3819-836c-47a4-b388-763072c2005d",
     "result": "PASS"
   },
   {
@@ -595,8 +630,8 @@
   {
     "area": "E-delivery",
     "name": "s4 delivery belongs to c4",
-    "expected": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
-    "actual": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+    "expected": "1404cb25-f458-4dc2-a2ac-93a81e637bee",
+    "actual": "1404cb25-f458-4dc2-a2ac-93a81e637bee",
     "result": "PASS"
   },
   {
@@ -609,8 +644,8 @@
   {
     "area": "E-delivery",
     "name": "s1c delivery belongs to c1",
-    "expected": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
-    "actual": "3c08ab51-6825-4da8-a116-f86ac259aa9e",
+    "expected": "a12a1823-0849-44ea-8ab9-75c24c356c1d",
+    "actual": "a12a1823-0849-44ea-8ab9-75c24c356c1d",
     "result": "PASS"
   },
   {
@@ -623,8 +658,8 @@
   {
     "area": "E-delivery",
     "name": "s5a delivery belongs to c5",
-    "expected": "ac463451-8266-42fe-b551-441cfe47c398",
-    "actual": "ac463451-8266-42fe-b551-441cfe47c398",
+    "expected": "56e1b46d-1210-4715-838c-c9c570530924",
+    "actual": "56e1b46d-1210-4715-838c-c9c570530924",
     "result": "PASS"
   },
   {
@@ -637,8 +672,8 @@
   {
     "area": "E-delivery",
     "name": "s5b delivery belongs to c5",
-    "expected": "ac463451-8266-42fe-b551-441cfe47c398",
-    "actual": "ac463451-8266-42fe-b551-441cfe47c398",
+    "expected": "56e1b46d-1210-4715-838c-c9c570530924",
+    "actual": "56e1b46d-1210-4715-838c-c9c570530924",
     "result": "PASS"
   },
   {
@@ -651,8 +686,8 @@
   {
     "area": "E-delivery",
     "name": "s5c delivery belongs to c5",
-    "expected": "ac463451-8266-42fe-b551-441cfe47c398",
-    "actual": "ac463451-8266-42fe-b551-441cfe47c398",
+    "expected": "56e1b46d-1210-4715-838c-c9c570530924",
+    "actual": "56e1b46d-1210-4715-838c-c9c570530924",
     "result": "PASS"
   },
   {

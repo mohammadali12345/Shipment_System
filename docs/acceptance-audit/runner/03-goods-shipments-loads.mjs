@@ -63,36 +63,62 @@ expectPost(state.cb.turkey, 'PAYMENT', 0, '200.00', 'Turkey cashbox pays m2 200.
 await ok('owner', 'POST', `/receivings/${RC.r2b.id}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', commissionPercent: pct, companyPaidNow: '200.00', cashboxAccountId: state.cb.turkey })
 const r2bRow = await db.receiving.findUnique({ where: { id: RC.r2b.id } })
 check('B-goods', 'r2b goods payment status PARTIAL after 200 of 600 paid', 'PARTIAL', r2bRow.goodsPaymentStatus)
-// Shared carton (c4 300.00 + c1 50.00): company funds it — who is charged?
+// Shared carton (c4 300.00 + c1 50.00): company funds it. Owner decision (25 Nov 2026): each customer is charged only
+// for their own goods and the commission on them. Expected by hand: c4 300.00 + 3.00, c1 50.00 + 0.50, m1 owed 350.00.
+const com4 = r2(D('300').times(pct).div(100)); const com1 = r2(D('50').times(pct).div(100))
+const sharedExpect = (sign) => {
+  const [dr, cr] = sign > 0 ? [(x) => x, () => 0] : [() => 0, (x) => x]
+  expectPost(cust('c4'), 'GOODS_CHARGE', dr('300.00'), cr('300.00'), `Shared carton: c4's own goods${sign < 0 ? ' (reversal)' : ''}`, 'GOODS')
+  expectPost(cust('c1'), 'GOODS_CHARGE', dr('50.00'), cr('50.00'), `Shared carton: c1's own goods${sign < 0 ? ' (reversal)' : ''}`, 'GOODS')
+  expectPost(cust('c4'), 'COMMISSION', dr(com4), cr(com4), `Shared carton: commission on c4's part${sign < 0 ? ' (reversal)' : ''}`, 'GOODS')
+  expectPost(cust('c1'), 'COMMISSION', dr(com1), cr(com1), `Shared carton: commission on c1's part${sign < 0 ? ' (reversal)' : ''}`, 'GOODS')
+  expectPost(await_m1, 'GOODS_CHARGE', dr('350.00'), cr('350.00'), `Shared carton: we owe m1 the whole carton${sign < 0 ? ' (reversal)' : ''}`)
+}
+const await_m1 = await merch('m1')
 const before4 = (await ledgerBalance(cust('c4'))).net; const before1 = (await ledgerBalance(cust('c1'))).net
+sharedExpect(+1)
 const sharedFund = await call('turkey1', 'POST', `/receivings/${RC.shared.id}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', commissionPercent: pct })
 const after4 = (await ledgerBalance(cust('c4'))).net; const after1 = (await ledgerBalance(cust('c1'))).net
 note('B-goods-money', 'Shared carton company funding result', { status: sharedFund.status, code: sharedFund.code, c4Delta: after4.minus(before4).toFixed(2), c1Delta: after1.minus(before1).toFixed(2) })
-check('B-goods', 'Shared carton funding charges c4 only its 300.00 (+commission)', r2(D('300').plus(r2(D('300').times(pct).div(100)))).toFixed(2), after4.minus(before4).toFixed(2), { kind: 'money', evidence: `c1 delta ${after1.minus(before1).toFixed(2)}` })
-check('B-goods', 'Shared carton funding charges c1 its 50.00 (+commission)', r2(D('50').plus(r2(D('50').times(pct).div(100)))).toFixed(2), after1.minus(before1).toFixed(2), { kind: 'money' })
-if (sharedFund.status < 300) {
-  // Record what was actually posted so the reconciliation stays exact, then reverse it (Admin, with reason).
-  const posted = await db.ledgerEntry.findMany({ where: { referenceId: RC.shared.id } })
-  for (const e of posted) expectPost(e.accountId, e.type, e.debit, e.credit, `Shared carton funding as posted by the system (${e.type})`, e.appliesTo)
-  const fin = await refused('finance', 'POST', '/reversals', { kind: 'GOODS_FUNDING', id: RC.shared.id, reason: 'Wrong split between customers' })
-  record('security', 'Finance reversing goods funding', fin.refused ? 'PASS' : 'INFO', `status ${fin.status} (finance:reverse is Admin by default)`)
-  const rev = await ok('admin', 'POST', '/reversals', { kind: 'GOODS_FUNDING', id: RC.shared.id, reason: 'Wrong split between customers' })
-  for (const e of posted) expectPost(e.accountId, e.type, e.credit, e.debit, 'Reversal of the shared carton funding', e.appliesTo)
-  const again = await refused('admin', 'POST', '/reversals', { kind: 'GOODS_FUNDING', id: RC.shared.id, reason: 'Wrong split between customers' })
-  check('C-reversal', 'Reversing the same goods funding twice is refused', true, again.refused, { kind: 'true', evidence: `${again.status} ${again.code}` })
-  check('C-reversal', 'After reversal c4 is back to its balance', before4.toFixed(2), (await ledgerBalance(cust('c4'))).net.toFixed(2), { kind: 'money' })
-  check('C-reversal', 'After reversal c1 is back to its balance', before1.toFixed(2), (await ledgerBalance(cust('c1'))).net.toFixed(2), { kind: 'money' })
-  state.sharedReversal = rev.id ?? rev.reversal?.id
+check('B-goods', 'Shared carton funding charges c4 only its 300.00 (+commission)', D('300').plus(com4).toFixed(2), after4.minus(before4).toFixed(2), { kind: 'money', evidence: `c1 delta ${after1.minus(before1).toFixed(2)}` })
+check('B-goods', 'Shared carton funding charges c1 its 50.00 (+commission)', D('50').plus(com1).toFixed(2), after1.minus(before1).toFixed(2), { kind: 'money' })
+const custGoods = await db.ledgerEntry.findMany({ where: { referenceId: RC.shared.id, type: 'GOODS_CHARGE', account: { type: 'CUSTOMER' } } })
+check('B-goods', 'Customer goods charges on the shared carton add up to the carton value (no duplicate, no missing)', '350.00', custGoods.reduce((t, e) => t.plus(e.debit), D(0)).toFixed(2), { kind: 'money' })
+const detail = await ok('turkey1', 'GET', `/receivings/${RC.shared.id}`)
+check('B-goods', 'Receiving detail shows the per-customer split', `300.00+${com4.toFixed(2)},50.00+${com1.toFixed(2)}`, (detail.goodsSplit ?? []).map((x) => `${x.funded}+${x.commission}`).join(','))
+// Reversal (Admin, with reason) returns both customers to their balance; then funded again.
+const fin = await refused('finance', 'POST', '/reversals', { kind: 'GOODS_FUNDING', id: RC.shared.id, reason: 'Funded the wrong carton' })
+record('security', 'Finance reversing goods funding', fin.refused ? 'PASS' : 'INFO', `status ${fin.status} (finance:reverse is Admin by default)`)
+sharedExpect(-1)
+const rev = await ok('admin', 'POST', '/reversals', { kind: 'GOODS_FUNDING', id: RC.shared.id, reason: 'Funded the wrong carton' })
+const again = await refused('admin', 'POST', '/reversals', { kind: 'GOODS_FUNDING', id: RC.shared.id, reason: 'Funded the wrong carton' })
+check('C-reversal', 'Reversing the same goods funding twice is refused', true, again.refused, { kind: 'true', evidence: `${again.status} ${again.code}` })
+check('C-reversal', 'After reversal c4 is back to its balance', before4.toFixed(2), (await ledgerBalance(cust('c4'))).net.toFixed(2), { kind: 'money' })
+check('C-reversal', 'After reversal c1 is back to its balance', before1.toFixed(2), (await ledgerBalance(cust('c1'))).net.toFixed(2), { kind: 'money' })
+state.sharedReversal = rev.id ?? rev.reversal?.id
+sharedExpect(+1)
+await ok('turkey1', 'POST', `/receivings/${RC.shared.id}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', commissionPercent: pct })
+check('B-goods', 'Re-funding after the reversal splits again: c4 +303.00', D('300').plus(com4).toFixed(2), (await ledgerBalance(cust('c4'))).net.minus(before4).toFixed(2), { kind: 'money' })
+check('B-goods', 'Re-funding after the reversal splits again: c1 +50.50', D('50').plus(com1).toFixed(2), (await ledgerBalance(cust('c1'))).net.minus(before1).toFixed(2), { kind: 'money' })
+// Screen-shaped shared carton (the Receive Goods form sends a carton total of "0"; D9) with one line from a second
+// merchant (D10). Expected by hand: c3 80.00 + 0.80 (m2), c5 20.00 + 0.20 (m3); m2 owed 80.00, m3 owed 20.00.
+const uiCarton = await call('turkey2', 'POST', '/receivings', {
+  customerId: C.c3.id, merchantId: M.m2.id, goodsTypeId: GT, description: 'ACC screen-shaped shared carton', parcels: 1, pieces: 2, weightKg: '5', goodsInvoiceValue: '0', goodsCurrencyId: USD,
+  lines: [
+    { customerId: C.c3.id, merchantId: null, goodsTypeId: GT, pieces: 1, weightKg: '3', goodsInvoiceValue: '80.00', goodsCurrencyId: USD },
+    { customerId: C.c5.id, merchantId: M.m3.id, goodsTypeId: GT, pieces: 1, weightKg: '2', goodsInvoiceValue: '20.00', goodsCurrencyId: USD },
+  ], clientMutationId: uid('rcv-ui-shared') })
+check('C-receiving', 'Shared carton sent like the screen (total "0") is saved with total = sum of lines (D9)', '200/100.00', `${uiCarton.status}/${uiCarton.status < 300 ? D((await db.receiving.findUnique({ where: { id: uiCarton.body.id } })).goodsInvoiceValue).toFixed(2) : uiCarton.code}`)
+if (uiCarton.status < 300) {
+  RC.uiShared = { id: uiCarton.body.id, number: uiCarton.body.receivingNumber }
+  const lm = (await db.receivingLine.findMany({ where: { receivingId: uiCarton.body.id }, orderBy: { sortOrder: 'asc' } })).map((l) => l.merchantId)
+  check('C-receiving', 'The second line keeps its own merchant (D10)', `null,${M.m3.id}`, lm.join(',').replace(/^,/, 'null,'))
+  expectPost(cust('c3'), 'GOODS_CHARGE', '80.00', 0, 'Screen carton: c3 own goods', 'GOODS'); expectPost(cust('c3'), 'COMMISSION', r2(D(80).times(pct).div(100)), 0, 'Screen carton: c3 commission', 'GOODS')
+  expectPost(cust('c5'), 'GOODS_CHARGE', '20.00', 0, 'Screen carton: c5 own goods', 'GOODS'); expectPost(cust('c5'), 'COMMISSION', r2(D(20).times(pct).div(100)), 0, 'Screen carton: c5 commission', 'GOODS')
+  expectPost(await merch('m2'), 'GOODS_CHARGE', '80.00', 0, 'Screen carton: we owe m2 for c3 line'); expectPost(await merch('m3'), 'GOODS_CHARGE', '20.00', 0, 'Screen carton: we owe m3 for c5 line')
+  await ok('turkey1', 'POST', '/receivings/bulk/confirm-goods', { ids: [uiCarton.body.id], responsibility: 'COMPANY_ADVANCES', commissionPercent: pct })
 }
-// Workaround the business can use today: fund only c4's 300.00 on the header.
-const com4 = r2(D('300').times(pct).div(100))
-const fund4 = await call('turkey1', 'POST', `/receivings/${RC.shared.id}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', commissionPercent: pct, fundedAmount: '300.00' })
-if (fund4.status < 300) {
-  const posted = await db.ledgerEntry.findMany({ where: { referenceId: RC.shared.id, reversalId: null } })
-  for (const e of posted) expectPost(e.accountId, e.type, e.debit, e.credit, `Shared carton re-funded 300.00 (${e.type}, account ${e.accountId === cust('c4') ? 'c4' : e.accountId === cust('c1') ? 'c1' : 'merchant'})`, e.appliesTo)
-  check('B-goods', 'Re-funding 300.00 on the shared carton charges c4 300.00 + commission', r2(D('300').plus(com4)).toFixed(2), (await ledgerBalance(cust('c4'))).net.minus(before4).toFixed(2), { kind: 'money' })
-}
-note('B-goods-money', 'shared re-fund', { status: fund4.status, code: fund4.code })
+
 saveState()
 
 // ---------- merchant payments ----------
@@ -112,7 +138,7 @@ const replay = await call('finance', 'POST', '/payments', { accountId: m2, amoun
 const m2Count = await db.ledgerEntry.count({ where: { accountId: m2, type: 'PAYMENT' } })
 check('B-merchant', 'Retrying the same merchant payment does not pay twice', 2, m2Count, { evidence: `replay status ${replay.status} ${replay.code ?? ''}` })
 record('B-merchant', 'Retry of a successful merchant payment (same clientMutationId) answers', replay.status < 300 ? 'PASS' : 'OBSERVATION', `status ${replay.status} ${replay.code ?? ''}`)
-check('B-merchant', 'm2 still owed 600 − 200 − 150 = 250.00', '250.00', (await ledgerBalance(m2)).net.toFixed(2), { kind: 'money' })
+check('B-merchant', 'm2 still owed 600 − 200 − 150 + 80.00 (screen carton line) = 330.00', '330.00', (await ledgerBalance(m2)).net.toFixed(2), { kind: 'money' })
 // Full payment to m1 of everything owed (150 + 300 from shared re-fund)
 expectPost(m1, 'PAYMENT', 0, owedM1, 'Full payment to m1'); expectPost(state.cb.turkey, 'PAYMENT', 0, owedM1, 'Turkey cashbox pays m1 in full')
 const pm1 = await ok('finance', 'POST', '/payments', { accountId: m1, amount: owedM1.toFixed(2), paymentMethod: 'Cash', cashboxAccountId: state.cb.turkey, clientMutationId: uid('pay-m1') })

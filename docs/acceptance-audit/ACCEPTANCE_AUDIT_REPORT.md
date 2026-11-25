@@ -2,7 +2,61 @@
 
 Date: 24 Nov 2026 · Branch `feature/p0-workflow-fixes` · nothing pushed, nothing deployed.
 
-## 0. Verdict in one paragraph
+## Update — 25 Nov 2026: shared cartons fixed (D3, D6, plus D9, D10); deposit rules documented
+
+Following your approval of customer-level allocation for shared cartons:
+
+**The rule now implemented** (`allocateSharedGoods`, one pure function used both for posting and for the invoice):
+- Each customer on a shared carton is charged only the goods on their own lines, plus the commission on that part.
+- Whole value funded: each line is charged exactly its own value.
+- Part funded: each line is charged the same fraction of its own value.
+- The commission is split the same way.
+- Cents left over by rounding go to the line with the largest remainder (ties: line order). So the customers' parts
+  always add up **exactly** to the funded amount and to the commission.
+- A receiving of a single customer is posted exactly as before.
+
+**Fixed:**
+
+| ID | What was wrong | Now |
+|---|---|---|
+| D3 | Funding a shared carton charged everything to the first customer (Tarek +353.50, Layla 0.00). | Tarek 300.00 + 3.00, Layla 50.00 + 0.50. The merchant is owed 350.00. The carton's customer charges add up to 350.00. |
+| D6 | Invoices of shared-line shipments showed no goods. | Each customer's invoice shows only their own goods and commission. A customer with two lines in one carton sees the goods once. |
+| D6b | Order money counted the whole carton, and even the other customer's shipping, on the first customer's order. | An order counts only its own customer's entries. |
+| **D9** (new, critical for daily use) | The Receive Goods screen sends a carton total of "0" for a shared carton, and the server refused it. Shared cartons could not be saved from the screen at all. | The carton value is the sum of its lines. A different non-zero total is refused (GOODS_VALUE_MISMATCH). Adding a line keeps the total in step, and is refused once goods money is posted (reverse first). |
+| **D10** (new) | The per-line merchant chosen on screen was silently dropped. Goods from a second merchant were owed to the first. | The line merchant is stored. Each merchant is owed only its own lines' funded part. "Pay the merchant now" at confirmation is refused when a carton has several merchants (pay each from Finance). |
+
+Also: the receiving detail now shows each customer's share ("C-024 Tarek: goods 120.00 + commission 1.20 = 121.20").
+Partial goods payments, reversals and re-funding follow the split.
+
+**Verified:**
+- Unit tests: 5 tests, including 1,000 random cases where no cent is created or lost.
+- Integration test `shared-carton-money`: 9 tests with hand-written expected values. They cover:
+  - creating a carton the way the screen does;
+  - full and partial funding with odd cents across 3 customers;
+  - a partial payment to the merchant;
+  - invoices;
+  - order money;
+  - a partial goods payment;
+  - reversal and re-funding;
+  - D10 with two merchants;
+  - an unchanged single-customer receiving.
+- The whole acceptance audit was replayed from an empty database. The shared carton is now funded on the expected
+  per-customer split; a screen-shaped carton with two merchants was added; the hand-built ledger was compared again.
+  - **All 19 accounts reconcile at 0.00 difference, and 12 of 12 deliveries agree.**
+  - Checks: 279 pass. 1 fails, and it is the deposits/advances invoice rule awaiting your rules below.
+- In the browser (Turkey staff):
+  - a shared carton (Tarek 120.00 / Layla 30.00) was saved from the real Receive Goods form;
+  - bulk "We pay the merchant" posted Tarek 120.00 + 1.20 and Layla 30.00 + 0.30, and the merchant is owed 150.00,
+    exactly matching the hand calculation;
+  - the drawer shows the split.
+
+**Deposits:** documented in [DEPOSIT_ALLOCATION_RULES.md](DEPOSIT_ALLOCATION_RULES.md). It covers where credit comes
+from, how each calculation treats it today, and nine exact rules with three decisions (A: own order first?
+B: goods or shipping first? C: add a refund action?). **No deposit logic was changed.**
+
+---
+
+## 0. Verdict in one paragraph (original audit, 24 Nov)
 
 The core money engine is sound. A full shipping cycle was run on a dedicated disposable database and checked against
 a ledger calculated by hand before every action:
@@ -116,6 +170,9 @@ Every check is listed with expected value, actual value and evidence in `evidenc
 
 ## C. Financial reconciliation
 
+> The tables below are from the 24 Nov run. The 25 Nov replay (with the shared-carton fixes) is in
+> `evidence/reconciliation.json`: 19 accounts, all at 0.00 difference, and 12 of 12 deliveries agree.
+
 The expected ledger was declared (`expectPost`) **before** each action, computed by hand from the documented rules.
 `reconcile.mjs` then compares it with the ledger table, account by account and entry type by entry type. A scenario
 passes only when the difference is 0.00. The full output is `evidence/reconciliation.json`.
@@ -190,8 +247,10 @@ the invoice ignores under the open deposits/advances rule.
 
 | ID | Severity | Defect (root cause) | Reproduce | Status | Regression test |
 |---|---|---|---|---|---|
-| **D3** | **Critical (money assigned to the wrong customer)** | Company funding of a multi-customer receiving posts the whole invoice value (and commission) to the header customer only. `goodsService` uses `receiving.customerId` and the header value, ignoring the lines. | Shared carton RCV-0035, c4 300.00 + c1 50.00 → fund → c4 +353.50, c1 0.00 | **Open — needs your decision** (how to split, H-1). Workaround used: fund only the header customer's part. | to add with the fix |
-| **D6** | High | The invoice for a shipment created from a shared line shows no goods: line shipments have no `receivingId`, so `goodsOwed` skips them. The invoice under-states what the customer owes (c4: goods 0.00 vs 303.00 on the ledger). | Preview an invoice for SHP-00030 | **Open** (fixed together with D3) | — |
+| **D3** | **Critical (money assigned to the wrong customer)** | Company funding of a multi-customer receiving posts the whole invoice value (and commission) to the header customer only. `goodsService` uses `receiving.customerId` and the header value, ignoring the lines. | Shared carton RCV-0035, c4 300.00 + c1 50.00 → fund → c4 +353.50, c1 0.00 | **Fixed 25 Nov** (owner decision: per-customer allocation) | `sharedGoodsAllocation` (unit), `shared-carton-money` (integration) |
+| **D6** | High | The invoice for a shipment created from a shared line shows no goods: line shipments have no `receivingId`, so `goodsOwed` skips them. The invoice under-states what the customer owes (c4: goods 0.00 vs 303.00 on the ledger). | Preview an invoice for SHP-00030 | **Fixed 25 Nov**: the invoice finds goods through the line, using the same split; order money is filtered per customer | `shared-carton-money` |
+| **D9** | Critical (daily use) | The Receive Goods screen sends a carton total of "0" for a multi-customer carton; the server refused it (GOODS_VALUE_REQUIRED), so shared cartons could not be created from the screen. | Save a multi-customer receiving in the UI | **Fixed 25 Nov**: the total is the sum of the lines | `shared-carton-money` D9 + browser |
+| **D10** | High (wrong merchant owed) | The line merchant ("overrides the header merchant") was stripped by the API schema and never stored. | Choose a different merchant on line 2 | **Fixed 25 Nov**: stored; merchant payable split per merchant | `shared-carton-money` D10 |
 | D8 | High (lost revenue) | Bulk "We pay the merchant" promises "the standard 1% commission" but the screen sent no percent; the API treats a missing percent as 0%. | Bulk-confirm RCV-0041 → GOODS_CHARGE 95.50, no COMMISSION | **Fixed** (client sends the standard percent, and refuses while it is loading) | verified in the browser: RCV-0042 → COMMISSION 0.40 |
 | D7 | High (operations stop) | Customer accounts are USD-only, but a shipment could be priced in LBP. At check-in, `ensureCustomerAccount` throws, and the **whole load** check-in fails for every customer on it. | LBP shipment + USD shipment on one load → 409, 0 deliveries | **Fixed**: refused at shipment creation (`SHIPPING_CURRENCY_NOT_SUPPORTED`) | `acceptance-audit-fixes` D7 |
 | D1 | Medium (data integrity) | A receiving could be linked to a merchant order of another merchant: `merchantOrderId` was never validated. | Goods from m2 + m1's merchant order → 200 | **Fixed** (`MERCHANT_ORDER_MISMATCH`) | D1 |
@@ -271,16 +330,19 @@ each step. Screenshots are in `evidence/screens/` (12 files: Owner, Turkey, Leba
 | Classification | Items |
 |---|---|
 | **Safe to deploy (verified)** | Office-payment allocation and door amounts; collections, overpayment → advance; driver scoping; load check-in idempotency and close rules; credit-limit and pay-before-release controls; merchant payments and their limits; reversals and their audit; cash counts and approvals; race protection on money; the D1, D2, D4, D5, D7 and D8 fixes. |
-| **Blocked by critical defects** | D3 and D6: company-funded goods on shared cartons (wrong customer charged; invoice under-states). Interim: do not use "We pay the merchant" on multi-customer cartons. |
-| **Blocked by business-rule decisions** | The deposits/advances rule (H-2); credit notes for cancelled/returned shipping (H-3); driver shortage repayment (H-4). |
+| **Blocked by critical defects** | None open. D3, D6, D9 and D10 were fixed on 25 Nov and re-verified, including a full audit replay. |
+| **Blocked by business-rule decisions** | The deposit allocation rules (DEPOSIT_ALLOCATION_RULES.md, decisions A–C); credit notes for cancelled/returned shipping (H-3); driver shortage repayment (H-4). |
 | **Known limitations** | USD-only customer and driver accounts, no exchange rates; no cashbox day close or period lock; last-write-wins on simultaneous edits of a customer; exact duplicate customers allowed (warning only); the bag-number race 500 (baseline). |
 
-Recommendation: **do not deploy yet.** Decide H-1 and H-2, let me implement them with tests, re-run this audit
-(about 10 minutes, fully scripted), then deploy.
+Recommendation (updated 25 Nov): **do not deploy yet.**
+- H-1 (shared cartons) is decided and done.
+- Approve the deposit rules (decisions A–C); I implement them with tests and re-run this audit (about 10 minutes, fully
+  scripted).
+- Then deploy.
 
 ## H. Decisions needed from you
 
-1. **Goods money on a shared carton (D3/D6).**
+1. ~~**Goods money on a shared carton (D3/D6).**~~ **Decided 25 Nov: per-customer allocation (Option A). Implemented.**
    - **Option A (recommended).** Split the funding by line. Each customer is charged their own line's goods value plus
      commission. The merchant is owed the total. The invoice shows each customer's own goods.
      - Consequence: correct per-customer debts.
@@ -288,7 +350,7 @@ Recommendation: **do not deploy yet.** Decide H-1 and H-2, let me implement them
    - **Option B.** Forbid "We pay the merchant" on shared cartons. Each customer's goods must then be received
      separately.
      - Consequence: simpler, but less flexible at the warehouse.
-2. **Deposits and door overpayments (the open deposits/advances rule).**
+2. **Deposits and door overpayments.** You approved applying deposits to outstanding charges. The exact rules are in DEPOSIT_ALLOCATION_RULES.md, awaiting decisions A–C.
    - **What happens today** (reproducible on C-028):
      - Steps: deposit 100.00, then shipping 50.00. The ledger then shows the customer **in credit by 50.00**.
      - The door still asks for **50.00**.

@@ -136,9 +136,30 @@
     "area": "3E-invoice",
     "name": "c4 invoice (shared carton line) shows the 300.00 goods the company funded",
     "expected": "300.00",
-    "actual": "0.00",
-    "result": "FAIL",
-    "evidence": "goodsFunded 0.00, ledger balance 273.00"
+    "actual": "300.00",
+    "result": "PASS",
+    "evidence": "goodsFunded 300.00, ledger balance 273.00"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c4 invoice (shared carton line): commission is only on c4’s part",
+    "expected": "3.00",
+    "actual": "3.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c1 invoice (shared carton line) shows only c1’s 50.00 goods",
+    "expected": "50.00",
+    "actual": "50.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3E-invoice",
+    "name": "c1 invoice (shared carton line): grand total = 15.00 shipping + 50.00 goods + own commission",
+    "expected": "65.50",
+    "actual": "65.50",
+    "result": "PASS"
   },
   {
     "area": "DECISION",
@@ -232,10 +253,10 @@
   },
   {
     "area": "3F-currency",
-    "name": "A payment body cannot choose another currency",
-    "expected": "",
-    "actual": "status 422 — the account currency is always used",
-    "result": "INFO"
+    "name": "A payment cannot choose another currency: it is posted in the account currency (USD)",
+    "expected": "USD",
+    "actual": "USD",
+    "result": "PASS"
   },
   {
     "area": "3F-currency",
@@ -457,7 +478,7 @@
     "area": "6-edge",
     "name": "Two employees edit the same customer at the same time",
     "expected": "",
-    "actual": "both 200/200; last write wins (\"Address written by Emre\") — no edit-conflict warning",
+    "actual": "both 200/200; last write wins (\"Address written by Selin\") — no edit-conflict warning",
     "result": "OBSERVATION"
   },
   {

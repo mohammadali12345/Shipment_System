@@ -90,9 +90,9 @@
   },
   {
     "area": "C-customer",
-    "name": "c1 balance: 119.00 charged − 119.00 collected − extra advance",
-    "expected": "-5.00",
-    "actual": "-5.00",
+    "name": "c1 balance: 119.00 shipping charged − 119.00 collected + 50.50 own goods in the shared carton − extra advance",
+    "expected": "45.50",
+    "actual": "45.50",
     "result": "PASS"
   },
   {
@@ -200,7 +200,7 @@
     "area": "DECISION",
     "name": "Deposit 100.00 vs door/invoice (open deposits/advances rule)",
     "expected": "",
-    "actual": "ledger -79.00 (credit), door still asks 21.00, release status 409",
+    "actual": "ledger 1.80 (credit), door still asks 21.00, release status 409",
     "result": "OBSERVATION"
   },
   {
@@ -281,7 +281,7 @@
     "area": "DECISION",
     "name": "Shipping charge of cancelled / returned parcels stays on the customer",
     "expected": "",
-    "actual": "c5 balance 11.00 = 33.00 charged − 11.00 paid; the 22.00 for the cancelled and returned parcels has no credit-note path",
+    "actual": "c5 balance 31.20 = 33.00 charged − 11.00 paid; the 22.00 for the cancelled and returned parcels has no credit-note path",
     "result": "OBSERVATION"
   },
   {
@@ -425,7 +425,7 @@
     "expected": "true",
     "actual": "true",
     "result": "PASS",
-    "evidence": "698.00"
+    "evidence": "673.00"
   },
   {
     "area": "3D-cashbox",
@@ -445,15 +445,15 @@
   {
     "area": "3D-cashbox",
     "name": "Approved count: book balance now equals counted cash",
-    "expected": "2019.62",
-    "actual": "2019.62",
+    "expected": "2039.82",
+    "actual": "2039.82",
     "result": "PASS"
   },
   {
     "area": "3D-cashbox",
     "name": "A rejected count does not change the ledger",
-    "expected": "2019.62",
-    "actual": "2019.62",
+    "expected": "2039.82",
+    "actual": "2039.82",
     "result": "PASS"
   },
   {
@@ -468,7 +468,7 @@
     "area": "3D-cashbox",
     "name": "Approving a count after cash moved",
     "expected": "",
-    "actual": "applied the stale −1.00; balance 2058.62 (= counted 2018.62 + 40.00 moved since). Correct in this case, but the count is not re-checked.",
+    "actual": "applied the stale −1.00; balance 2078.82 (= counted 2038.82 + 40.00 moved since). Correct in this case, but the count is not re-checked.",
     "result": "OBSERVATION"
   },
   {

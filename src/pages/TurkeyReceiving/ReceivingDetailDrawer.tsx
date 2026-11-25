@@ -365,11 +365,23 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
                     (compareDecimalStrings(receiving.goodsInvoiceValue, receiving.goodsFundedAmount) > 0
                       ? `; the customer paid the merchant ${subtractAmounts(receiving.goodsInvoiceValue, receiving.goodsFundedAmount)} directly`
                       : '') +
-                    `. Commission ${receiving.goodsCommissionRate ? Number(receiving.goodsCommissionRate) : 0}% = ${receiving.goodsCommissionAmount ?? '0.00'}. The customer owes us ${addAmounts(receiving.goodsFundedAmount, receiving.goodsCommissionAmount ?? '0')}.`
+                    `. Commission ${receiving.goodsCommissionRate ? Number(receiving.goodsCommissionRate) : 0}% = ${receiving.goodsCommissionAmount ?? '0.00'}. ${receiving.goodsSplit?.length ? 'The customers owe us' : 'The customer owes us'} ${addAmounts(receiving.goodsFundedAmount, receiving.goodsCommissionAmount ?? '0')}.`
                   : `We deal with the merchant. The customer owes us ${receiving.goodsCurrency?.code ?? ''} ${receiving.goodsInvoiceValue}.`
                   : 'The customer deals with the merchant. Nothing recorded by us.'
                 : 'Not confirmed yet. Nothing is recorded for the goods.'}
             </dd>
+            {receiving.goodsSplit?.length ? (
+              <dd className="text-[12.5px] text-[var(--color-text-secondary)]">
+                <span className="font-semibold">Shared carton — each customer is charged only for their own goods:</span>
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {receiving.goodsSplit.map((x) => (
+                    <li key={x.lineId} className="tabular-nums">
+                      {x.customerCode ?? ''} {x.customerName ?? ''}: goods {x.funded}{Number(x.commission) > 0 ? ` + commission ${x.commission}` : ''} = {addAmounts(x.funded, x.commission)}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            ) : null}
             {!receiving.goodsPostedAt && !receiving.noGoodsValue && can('receiving:write') ? (
               <div>
                 <Button size="sm" variant="secondary" onClick={() => setGoodsOpen(true)}>

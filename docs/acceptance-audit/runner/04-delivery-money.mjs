@@ -62,7 +62,7 @@ for (const k of ['s1a', 's1c', 's1b']) {
 const overDone = await call('d1', 'POST', '/collections', { deliveryId: S.s1a.deliveryId, amount: '5.00', paymentMethod: 'Cash', clientMutationId: uid('col-after-paid') })
 record('F-delivery', 'Collecting again on a fully paid delivery', overDone.status < 300 ? 'OBSERVATION' : 'PASS', `status ${overDone.status} ${overDone.code ?? ''} — ${overDone.status < 300 ? 'accepted; the whole 5.00 is booked as customer advance' : 'refused'}`)
 if (overDone.status < 300) { expectPost(cust('c1'), 'ADVANCE', 0, '5.00', 'Collection on a paid delivery kept as advance'); expectPost(await drvAcc('d1'), 'COLLECTION', '5.00', 0, 'd1 holds the extra 5.00') }
-check('C-customer', 'c1 balance: 119.00 charged − 119.00 collected − extra advance', overDone.status < 300 ? '-5.00' : '0.00', (await ledgerBalance(cust('c1'))).net.toFixed(2), { kind: 'money' })
+check('C-customer', 'c1 balance: 119.00 shipping charged − 119.00 collected + 50.50 own goods in the shared carton − extra advance', overDone.status < 300 ? '45.50' : '50.50', (await ledgerBalance(cust('c1'))).net.toFixed(2), { kind: 'money' })
 const relock = await refused('lebanon1', 'PATCH', `/deliveries/${S.s1a.deliveryId}/status`, { status: 'READY' })
 check('F-delivery', 'A delivered delivery cannot be reopened', true, relock.refused, { kind: 'true', evidence: `${relock.status} ${relock.code}` })
 saveState()

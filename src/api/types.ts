@@ -273,6 +273,8 @@ export interface ApiReceivingListItem {
   goodsFundedAmount?: string | null
   goodsCommissionRate?: string | null
   goodsCommissionAmount?: string | null
+  /** Funded shared receiving only: what each customer was charged (goods part + commission part). */
+  goodsSplit?: Array<{ lineId: string; customerId: string; customerCode: string | null; customerName: string | null; value: string; funded: string; commission: string }> | null
   receivedAt: string
   status: string
   notes?: string | null

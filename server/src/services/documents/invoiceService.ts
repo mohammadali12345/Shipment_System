@@ -7,6 +7,7 @@ import { financialTransaction, lockRow } from '../finance/concurrency.js'
 import { formatDateTimeDMY } from '../../utils/dateFormat.js'
 import { allocateOldestFirst, formatInvoiceRate, formatInvoiceWeight } from './invoiceMath.js'
 import { getCompanyInfo } from './pdfBuilder.js'
+import { postedSharedShares } from '../finance/goodsPlan.js'
 
 /**
  * Customer invoices.
@@ -106,6 +107,8 @@ export async function buildInvoiceDraft(
     goodsType: true,
     shippingCurrency: true,
     receiving: { include: { merchant: true, goodsCurrency: true } },
+    // A shipment made from one customer's line of a shared receiving has no `receiving`; its goods are found here.
+    receivingLine: { include: { receiving: { include: { merchant: true, goodsCurrency: true } } } },
     delivery: { select: { id: true, amountCollected: true } },
   } satisfies Prisma.ShipmentInclude
   const all = await prisma.shipment.findMany({
@@ -153,14 +156,47 @@ export async function buildInvoiceDraft(
     })),
     shippingPool,
   )
+  // Goods the company funded for THIS customer, oldest first. On a shared receiving only the customer's own part counts
+  // (the same split as the ledger posting — acceptance audit D3/D6).
+  type GoodsPart = { funded: Decimal; commission: Decimal; value: Decimal; firstLineId: string | null }
   const fundedReceivings = await prisma.receiving.findMany({
-    where: { customerId: customer.id, goodsPostedAt: { not: null }, goodsResponsibility: 'COMPANY_ADVANCES' },
-    select: { id: true, receivedAt: true, goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true },
+    where: {
+      goodsPostedAt: { not: null },
+      goodsResponsibility: 'COMPANY_ADVANCES',
+      OR: [{ customerId: customer.id }, { lines: { some: { customerId: customer.id } } }],
+    },
+    select: {
+      id: true, customerId: true, receivedAt: true, goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true,
+      goodsResponsibility: true, goodsPostedAt: true,
+      lines: { select: { id: true, customerId: true, goodsInvoiceValue: true, noGoodsValue: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
+    },
   })
-  const owedOnReceiving = (r: { goodsInvoiceValue: Prisma.Decimal; goodsFundedAmount: Prisma.Decimal | null; goodsCommissionAmount: Prisma.Decimal | null }) =>
-    money(d((r.goodsFundedAmount ?? r.goodsInvoiceValue).toString()).plus(r.goodsCommissionAmount?.toString() ?? 0))
+  const partOf = new Map<string, GoodsPart>()
+  for (const r of fundedReceivings) {
+    const shares = postedSharedShares(r)
+    if (shares) {
+      const mine = shares.filter((x) => x.customerId === customer.id)
+      if (mine.length === 0) continue
+      partOf.set(r.id, {
+        funded: money(mine.reduce((t, x) => t.plus(x.funded), d(0))),
+        commission: money(mine.reduce((t, x) => t.plus(x.commission), d(0))),
+        value: money(mine.reduce((t, x) => t.plus(x.value), d(0))),
+        firstLineId: mine[0].lineId,
+      })
+    } else if (r.customerId === customer.id) {
+      partOf.set(r.id, {
+        funded: money((r.goodsFundedAmount ?? r.goodsInvoiceValue).toString()),
+        commission: money(r.goodsCommissionAmount?.toString() ?? '0'),
+        value: money(r.goodsInvoiceValue.toString()),
+        firstLineId: null,
+      })
+    }
+  }
   const goodsAlloc = allocateOldestFirst(
-    fundedReceivings.map((r) => ({ key: r.id, order: r.receivedAt.toISOString(), owed: owedOnReceiving(r) })),
+    fundedReceivings.filter((r) => partOf.has(r.id)).map((r) => {
+      const part = partOf.get(r.id)!
+      return { key: r.id, order: r.receivedAt.toISOString(), owed: money(part.funded.plus(part.commission)) }
+    }),
     goodsPool,
   )
 
@@ -181,48 +217,51 @@ export async function buildInvoiceDraft(
     paidEstShipping = paidEstShipping.plus(estimated)
 
     let goods: InvoiceGoodsLine | null = null
-    const r = s.receiving
-    if (r) {
-      const value = money(r.goodsInvoiceValue.toString())
+    // The goods behind this shipment: its own receiving, or — for a shared receiving — the receiving of its line.
+    // A customer with several lines in one shared receiving sees those goods once, on their first line's shipment.
+    const r = s.receiving ?? s.receivingLine?.receiving ?? null
+    const line = s.receiving ? null : s.receivingLine
+    const part = r ? partOf.get(r.id) : undefined
+    const showsGoods = r && (!line || !part || part.firstLineId === null || part.firstLineId === line.id)
+    if (r && showsGoods) {
+      const value = line ? money(line.noGoodsValue ? 0 : line.goodsInvoiceValue.toString()) : money(r.goodsInvoiceValue.toString())
       const base = {
         receivingNumber: r.receivingNumber,
         merchant: r.merchant.name,
         currency: r.goodsCurrency.code,
-        value: s2(value),
+        value: s2(part ? part.value : value),
       }
       if (!r.goodsPostedAt) {
         goods = { ...base, state: 'NOT_CONFIRMED', paidByCustomer: '0.00', fundedByCompany: '0.00', commissionPercent: '0', commission: '0.00', owed: '0.00', paidEstimated: '0.00' }
-      } else if (r.goodsResponsibility === 'COMPANY_ADVANCES') {
+      } else if (r.goodsResponsibility === 'COMPANY_ADVANCES' && part) {
         if (r.goodsCurrency.code !== currency) {
           throw new AppError('MIXED_CURRENCIES', 'Goods and shipping are in different currencies on this customer. Make a separate invoice.', 422)
         }
-        const funded = money((r.goodsFundedAmount ?? r.goodsInvoiceValue).toString())
-        const comm = money(r.goodsCommissionAmount?.toString() ?? '0')
-        const owed = money(funded.plus(comm))
+        const owed = money(part.funded.plus(part.commission))
         const est = goodsAlloc.byKey.get(r.id) ?? money(0)
-        goodsFunded = goodsFunded.plus(funded)
-        commission = commission.plus(comm)
+        goodsFunded = goodsFunded.plus(part.funded)
+        commission = commission.plus(part.commission)
         goodsOwed = goodsOwed.plus(owed)
         paidEstGoods = paidEstGoods.plus(est)
         goods = {
           ...base,
           state: 'COMPANY_FUNDED',
-          paidByCustomer: s2(value.minus(funded)),
-          fundedByCompany: s2(funded),
+          paidByCustomer: s2(part.value.minus(part.funded)),
+          fundedByCompany: s2(part.funded),
           commissionPercent: r.goodsCommissionRate ? d(r.goodsCommissionRate.toString()).toString() : '0',
-          commission: s2(comm),
+          commission: s2(part.commission),
           owed: s2(owed),
           paidEstimated: s2(est),
         }
       } else {
-        goods = { ...base, state: 'CUSTOMER_PAID_DIRECT', paidByCustomer: s2(value), fundedByCompany: '0.00', commissionPercent: '0', commission: '0.00', owed: '0.00', paidEstimated: '0.00' }
+        goods = { ...base, state: 'CUSTOMER_PAID_DIRECT', paidByCustomer: s2(part ? part.value : value), fundedByCompany: '0.00', commissionPercent: '0', commission: '0.00', owed: '0.00', paidEstimated: '0.00' }
       }
     }
 
     return {
       shipmentId: s.id,
       shipmentNumber: s.shipmentNumber,
-      date: (s.receiving?.receivedAt ?? s.createdAt).toISOString(),
+      date: (s.receiving?.receivedAt ?? s.receivingLine?.receiving.receivedAt ?? s.createdAt).toISOString(),
       method: s.method,
       parcels: s.parcels,
       weightKg: formatInvoiceWeight(s.weightKg.toString()),

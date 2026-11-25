@@ -49,6 +49,8 @@ const createReceivingSchema = z.object({
     goodsInvoiceValue: z.string().max(30).optional(),
     noGoodsValue: z.boolean().optional(),
     goodsCurrencyId: z.string().uuid(),
+    /** Acceptance audit D10: the merchant this line's goods came from (null = the receiving's merchant). */
+    merchantId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   })).min(1).max(50).optional(),
 })
 
@@ -76,6 +78,7 @@ const receivingLineSchema = z.object({
   goodsInvoiceValue: z.string().max(30).optional(),
   noGoodsValue: z.boolean().optional(),
   goodsCurrencyId: z.string().uuid(),
+  merchantId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
 })
 
 export async function receivingRoutes(app: FastifyInstance) {

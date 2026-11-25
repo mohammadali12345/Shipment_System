@@ -33,6 +33,12 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
   const result = new Map<string, OrderPayment>()
   if (orderIds.length === 0) return result
 
+  // Acceptance audit D3/D6: a shared receiving belongs to one customer's merchant order but carries the goods (and,
+  // through its lines, the shipments) of other customers too. An order only counts its own customer's money.
+  const orderCustomer = new Map(
+    (await prisma.customerOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, customerId: true } })).map((o) => [o.id, o.customerId]),
+  )
+
   const receivings = await prisma.receiving.findMany({
     where: { merchantOrder: { customerOrderId: { in: orderIds } } },
     select: { id: true, merchantOrder: { select: { customerOrderId: true } }, shipment: { select: { id: true } }, lines: { select: { shipment: { select: { id: true } } } } },
@@ -71,7 +77,7 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
         { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, type: 'COLLECTION' },
       ],
     },
-    select: { id: true, type: true, referenceId: true, debit: true, credit: true, currencyId: true, currency: { select: { code: true } }, reversedByEntry: { select: { id: true } } },
+    select: { id: true, type: true, referenceId: true, debit: true, credit: true, currencyId: true, currency: { select: { code: true } }, reversedByEntry: { select: { id: true } }, account: { select: { customerId: true } } },
   })
 
   type Acc = { code: string; goods: ReturnType<typeof d>; commission: ReturnType<typeof d>; shipping: ReturnType<typeof d>; charged: ReturnType<typeof d>; paid: ReturnType<typeof d> }
@@ -80,6 +86,7 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
     if (e.reversedByEntry) continue // cancelled by a reversal
     const orderId = orderOf.get(e.referenceId!)
     if (!orderId) continue
+    if (e.account.customerId !== orderCustomer.get(orderId)) continue // another customer's part of a shared receiving
     const perCurrency = sums.get(orderId) ?? new Map<string, Acc>()
     const acc = perCurrency.get(e.currencyId) ?? { code: e.currency.code, goods: d(0), commission: d(0), shipping: d(0), charged: d(0), paid: d(0) }
     acc.charged = acc.charged.plus(e.debit.toString())

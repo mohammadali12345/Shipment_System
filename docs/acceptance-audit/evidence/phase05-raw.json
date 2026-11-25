@@ -6,7 +6,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "3a3517b3-36a3-4b7c-a728-d5be1a2535e2",
+      "id": "07e32d7a-60e3-476a-8598-3f6ae51358fa",
       "code": "C-022",
       "name": "Acc Customer Omar Khalil",
       "phone": "+96171300002",
@@ -17,9 +17,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "55dea1cc-f29e-4de0-8e6b-b12f16e9622c",
+        "shipmentId": "1f62d53d-e54a-4d2b-8f0b-51357d3acd06",
         "shipmentNumber": "SHP-00023",
-        "date": "2026-11-24T15:34:38.326Z",
+        "date": "2026-11-25T09:12:47.638Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "8.0",
@@ -49,9 +49,9 @@
         }
       },
       {
-        "shipmentId": "bb1d3f4f-fe4b-42a0-8d58-9de4f8c95d00",
+        "shipmentId": "62378b57-34cc-4972-a273-4d69242a6544",
         "shipmentNumber": "SHP-00024",
-        "date": "2026-11-24T15:34:38.379Z",
+        "date": "2026-11-25T09:12:47.703Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "1.5",
@@ -81,9 +81,9 @@
         }
       },
       {
-        "shipmentId": "2ca8a9cb-bce8-4450-8ecc-91a7f36a7ed2",
+        "shipmentId": "d83310ac-d40c-4d14-a9e6-085e64511618",
         "shipmentNumber": "SHP-00025",
-        "date": "2026-11-24T15:34:42.584Z",
+        "date": "2026-11-25T09:12:55.006Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "4.0",
@@ -99,7 +99,7 @@
         "paidRecorded": "13.75",
         "paidEstimated": "4.25",
         "goods": {
-          "receivingNumber": "RCV-0037",
+          "receivingNumber": "RCV-0038",
           "merchant": "Acc Merchant Izmir Home",
           "currency": "USD",
           "value": "80.00",
@@ -140,7 +140,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "afba9a85-b481-4dee-825b-f8f2a87e3c76",
+      "id": "1404cb25-f458-4dc2-a2ac-93a81e637bee",
       "code": "C-024",
       "name": "Acc Customer Tarek Nassar",
       "phone": "+96171300004",
@@ -151,9 +151,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "13215199-3e13-43da-83c7-ea3c81d7f160",
+        "shipmentId": "34edcdf2-3078-451b-8719-8e979525e898",
         "shipmentNumber": "SHP-00030",
-        "date": "2026-11-24T15:34:43.660Z",
+        "date": "2026-11-25T09:12:47.960Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "12.0",
@@ -168,7 +168,19 @@
         "charged": true,
         "paidRecorded": "60.00",
         "paidEstimated": "0.00",
-        "goods": null
+        "goods": {
+          "receivingNumber": "RCV-0035",
+          "merchant": "Acc Merchant Istanbul Textiles",
+          "currency": "USD",
+          "value": "300.00",
+          "state": "COMPANY_FUNDED",
+          "paidByCustomer": "0.00",
+          "fundedByCompany": "300.00",
+          "commissionPercent": "1",
+          "commission": "3.00",
+          "owed": "303.00",
+          "paidEstimated": "10.00"
+        }
       }
     ],
     "totals": {
@@ -177,15 +189,85 @@
       "additionalFees": "0.00",
       "discounts": "0.00",
       "shippingTotal": "60.00",
-      "goodsFunded": "0.00",
-      "commission": "0.00",
-      "goodsOwed": "0.00",
-      "grandTotal": "60.00",
+      "goodsFunded": "300.00",
+      "commission": "3.00",
+      "goodsOwed": "303.00",
+      "grandTotal": "363.00",
       "paidRecorded": "60.00",
       "paidEstimatedShipping": "0.00",
+      "paidEstimatedGoods": "10.00",
+      "paidTotal": "70.00",
+      "remaining": "293.00"
+    },
+    "remarks": [
+      "\"Estimated\" payments come from payments on your account that are not tied to one shipment. They are spread oldest first for this invoice only. Your account statement is the exact record."
+    ]
+  },
+  "c1sharedPreview": {
+    "version": 1,
+    "company": {
+      "name": "SKY CARGO SERVICES",
+      "subtitle": "AIR · SEA · LOGISTICS"
+    },
+    "customer": {
+      "id": "a12a1823-0849-44ea-8ab9-75c24c356c1d",
+      "code": "C-021",
+      "name": "Acc Customer Layla Haddad",
+      "phone": "+96171300001",
+      "address": "Fictional street 2, Achrafieh",
+      "area": "Beirut"
+    },
+    "currency": "USD",
+    "notes": null,
+    "shipments": [
+      {
+        "shipmentId": "d0ea8a98-e511-473c-8bcd-23564b1f617d",
+        "shipmentNumber": "SHP-00031",
+        "date": "2026-11-25T09:12:47.960Z",
+        "method": "SEA",
+        "parcels": 1,
+        "weightKg": "3.0",
+        "ratePerKg": "5.00",
+        "goodsType": "Clothes",
+        "description": "ACC scarf for c1",
+        "shippingCharge": "15.00",
+        "deliveryFee": "0.00",
+        "additionalFees": "0.00",
+        "discount": "0.00",
+        "total": "15.00",
+        "charged": true,
+        "paidRecorded": "15.00",
+        "paidEstimated": "0.00",
+        "goods": {
+          "receivingNumber": "RCV-0035",
+          "merchant": "Acc Merchant Istanbul Textiles",
+          "currency": "USD",
+          "value": "50.00",
+          "state": "COMPANY_FUNDED",
+          "paidByCustomer": "0.00",
+          "fundedByCompany": "50.00",
+          "commissionPercent": "1",
+          "commission": "0.50",
+          "owed": "50.50",
+          "paidEstimated": "0.00"
+        }
+      }
+    ],
+    "totals": {
+      "shipping": "15.00",
+      "deliveryFees": "0.00",
+      "additionalFees": "0.00",
+      "discounts": "0.00",
+      "shippingTotal": "15.00",
+      "goodsFunded": "50.00",
+      "commission": "0.50",
+      "goodsOwed": "50.50",
+      "grandTotal": "65.50",
+      "paidRecorded": "15.00",
+      "paidEstimatedShipping": "0.00",
       "paidEstimatedGoods": "0.00",
-      "paidTotal": "60.00",
-      "remaining": "0.00"
+      "paidTotal": "15.00",
+      "remaining": "50.50"
     },
     "remarks": []
   },
@@ -207,6 +289,6 @@
       "remaining": "0.00"
     },
     "workspaceMoney": null,
-    "ledger": "-121.00"
+    "ledger": "-40.20"
   }
 }

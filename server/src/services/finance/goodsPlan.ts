@@ -100,3 +100,107 @@ export function planGoodsPosting(input: {
     paidToMerchantNow: paid,
   }
 }
+
+/** One customer's part of a shared (multi-customer) receiving. */
+export interface SharedGoodsLine {
+  lineId: string
+  customerId: string
+  /** Goods value of this line (0 when the line has no goods value). */
+  value: Decimal
+  sortOrder: number
+}
+
+export interface SharedGoodsShare {
+  lineId: string
+  customerId: string
+  value: Decimal
+  /** Part of the funded amount that belongs to this line. */
+  funded: Decimal
+  /** Part of the commission that belongs to this line. */
+  commission: Decimal
+}
+
+/**
+ * Splits the goods money of a shared receiving between its lines, so each customer is charged only for their own goods
+ * (owner decision, 25 Nov 2026 — acceptance audit D3/D6).
+ *
+ *  - Whole value funded (the usual case): each line is funded exactly its own value.
+ *  - Part funded: each line gets the same fraction of its own value.
+ *  - The commission is split the same way.
+ *  - Amounts are in cents. The cents left over by rounding go one by one to the lines with the largest remainder
+ *    (ties: line order). So the parts always add up exactly to the funded amount and to the commission — never a cent
+ *    more, never a cent less.
+ *
+ * Pure function: posting (goodsService) and the invoice both use it, so they can never disagree.
+ */
+export function allocateSharedGoods(lines: SharedGoodsLine[], funded: Decimal, commission: Decimal): SharedGoodsShare[] {
+  const ordered = [...lines].sort((a, b) => a.sortOrder - b.sortOrder || a.lineId.localeCompare(b.lineId))
+  const values = ordered.map((l) => money(l.value))
+  const total = values.reduce((s, v) => s.plus(v), d(0))
+  const split = (amount: Decimal, weights: Decimal[], weightTotal: Decimal): Decimal[] => {
+    const cents = money(amount).mul(100).toNumber()
+    if (cents === 0 || weightTotal.lte(0)) return weights.map(() => d(0))
+    const exact = weights.map((w) => d(cents).mul(w).div(weightTotal))
+    const floors = exact.map((x) => x.floor())
+    let left = cents - floors.reduce((s, x) => s + x.toNumber(), 0)
+    const byRemainder = exact
+      .map((x, i) => ({ i, r: x.minus(floors[i]) }))
+      .sort((a, b) => b.r.comparedTo(a.r) || a.i - b.i)
+    const out = floors.map((x) => x.toNumber())
+    for (const { i } of byRemainder) {
+      if (left <= 0) break
+      out[i] += 1
+      left -= 1
+    }
+    return out.map((c) => d(c).div(100))
+  }
+  const fundedParts = money(funded).equals(money(total)) ? values : split(funded, values, total)
+  const fundedTotal = fundedParts.reduce((s, v) => s.plus(v), d(0))
+  const commissionParts = split(commission, fundedParts, fundedTotal)
+  return ordered.map((l, i) => ({
+    lineId: l.lineId,
+    customerId: l.customerId,
+    value: values[i],
+    funded: money(fundedParts[i]),
+    commission: money(commissionParts[i]),
+  }))
+}
+
+/** Adds the line parts up per customer, in line order. */
+export function sharesByCustomer(shares: SharedGoodsShare[]): Array<{ customerId: string; funded: Decimal; commission: Decimal; lineIds: string[] }> {
+  const map = new Map<string, { customerId: string; funded: Decimal; commission: Decimal; lineIds: string[] }>()
+  for (const s of shares) {
+    const row = map.get(s.customerId) ?? { customerId: s.customerId, funded: d(0), commission: d(0), lineIds: [] }
+    row.funded = money(row.funded.plus(s.funded))
+    row.commission = money(row.commission.plus(s.commission))
+    row.lineIds.push(s.lineId)
+    map.set(s.customerId, row)
+  }
+  return [...map.values()]
+}
+
+/** True when a receiving's goods belong to more than one customer (its lines name another customer). */
+export function isSharedReceiving(receiving: { customerId: string; merchantId?: string; lines: Array<{ customerId: string; merchantId?: string | null }> }): boolean {
+  return receiving.lines.length > 1 && receiving.lines.some((l) => l.customerId !== receiving.customerId || (l.merchantId != null && l.merchantId !== receiving.merchantId))
+}
+
+/**
+ * The posted split of a funded shared receiving, recomputed from what was stored at posting time (funded amount and
+ * commission) with the same allocation. Null when the receiving is not shared or no company funding was posted.
+ */
+export function postedSharedShares(receiving: {
+  customerId: string
+  goodsInvoiceValue: Decimal.Value
+  goodsFundedAmount: Decimal.Value | null
+  goodsCommissionAmount: Decimal.Value | null
+  goodsResponsibility: GoodsResponsibility | null
+  goodsPostedAt: Date | null
+  lines: Array<{ id: string; customerId: string; goodsInvoiceValue: Decimal.Value; noGoodsValue: boolean; sortOrder: number }>
+}): SharedGoodsShare[] | null {
+  if (!isSharedReceiving(receiving) || !receiving.goodsPostedAt || receiving.goodsResponsibility !== 'COMPANY_ADVANCES') return null
+  return allocateSharedGoods(
+    receiving.lines.map((l) => ({ lineId: l.id, customerId: l.customerId, value: l.noGoodsValue ? d(0) : d(l.goodsInvoiceValue), sortOrder: l.sortOrder })),
+    d(receiving.goodsFundedAmount ?? receiving.goodsInvoiceValue),
+    d(receiving.goodsCommissionAmount ?? 0),
+  )
+}
