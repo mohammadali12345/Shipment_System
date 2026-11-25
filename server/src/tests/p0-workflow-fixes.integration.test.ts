@@ -112,9 +112,13 @@ describe.skipIf(!runIntegration)('P0 workflow fixes (isolated database)', () => 
     expect(body.officeCredit).toBe('100.00')
     expect(body.remainingAtDoor).toBe('0.00')
 
-    // If the driver still takes 100 at the door, it is NOT counted as shipping a second time: it becomes an advance.
+    // A second collection at the door is refused (owner decision 25 Nov 2026: no accidental double collection) ...
     const before = await w.bal(d.account.id)
-    await recordCollection(prisma, { deliveryId: d.delivery.id, amount: '100.00', paymentMethod: 'Cash', createdById: w.lebanon, cashboxAccountId: w.cashA, clientMutationId: uid('col') })
+    await expect(recordCollection(prisma, { deliveryId: d.delivery.id, amount: '100.00', paymentMethod: 'Cash', createdById: w.lebanon, cashboxAccountId: w.cashA, clientMutationId: uid('col0') }))
+      .rejects.toMatchObject({ code: 'DELIVERY_ALREADY_PAID' })
+    expect(await w.bal(d.account.id)).toBe(before)
+    // ... and only when the customer intentionally leaves money on account is it recorded, as an advance (not shipping).
+    await recordCollection(prisma, { deliveryId: d.delivery.id, amount: '100.00', paymentMethod: 'Cash', createdById: w.lebanon, cashboxAccountId: w.cashA, confirmAdvance: true, clientMutationId: uid('col') })
     const entries = await prisma.ledgerEntry.findMany({ where: { accountId: d.account.id, referenceType: 'COLLECTION' } })
     expect(entries.filter((e) => e.type === 'COLLECTION')).toHaveLength(0)
     expect(entries.filter((e) => e.type === 'ADVANCE').map((e) => e.credit.toString())).toEqual(['100'])
@@ -218,7 +222,9 @@ describe.skipIf(!runIntegration)('P0 workflow fixes (isolated database)', () => 
     const statuses = await prisma.delivery.findMany({ where: { id: { in: [first.delivery.id, second.id] } }, select: { paymentStatus: true } })
     expect(statuses.every((s) => s.paymentStatus === 'PAID')).toBe(true)
     expect(await w.bal(first.account.id)).toBe('0.00')
-    await recordCollection(prisma, { deliveryId: first.delivery.id, amount: '10.00', paymentMethod: 'Cash', createdById: w.lebanon, cashboxAccountId: w.cashA, clientMutationId: uid('col') })
+    await expect(recordCollection(prisma, { deliveryId: first.delivery.id, amount: '10.00', paymentMethod: 'Cash', createdById: w.lebanon, cashboxAccountId: w.cashA, clientMutationId: uid('col0') }))
+      .rejects.toMatchObject({ code: 'DELIVERY_ALREADY_PAID' })
+    await recordCollection(prisma, { deliveryId: first.delivery.id, amount: '10.00', paymentMethod: 'Cash', createdById: w.lebanon, cashboxAccountId: w.cashA, confirmAdvance: true, clientMutationId: uid('col') })
     const adv = await prisma.ledgerEntry.findMany({ where: { accountId: first.account.id, type: 'ADVANCE' } })
     expect(adv.map((e) => e.credit.toString())).toEqual(['10'])
   }, 180_000)

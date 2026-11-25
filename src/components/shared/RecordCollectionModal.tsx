@@ -24,6 +24,8 @@ interface RecordCollectionModalProps {
     paymentMethod?: string,
     notes?: string,
     cashboxAccountId?: string,
+    /** True only when the person ticked "keep the extra as the customer's advance". */
+    confirmAdvance?: boolean,
   ) => Promise<void>
 }
 
@@ -144,7 +146,7 @@ export function RecordCollectionModal({
       return
     }
     try {
-      await onSubmit(normalized, paymentMethod, notes, driverHolds ? undefined : cashWentTo)
+      await onSubmit(normalized, paymentMethod, notes, driverHolds ? undefined : cashWentTo, hasExtra && keepExtra)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the payment.')
     }

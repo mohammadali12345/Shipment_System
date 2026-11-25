@@ -32,10 +32,11 @@ check('3E-invoice', 'c2 invoice office shipping payment estimated = 50.00', '50.
 check('3E-invoice', 'c2 invoice goods payments estimated = 300.00', '300.00', t.paidEstimatedGoods, { kind: 'money' })
 const grand = expShip.plus(expGoods).plus(expCom)
 check('3E-invoice', 'c2 invoice grand total', grand.toFixed(2), t.grandTotal, { kind: 'money' })
-// The 6.87 collected twice in the race was kept as c2's credit; under the approved deposit rules it pays c2's oldest
-// open charge, so the invoice counts it once as "paid from deposit".
-check('3E-invoice', 'c2 invoice: the race overpayment (customer credit) is applied once', D(state.c2PartialLeft).toFixed(2), D(t.paidDeposit ?? 0).toFixed(2), { kind: 'money' })
-const expRemain = grand.minus(D(t.paidRecorded)).minus(50).minus(300).minus(D(state.c2PartialLeft))
+// The second clerk's collection in the race is now refused (no accidental double collection), so c2 has no credit;
+// if it had been accepted (older behaviour) it would be applied once as customer credit.
+const raceCredit = D(state.c2RaceAdvance ?? 0)
+check('3E-invoice', 'c2 invoice: customer credit applied once (none when the race was refused)', raceCredit.toFixed(2), D(t.paidDeposit ?? 0).toFixed(2), { kind: 'money' })
+const expRemain = grand.minus(D(t.paidRecorded)).minus(50).minus(300).minus(raceCredit)
 check('3E-invoice', 'c2 invoice remaining', expRemain.toFixed(2), t.remaining, { kind: 'money' })
 const bal2 = (await ledgerBalance(cust('c2'))).net
 check('3E-invoice', 'c2 invoice remaining equals the customer ledger balance (no other activity)', bal2.toFixed(2), t.remaining, { kind: 'money' })
@@ -260,6 +261,29 @@ const badTrans = await refused('lebanon1', 'PATCH', `/deliveries/${S.s6.delivery
 check('6-edge', 'READY → DELIVERED (skipping the driver) is refused', true, badTrans.refused, { kind: 'true', evidence: `${badTrans.status} ${badTrans.code}` })
 const missing = await refused('lebanon1', 'POST', '/collections', { deliveryId: S.s6.deliveryId, paymentMethod: 'Cash' })
 check('6-edge', 'A collection without an amount is refused', true, missing.refused, { kind: 'true', evidence: `${missing.status}` })
+
+// ---------- manual fees (owner decision 25 Nov 2026: customer credit pays eligible manual fees) ----------
+setSection('3A-fees')
+const doorOf = async (k) => D((await ok('lebanon1', 'GET', `/deliveries/${S[k].deliveryId}`)).depositCredit ?? 0).toFixed(2)
+const c3doorBefore = await doorOf('s3')
+// c3's deposit (100.00) already pays s3 shipping 21.00 and 79.00 of the 80.80 goods (the driver's second collection
+// was refused), so no credit is left. By hand: a 12.00 handling fee stays open; ledger 1.80 + 12.00 = 13.80; s3's
+// deposit share does not move to the fee (settled amounts are never reallocated).
+expectPost(cust('c3'), 'ADDITIONAL_FEE', '12.00', 0, 'Handling fee charged by Finance')
+await ok('finance', 'POST', '/charges', { accountId: cust('c3'), amount: '12.00', type: 'ADDITIONAL_FEE', description: 'ACC handling fee', clientMutationId: uid('fee-c3') })
+check('3A-fees', 'c3 ledger after the 12.00 fee: 1.80 + 12.00 = 13.80', '13.80', (await ledgerBalance(cust('c3'))).net.toFixed(2), { kind: 'money' })
+// A later deposit on c3 pays the oldest open charges: goods 1.80 first, then the fee 12.00; 6.20 left as credit.
+expectPost(cust('c3'), 'ADVANCE', 0, '20.00', 'Second deposit 20.00 on order o3'); expectPost(state.cb.turkey, 'COLLECTION', '20.00', 0, 'Turkey cashbox receives o3 second deposit')
+await ok('turkey1', 'POST', `/customer-orders/${state.orders.o3.id}/deposit`, { amount: '20.00', cashboxAccountId: state.cb.turkey, clientMutationId: uid('dep-o3-2') })
+check('3A-fees', 'c3 ledger after a 20.00 deposit: 13.80 − 20.00 = −6.20 (credit)', '-6.20', (await ledgerBalance(cust('c3'))).net.toFixed(2), { kind: 'money' })
+check('3A-fees', 'The fee takes only unused credit: s3 keeps its deposit share', c3doorBefore, await doorOf('s3'))
+// c1 has no credit: a 30.00 fee on shipment s1a (order o1) stays open and shows on the order.
+expectPost(cust('c1'), 'ADDITIONAL_FEE', '30.00', 0, 'Re-delivery fee on s1a (order o1)')
+await ok('finance', 'POST', '/charges', { accountId: cust('c1'), amount: '30.00', type: 'ADDITIONAL_FEE', referenceType: 'SHIPMENT', referenceId: S.s1a.id, description: 'ACC re-delivery fee', clientMutationId: uid('fee-c1') })
+const o1 = await ok('owner', 'GET', `/customer-orders/${state.orders.o1.id}`)
+const o1line = (o1.payment?.byCurrency ?? o1.money?.byCurrency ?? [])[0]
+note('3A-fees', 'Order o1 after the 30.00 fee on s1a', { paymentStatus: o1.paymentStatus, line: o1line })
+check('3A-fees', 'Order o1 counts the fee on its shipment as still owed', true, o1.paymentStatus !== 'PAID', { kind: 'true', evidence: o1.paymentStatus })
 
 writeFileSync(join(EVIDENCE, 'phase05-raw.json'), JSON.stringify(raw, null, 2))
 saveState()

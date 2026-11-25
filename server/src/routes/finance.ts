@@ -112,6 +112,8 @@ export async function financeRoutes(app: FastifyInstance) {
       notes: zOptText(500, 'The notes'),
       clientMutationId: z.string().max(128).optional(),
       cashboxAccountId: z.string().uuid().optional(),
+      /** The customer intentionally pays more than is left: keep the extra as an advance (customer credit). */
+      confirmAdvance: z.boolean().optional(),
     }).parse(request.body)
     const collection = await financeService.recordCollection(app.prisma, {
       ...body,

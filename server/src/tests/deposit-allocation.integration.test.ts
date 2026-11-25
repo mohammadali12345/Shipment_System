@@ -47,18 +47,24 @@ describe.skipIf(!runIntegration)('Deposit allocation (isolated database)', () =>
     const door = Object.fromEntries(dels.map((d) => [d.id, { left: f2(Number(leftAtDoor(d, credit.byDelivery.get(d.id)))), deposit: f2(Number(credit.byDelivery.get(d.id)?.deposit ?? 0)), office: f2(Number(credit.byDelivery.get(d.id)?.office ?? 0)), status: d.paymentStatus }]))
     const goods = [...credit.byGoods.values()]
     const goodsOpen = goods.reduce((t, g) => t + Number(g.funded) + Number(g.commission) - Number(g.office) - Number(g.deposit), 0)
+    const fees = [...credit.byFee.values()]
+    const feesOpen = fees.reduce((t, f) => t + Number(f.amount) - Number(f.deposit), 0)
     const unused = Number(credit.unused.get(`${customer}|${usd}`) ?? 0)
     const orders = await computeOrderPayments(prisma, [O1, O2])
     const order = (id: string) => orders.get(id)!.byCurrency[0] ?? { charged: '0.00', paid: '0.00', remaining: '0.00' }
-    // Invariant 1: every unit of credit in force is either applied once or unused.
+    // Invariant 1: every unit of credit in force (deposits, overpayments, office money no charge took) is applied once
+    // or unused — never twice, never lost.
     const active = await prisma.ledgerEntry.findMany({ where: { account: { customerId: customer }, type: 'ADVANCE', reversalId: null, reversesEntryId: null } })
-    const applied = [...credit.byDelivery.values()].reduce((t, x) => t + Number(x.deposit), 0) + goods.reduce((t, g) => t + Number(g.deposit), 0)
-    expect(f2(applied + unused)).toBe(f2(active.reduce((t, e) => t + Number(e.credit), 0)))
-    // Invariant 2: the ledger balance equals what is still open at the doors and on the goods, minus unused credit.
+    const leftover = Number(credit.officeLeftover.get(`${customer}|${usd}`) ?? 0)
+    const applied = [...credit.byDelivery.values()].reduce((t, x) => t + Number(x.deposit), 0) + goods.reduce((t, g) => t + Number(g.deposit), 0) + fees.reduce((t, f) => t + Number(f.deposit), 0)
+    expect(f2(applied + unused)).toBe(f2(active.reduce((t, e) => t + Number(e.credit), 0) + leftover))
+    // Invariant 2: the ledger balance equals what is still open at the doors, on the goods and on the fees, minus
+    // unused credit.
     const ledger = (await prisma.ledgerEntry.findMany({ where: { accountId: account } })).reduce((t, e) => t + Number(e.debit) - Number(e.credit), 0)
     const openDoors = Object.values(door).reduce((t, x) => t + Number(x.left), 0)
-    expect(f2(ledger)).toBe(f2(openDoors + goodsOpen - unused))
-    return { door, goodsOpen: f2(goodsOpen), unused: f2(unused), ledger: f2(ledger), O1: order(O1), O2: order(O2), O1status: orders.get(O1)!.paymentStatus, O2status: orders.get(O2)!.paymentStatus }
+    expect(f2(ledger)).toBe(f2(openDoors + goodsOpen + feesOpen - unused))
+    // Invariant 3: the orders' remaining equals what is open on their charges (order, door and ledger agree).
+    return { door, goodsOpen: f2(goodsOpen), feesOpen: f2(feesOpen), unused: f2(unused), ledger: f2(ledger), O1: order(O1), O2: order(O2), O1status: orders.get(O1)!.paymentStatus, O2status: orders.get(O2)!.paymentStatus }
   }
 
   const receive = async (mo: string, value: string, weightKg: string) =>
@@ -140,8 +146,10 @@ describe.skipIf(!runIntegration)('Deposit allocation (isolated database)', () =>
     expect((await call('lebanon', 'POST', `/deliveries/${D1}/assign-driver`, { driverId: driver })).code).toBe('PAYMENT_REQUIRED_BEFORE_RELEASE')
   }, 60_000)
 
-  it('6. overpayment at the door: 5.00 collected on D1 → 1.00 applied, 4.00 kept as customer credit', async () => {
-    await ok('lebanon', 'POST', '/collections', { deliveryId: D1, amount: '5.00', paymentMethod: 'Cash', cashboxAccountId: cashbox, clientMutationId: uid('col') })
+  it('6. overpayment at the door: refused unless confirmed; confirmed 5.00 on D1 → 1.00 applied, 4.00 credit', async () => {
+    const plain = await call('lebanon', 'POST', '/collections', { deliveryId: D1, amount: '5.00', paymentMethod: 'Cash', cashboxAccountId: cashbox, clientMutationId: uid('col0') })
+    expect(plain.code).toBe('COLLECTION_EXCEEDS_DUE')
+    await ok('lebanon', 'POST', '/collections', { deliveryId: D1, amount: '5.00', paymentMethod: 'Cash', cashboxAccountId: cashbox, confirmAdvance: true, clientMutationId: uid('col') })
     const v = await view()
     expect([v.door[D1].left, v.door[D1].status, v.unused, v.ledger]).toEqual(['0.00', 'PAID', '4.00', '-4.00'])
   }, 60_000)
@@ -162,6 +170,8 @@ describe.skipIf(!runIntegration)('Deposit allocation (isolated database)', () =>
     // Office payments are given to deliveries oldest first (D1), so deposits move to the others; totals stay exact.
     const totalCredit = Object.values(v.door).reduce((t, x) => t + Number(x.office) + Number(x.deposit), 0)
     expect(f2(totalCredit)).toBe('79.00') // 50 + 20 + 10 shipping − 1.00 collected at the door
+    // Office payments now count in the order balance: both orders agree with the door and the ledger (nothing owed).
+    expect([v.O1.remaining, v.O1status, v.O2.remaining, v.O2status]).toEqual(['0.00', 'PAID', '0.00', 'PAID'])
   }, 60_000)
 
   it('9. reversing O1’s deposit (mistake): its 120.00 comes off; O2’s deposit and the overpayment stay applied', async () => {
@@ -182,5 +192,37 @@ describe.skipIf(!runIntegration)('Deposit allocation (isolated database)', () =>
     expect([v.ledger, v.unused, v.goodsOpen]).toEqual(['-380.00', '380.00', '0.00'])
     const t = (await ok('owner', 'POST', '/invoices/preview', { customerId: customer, shipmentIds: [S1] })).totals
     expect(t.remaining).toBe('0.00')
+  }, 60_000)
+
+  it('11. manual fees take available credit (and only unused credit: settled deliveries keep their credit)', async () => {
+    const before = await view()
+    // Finance charges a 25.00 handling fee on the account and a 15.00 fee on S1 (order O1).
+    await ok('finance', 'POST', '/charges', { accountId: account, amount: '25.00', type: 'ADDITIONAL_FEE', description: 'Handling fee', clientMutationId: uid('fee1') })
+    await ok('finance', 'POST', '/charges', { accountId: account, amount: '15.00', type: 'ADDITIONAL_FEE', referenceType: 'SHIPMENT', referenceId: S1, description: 'Repacking S1', clientMutationId: uid('fee2') })
+    const v = await view()
+    // By hand: 380.00 unused − 25.00 − 15.00 = 340.00 unused; ledger −380 + 40 = −340; nothing open anywhere.
+    expect([v.unused, v.ledger, v.feesOpen]).toEqual(['340.00', '-340.00', '0.00'])
+    for (const id of [D1, D2, D3]) expect(v.door[id].deposit).toBe(before.door[id].deposit) // nothing moved
+    // The fee on S1 belongs to O1: charged 151 + 15 = 166, all paid.
+    expect([v.O1.charged, v.O1.remaining, v.O1status]).toEqual(['166.00', '0.00', 'PAID'])
+  }, 60_000)
+
+  it('12. a fee with no credit left stays open; the next deposit pays it (oldest charge first)', async () => {
+    await ok('finance', 'POST', '/charges', { accountId: account, amount: '400.00', type: 'ADDITIONAL_FEE', description: 'Storage fee', clientMutationId: uid('fee3') })
+    let v = await view()
+    expect([v.unused, v.feesOpen, v.ledger]).toEqual(['0.00', '60.00', '60.00']) // 340 credit pays 340 of 400
+    await ok('turkey', 'POST', `/customer-orders/${O2}/deposit`, { amount: '60.00', cashboxAccountId: cashbox, clientMutationId: uid('dep4') })
+    v = await view()
+    expect([v.unused, v.feesOpen, v.ledger]).toEqual(['0.00', '0.00', '0.00'])
+  }, 60_000)
+
+  it('13. duplicate collection on a paid delivery is refused; an intentional extra needs confirmation', async () => {
+    const dup = await call('lebanon', 'POST', '/collections', { deliveryId: D2, amount: '20.00', paymentMethod: 'Cash', cashboxAccountId: cashbox, clientMutationId: uid('dup') })
+    expect([dup.status, dup.code]).toEqual([409, 'DELIVERY_ALREADY_PAID'])
+    const ledgerBefore = (await view()).ledger
+    expect(ledgerBefore).toBe('0.00') // the refused attempt wrote nothing
+    await ok('lebanon', 'POST', '/collections', { deliveryId: D2, amount: '20.00', paymentMethod: 'Cash', cashboxAccountId: cashbox, confirmAdvance: true, clientMutationId: uid('adv') })
+    const v = await view()
+    expect([v.unused, v.ledger]).toEqual(['20.00', '-20.00'])
   }, 60_000)
 })

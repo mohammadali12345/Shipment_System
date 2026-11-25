@@ -89,7 +89,7 @@ describe.skipIf(!runIntegration)('Requirements 07–15: accounting (isolated dat
 
   it('15 + 09: an overpayment becomes an advance, is not counted twice on the invoice, and can be reversed', async () => {
     const s = await w.readyDelivery()
-    const col = await recordCollection(prisma, { deliveryId: s.delivery.id, amount: '150.00', paymentMethod: 'CASH', createdById: w.finance, cashboxAccountId: w.cashA, clientMutationId: uid('c') })
+    const col = await recordCollection(prisma, { deliveryId: s.delivery.id, amount: '150.00', paymentMethod: 'CASH', createdById: w.finance, cashboxAccountId: w.cashA, confirmAdvance: true, clientMutationId: uid('c') })
     expect((await prisma.delivery.findUniqueOrThrow({ where: { id: s.delivery.id } })).amountCollected.toString()).toBe('100')
     const adv = await prisma.ledgerEntry.findMany({ where: { referenceType: 'COLLECTION', referenceId: col.id, type: 'ADVANCE' } })
     expect(adv.map((e) => e.credit.toString())).toEqual(['50'])

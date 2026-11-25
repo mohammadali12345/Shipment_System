@@ -71,8 +71,21 @@ describe('Phase 1: simultaneous money requests (isolated database)', () => {
     return { ...s, delivery, account }
   }
 
-  const collect = (deliveryId: string, amount: string, key?: string) =>
-    recordCollection(prisma, { deliveryId, amount, paymentMethod: 'CASH', cashboxAccountId: cashA, createdById: lebanon, clientMutationId: key ?? uid('col') })
+  // These race tests send intentional overpayments, so they confirm the extra as an advance (owner decision 25 Nov
+  // 2026: an unconfirmed extra is refused — see the test right after the first one).
+  const collect = (deliveryId: string, amount: string, key?: string, confirmAdvance = true) =>
+    recordCollection(prisma, { deliveryId, amount, paymentMethod: 'CASH', cashboxAccountId: cashA, createdById: lebanon, clientMutationId: key ?? uid('col'), confirmAdvance })
+
+  it('two simultaneous unconfirmed collections that together exceed the amount due: only what is due is accepted', async () => {
+    const { delivery, account } = await readyDelivery()
+    const results = await Promise.allSettled([collect(delivery.id, '80.00', undefined, false), collect(delivery.id, '80.00', undefined, false)])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const refusedCodes = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map((r) => (r.reason as { code?: string }).code)
+    expect(refusedCodes).toEqual(['COLLECTION_EXCEEDS_DUE'])
+    const after = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
+    expect(after.amountCollected.toString()).toBe('80')
+    expect(await prisma.ledgerEntry.count({ where: { accountId: account.id, type: 'ADVANCE' } })).toBe(0)
+  })
 
   it('two simultaneous collections that together exceed the amount due: both accepted, excess goes as ADVANCE', async () => {
     const { delivery, account } = await readyDelivery()

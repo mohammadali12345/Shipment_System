@@ -85,7 +85,8 @@ let creditProblems = 0
   for (const [k, c] of Object.entries(state.customers)) {
     const accId = c.accounts.USD
     const active = await db.ledgerEntry.findMany({ where: { accountId: accId, type: 'ADVANCE', reversalId: null, reversesEntryId: null } })
-    const inForce = active.reduce((t, e) => t.plus(e.credit), D(0))
+    // Credit in force = deposits and overpayments not reversed + office money no delivery / goods item could take.
+    const inForce = active.reduce((t, e) => t.plus(e.credit), D(0)).plus(D(alloc.officeLeftover.get(`${c.id}|${state.cur.USD}`) ?? 0))
     const dels = await db.delivery.findMany({ where: { customerId: c.id } })
     let applied = D(0); let over = 0
     for (const dl of dels) {
@@ -98,6 +99,12 @@ let creditProblems = 0
       if (g.customerId !== c.id) continue
       applied = applied.plus(g.deposit)
       if (D(g.office).plus(g.deposit).gt(D(g.funded).plus(g.commission))) over++
+    }
+    for (const dl of dels) applied = applied.plus(D(alloc.closedSettled.get(dl.id) ?? 0))
+    for (const f of alloc.byFee.values()) {
+      if (f.customerId !== c.id) continue
+      applied = applied.plus(f.deposit)
+      if (D(f.deposit).gt(D(f.amount))) over++
     }
     const unused = D(alloc.unused.get(`${c.id}|${state.cur.USD}`) ?? 0)
     const ok = applied.plus(unused).equals(inForce) && over === 0
@@ -119,11 +126,45 @@ const statementRows = []
 }
 const statementProblems = statementRows.filter((r) => !r.ok).length
 
-const out = { auditStart, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
+// Orders (owner decision 25 Nov 2026): an order's remaining must equal what is still open on its own charges — door
+// amounts of its deliveries, its goods and its fees — after collections, office payments and deposits. Orders holding a
+// cancelled / returned delivery are listed separately: that charge is not eligible for credit (credit-note decision).
+const orderRows = []
+{
+  const { allocateCustomerCredit, leftAtDoor } = await import(pathToFileURL(join(ROOT_DIR, 'server', 'src', 'services', 'customer', 'customerCredit.ts')).href)
+  const { computeOrderPayments } = await import(pathToFileURL(join(ROOT_DIR, 'server', 'src', 'services', 'operations', 'orderPayment.ts')).href)
+  const orders = await db.customerOrder.findMany({ where: { customerId: { in: Object.values(state.customers).map((c) => c.id) } }, select: { id: true, orderNumber: true, customerId: true } })
+  const alloc = await allocateCustomerCredit(db, [...new Set(orders.map((o) => o.customerId))])
+  const pay = await computeOrderPayments(db, orders.map((o) => o.id))
+  for (const o of orders) {
+    const ships = await db.shipment.findMany({
+      where: { OR: [{ customerOrderId: o.id }, { receiving: { merchantOrder: { customerOrderId: o.id } } }, { receivingLine: { receiving: { merchantOrder: { customerOrderId: o.id } } } }], customerId: o.customerId },
+      select: { id: true, delivery: true },
+    })
+    const closed = ships.filter((x) => x.delivery && ['CANCELLED', 'RETURNED'].includes(x.delivery.deliveryStatus)).length
+    let open = D(0)
+    for (const x of ships) {
+      if (!x.delivery) continue
+      if (['CANCELLED', 'RETURNED'].includes(x.delivery.deliveryStatus)) {
+        // Still charged (no credit note yet): open = due − collected − office money that settled it.
+        open = open.plus(D(x.delivery.amountDue).minus(x.delivery.amountCollected).minus(D(alloc.closedSettled.get(x.delivery.id) ?? 0)))
+      } else open = open.plus(leftAtDoor(x.delivery, alloc.byDelivery.get(x.delivery.id)))
+    }
+    for (const g of alloc.byGoods.values()) if (g.orderId === o.id) open = open.plus(D(g.funded).plus(g.commission).minus(g.office).minus(g.deposit))
+    for (const f of alloc.byFee.values()) if (f.orderId === o.id) open = open.plus(D(f.amount).minus(f.deposit))
+    const line = pay.get(o.id)?.byCurrency[0]
+    const remaining = D(line?.remaining ?? 0)
+    orderRows.push({ order: o.orderNumber, remaining: remaining.toFixed(2), openOnCharges: open.toFixed(2), cancelledOrReturned: closed, ok: remaining.equals(open) })
+  }
+}
+const orderProblems = orderRows.filter((r) => r.ok === false).length
+
+const out = { auditStart, orders: orderRows, orderProblems, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
 writeFileSync(join(EVIDENCE, 'reconciliation.json'), JSON.stringify(out, null, 2))
 console.table(rows.map((r) => ({ account: r.account, expBal: r.expectedBalance, actBal: r.actualBalance, diff: r.difference })))
 if (typeRows.length) console.table(typeRows)
 if (creditRows.length) console.table(creditRows)
 console.table(statementRows)
-console.log({ statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
+console.table(orderRows)
+console.log({ orderProblems, statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
 await db.$disconnect()

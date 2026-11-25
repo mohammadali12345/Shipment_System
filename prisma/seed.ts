@@ -362,16 +362,17 @@ async function main() {
     const d = deliveries[i]
     const due = Number(d.amountDue.toString())
     if (i === 0) {
+      const half = (due * 0.5).toFixed(2)
       await recordCollection(prisma, {
         deliveryId: d.id,
-        amount: (due * 0.5).toFixed(2),
+        amount: half,
         paymentMethod: 'CASH',
         createdById: lebanonOps.id,
         clientMutationId: `seed-col-partial-${d.id}`,
       })
       await recordCollection(prisma, {
         deliveryId: d.id,
-        amount: (due * 0.5).toFixed(2),
+        amount: (due - Number(half)).toFixed(2),
         paymentMethod: 'CASH',
         createdById: lebanonOps.id,
         clientMutationId: `seed-col-remaining-${d.id}`,

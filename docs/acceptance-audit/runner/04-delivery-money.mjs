@@ -60,7 +60,7 @@ for (const k of ['s1a', 's1c', 's1b']) {
   check('F-delivery', `${k} delivered and PAID, nothing left at door`, 'DELIVERED/PAID/0.00', `${d.deliveryStatus}/${d.paymentStatus}/${D(d.remainingAtDoor).toFixed(2)}`)
 }
 const overDone = await call('d1', 'POST', '/collections', { deliveryId: S.s1a.deliveryId, amount: '5.00', paymentMethod: 'Cash', clientMutationId: uid('col-after-paid') })
-record('F-delivery', 'Collecting again on a fully paid delivery', overDone.status < 300 ? 'OBSERVATION' : 'PASS', `status ${overDone.status} ${overDone.code ?? ''} — ${overDone.status < 300 ? 'accepted; the whole 5.00 is booked as customer advance' : 'refused'}`)
+check('F-delivery', 'Collecting again on a fully paid delivery is refused (no accidental double collection)', '409 DELIVERY_ALREADY_PAID', `${overDone.status} ${overDone.code ?? ''}`)
 if (overDone.status < 300) { expectPost(cust('c1'), 'ADVANCE', 0, '5.00', 'Collection on a paid delivery kept as advance'); expectPost(await drvAcc('d1'), 'COLLECTION', '5.00', 0, 'd1 holds the extra 5.00') }
 check('C-customer', 'c1 balance: 119.00 shipping charged − 119.00 collected + 50.50 own goods in the shared carton − extra advance', overDone.status < 300 ? '45.50' : '50.50', (await ledgerBalance(cust('c1'))).net.toFixed(2), { kind: 'money' })
 const relock = await refused('lebanon1', 'PATCH', `/deliveries/${S.s1a.deliveryId}/status`, { status: 'READY' })
@@ -138,7 +138,7 @@ await status('s3', 'OUT_FOR_DELIVERY')
 const d3s = await dget(S.s3.deliveryId)
 check('3A-release', 'Pay-before-release customer whose deposit covers the shipping: released, nothing left at the door', '0.00', D(d3s.remainingAtDoor).toFixed(2), { kind: 'money' })
 const dbl = await call('d3', 'POST', '/collections', { deliveryId: S.s3.deliveryId, amount: S.s3.expectCharge, paymentMethod: 'Cash', clientMutationId: uid('col-s3-double') })
-record('3A-release', 'Driver collects again what the deposit already paid', dbl.status < 300 ? 'OBSERVATION' : 'PASS', `status ${dbl.status} ${dbl.code ?? ''}; ${dbl.status < 300 ? 'accepted as customer ADVANCE (not as shipping) — no double shipping income, but cash taken twice' : 'refused'}`)
+check('3A-release', 'Driver cannot collect again what the deposit already paid', '409 DELIVERY_ALREADY_PAID', `${dbl.status} ${dbl.code ?? ''}`)
 if (dbl.status < 300) { expectPost(cust('c3'), 'ADVANCE', 0, S.s3.expectCharge, 'Second collection kept as advance'); expectPost(await drvAcc('d3'), 'COLLECTION', S.s3.expectCharge, 0, 'd3 holds the second collection') }
 await delivered('s3', 'd3')
 saveState()
@@ -147,7 +147,9 @@ saveState()
 setSection('F-c4-overpay')
 await assign(['s4'], 'd3'); await status('s4', 'OUT_FOR_DELIVERY')
 expectPost(cust('c4'), 'COLLECTION', 0, '60.00', 'c4 door collection', 'SHIPPING'); expectPost(cust('c4'), 'ADVANCE', 0, '20.00', 'c4 overpaid 20.00 → advance'); expectPost(LB, 'COLLECTION', '80.00', 0, 'Lebanon cashbox receives 80.00 from c4')
-await ok('lebanon1', 'POST', '/collections', { deliveryId: S.s4.deliveryId, amount: '80.00', paymentMethod: 'Cash', cashboxAccountId: LB, clientMutationId: uid('col-s4') })
+const noConfirm = await call('lebanon1', 'POST', '/collections', { deliveryId: S.s4.deliveryId, amount: '80.00', paymentMethod: 'Cash', cashboxAccountId: LB, clientMutationId: uid('col-s4-0') })
+check('F-delivery', 'Paying 80.00 for 60.00 without confirming the extra as an advance is refused', '422 COLLECTION_EXCEEDS_DUE', `${noConfirm.status} ${noConfirm.code ?? ''}`)
+await ok('lebanon1', 'POST', '/collections', { deliveryId: S.s4.deliveryId, amount: '80.00', paymentMethod: 'Cash', cashboxAccountId: LB, confirmAdvance: true, clientMutationId: uid('col-s4') })
 await delivered('s4', 'd3')
 const d4 = await dget(S.s4.deliveryId)
 check('F-delivery', 's4 overpaid: PAID, collected amount stays 60.00 on the delivery', 'PAID/60.00', `${d4.paymentStatus}/${D(d4.amountCollected).toFixed(2)}`)
@@ -203,8 +205,10 @@ note('6-concurrency', 'Simultaneous collections on the same delivery', { a: x1.s
 const after = await db.delivery.findUnique({ where: { id: S[k3].deliveryId } })
 check('6-concurrency', 'Two simultaneous collections never apply more than the amount due', true, D(after.amountCollected).plus(0).lte(D(after.amountDue)), { kind: 'true', evidence: `collected ${after.amountCollected} due ${after.amountDue}` })
 const okCount = [x1, x2].filter((x) => x.status < 300).length
+check('6-concurrency', 'Two clerks collecting the same remainder: the second is refused as already paid', '1 DELIVERY_ALREADY_PAID', `${okCount} ${[x1, x2].find((x) => x.status >= 300)?.code ?? ''}`)
 expectPost(cust('c2'), 'COLLECTION', 0, k3left, 'race: remainder of c2 partial delivery', 'SHIPPING')
 if (okCount === 2) expectPost(cust('c2'), 'ADVANCE', 0, k3left, 'race: second collection becomes advance')
+state.c2RaceAdvance = okCount === 2 ? k3left.toFixed(2) : '0.00'
 expectPost(LB, 'COLLECTION', k3left.times(okCount), 0, `race: Lebanon cashbox receives ${okCount} collection(s)`)
 saveState()
 

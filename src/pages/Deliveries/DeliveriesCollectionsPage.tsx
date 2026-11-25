@@ -342,6 +342,7 @@ export function DeliveriesCollectionsPage() {
     paymentMethod?: string,
     notes?: string,
     cashboxAccountId?: string,
+    confirmAdvance?: boolean,
   ) => {
     if (!collectionTarget) return
     try {
@@ -351,6 +352,7 @@ export function DeliveriesCollectionsPage() {
         paymentMethod: paymentMethod ?? 'Cash',
         notes: notes || undefined,
         cashboxAccountId,
+        confirmAdvance,
       })
       showToast(
         `Payment of ${formatMoney(amount, collectionTarget.currency.code)} recorded.`,

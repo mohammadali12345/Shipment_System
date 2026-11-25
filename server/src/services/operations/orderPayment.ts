@@ -26,8 +26,8 @@ export interface OrderPayment {
 /**
  * The payment status of customer orders, taken from the ledger (customer accounts only), per currency:
  *  - charges: GOODS_CHARGE / COMMISSION posted on the order's receivings, SHIPPING_CHARGE posted on its shipments;
- *  - payments: the part of each collection applied to its shipments, and the customer's deposits/credit applied to
- *    the order's charges (customerCredit.ts);
+ *  - payments: the part of each collection applied to its shipments, office payments given to its deliveries and
+ *    goods, and the customer's deposits/credit applied to the order's charges (customerCredit.ts);
  *  - a reversal cancels the entry it reverses.
  * Nothing charged and nothing paid → UNPAID. Everything charged is paid → PAID. Otherwise PARTIAL.
  */
@@ -73,7 +73,7 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
       reversesEntryId: null,
       OR: [
         { referenceType: 'RECEIVING', referenceId: { in: receivingIds }, type: { in: ['GOODS_CHARGE', 'COMMISSION'] } },
-        { referenceType: 'SHIPMENT', referenceId: { in: shipmentIds }, type: 'SHIPPING_CHARGE' },
+        { referenceType: 'SHIPMENT', referenceId: { in: shipmentIds }, type: { in: ['SHIPPING_CHARGE', 'ADDITIONAL_FEE'] } },
         // Only the applied part (type COLLECTION); an overpayment is posted separately as ADVANCE and belongs to no order.
         { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, type: 'COLLECTION' },
       ],
@@ -104,8 +104,10 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
   // credit left from the customer's other deposits and overpayments. A deposit larger than its order's charges is
   // therefore not counted twice: the extra stays customer credit or pays another order's charges.
   const credit = await allocateCustomerCredit(prisma, [...new Set(orderCustomer.values())])
+  // Office payments (owner decision 25 Nov 2026): the part given to the order's own deliveries and goods counts too, so
+  // the order agrees with the door, the invoice and the ledger.
   for (const orderId of orderIds) {
-    for (const [currencyId, amount] of credit.depositToOrder.get(orderId) ?? []) {
+    for (const [currencyId, amount] of [...(credit.depositToOrder.get(orderId) ?? []), ...(credit.officeToOrder.get(orderId) ?? [])]) {
       const perCurrency = sums.get(orderId) ?? new Map<string, Acc>()
       const acc = perCurrency.get(currencyId)
       if (!acc) continue // nothing charged to this order in that currency (cannot happen: credit only goes to charges)

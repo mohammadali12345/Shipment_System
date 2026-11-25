@@ -116,3 +116,13 @@ reason) be added, separate from reversal (which means "entered by mistake")?
 
 Once approved, I will implement it as one shared allocation (like the office-payment allocation), add regression
 tests, and re-run the acceptance audit's reconciliation.
+
+## 5. Additions approved and implemented on 25 Nov 2026 (update 3)
+
+- **Order balances** count office payments given to the order's deliveries and goods (same allocation).
+- **Office money that found no delivery or goods item** joins the customer's credit from the time it was paid. If it
+  is still unused, it settles shipping still charged on cancelled or returned deliveries (never deposits).
+- **Manual fees** are eligible charges: after goods and shipping inside an order, and in time order (only unused
+  credit; settled amounts never move).
+- **Collections** cannot exceed what is left at the door unless the extra is explicitly confirmed as the customer's
+  advance (`confirmAdvance`).

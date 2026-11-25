@@ -57,30 +57,30 @@
   },
   {
     "area": "3E-invoice",
-    "name": "c2 invoice: the race overpayment (customer credit) is applied once",
-    "expected": "6.87",
-    "actual": "6.87",
+    "name": "c2 invoice: customer credit applied once (none when the race was refused)",
+    "expected": "0.00",
+    "actual": "0.00",
     "result": "PASS"
   },
   {
     "area": "3E-invoice",
     "name": "c2 invoice remaining",
-    "expected": "450.63",
-    "actual": "450.63",
+    "expected": "457.50",
+    "actual": "457.50",
     "result": "PASS"
   },
   {
     "area": "3E-invoice",
     "name": "c2 invoice remaining equals the customer ledger balance (no other activity)",
-    "expected": "450.63",
-    "actual": "450.63",
+    "expected": "457.50",
+    "actual": "457.50",
     "result": "PASS"
   },
   {
     "area": "3E-invoice",
     "name": "Issuing an invoice posts nothing to the ledger",
-    "expected": "450.63",
-    "actual": "450.63",
+    "expected": "457.50",
+    "actual": "457.50",
     "result": "PASS"
   },
   {
@@ -105,7 +105,7 @@
     "expected": "%PDF",
     "actual": "%PDF",
     "result": "PASS",
-    "evidence": "4471 bytes"
+    "evidence": "3656 bytes"
   },
   {
     "area": "security",
@@ -506,7 +506,7 @@
     "area": "6-edge",
     "name": "Two employees edit the same customer at the same time",
     "expected": "",
-    "actual": "both 200/200; last write wins (\"Address written by Emre\") — no edit-conflict warning",
+    "actual": "both 200/200; last write wins (\"Address written by Selin\") — no edit-conflict warning",
     "result": "OBSERVATION"
   },
   {
@@ -547,5 +547,34 @@
     "actual": "true",
     "result": "PASS",
     "evidence": "400"
+  },
+  {
+    "area": "3A-fees",
+    "name": "c3 ledger after the 12.00 fee: 1.80 + 12.00 = 13.80",
+    "expected": "13.80",
+    "actual": "13.80",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-fees",
+    "name": "c3 ledger after a 20.00 deposit: 13.80 − 20.00 = −6.20 (credit)",
+    "expected": "-6.20",
+    "actual": "-6.20",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-fees",
+    "name": "The fee takes only unused credit: s3 keeps its deposit share",
+    "expected": "21.00",
+    "actual": "21.00",
+    "result": "PASS"
+  },
+  {
+    "area": "3A-fees",
+    "name": "Order o1 counts the fee on its shipment as still owed",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS",
+    "evidence": "PARTIAL"
   }
 ]

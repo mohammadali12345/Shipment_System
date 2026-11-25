@@ -2,6 +2,93 @@
 
 Date: 24 Nov 2026 · Branch `feature/p0-workflow-fixes` · nothing pushed, nothing deployed.
 
+## Update 3 — 25 Nov 2026: order balances, manual fees, duplicate collections; credit notes investigated
+
+**1. Office payments now count in order balances (approved).**
+- An order is now paid by:
+  - door collections on its shipments;
+  - office payments given to its deliveries and goods;
+  - deposits and customer credit applied to its charges.
+- All of it comes from the same allocation (`customerCredit.ts`), so order, door, invoice, statement and ledger
+  agree.
+- Office money that no delivery or goods item could take is no longer left unaccounted for. Examples: a "for
+  shipping" payment when only a fee is open, or a payment kept as credit. That money joins the customer's credit from
+  the time it was paid.
+- If such office money is still unused, it settles shipping still charged on the customer's cancelled or returned
+  deliveries, because the customer paid the account. Deposits never go there (rule R2), and **no charge is
+  cancelled**.
+  - Before this, Hiba's statement said "credit not yet used 11.00" while her ledger was 0.00.
+
+**2. Manual fees take available credit (approved).**
+- Eligible fees are what Finance charges with "charge":
+  - additional fees;
+  - manual shipping or goods charges;
+  - an extra shipping charge on a shipment beyond its check-in charge.
+- They take only credit that is still unused, in time order. A deposit already applied to a delivery never moves to a
+  later fee.
+- A fee on a shipment belongs to that shipment's order and counts in the order balance.
+
+**3. Duplicate collection is blocked (approved).**
+- Collecting on a delivery with nothing left is refused: `DELIVERY_ALREADY_PAID` (409). That covers a delivery paid
+  at the door, at the office or by deposit.
+- Collecting more than is left is refused: `COLLECTION_EXCEEDS_DUE` (422).
+- The extra is recorded as the customer's advance only when the person explicitly confirms it. On screen this is the
+  "keep the extra as the customer's advance" box in the Collect dialog; in the API it is `confirmAdvance: true`.
+- This holds even when the screen is bypassed.
+- Retrying a recorded collection (same request id) still returns the original.
+- Two clerks collecting the same remainder at the same moment: one succeeds, the other is refused.
+
+**4. Cancelled / returned deliveries — investigation only.** See [CREDIT_NOTE_PROPOSAL.md](CREDIT_NOTE_PROPOSAL.md).
+It describes what happens today, proposes a credit-note process (no migration), and lists six decisions. **Nothing
+is cancelled automatically.**
+
+**Verified:**
+- `deposit-allocation` extended to 13 steps:
+  - step 6: an unconfirmed overpayment is refused;
+  - step 8: office payments put both orders at 0.00 remaining and PAID;
+  - steps 11–12: manual fees take only unused credit, and settled deliveries keep theirs;
+  - step 13: duplicate collection refused, then confirmed as an advance.
+- After every step it checks against the ledger:
+  - credit conservation (now including office leftovers);
+  - ledger balance = open at the doors + goods + fees − unused credit.
+- Older tests that silently turned a second collection into an advance now prove the refusal first, then use the
+  explicit confirmation. A new race test shows that, unconfirmed, only what is due is accepted.
+- Server: **604 tests pass; only the 2 known baselines fail.**
+- Client: 14 tests pass, the build succeeds.
+- **Full acceptance audit replayed from an empty database: 298 checks pass, 0 fail.**
+- **Independent reconciliation (`reconcile.mjs`):**
+  - 0 unexplained ledger differences;
+  - 0 credit problems (applied + unused = credit in force, no charge covered twice);
+  - 0 statement problems (every closing balance = the ledger);
+  - **0 order problems** — every order's remaining equals what is open on its own deliveries, goods, fees and
+    cancelled/returned charges (CO-0005 included);
+  - 12 of 12 deliveries agree.
+  - New in this run: Rima's 12.00 fee stays open with no spare credit; her next 20.00 deposit pays the oldest open
+    charges (goods 1.80, then the fee 12.00) and leaves 6.20 as credit. Layla's 30.00 fee on her shipment shows on
+    her order.
+- **Browser:**
+  - Collecting 60.00 on a 50.00 delivery was blocked on screen until the advance box was ticked.
+  - Once confirmed, it posted 50.00 collection + 10.00 advance, and the delivery is PAID.
+  - A direct API attempt to collect again was refused with `DELIVERY_ALREADY_PAID`.
+  - The hand-declared postings reconcile at 0.00. Screenshots were refreshed in `evidence/screens/`.
+
+**Remaining discrepancies or decisions (no known financial discrepancy left in the audited flows):**
+1. Credit notes for cancelled/returned deliveries — six decisions in CREDIT_NOTE_PROPOSAL.md. Until then, such a
+   charge stays owed unless office money paid it.
+2. If a manual shipping charge is entered on a shipment *before* the load is checked in, it is taken as that
+   shipment's check-in charge, and the real check-in charge as the fee. Totals stay right; only the labels swap.
+   Possible fix: record manual charges with a reference (rare).
+3. The earlier open decisions are unchanged:
+   - linking another customer's merchant order;
+   - roles (Finance invoices/orders, Owner approvals);
+   - shortage repayment;
+   - cashbox day close;
+   - stale cash-count approval;
+   - duplicate customers;
+   - LBP accounts.
+
+---
+
 ## Update 2 — 25 Nov 2026: deposit rules implemented; statement defect D11 found and fixed
 
 **Implemented: deposits** (approved decisions A, B, C; details in DEPOSIT_ALLOCATION_RULES.md).

@@ -152,6 +152,12 @@ export async function recordCollection(
     clientMutationId?: string
     actingDriverId?: string | null
     cashboxAccountId?: string
+    /**
+     * Owner decision 25 Nov 2026: money beyond what is left at the door (nothing left on a delivery already paid at the
+     * door, at the office or by deposit) is refused unless the person confirms the customer really wants to leave it
+     * on account as an advance. This stops accidental double collection.
+     */
+    confirmAdvance?: boolean
   },
 ) {
   return financialTransaction(prisma, async (tx) => {
@@ -209,6 +215,20 @@ export async function recordCollection(
     // Any excess is a future-order deposit credited to the customer's account.
     const appliedToDelivery = amount.gt(remaining) ? remaining : amount
     const futureDeposit = money(amount.minus(appliedToDelivery))
+    if (futureDeposit.gt(0) && !input.confirmAdvance) {
+      if (remaining.lte(0)) {
+        throw new AppError(
+          'DELIVERY_ALREADY_PAID',
+          'Nothing is left to collect on this delivery: it is already paid (at the door, at the office or from the customer’s deposit). Do not collect again. If the customer really wants to leave money on account, confirm it as an advance.',
+          409,
+        )
+      }
+      throw new AppError(
+        'COLLECTION_EXCEEDS_DUE',
+        `Only ${remaining.toFixed(2)} is left to collect. The extra ${futureDeposit.toFixed(2)} is recorded only if you confirm the customer wants to keep it on account as an advance.`,
+        422,
+      )
+    }
 
     const collectionNumber = await nextNumber(tx, 'collection', 'COL-', 4)
     const collection = await tx.collection.create({

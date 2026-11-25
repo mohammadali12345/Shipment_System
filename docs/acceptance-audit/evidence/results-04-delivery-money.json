@@ -83,16 +83,16 @@
   },
   {
     "area": "F-delivery",
-    "name": "Collecting again on a fully paid delivery",
-    "expected": "",
-    "actual": "status 200  — accepted; the whole 5.00 is booked as customer advance",
-    "result": "OBSERVATION"
+    "name": "Collecting again on a fully paid delivery is refused (no accidental double collection)",
+    "expected": "409 DELIVERY_ALREADY_PAID",
+    "actual": "409 DELIVERY_ALREADY_PAID",
+    "result": "PASS"
   },
   {
     "area": "C-customer",
     "name": "c1 balance: 119.00 shipping charged − 119.00 collected + 50.50 own goods in the shared carton − extra advance",
-    "expected": "45.50",
-    "actual": "45.50",
+    "expected": "50.50",
+    "actual": "50.50",
     "result": "PASS"
   },
   {
@@ -240,10 +240,17 @@
   },
   {
     "area": "3A-release",
-    "name": "Driver collects again what the deposit already paid",
-    "expected": "",
-    "actual": "status 200 ; accepted as customer ADVANCE (not as shipping) — no double shipping income, but cash taken twice",
-    "result": "OBSERVATION"
+    "name": "Driver cannot collect again what the deposit already paid",
+    "expected": "409 DELIVERY_ALREADY_PAID",
+    "actual": "409 DELIVERY_ALREADY_PAID",
+    "result": "PASS"
+  },
+  {
+    "area": "F-delivery",
+    "name": "Paying 80.00 for 60.00 without confirming the extra as an advance is refused",
+    "expected": "422 COLLECTION_EXCEEDS_DUE",
+    "actual": "422 COLLECTION_EXCEEDS_DUE",
+    "result": "PASS"
   },
   {
     "area": "F-delivery",
@@ -337,10 +344,17 @@
     "evidence": "collected 13.75 due 18"
   },
   {
+    "area": "6-concurrency",
+    "name": "Two clerks collecting the same remainder: the second is refused as already paid",
+    "expected": "1 DELIVERY_ALREADY_PAID",
+    "actual": "1 DELIVERY_ALREADY_PAID",
+    "result": "PASS"
+  },
+  {
     "area": "3C-driver",
     "name": "d1 holds exactly what he collected",
-    "expected": "124.00",
-    "actual": "124.00",
+    "expected": "119.00",
+    "actual": "119.00",
     "result": "PASS"
   },
   {
@@ -466,15 +480,15 @@
   {
     "area": "3D-cashbox",
     "name": "Approved count: book balance now equals counted cash",
-    "expected": "2018.82",
-    "actual": "2018.82",
+    "expected": "1985.95",
+    "actual": "1985.95",
     "result": "PASS"
   },
   {
     "area": "3D-cashbox",
     "name": "A rejected count does not change the ledger",
-    "expected": "2018.82",
-    "actual": "2018.82",
+    "expected": "1985.95",
+    "actual": "1985.95",
     "result": "PASS"
   },
   {
@@ -489,7 +503,7 @@
     "area": "3D-cashbox",
     "name": "Approving a count after cash moved",
     "expected": "",
-    "actual": "applied the stale −1.00; balance 2057.82 (= counted 2017.82 + 40.00 moved since). Correct in this case, but the count is not re-checked.",
+    "actual": "applied the stale −1.00; balance 2024.95 (= counted 1984.95 + 40.00 moved since). Correct in this case, but the count is not re-checked.",
     "result": "OBSERVATION"
   },
   {

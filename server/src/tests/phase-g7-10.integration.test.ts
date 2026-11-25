@@ -187,14 +187,18 @@ describe.skipIf(!runIntegration)('phase G7-G10 (PostgreSQL)', () => {
     const collectionCount = await prisma.collection.count({ where: { deliveryId: delivery.id } })
     expect(collectionCount).toBe(2)
 
-    // A $1 collection on a fully-paid delivery succeeds: the full $1 becomes an ADVANCE credit on the customer account
+    // A $1 collection on a fully-paid delivery is refused unless confirmed (owner decision 25 Nov 2026); confirmed, the
+    // full $1 becomes an ADVANCE credit on the customer account
     const cashbox = await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })
+    await expect(recordCollection(prisma, { deliveryId: delivery.id, amount: '1.00', paymentMethod: 'Cash', createdById: lebanon.id, cashboxAccountId: cashbox.id }))
+      .rejects.toMatchObject({ code: 'DELIVERY_ALREADY_PAID' })
     await recordCollection(prisma, {
       deliveryId: delivery.id,
       amount: '1.00',
       paymentMethod: 'Cash',
       createdById: lebanon.id,
       cashboxAccountId: cashbox.id,
+      confirmAdvance: true,
     })
     const afterOver = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
     // amountCollected stays capped at amountDue; the $1 goes as ADVANCE not delivery payment

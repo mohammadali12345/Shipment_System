@@ -151,10 +151,10 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
         customerName={collectFor?.customer?.name}
         shipmentNumber={collectFor?.shipment?.shipmentNumber}
         submitting={recordCollection.isPending}
-        onSubmit={async (amount, paymentMethod, notes, cashboxAccountId) => {
+        onSubmit={async (amount, paymentMethod, notes, cashboxAccountId, confirmAdvance) => {
           if (!collectFor) return
           try {
-            await recordCollection.mutateAsync({ deliveryId: collectFor.id, amount, paymentMethod: paymentMethod ?? 'Cash', notes: notes || undefined, cashboxAccountId })
+            await recordCollection.mutateAsync({ deliveryId: collectFor.id, amount, paymentMethod: paymentMethod ?? 'Cash', notes: notes || undefined, cashboxAccountId, confirmAdvance })
             showToast(`Payment of ${formatMoney(amount, collectFor.currency.code)} recorded.`, 'success')
             setCollectFor(null)
             void query.refetch()

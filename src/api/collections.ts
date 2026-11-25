@@ -14,6 +14,8 @@ export interface RecordCollectionInput {
   notes?: string
   clientMutationId?: string
   cashboxAccountId?: string
+  /** The customer intentionally pays more than is left: the server keeps the extra as an advance only when true. */
+  confirmAdvance?: boolean
 }
 
 export type CollectionListResponse = PaginatedResponse<ApiCollectionListItem> & {

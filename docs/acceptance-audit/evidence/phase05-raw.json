@@ -6,7 +6,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "71184b18-b90f-4b8d-8806-1b15a4673fc2",
+      "id": "eff72dfc-6b86-4610-9d4b-e85c843bb1d5",
       "code": "C-022",
       "name": "Acc Customer Omar Khalil",
       "phone": "+96171300002",
@@ -17,9 +17,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "0fa915b4-b11e-4f75-bc00-783e15f60d7a",
+        "shipmentId": "e2b1b96f-5824-4258-a2fd-7c606d365f7f",
         "shipmentNumber": "SHP-00023",
-        "date": "2026-11-25T12:47:34.040Z",
+        "date": "2026-11-25T17:21:02.168Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "8.0",
@@ -51,9 +51,9 @@
         }
       },
       {
-        "shipmentId": "39e94fc8-6160-451b-8c11-384ad2fe75f6",
+        "shipmentId": "996edbc2-0c29-44b4-a795-98557c009367",
         "shipmentNumber": "SHP-00024",
-        "date": "2026-11-25T12:47:34.081Z",
+        "date": "2026-11-25T17:21:02.209Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "1.5",
@@ -81,13 +81,13 @@
           "commission": "6.00",
           "owed": "606.00",
           "paidEstimated": "148.50",
-          "paidDeposit": "6.87"
+          "paidDeposit": "0.00"
         }
       },
       {
-        "shipmentId": "b4df3c00-e2cd-4488-aff2-185a3855fdee",
+        "shipmentId": "ecdaceba-e3b1-4902-a886-1889bf94798c",
         "shipmentNumber": "SHP-00025",
-        "date": "2026-11-25T12:47:38.611Z",
+        "date": "2026-11-25T17:21:06.039Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "4.0",
@@ -131,13 +131,12 @@
       "paidRecorded": "13.75",
       "paidEstimatedShipping": "50.00",
       "paidEstimatedGoods": "300.00",
-      "paidDeposit": "6.87",
-      "paidTotal": "370.62",
-      "remaining": "450.63"
+      "paidDeposit": "0.00",
+      "paidTotal": "363.75",
+      "remaining": "457.50"
     },
     "remarks": [
-      "\"Estimated\" payments come from payments on your account that are not tied to one shipment. Your account statement is the exact record.",
-      "Your deposit is used first for the goods and shipping of the order it was paid for, then for your other charges, oldest first."
+      "\"Estimated\" payments come from payments on your account that are not tied to one shipment. Your account statement is the exact record."
     ]
   },
   "c4preview": {
@@ -147,7 +146,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "4780fe9a-0769-42a1-b3d1-55c7fd846528",
+      "id": "d557a66e-1c78-4f2c-9850-15ac36e48f01",
       "code": "C-024",
       "name": "Acc Customer Tarek Nassar",
       "phone": "+96171300004",
@@ -158,9 +157,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "69747fd2-94cb-48ca-bdaf-542232c5a2e1",
+        "shipmentId": "8a365433-323e-4d11-b80e-e774acb621d5",
         "shipmentNumber": "SHP-00030",
-        "date": "2026-11-25T12:47:34.303Z",
+        "date": "2026-11-25T17:21:02.421Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "12.0",
@@ -221,7 +220,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "c1a8870f-f5df-454f-851f-8f0db9e4363d",
+      "id": "5da8c8e7-0bc0-4adf-9361-23eac779756d",
       "code": "C-021",
       "name": "Acc Customer Layla Haddad",
       "phone": "+96171300001",
@@ -232,9 +231,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "c38d9f95-eaf7-44c8-8ee8-133d9cf15d99",
+        "shipmentId": "6e8b3fa9-5815-475d-a032-4ef644f791f2",
         "shipmentNumber": "SHP-00031",
-        "date": "2026-11-25T12:47:34.303Z",
+        "date": "2026-11-25T17:21:02.421Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "3.0",
@@ -262,7 +261,7 @@
           "commission": "0.50",
           "owed": "50.50",
           "paidEstimated": "0.00",
-          "paidDeposit": "5.00"
+          "paidDeposit": "0.00"
         }
       }
     ],
@@ -279,13 +278,11 @@
       "paidRecorded": "15.00",
       "paidEstimatedShipping": "0.00",
       "paidEstimatedGoods": "0.00",
-      "paidDeposit": "5.00",
-      "paidTotal": "20.00",
-      "remaining": "45.50"
+      "paidDeposit": "0.00",
+      "paidTotal": "15.00",
+      "remaining": "50.50"
     },
-    "remarks": [
-      "Your deposit is used first for the goods and shipping of the order it was paid for, then for your other charges, oldest first."
-    ]
+    "remarks": []
   },
   "c3": {
     "invoice": {
@@ -306,6 +303,6 @@
       "remaining": "0.00"
     },
     "workspaceMoney": null,
-    "ledger": "-19.20"
+    "ledger": "1.80"
   }
 }
