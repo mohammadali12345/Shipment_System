@@ -8,7 +8,7 @@ import { calculateShippingCharge, d, money, weight } from '../../utils/decimal.j
 import { parseWeightInput, parseWeightInputOptional, resolveGoodsValue } from '../../utils/validation.js'
 import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExceptionRate } from './shippingRate.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
-import { financialTransaction, lockRow } from '../finance/concurrency.js'
+import { financialTransaction, isUniqueViolation, lockRow } from '../finance/concurrency.js'
 import { assertCustomerCanBeChargedIn } from '../finance/ledger.js'
 import { parseMoneyInput } from '../../utils/moneyString.js'
 import { postedSharedShares } from '../finance/goodsPlan.js'
@@ -267,7 +267,8 @@ export async function createReceiving(
   // For multi-customer receiving, the header customer is the first line's customer
   const headerCustomerId = linesToCreate[0].customerId
 
-  return prisma.$transaction(async (tx) => {
+  try {
+  return await prisma.$transaction(async (tx) => {
     if (input.clientMutationId) {
       const existing = await tx.receiving.findUnique({ where: { clientMutationId: input.clientMutationId } })
       if (existing) return existing
@@ -357,7 +358,7 @@ export async function createReceiving(
       })
     }
 
-    await writeAudit(prisma, {
+    await writeAudit(tx, {
       userId: input.createdById,
       action: 'CREATE',
       entityType: 'Receiving',
@@ -367,6 +368,24 @@ export async function createReceiving(
 
     return receiving
   })
+  } catch (error) {
+    // Two requests at the same moment: the check above cannot see the other one's uncommitted row, so the database
+    // unique keys decide. The same request sent twice returns the receiving already recorded; a second receiving
+    // with a bag number already used gets the same clear refusal as the check above.
+    if (input.clientMutationId && isUniqueViolation(error, 'client_mutation_id')) {
+      const existing = await prisma.receiving.findUnique({ where: { clientMutationId: input.clientMutationId } })
+      if (existing) return existing
+    }
+    if (input.packageBagNumber && isUniqueViolation(error, 'package_bag_number')) {
+      const winner = await prisma.receiving.findUnique({ where: { packageBagNumber: input.packageBagNumber }, select: { receivingNumber: true } })
+      throw new AppError(
+        'DUPLICATE_BAG_NUMBER',
+        `Bag / barcode number "${input.packageBagNumber}" is already recorded on receiving ${winner?.receivingNumber ?? 'another receiving'}. Each parcel must have a unique number.`,
+        409,
+      )
+    }
+    throw error
+  }
 }
 
 /**
