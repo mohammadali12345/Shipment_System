@@ -1,3 +1,4 @@
+import { EntityLink } from '../../components/shared/EntityLink'
 import {
   ArrowLeft,
   Banknote,
@@ -135,7 +136,7 @@ function DeliveryTable({
                   )}
                 </td>
                 <td>
-                  <span className="cell-primary">{d.customer?.name ?? '—'}</span>
+                  <EntityLink kind="customer" id={d.customer?.id} className="cell-primary">{d.customer?.name ?? '—'}</EntityLink>
                 </td>
                 <td className="text-[var(--color-text-secondary)]">{d.area?.name ?? '—'}</td>
                 <td className="col-numeric">
@@ -381,11 +382,11 @@ export function DriverProfilePage() {
                         <td>
                           <span className="cell-primary">{c.collectionNumber}</span>
                         </td>
-                        <td className="text-[var(--color-brand-link)]">
-                          {c.shipment?.shipmentNumber ?? '—'}
+                        <td>
+                          <EntityLink kind="shipment" id={c.shipment?.id}>{c.shipment?.shipmentNumber ?? '—'}</EntityLink>
                         </td>
                         <td className="text-[var(--color-text-secondary)]">
-                          {c.customer?.name ?? '—'}
+                          <EntityLink kind="customer" id={c.customer?.id}>{c.customer?.name ?? '—'}</EntityLink>
                         </td>
                         <td className="col-numeric">
                           <Money

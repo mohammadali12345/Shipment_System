@@ -186,6 +186,11 @@ describe.skipIf(!runIntegration)('Shipping credit notes (isolated database)', ()
   }, 60_000)
 
   it('6. exceptional credit on a delivered unpaid parcel lowers what is left at the door; collection cannot exceed it', async () => {
+    // D4–D7 come from one check-in, so which of them is "oldest" varies between runs. The 50.00 freed in step 4 pays the
+    // oldest open deliveries first, so D6 may already be fully paid. D6 and D7 are both untouched here: use the one that
+    // still has money due as "D6" (step 7 only needs the other one still waiting for delivery).
+    const pre = await view()
+    if (Number(pre.door.D6.left) === 0 && Number(pre.door.D7.left) > 0) [S.D6, S.D7] = [S.D7, S.D6]
     await ok('lebanon', 'POST', `/deliveries/${S.D6.del}/assign-driver`, { driverId: driver }).catch(() => undefined)
     await status('D6', 'OUT_FOR_DELIVERY')
     await status('D6', 'DELIVERED')

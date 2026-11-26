@@ -68,6 +68,7 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
   const [collectFor, setCollectFor] = useState<ApiDeliveryListItem | null>(null)
 
   if (query.isLoading) return <div className="p-4"><TableSkeleton rows={6} cols={7} /></div>
+  if (query.isError) return <p role="alert" className="p-6 text-[13px] text-[var(--color-danger-text)]">{apiErrorMessage(query.error, 'This list could not be loaded.')}</p>
   if (rows.length === 0) return <div className="p-6"><EmptyState title={search ? 'No matches' : 'All done here'} message={search ? `Nothing matches “${search}”.` : emptyText ?? 'Nothing waiting here.'} /></div>
 
   return (

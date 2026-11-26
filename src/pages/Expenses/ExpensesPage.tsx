@@ -54,7 +54,7 @@ import { ReverseModal, type ReverseTarget } from '../../components/finance/Rever
 import { useAuth } from '../../app/providers/AuthProvider'
 import { useQuickIntent } from '../../lib/useQuickIntent'
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 25 // large volumes: fewer page turns
 
 /* ─── Office breakdown chart ────────────────────────────────────────────── */
 

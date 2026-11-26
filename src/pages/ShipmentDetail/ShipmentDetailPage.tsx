@@ -1,3 +1,4 @@
+import { EntityLink } from '../../components/shared/EntityLink'
 import { ArrowLeft, MoreHorizontal } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useOpenEditFromNavigation } from '../../lib/useOpenEditFromNavigation'
@@ -222,7 +223,7 @@ export function ShipmentDetailPage() {
             </div>
             <div>
               <dt className="text-[var(--color-text-muted)]">Related receiving</dt>
-              <dd className="mt-0.5 font-semibold">{receiving?.receivingNumber ?? '—'}</dd>
+              <dd className="mt-0.5 font-semibold"><EntityLink kind="receiving" id={receiving?.id}>{receiving?.receivingNumber ?? '—'}</EntityLink></dd>
             </div>
             <div>
               <dt className="text-[var(--color-text-muted)]">Load</dt>
@@ -265,7 +266,7 @@ export function ShipmentDetailPage() {
         <DetailCard>
           <SectionHeading label="Delivery" accent="delivery" />
           <p className="mt-2 text-[13px] text-[var(--color-text-secondary)]">
-            {delivery.deliveryNumber ?? delivery.id} · Driver: {delivery.driver?.name ?? 'Unassigned'}
+            {delivery.deliveryNumber ?? delivery.id} · Driver: {delivery.driver ? <EntityLink kind="driver" id={delivery.driver.id}>{delivery.driver.name}</EntityLink> : 'Unassigned'}
           </p>
         </DetailCard>
       ) : null}

@@ -480,7 +480,7 @@ export interface GoodsReturnView {
   settlements: Array<{ id: string; number: string; method: GoodsRefundMethod; goods: string; commission: string; at: string; reversed: boolean; note: string | null }>
 }
 
-export async function listGoodsReturns(db: Db, filter: { ids?: string[]; receivingId?: string; customerId?: string; merchantId?: string; openClaimsOnly?: boolean }): Promise<GoodsReturnView[]> {
+export async function listGoodsReturns(db: Db, filter: { ids?: string[]; receivingId?: string; customerId?: string; merchantId?: string; openClaimsOnly?: boolean; pendingOnly?: boolean }): Promise<GoodsReturnView[]> {
   const rows = await db.goodsReturn.findMany({
     where: {
       ...(filter.ids ? { id: { in: filter.ids } } : {}),
@@ -488,6 +488,7 @@ export async function listGoodsReturns(db: Db, filter: { ids?: string[]; receivi
       ...(filter.customerId ? { customerId: filter.customerId } : {}),
       ...(filter.merchantId ? { merchantId: filter.merchantId } : {}),
       ...(filter.openClaimsOnly ? { refundStatus: { in: OPEN_CLAIM } } : {}),
+      ...(filter.pendingOnly ? { refundStatus: 'PENDING_APPROVAL', physicalStatus: { not: 'CANCELLED' } } : {}),
     },
     include: {
       receiving: { select: { receivingNumber: true } },

@@ -21,6 +21,9 @@ export interface AppAlert {
 }
 
 export const searchApi = {
+  /** Exact code (bag, receiving, shipment, delivery or load number) → the one record it opens, or null. */
+  scan: (code: string, signal?: AbortSignal) =>
+    apiRequest<{ match: { type: 'receiving' | 'shipment' | 'delivery' | 'load'; id: string; label: string; to: string } | null }>(`/search/scan${buildQuery({ code })}`, { signal }),
   search: (q: string, signal?: AbortSignal) =>
     apiRequest<{ groups: SearchGroup[] }>(`/search${buildQuery({ q })}`, { signal }),
   alerts: (signal?: AbortSignal) => apiRequest<{ data: AppAlert[] }>('/dashboard/alerts', { signal }),

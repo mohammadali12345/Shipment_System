@@ -1,3 +1,4 @@
+import { ScanBox } from '../../components/shared/ScanBox'
 import { Banknote, Warehouse } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -48,6 +49,7 @@ export function LebanonWorkspacePage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ScanBox className="w-full sm:w-80" />
           {can('deliveries:read') ? <Button size="sm" variant="secondary" icon={<Warehouse className="size-4" />} onClick={() => navigate('/warehouse-distribution')}>Depot view</Button> : null}
           {can('handovers:read') ? <Button size="sm" variant="secondary" icon={<Banknote className="size-4" />} onClick={() => navigate('/hand-over')}>Driver cash hand over</Button> : null}
         </div>

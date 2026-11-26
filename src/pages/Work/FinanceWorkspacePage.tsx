@@ -24,6 +24,14 @@ import { useUrlState } from '../../hooks/useUrlState'
 import { formatDateTime, formatMoney } from '../../lib/formatters'
 import { RecordPaymentModal } from '../Accounts/RecordPaymentModal'
 import { DecisionModal } from '../Cashboxes/CashboxesPage'
+import { goodsReturnsApi } from '../../api/goodsReturns'
+import { GoodsReturnsPanel } from '../TurkeyReceiving/GoodsReturnsPanel'
+import { EntityLink } from '../../components/shared/EntityLink'
+
+/** A queue that could not be loaded says so (never "All done" next to a non-zero count). */
+function QueueError({ error }: { error: unknown }) {
+  return <p role="alert" className="p-6 text-[13px] text-[var(--color-danger-text)]">{apiErrorMessage(error, 'This list could not be loaded.')}</p>
+}
 
 const PAGE_SIZE = 20
 
@@ -77,6 +85,7 @@ export function FinanceWorkspacePage() {
                 : kind === 'drivers' ? <DriversQueue />
                 : kind === 'deliveries' ? <DeliveryWorkTable queue={key} search={url.q} onChanged={refresh} />
                 : kind === 'reversals' ? <ReversalsQueue page={page} setPage={setPage} />
+                : kind === 'refunds' ? <RefundsQueue which={key === 'pending' ? 'pending' : 'open'} onChanged={refresh} />
                 : null}
             </>
           )}
@@ -92,6 +101,7 @@ function CountsQueue({ status, page, setPage, onChanged }: { status: string; pag
   const [deciding, setDeciding] = useState<CashCountRow | null>(null)
   const rows = query.data?.data ?? []
   if (query.isLoading) return <div className="p-4"><TableSkeleton rows={4} cols={6} /></div>
+  if (query.isError) return <QueueError error={query.error} />
   if (rows.length === 0) return <div className="p-6"><EmptyState title="All done here" message="No cash count is waiting for a decision." /></div>
   return (
     <div>
@@ -134,6 +144,7 @@ function AccountsQueue({ type, search, page, setPage, onChanged }: { type: strin
   const rows = query.data?.data ?? []
   const merchants = type === 'MERCHANT'
   if (query.isLoading) return <div className="p-4"><TableSkeleton rows={6} cols={5} /></div>
+  if (query.isError) return <QueueError error={query.error} />
   if (rows.length === 0) return <div className="p-6"><EmptyState title={search ? 'No matches' : 'All settled'} message={merchants ? 'We owe no merchant anything.' : 'No customer owes money.'} /></div>
   return (
     <div>
@@ -192,6 +203,7 @@ function DriversQueue() {
   const query = useQuery({ queryKey: ['handovers', 'overview', 'work'], queryFn: ({ signal }) => driverMoneyApi.overview(signal) })
   const rows = (query.data?.data ?? []).filter((r) => Number(r.money.cashHeld) > 0)
   if (query.isLoading) return <div className="p-4"><TableSkeleton rows={5} cols={4} /></div>
+  if (query.isError) return <QueueError error={query.error} />
   if (rows.length === 0) return <div className="p-6"><EmptyState title="All handed over" message="No driver is holding company cash." /></div>
   return (
     <div className="overflow-x-auto">
@@ -200,7 +212,7 @@ function DriversQueue() {
         <tbody>
           {rows.map((r) => (
             <tr key={r.driver.id}>
-              <td className="cell-primary whitespace-nowrap"><Link to={`/drivers/${r.driver.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{r.driver.name}</Link></td>
+              <td className="cell-primary whitespace-nowrap"><EntityLink kind="driver" id={r.driver.id} className="font-semibold">{r.driver.name}</EntityLink></td>
               <td className="text-right font-semibold tabular-nums">{formatMoney(r.money.cashHeld)}</td>
               <td className="text-right tabular-nums">{Number(r.money.shortage) > 0 ? formatMoney(r.money.shortage) : '—'}</td>
               <td>{r.lastHandover ? formatDateTime(r.lastHandover.handedOverAt) : 'Never'}</td>
@@ -217,6 +229,7 @@ function ReversalsQueue({ page, setPage }: { page: number; setPage: (p: number) 
   const query = useQuery({ queryKey: ['reversals', 'work', page], queryFn: ({ signal }) => cashControlApi.reversals({ page, pageSize: PAGE_SIZE }, signal) })
   const rows = query.data?.data ?? []
   if (query.isLoading) return <div className="p-4"><TableSkeleton rows={5} cols={4} /></div>
+  if (query.isError) return <QueueError error={query.error} />
   if (rows.length === 0) return <div className="p-6"><EmptyState title="No reversals" message="Nothing was reversed recently." /></div>
   return (
     <div>
@@ -237,6 +250,26 @@ function ReversalsQueue({ page, setPage }: { page: number; setPage: (p: number) 
         </table>
       </div>
       <div className="px-4 py-3"><Pagination page={page} totalPages={query.data?.pagination.totalPages ?? 1} totalItems={query.data?.pagination.total ?? 0} pageSize={PAGE_SIZE} onPageChange={setPage} /></div>
+    </div>
+  )
+}
+
+/**
+ * Goods-return refunds (owner decisions 26 Nov 2026), worked in place with the same panel and rules as the receiving
+ * drawer: Finance records what the merchant actually refunded on an approved refund; Admin/Owner also approve, decide
+ * who bears what was never repaid, and record exceptions.
+ */
+function RefundsQueue({ which, onChanged }: { which: 'open' | 'pending'; onChanged: () => void }) {
+  const query = useQuery({ queryKey: ['goods-returns', 'queue', which], queryFn: () => goodsReturnsApi.queue(which) })
+  if (query.isLoading) return <div className="p-4"><TableSkeleton rows={4} cols={4} /></div>
+  if (query.isError) return <QueueError error={query.error} />
+  return (
+    <div className="px-4 pb-4">
+      <GoodsReturnsPanel
+        list={{ rows: query.data?.data ?? [], reload: async () => { await query.refetch(); onChanged() } }}
+        title={which === 'pending' ? 'Refunds waiting for your decision' : 'Approved refunds the merchant still has to settle'}
+        emptyText={which === 'pending' ? 'No refund is waiting for a decision.' : 'No merchant refund is outstanding.'}
+      />
     </div>
   )
 }

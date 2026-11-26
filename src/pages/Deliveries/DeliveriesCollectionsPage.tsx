@@ -1,3 +1,4 @@
+import { EntityLink } from '../../components/shared/EntityLink'
 import { Download, Package, PackageCheck, Truck, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useUrlState } from '../../hooks/useUrlState'
@@ -69,7 +70,7 @@ const TABS: { value: DeliveryTab; label: string }[] = [
   { value: 'returned', label: 'Returned' },
 ]
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 25 // large volumes: fewer page turns
 
 /** Loads that have arrived but are not Ready for Delivery yet: drivers can be planned, not given or started. */
 const LOAD_NOT_READY_STATUSES = new Set(['ARRIVED', 'UNLOADING', 'arrived', 'unloading'])
@@ -78,7 +79,7 @@ function isLoadNotReady(d: { load?: { status: string } | null }): boolean {
 }
 /** A driver sees all their jobs at once. Paging would hide new jobs behind finished ones. */
 const DRIVER_PAGE_SIZE = 100
-const COLLECTIONS_PAGE_SIZE = 5
+const COLLECTIONS_PAGE_SIZE = 10 // large volumes: fewer page turns
 
 type ExtendedDeliverySummary = {
   deliveredToday?: number
@@ -743,7 +744,7 @@ export function DeliveriesCollectionsPage() {
                               d.shipment?.shipmentNumber ?? '—'
                             )}
                           </td>
-                          <td className="px-3 py-3">{d.customer?.name ?? '—'}</td>
+                          <td className="px-3 py-3"><EntityLink kind="customer" id={d.customer?.id}>{d.customer?.name ?? '—'}</EntityLink></td>
                           <td className="px-3 py-3">{d.area?.name ?? '—'}</td>
                           <td className="px-3 py-3">
                             {d.driver?.name ?? (

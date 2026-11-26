@@ -88,7 +88,7 @@ export const loadQueueWhere = (q?: string) => (isKey(LOAD_QUEUES, q) ? (LOAD_QUE
 export const deliveryQueueWhere = (q?: string) => (isKey(DELIVERY_QUEUES, q) ? (DELIVERY_QUEUES[q] as Prisma.DeliveryWhereInput) : undefined)
 
 /** Counts for one area's queues, only those the person may read. */
-export async function getWorkSummary(prisma: PrismaClient, area: WorkArea, permissions: readonly Permission[]): Promise<QueueSummary[]> {
+export async function getWorkSummary(prisma: PrismaClient, area: WorkArea, permissions: readonly Permission[], role?: string): Promise<QueueSummary[]> {
   const can = (p: Permission) => permissions.includes(p)
   const jobs: Array<Promise<QueueSummary>> = []
   const add = (permission: Permission, s: Omit<QueueSummary, 'count'>, count: () => Promise<number>) => {
@@ -139,6 +139,14 @@ export async function getWorkSummary(prisma: PrismaClient, area: WorkArea, permi
       async () => (await listDriverMoneyOverview(prisma)).data.filter((r) => Number(r.money.cashHeld) > 0).length)
     add('collections:read', { key: 'delivered-unpaid', label: 'Delivered, money owed', hint: 'Collect or follow up', to: 'deliveries:delivered-unpaid', tone: 'todo' },
       () => prisma.delivery.count({ where: DELIVERY_QUEUES['delivered-unpaid'] }))
+    // Goods-return refunds (owner decisions 26 Nov 2026): Finance records what the merchant actually refunded once a
+    // refund is approved; the Admin/Owner approve refunds waiting for a decision.
+    add('finance:read', { key: 'refunds-to-collect', label: 'Merchant refunds to collect', hint: 'Approved refunds the merchant has not settled', to: 'refunds:open', tone: 'todo' },
+      () => prisma.goodsReturn.count({ where: { refundStatus: { in: ['APPROVED', 'PARTLY_SETTLED'] } } }))
+    if (role === 'ADMIN' || role === 'OWNER') {
+      add('finance:read', { key: 'refunds-to-approve', label: 'Refunds to approve', hint: 'Goods returned; decide the refund', to: 'refunds:pending', tone: 'todo' },
+        () => prisma.goodsReturn.count({ where: { refundStatus: 'PENDING_APPROVAL', physicalStatus: { not: 'CANCELLED' } } }))
+    }
     add('finance:read', { key: 'recent-reversals', label: 'Reversals this week', hint: 'Who reversed what, and why', to: 'reversals:recent', tone: 'waiting' },
       () => prisma.financialReversal.count({ where: { createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) } } }))
   }

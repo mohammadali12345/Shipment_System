@@ -1,3 +1,4 @@
+import { EntityLink } from '../../components/shared/EntityLink'
 import {
   Anchor,
   ArrowLeft,
@@ -602,10 +603,10 @@ export function LoadDetailPage() {
                           </Link>
                         </td>
                         <td>
-                          <span className="cell-primary">{s.customer?.name}</span>
+                          <EntityLink kind="customer" id={s.customer?.id} className="cell-primary">{s.customer?.name}</EntityLink>
                         </td>
                         <td className="text-[var(--color-text-secondary)]">{s.goodsType?.name}</td>
-                        <td className="text-[var(--color-text-secondary)]">{s.merchant?.name}</td>
+                        <td className="text-[var(--color-text-secondary)]"><EntityLink kind="merchant" id={s.merchant?.id}>{s.merchant?.name}</EntityLink></td>
                         <td className="col-numeric text-[var(--color-text-secondary)]">
                           {s.parcels}
                         </td>

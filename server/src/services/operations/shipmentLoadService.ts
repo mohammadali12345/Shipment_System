@@ -39,6 +39,7 @@ function buildShipmentWhere(
       { customer: { name: { contains: input.search, mode: 'insensitive' } } },
       { customer: { code: { contains: input.search, mode: 'insensitive' } } },
       { externalDocumentNumber: { contains: input.search, mode: 'insensitive' } },
+      { packageBagNumber: { contains: input.search, mode: 'insensitive' } },
     ]
   }
   return where

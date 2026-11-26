@@ -90,8 +90,8 @@ export async function receivingRoutes(app: FastifyInstance) {
     if (!canDecide(role)) throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can decide or record goods refunds.', 403)
   }
   app.get('/goods-returns', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
-    const q = z.object({ customerId: z.string().uuid().optional(), merchantId: z.string().uuid().optional(), open: z.enum(['true', 'false']).optional() }).parse(request.query)
-    return serialize({ data: await listGoodsReturns(app.prisma, { customerId: q.customerId, merchantId: q.merchantId, openClaimsOnly: q.open === 'true' }), canDecide: canDecide(request.authUser!.role) })
+    const q = z.object({ customerId: z.string().uuid().optional(), merchantId: z.string().uuid().optional(), open: z.enum(['true', 'false']).optional(), pending: z.enum(['true', 'false']).optional() }).parse(request.query)
+    return serialize({ data: await listGoodsReturns(app.prisma, { customerId: q.customerId, merchantId: q.merchantId, openClaimsOnly: q.open === 'true', pendingOnly: q.pending === 'true' }), canDecide: canDecide(request.authUser!.role), canSettle: canDecide(request.authUser!.role) || request.authUser!.role === 'FINANCE' })
   })
   app.get('/:id/goods-returns', { preHandler: [app.authenticate, requirePermission('receiving:read')] }, async (request) => {
     const { id } = request.params as { id: string }

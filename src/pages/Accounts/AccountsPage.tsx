@@ -86,7 +86,7 @@ const TYPE_ICONS: Record<ApiAccountListItem['type'], LucideIcon> = {
   INTERNAL: Building2,
 }
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 25 // large volumes: fewer page turns
 
 /** Navy feature surface for the single headline figure on this page. */
 /**

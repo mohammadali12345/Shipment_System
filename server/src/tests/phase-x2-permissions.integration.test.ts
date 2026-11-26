@@ -51,6 +51,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {
   'GET /api/goods-commission': 'the standard commission shown on the receiving form',
   'GET /api/expense-categories': 'the category list for expense forms',
   'GET /api/search': "search results are filtered by the caller's permissions",
+  'GET /api/search/scan': "a scanned code opens only a record the caller's permissions allow (drivers: their own deliveries)",
   'PATCH /api/loads/:id/status': 'permission depends on the new status and is checked inside',
 }
 

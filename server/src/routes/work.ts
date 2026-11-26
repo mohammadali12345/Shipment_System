@@ -11,6 +11,6 @@ export async function workRoutes(app: FastifyInstance) {
   app.get('/summary', { preHandler: [app.authenticate] }, async (request) => {
     const { area } = z.object({ area: z.enum(['turkey', 'lebanon', 'finance']) }).parse(request.query)
     if (request.authUser!.role === 'DRIVER') return serialize({ area, queues: [] })
-    return serialize({ area, queues: await getWorkSummary(app.prisma, area, request.authUser!.permissions) })
+    return serialize({ area, queues: await getWorkSummary(app.prisma, area, request.authUser!.permissions, request.authUser!.role) })
   })
 }

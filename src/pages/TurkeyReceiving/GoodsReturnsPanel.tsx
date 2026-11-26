@@ -50,8 +50,13 @@ const field = 'rounded-[var(--radius-md)] border border-[var(--color-border)] bg
  * Admin and Owner approve the refund; the customer is credited only when the merchant actually refunds (deduction or
  * cash), or when Admin/Owner decides the company absorbs what the merchant never repaid.
  */
-export function GoodsReturnsPanel({ receiving }: {
-  receiving: { id: string; goodsPostedAt?: string | null; noGoodsValue?: boolean; lines?: Array<{ id: string; customer: { code: string; name: string } }> }
+export function GoodsReturnsPanel({ receiving, list, title: panelTitle = 'Goods returns to the merchant', emptyText = 'No goods returned.' }: {
+  /** On a receiving: its returns, and recording new ones. */
+  receiving?: { id: string; goodsPostedAt?: string | null; noGoodsValue?: boolean; lines?: Array<{ id: string; customer: { code: string; name: string } }> }
+  /** Anywhere else (e.g. the Finance workspace): the rows to work on, fetched by the caller's query. */
+  list?: { rows: ApiGoodsReturn[]; reload: () => Promise<unknown> }
+  title?: string
+  emptyText?: string
 }) {
   const { can, role } = useAuth()
   const { showToast } = useApp()
@@ -74,17 +79,21 @@ export function GoodsReturnsPanel({ receiving }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const receivingId = receiving?.id
   const load = useCallback(async () => {
-    try { setRows((await goodsReturnsApi.list(receiving.id)).data) } catch { setRows([]) }
-  }, [receiving.id])
-  useEffect(() => { void load() }, [load])
+    if (list) { await list.reload(); return }
+    if (!receivingId) return
+    try { setRows((await goodsReturnsApi.list(receivingId)).data) } catch { setRows([]) }
+  }, [receivingId, list])
+  useEffect(() => { if (!list) void load() }, [load, list])
+  const shownRows = list ? list.rows : rows
   useEffect(() => {
     if (mode === 'settle' && cashboxes.length === 0) void cashboxesApi.list().then((r) => setCashboxes(r.data)).catch(() => setCashboxes([]))
   }, [mode, cashboxes.length])
 
-  const shared = (receiving.lines?.length ?? 0) > 1
-  const canRecord = can('receiving:write') && Boolean(receiving.goodsPostedAt) && !receiving.noGoodsValue
-  if (!canRecord && rows.length === 0) return null
+  const shared = (receiving?.lines?.length ?? 0) > 1
+  const canRecord = Boolean(receiving) && can('receiving:write') && Boolean(receiving?.goodsPostedAt) && !receiving?.noGoodsValue
+  if (!list && !canRecord && rows.length === 0) return null
 
   const reset = () => { setMode(null); setTarget(null); setSettlementId(null); setAmount(''); setText(''); setLineId(''); setException(false); setError(null) }
   const open = (m: Mode, gr: ApiGoodsReturn | null = null) => { reset(); setMode(m); setTarget(gr) }
@@ -93,7 +102,7 @@ export function GoodsReturnsPanel({ receiving }: {
     try { await fn(); showToast(done, 'success'); reset(); await load(); void queryClient.invalidateQueries() } catch (e) { setError(apiErrorMessage(e, 'That was refused.')) } finally { setBusy(false) }
   }
   const submit = () => {
-    if (mode === 'create') void run(() => goodsReturnsApi.create(receiving.id, { receivingLineId: shared ? lineId || null : null, returnedValue: amount, reason: text }), 'Goods return recorded.')
+    if (mode === 'create') void run(() => goodsReturnsApi.create(receiving!.id, { receivingLineId: shared ? lineId || null : null, returnedValue: amount, reason: text }), 'Goods return recorded.')
     else if (!target && mode !== 'reverse') return
     else if (mode === 'approve') void run(() => goodsReturnsApi.decide(target!.id, { approve: true, approvedValue: amount || undefined, note: text }), 'Refund approved. Nothing is credited until the merchant refunds.')
     else if (mode === 'reject') void run(() => goodsReturnsApi.decide(target!.id, { approve: false, note: text }), 'Refund rejected.')
@@ -121,17 +130,17 @@ export function GoodsReturnsPanel({ receiving }: {
   return (
     <div className="flex flex-col gap-2 border-b border-[var(--color-border)] py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">Goods returns to the merchant</dt>
+        <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">{panelTitle}</dt>
         {canRecord ? <Button size="sm" variant="secondary" onClick={() => open('create')}>Record a return</Button> : null}
       </div>
-      {rows.length === 0 ? <p className="text-[12.5px] text-[var(--color-text-muted)]">No goods returned.</p> : (
+      {shownRows.length === 0 ? <p className="text-[12.5px] text-[var(--color-text-muted)]">{emptyText}</p> : (
         <ul className="flex flex-col gap-2">
-          {rows.map((g) => {
+          {shownRows.map((g) => {
             const c = g.currencyCode
             const openClaim = g.refundStatus === 'APPROVED' || g.refundStatus === 'PARTLY_SETTLED'
             return (
               <li key={g.id} className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-2.5 text-[12.5px]">
-                <p className="font-semibold">{g.returnNumber} · {g.customer.code} {g.customer.name} · returned {formatMoney(g.returnedValue, c)} of {formatMoney(g.goodsValue, c)}</p>
+                <p className="font-semibold">{g.returnNumber}{list ? ` · ${g.receivingNumber}` : ''} · {g.customer.code} {g.customer.name} · returned {formatMoney(g.returnedValue, c)} of {formatMoney(g.goodsValue, c)}</p>
                 <p className="text-[var(--color-text-secondary)]">Merchant {g.merchant.name} · {PHYSICAL[g.physicalStatus]} · {REFUND[g.refundStatus]}</p>
                 <p className="text-[var(--color-text-secondary)]">{g.reason}</p>
                 {g.refundGoods ? (
@@ -188,7 +197,7 @@ export function GoodsReturnsPanel({ receiving }: {
               <span className="font-semibold">Customer line</span>
               <select name="line" value={lineId} onChange={(e) => setLineId(e.target.value)} className={field}>
                 <option value="">Choose the line returned</option>
-                {(receiving.lines ?? []).map((l) => <option key={l.id} value={l.id}>{l.customer.code} · {l.customer.name}</option>)}
+                {(receiving?.lines ?? []).map((l) => <option key={l.id} value={l.id}>{l.customer.code} · {l.customer.name}</option>)}
               </select>
             </label>
           ) : null}

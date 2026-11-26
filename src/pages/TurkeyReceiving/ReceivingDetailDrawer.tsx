@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { EntityLink } from '../../components/shared/EntityLink'
 import { GoodsReturnsPanel } from './GoodsReturnsPanel'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -26,7 +28,7 @@ interface ReceivingDetailDrawerProps {
   onClose: () => void
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5 border-b border-[var(--color-border)] py-2.5 last:border-b-0">
       <dt className="text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
@@ -327,9 +329,9 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
           <div className="mb-3">
             {status ? <StatusBadge label={status.label} variant={status.variant} /> : null}
           </div>
-          <Row label="Customer" value={`${receiving.customer.code} · ${receiving.customer.name}`} />
+          <Row label="Customer" value={<EntityLink kind="customer" id={receiving.customer.id} onClick={onClose}>{`${receiving.customer.code} · ${receiving.customer.name}`}</EntityLink>} />
           <Row label="Customer parcel #" value={`#${receiving.customerParcelSeq}`} />
-          <Row label="Merchant" value={receiving.merchant.name} />
+          <Row label="Merchant" value={<EntityLink kind="merchant" id={receiving.merchant.id} onClick={onClose}>{receiving.merchant.name}</EntityLink>} />
           <Row label="Goods type" value={receiving.goodsType.name} />
           <Row label="Description" value={receiving.description || '—'} />
           <Row label="Parcels / pieces" value={`${receiving.parcels} / ${receiving.pieces}`} />

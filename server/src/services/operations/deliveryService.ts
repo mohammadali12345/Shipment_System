@@ -56,6 +56,7 @@ function buildDeliveryWhere(input: DeliveryListInput): Prisma.DeliveryWhereInput
       { customer: { name: { contains: input.search, mode: 'insensitive' } } },
       { customer: { code: { contains: input.search, mode: 'insensitive' } } },
       { shipment: { shipmentNumber: { contains: input.search, mode: 'insensitive' } } },
+      { shipment: { packageBagNumber: { contains: input.search, mode: 'insensitive' } } },
       { load: { loadNumber: { contains: input.search, mode: 'insensitive' } } },
     ]
   }

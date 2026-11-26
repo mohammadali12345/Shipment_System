@@ -37,7 +37,7 @@ import { cn } from '../../lib/cn'
 import { deliveryStatusMap } from '../../lib/deliveryMaps'
 import { formatMoney, formatWeightKg } from '../../lib/formatters'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 25 // large volumes: fewer page turns
 
 export function LebanonArrivalPage() {
   const { showToast } = useApp()

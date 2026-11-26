@@ -1,3 +1,4 @@
+import { ScanBox } from '../../components/shared/ScanBox'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Boxes, PackagePlus, Plus } from 'lucide-react'
@@ -65,6 +66,7 @@ export function TurkeyWorkspacePage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ScanBox className="w-full sm:w-80" />
           {can('orders:write') ? <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setNewOrderOpen(true)}>New order</Button> : null}
           {can('receiving:write') ? (
             <Button size="sm" variant="secondary" icon={<PackagePlus className="size-4" />} onClick={() => navigate('/turkey-receiving', { state: { quick: 'new' } })}>

@@ -37,7 +37,7 @@ import { BulkActionBar } from '../../components/ui/BulkActionBar'
 import { BulkConfirmModal, needsGoodsConfirmation, needsWeight, type BulkConfirmMode } from './BulkConfirmModal'
 import { useQuickIntent } from '../../lib/useQuickIntent'
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 25 // large volumes: fewer page turns
 
 export function TurkeyReceivingPage() {
   const { showToast } = useApp()

@@ -42,6 +42,7 @@ function buildReceivingWhere(
     where.OR = [
       { receivingNumber: { contains: input.search, mode: 'insensitive' } },
       { externalDocumentNumber: { contains: input.search, mode: 'insensitive' } },
+      { packageBagNumber: { contains: input.search, mode: 'insensitive' } },
       { description: { contains: input.search, mode: 'insensitive' } },
       { customer: { name: { contains: input.search, mode: 'insensitive' } } },
       { customer: { code: { contains: input.search, mode: 'insensitive' } } },

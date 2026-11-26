@@ -39,7 +39,7 @@ import { cn } from '../../lib/cn'
 import type { ApiShipmentListItem } from '../../api/types'
 import { AddToLoadModal } from './AddToLoadModal'
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 25 // large volumes: fewer page turns
 
 type SelectedMeta = { parcels: number; weightKg: string; method: 'AIR' | 'SEA' }
 
