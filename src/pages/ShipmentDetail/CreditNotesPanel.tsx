@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { apiErrorMessage } from '../../api/client'
 import { creditNotesApi, type ApiCreditNote } from '../../api/creditNotes'
@@ -28,6 +29,8 @@ export function CreditNotesPanel({ shipmentId, delivery, onChanged }: {
 }) {
   const { role } = useAuth()
   const { showToast } = useApp()
+  // Money changed: refresh every balance, door amount, order and cashbox shown anywhere (not just this panel).
+  const queryClient = useQueryClient()
   const canIssue = role === 'ADMIN' || role === 'OWNER'
   const [notes, setNotes] = useState<ApiCreditNote[]>([])
   const [open, setOpen] = useState<null | 'issue' | 'reverse' | 'compensation'>(null)
@@ -51,7 +54,7 @@ export function CreditNotesPanel({ shipmentId, delivery, onChanged }: {
   const reset = () => { setOpen(null); setTarget(null); setAmount(''); setReason(''); setExceptional(false); setError(null) }
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true); setError(null)
-    try { await fn(); showToast(done, 'success'); reset(); await load(); onChanged?.() } catch (e) { setError(apiErrorMessage(e, 'That was refused.')) } finally { setBusy(false) }
+    try { await fn(); showToast(done, 'success'); reset(); await load(); void queryClient.invalidateQueries(); onChanged?.() } catch (e) { setError(apiErrorMessage(e, 'That was refused.')) } finally { setBusy(false) }
   }
 
   return (

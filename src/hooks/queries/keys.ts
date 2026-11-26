@@ -7,6 +7,10 @@ export const queryKeys = {
     all: ['customers'] as const,
     list: (filters: Record<string, unknown>) => ['customers', filters] as const,
     detail: (id: string) => ['customer', id] as const,
+    /** Customer 360 parts live under the customer key, so invalidating the customer refreshes them too. */
+    timeline: (id: string) => ['customer', id, 'timeline'] as const,
+    creditNotes: (id: string) => ['customer', id, 'credit-notes'] as const,
+    goodsReturns: (id: string) => ['customer', id, 'goods-returns'] as const,
   },
   master: {
     areas: ['areas'] as const,

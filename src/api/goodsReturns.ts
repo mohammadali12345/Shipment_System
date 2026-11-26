@@ -32,6 +32,7 @@ export interface ApiGoodsReturn {
 
 const base = '/receivings/goods-returns'
 export const goodsReturnsApi = {
+  listForCustomer: (customerId: string) => apiRequest<{ data: ApiGoodsReturn[]; canDecide: boolean }>(`/receivings/goods-returns?customerId=${customerId}`),
   list: (receivingId: string) => apiRequest<{ data: ApiGoodsReturn[]; canDecide: boolean }>(`/receivings/${receivingId}/goods-returns`),
   create: (receivingId: string, input: { receivingLineId?: string | null; returnedValue: string; pieces?: number | null; reason: string }) =>
     apiRequest<ApiGoodsReturn>(`/receivings/${receivingId}/goods-returns`, { method: 'POST', body: { ...input, clientMutationId: newClientMutationId() } }),

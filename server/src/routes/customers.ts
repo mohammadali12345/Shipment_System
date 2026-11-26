@@ -1,3 +1,5 @@
+import { getCustomerTimeline } from '../services/master/customerTimelineService.js'
+import { listCreditNotes } from '../services/finance/creditNoteService.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requirePermission } from '../middleware/auth.js'
@@ -47,6 +49,7 @@ function stripFinancialDetail<T extends Record<string, unknown>>(detail: T): T {
     balancesByCurrency: [],
     ledgerEntries: [],
     collections: [],
+    unusedCredit: [],
     summary: summary
       ? {
           ...summary,
@@ -117,6 +120,22 @@ export async function customerRoutes(app: FastifyInstance) {
       return serialize(stripFinancialDetail(detail as Record<string, unknown>))
     }
     return serialize(detail)
+  })
+
+  // ─── Customer 360 (read-only) ───
+  app.get('/:id/timeline', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const q = request.query as { limit?: string }
+    const perms = request.authUser!.permissions
+    return serialize(await getCustomerTimeline(app.prisma, id, {
+      canSeeMoney: canViewFinancialSensitive(perms),
+      canSeeInvoices: perms.includes('invoices:read'),
+      limit: q.limit ? Number(q.limit) : undefined,
+    }))
+  })
+  app.get('/:id/credit-notes', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    return serialize({ data: await listCreditNotes(app.prisma, { customerId: id }) })
   })
 
   app.post('/', { preHandler: [app.authenticate, requirePermission('customers:write')] }, async (request) => {

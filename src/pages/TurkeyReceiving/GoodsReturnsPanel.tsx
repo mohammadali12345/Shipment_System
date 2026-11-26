@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { apiErrorMessage } from '../../api/client'
 import { cashboxesApi, type ApiCashbox } from '../../api/cashboxes'
@@ -54,6 +55,8 @@ export function GoodsReturnsPanel({ receiving }: {
 }) {
   const { can, role } = useAuth()
   const { showToast } = useApp()
+  // Money changed: refresh every balance, door amount, order and cashbox shown anywhere (not just this panel).
+  const queryClient = useQueryClient()
   const canDecide = role === 'ADMIN' || role === 'OWNER'
   const canSettle = canDecide || role === 'FINANCE'
   const [rows, setRows] = useState<ApiGoodsReturn[]>([])
@@ -87,7 +90,7 @@ export function GoodsReturnsPanel({ receiving }: {
   const open = (m: Mode, gr: ApiGoodsReturn | null = null) => { reset(); setMode(m); setTarget(gr) }
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true); setError(null)
-    try { await fn(); showToast(done, 'success'); reset(); await load() } catch (e) { setError(apiErrorMessage(e, 'That was refused.')) } finally { setBusy(false) }
+    try { await fn(); showToast(done, 'success'); reset(); await load(); void queryClient.invalidateQueries() } catch (e) { setError(apiErrorMessage(e, 'That was refused.')) } finally { setBusy(false) }
   }
   const submit = () => {
     if (mode === 'create') void run(() => goodsReturnsApi.create(receiving.id, { receivingLineId: shared ? lineId || null : null, returnedValue: amount, reason: text }), 'Goods return recorded.')

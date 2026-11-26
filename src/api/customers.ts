@@ -1,4 +1,5 @@
 import { apiRequest, buildQuery, newClientMutationId } from './client'
+import type { ApiCreditNote } from './creditNotes'
 import type { ApiCustomerDetail, ApiCustomerListItem, CustomerListSummary, CustomerStatus, ListParams, PaginatedResponse, PaymentRule } from './types'
 
 export type CustomerListResponse = PaginatedResponse<ApiCustomerListItem> & {
@@ -57,6 +58,13 @@ export const customersApi = {
   get: (id: string, signal?: AbortSignal) =>
     apiRequest<ApiCustomerDetail>(`/customers/${id}`, { signal }),
 
+  /** Customer 360: one chronological history across the customer's records (read-only). */
+  timeline: (id: string, signal?: AbortSignal) =>
+    apiRequest<{ events: ApiTimelineEvent[]; truncated: boolean }>(`/customers/${id}/timeline`, { signal }),
+
+  creditNotes: (id: string, signal?: AbortSignal) =>
+    apiRequest<{ data: ApiCreditNote[] }>(`/customers/${id}/credit-notes`, { signal }),
+
   create: (input: CreateCustomerInput) =>
     apiRequest<ApiCustomerListItem>('/customers', {
       method: 'POST',
@@ -82,4 +90,16 @@ export const customersApi = {
     apiRequest<CustomerDeleteEligibility>(`/customers/${id}/delete-eligibility`, { signal }),
 
   delete: (id: string) => apiRequest<{ ok: boolean }>(`/customers/${id}`, { method: 'DELETE' }),
+}
+
+export interface ApiTimelineEvent {
+  id: string
+  at: string
+  kind: 'CUSTOMER' | 'ORDER' | 'MERCHANT_ORDER' | 'RECEIVING' | 'SHIPMENT' | 'DELIVERY' | 'MONEY' | 'INVOICE' | 'CREDIT_NOTE' | 'GOODS_RETURN'
+  title: string
+  detail: string | null
+  amount: string | null
+  currency: string | null
+  link: { type: 'order' | 'receiving' | 'shipment' | 'load' | 'delivery' | 'invoice' | 'customer'; id: string; label: string } | null
+  by: string | null
 }

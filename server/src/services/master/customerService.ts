@@ -199,12 +199,14 @@ export async function getCustomerDetail(prisma: PrismaClient, id: string) {
       orderBy: { createdAt: 'desc' },
       include: { currency: true, driver: true, shipment: { select: { shipmentNumber: true } } },
     }),
+    // Customer 360: also shared cartons owned by another customer in which this customer has goods (their own lines).
     prisma.receiving.findMany({
-      where: { customerId: id },
+      where: { OR: [{ customerId: id }, { lines: { some: { customerId: id } } }] },
       orderBy: { receivedAt: 'desc' },
       include: {
         merchant: { select: { id: true, code: true, name: true } },
         goodsType: { select: { id: true, name: true } },
+        lines: { select: { id: true, customerId: true }, orderBy: { sortOrder: 'asc' } },
       },
     }),
     prisma.receiving.findMany({
@@ -323,8 +325,14 @@ export async function getCustomerDetail(prisma: PrismaClient, id: string) {
       })),
       balancesByCurrency,
     },
-    receivings,
+    receivings: receivings.map(({ lines, ...r }) => ({
+      ...r,
+      sharedCarton: lines.some((l) => l.customerId !== id) || (r.customerId !== id && lines.length > 0),
+      ownLineIds: lines.filter((l) => l.customerId === id).map((l) => l.id),
+    })),
     pendingReceivings,
+    /** Customer credit not yet used (deposits, overpayments, credit-note or refund excess), per currency. */
+    unusedCredit: [...customerCredit.unused.entries()].map(([k, v]) => ({ currencyId: k.split('|')[1], amount: v.toFixed(2) })),
     shipments,
     deliveries: deliveries.map((d) => {
       const credit = customerCredit.byDelivery.get(d.id)

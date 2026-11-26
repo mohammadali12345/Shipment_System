@@ -178,7 +178,11 @@ export interface ApiCustomerDetail extends ApiCustomerListItem {
     weightKg: string
     merchant?: { id: string; code: string; name: string }
     goodsType?: { id: string; name: string }
+    /** Customer 360: a carton shared with other customers (this customer's own lines only). */
+    sharedCarton?: boolean
   }>
+  /** Customer credit not yet used, per currency (finance-sensitive). */
+  unusedCredit?: Array<{ currencyId: string; amount: string }>
   pendingReceivings?: Array<{
     id: string
     receivingNumber: string
