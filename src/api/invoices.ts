@@ -54,6 +54,7 @@ export interface ApiInvoiceDraft {
     paidEstimatedGoods: string
     paidDeposit?: string
     creditNotes?: string
+    goodsRefunds?: string
     paidTotal: string
     remaining: string
   }

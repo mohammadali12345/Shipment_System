@@ -68,6 +68,7 @@ function DraftSummary({ draft }: { draft: ApiInvoiceDraft }) {
         {estimated !== '0.00' ? row('Estimated payments (display only)', `-${formatMoney(estimated, c)}`) : null}
         {Number(t.paidDeposit ?? 0) > 0 ? row('Paid from deposit', `-${formatMoney(t.paidDeposit!, c)}`) : null}
         {Number(t.creditNotes ?? 0) > 0 ? row('Credit notes (shipping)', `-${formatMoney(t.creditNotes!, c)}`) : null}
+        {Number(t.goodsRefunds ?? 0) > 0 ? row('Goods refunds (returned goods)', `-${formatMoney(t.goodsRefunds!, c)}`) : null}
         {row('Balance Due', formatMoney(t.remaining, c), true)}
       </div>
       {draft.remarks.map((r) => (

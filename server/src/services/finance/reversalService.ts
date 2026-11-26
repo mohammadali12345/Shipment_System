@@ -8,6 +8,7 @@ import { financialTransaction, isUniqueViolation, lockRow, lockRows } from './co
 import { naturalRange, rangeViolation } from './limits.js'
 import { refreshOrderPayments } from '../operations/orderPayment.js'
 import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
+import { assertSettlementReversible, hasLiveGoodsReturns, restoreAfterSettlementReversal } from './goodsReturnService.js'
 
 /**
  * Audited reversals (approved decision D-1).
@@ -25,7 +26,7 @@ import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh
  *  - the reversal is dated when it is made, so earlier days and closed reports are never rewritten.
  */
 
-export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT', 'CREDIT_NOTE'] as const
+export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT', 'CREDIT_NOTE', 'GOODS_RETURN_SETTLEMENT'] as const
 
 /** P0-6 (owner decision): only the Admin and the Owner may reverse an order deposit, always with a written reason. */
 export const ORDER_DEPOSIT_REVERSER_ROLES = ['ADMIN', 'OWNER'] as const
@@ -131,6 +132,9 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
       const receiving = await tx.receiving.findUnique({ where: { id } })
       if (!receiving) throw new AppError('NOT_FOUND', 'Receiving not found.', 404)
       if (!receiving.goodsPostedAt) throw notReversible('Goods money has not been confirmed for this receiving.')
+      if (await hasLiveGoodsReturns(tx, id)) {
+        throw notReversible('Goods returns are recorded on this receiving. Reverse their refunds and cancel the returns first.', 'GOODS_RETURNS_EXIST')
+      }
       if (receiving.goodsResponsibility !== 'COMPANY_ADVANCES') {
         throw notReversible('Nothing was posted for this receiving (the customer deals with the merchant), so there is nothing to reverse.')
       }
@@ -173,6 +177,18 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
       }
       if (entry.reversalId) throw alreadyReversed()
       return { originalId: entry.id, entries: [entry], describe: `credit note ${entry.description.split(' — ')[0].replace('Credit note ', '')}`, restore: async () => {} }
+    }
+    case 'GOODS_RETURN_SETTLEMENT': {
+      // A goods-refund settlement (goodsReturnService.ts): its customer credits and the merchant deduction or cashbox
+      // cash-in all reference the settlement. Reversing it (a mistake) re-opens that part of the merchant claim.
+      const settlement = await assertSettlementReversible(tx, id)
+      const entries = await loadEntries(tx, { referenceType: 'GOODS_RETURN', referenceId: id, reversalId: null, reversesEntryId: null })
+      return {
+        originalId: id,
+        entries,
+        describe: `goods refund ${settlement.settlementNumber} (${settlement.goodsReturn.returnNumber})`,
+        restore: async (t) => { await restoreAfterSettlementReversal(t, id) },
+      }
     }
     case 'ORDER_DEPOSIT': {
       // `id` is either leg of one deposit: the customer's ADVANCE credit or the cashbox's COLLECTION debit. Both carry
@@ -254,6 +270,9 @@ export async function reverseEvent(prisma: PrismaClient, input: ReverseInput) {
   }
   if (input.kind === 'CREDIT_NOTE' && !(ORDER_DEPOSIT_REVERSER_ROLES as readonly string[]).includes(input.actorRole ?? '')) {
     throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can reverse a credit note.', 403)
+  }
+  if (input.kind === 'GOODS_RETURN_SETTLEMENT' && !(ORDER_DEPOSIT_REVERSER_ROLES as readonly string[]).includes(input.actorRole ?? '')) {
+    throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can reverse a goods refund.', 403)
   }
 
   try {

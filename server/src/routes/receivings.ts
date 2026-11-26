@@ -8,6 +8,8 @@ import * as receivingService from '../services/operations/receivingService.js'
 import { syncMerchantOrderStatus } from '../services/operations/customerOrderService.js'
 import { notifyGoodsReceived } from '../services/notifications/whatsapp.js'
 import { confirmGoodsPayment } from '../services/finance/goodsService.js'
+import { GOODS_REFUND_ROLES, closeGoodsRefund, createGoodsReturn, decideGoodsRefund, listGoodsReturns, settleGoodsRefund, updateGoodsReturnPhysical } from '../services/finance/goodsReturnService.js'
+import { reverseEvent } from '../services/finance/reversalService.js'
 import { customerOverrideFrom } from '../utils/customerOverride.js'
 import { normalizeMoneyString } from '../utils/moneyString.js'
 import { AppError } from '../utils/errors.js'
@@ -82,6 +84,66 @@ const receivingLineSchema = z.object({
 })
 
 export async function receivingRoutes(app: FastifyInstance) {
+  // ─── Merchant goods returns and refunds (owner decisions 26 Nov 2026) ───
+  const canDecide = (role: string) => (GOODS_REFUND_ROLES as readonly string[]).includes(role)
+  const refundRoleOnly = (role: string) => {
+    if (!canDecide(role)) throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can decide or record goods refunds.', 403)
+  }
+  app.get('/goods-returns', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
+    const q = z.object({ customerId: z.string().uuid().optional(), merchantId: z.string().uuid().optional(), open: z.enum(['true', 'false']).optional() }).parse(request.query)
+    return serialize({ data: await listGoodsReturns(app.prisma, { customerId: q.customerId, merchantId: q.merchantId, openClaimsOnly: q.open === 'true' }), canDecide: canDecide(request.authUser!.role) })
+  })
+  app.get('/:id/goods-returns', { preHandler: [app.authenticate, requirePermission('receiving:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    return serialize({ data: await listGoodsReturns(app.prisma, { receivingId: id }), canDecide: canDecide(request.authUser!.role) })
+  })
+  app.post('/:id/goods-returns', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({
+      receivingLineId: z.string().uuid().nullable().optional(),
+      returnedValue: z.string().min(1).max(30),
+      pieces: z.number().int().min(1).max(1000000).nullable().optional(),
+      reason: z.string().max(1000),
+      clientMutationId: z.string().max(128).optional(),
+    }).parse(request.body)
+    return serialize(await createGoodsReturn(app.prisma, { receivingId: id, ...body, returnedValue: normalizeMoneyString(body.returnedValue), actorId: request.authUser!.id }))
+  })
+  app.post('/goods-returns/:returnId/physical', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
+    const { returnId } = request.params as { returnId: string }
+    const body = z.object({ status: z.enum(['SENT_BACK', 'RECEIVED_BY_MERCHANT', 'REJECTED_BY_MERCHANT', 'CANCELLED']), note: z.string().max(1000).optional() }).parse(request.body)
+    return serialize(await updateGoodsReturnPhysical(app.prisma, { id: returnId, ...body, actorId: request.authUser!.id }))
+  })
+  app.post('/goods-returns/:returnId/decision', { preHandler: [app.authenticate, requirePermission('finance:write')] }, async (request) => {
+    const { returnId } = request.params as { returnId: string }
+    refundRoleOnly(request.authUser!.role)
+    const body = z.object({ approve: z.boolean(), approvedValue: z.string().max(30).optional(), note: z.string().max(1000) }).parse(request.body)
+    return serialize(await decideGoodsRefund(app.prisma, { id: returnId, ...body, approvedValue: body.approvedValue ? normalizeMoneyString(body.approvedValue) : undefined, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
+  })
+  app.post('/goods-returns/:returnId/settlements', { preHandler: [app.authenticate, requirePermission('finance:write')] }, async (request) => {
+    const { returnId } = request.params as { returnId: string }
+    refundRoleOnly(request.authUser!.role)
+    const body = z.object({
+      method: z.enum(['MERCHANT_DEDUCTION', 'MERCHANT_CASH']),
+      amount: z.string().min(1).max(30),
+      cashboxAccountId: z.string().uuid().optional(),
+      note: z.string().max(1000).optional(),
+      clientMutationId: z.string().max(128).optional(),
+    }).parse(request.body)
+    return serialize(await settleGoodsRefund(app.prisma, { id: returnId, ...body, amount: normalizeMoneyString(body.amount), actorId: request.authUser!.id, actorRole: request.authUser!.role }))
+  })
+  app.post('/goods-returns/:returnId/close', { preHandler: [app.authenticate, requirePermission('finance:write')] }, async (request) => {
+    const { returnId } = request.params as { returnId: string }
+    refundRoleOnly(request.authUser!.role)
+    const body = z.object({ decision: z.enum(['COMPANY_ABSORBS', 'CUSTOMER_BEARS']), reason: z.string().max(1000) }).parse(request.body)
+    return serialize(await closeGoodsRefund(app.prisma, { id: returnId, ...body, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
+  })
+  app.post('/goods-returns/settlements/:settlementId/reverse', { preHandler: [app.authenticate, requirePermission('finance:write')] }, async (request) => {
+    const { settlementId } = request.params as { settlementId: string }
+    refundRoleOnly(request.authUser!.role)
+    const body = z.object({ reason: z.string().max(1000) }).parse(request.body)
+    return serialize(await reverseEvent(app.prisma, { kind: 'GOODS_RETURN_SETTLEMENT', id: settlementId, reason: body.reason, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
+  })
+
   app.get('/', { preHandler: [app.authenticate, requirePermission('receiving:read')] }, async (request) => {
     const pagination = parsePagination(request)
     const query = request.query as Record<string, string | undefined>

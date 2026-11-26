@@ -331,7 +331,7 @@ const pdfRes = await fetch(`${API}/documents/credit-notes/${cn5c.id}/pdf`, { hea
 const pdfBuf = Buffer.from(await pdfRes.arrayBuffer())
 writeFileSync(join(EVIDENCE, `credit-note-${cn5c.number}.pdf`), pdfBuf)
 check('CN', 'Credit-note PDF is produced', '%PDF', pdfBuf.subarray(0, 4).toString())
-const auditCn = await db.auditLog.findFirst({ where: { entityType: 'CreditNote', entityId: cn5c.id } })
+const auditCn = await db.auditLog.findFirst({ where: { entityType: 'CreditNote', entityId: cn5c.id, action: 'CREATE' } })
 check('CN', 'Credit note audit record keeps reason and category', 'CANCELLED', auditCn?.afterJson?.category ?? '')
 raw.creditNotes = { s5c: await cnList('s5c'), s5a: await cnList('s5a'), s1a: await cnList('s1a') }
 // Driver: no automatic compensation on the returned s5a; Admin/Owner exception once (by hand: d3 earnings +2.00).

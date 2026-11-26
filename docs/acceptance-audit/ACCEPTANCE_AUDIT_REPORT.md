@@ -2,6 +2,72 @@
 
 Date: 24 Nov 2026 · Branch `feature/p0-workflow-fixes` · nothing pushed, nothing deployed.
 
+## Update 5 — 26 Nov 2026: merchant goods returns and refunds (approved rules 1–10, decisions D1–D4)
+
+**Decisions** (GOODS_RETURN_DECISIONS.md):
+- D1, merchant refuses or never repays: decided case by case by Admin/Owner, with a reason. Either the company absorbs
+  it, or the customer bears it.
+- D2: the customer is credited only when the merchant actually settles.
+- D3: goods the customer paid directly are tracked physically only.
+- D4: partly funded goods are refunded in proportion to the funded share.
+
+**Built:**
+- One additive migration: the `goods_returns` and `goods_return_settlements` tables, and a `GOODS_RETURN` ledger
+  reference.
+- The physical return status and the refund status are tracked separately.
+- Admin/Owner approve, reject, settle (merchant deduction or merchant cash), close (company absorbs or customer bears)
+  and reverse.
+- A deduction never takes a merchant below zero.
+- Original charges, commissions and issued invoices are never changed.
+- A goods refund settles its own goods item first, inside the same allocation. Order money, invoices (a new "Goods
+  refunds (returned goods)" line), statements and payment status follow it.
+- Screen: a "Goods returns to the merchant" section in the receiving drawer.
+
+**Verified:**
+- New `goods-returns` integration test, 8 steps, hand-calculated, with the ledger, credit and statement invariants
+  checked after each step. It covers:
+  - partial and over returns;
+  - role checks;
+  - no credit before the merchant settles;
+  - deduction, then cash, with proportional commission;
+  - idempotency;
+  - a settlement reversal, which re-opens the claim;
+  - the deduction limit, then "customer bears it";
+  - partly funded goods, with the company write-off and its reversal;
+  - a shared carton with two customers and two merchants, including two simultaneous settlements (only one passes);
+  - customer-direct goods;
+  - an office-paid refund that becomes customer credit, and the invoice line;
+  - goods-funding reversal blocked while returns exist.
+- **Full server suite on the isolated test database: 625 pass.** The only failure is the known bag-number race
+  baseline. Client: 14 pass, and the build succeeds.
+- **Full acceptance audit replayed from an empty database: 348 checks pass, 0 fail.**
+  - The new phase 06 has 30 checks. Before this update the audit had 318 checks.
+  - One runner check was made deterministic: the credit-note audit record is now read by its CREATE row. A PDF
+    download also writes an audit row, so the old unordered read could pick the wrong one.
+- **Independent reconciliation:**
+  - 0 unexplained accounts; customers, merchants and both cashboxes all agree to the cent;
+  - 0 credit, statement and order problems, and 12/12 deliveries;
+  - a new goods-return check, with 0 problems. It covers:
+    - the refund equals the funded share;
+    - nothing is returned or refunded beyond the goods value;
+    - each settlement has exactly its own postings, and only on its own customer and merchant;
+    - reversals are fully mirrored;
+    - the refund status agrees with what was settled;
+    - no ledger posting exists without a settlement.
+- **Browser** (Owner, RCV-0042):
+  - over-return refused on screen ("At most 200.00 … already returned 100.00");
+  - a return recorded, then its refund rejected, with the customer balance unchanged;
+  - deductions, cash, the reversed cash and the closed decisions are all shown.
+
+**Points to confirm** (implemented the safest way):
+1. "Customer bears it" keeps the commission on the unrecovered part. Commission is given back only with money
+   actually credited.
+2. Recording the merchant's refund is Admin/Owner only, not Finance.
+3. A "customer bears it" closure cannot be undone.
+4. Approval does not wait for the merchant to confirm physical receipt.
+
+---
+
 ## Update 4 — 25 Nov 2026: shipping credit notes and driver compensation (approved rules 1–5)
 
 **Built on the existing ledger** (no migration; details in CREDIT_NOTE_PROPOSAL.md).

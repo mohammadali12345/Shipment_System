@@ -41,6 +41,8 @@ export interface InvoiceGoodsLine {
   paidEstimated: string
   /** Deposit / customer credit applied to these goods. */
   paidDeposit?: string
+  /** Goods refunds for returned goods (money the merchant gave back, or a company write-off). Older invoices have none. */
+  refunded?: string
 }
 
 export interface InvoiceShipmentLine {
@@ -93,6 +95,8 @@ export interface InvoiceSnapshot {
     paidDeposit?: string
     /** Shipping credit notes on these shipments (CN-…). Older invoices have none. */
     creditNotes?: string
+    /** Goods refunds for returned goods on these shipments. Older invoices have none. */
+    goodsRefunds?: string
     paidTotal: string
     remaining: string
   }
@@ -159,7 +163,7 @@ export async function buildInvoiceDraft(
 
   let shipping = money(0), deliveryFees = money(0), additional = money(0), discounts = money(0), shippingTotal = money(0)
   let goodsFunded = money(0), commission = money(0), goodsOwed = money(0)
-  let paidRecorded = money(0), paidEstShipping = money(0), paidEstGoods = money(0), paidDeposit = money(0), creditNotes = money(0)
+  let paidRecorded = money(0), paidEstShipping = money(0), paidEstGoods = money(0), paidDeposit = money(0), creditNotes = money(0), goodsRefunds = money(0)
 
   const out: InvoiceShipmentLine[] = lines.map((s) => {
     const charged = Boolean(s.delivery)
@@ -201,6 +205,7 @@ export async function buildInvoiceDraft(
         const owed = money(part.funded.plus(part.commission))
         const est = part.office
         paidDeposit = paidDeposit.plus(part.deposit)
+        goodsRefunds = goodsRefunds.plus(part.refunded)
         goodsFunded = goodsFunded.plus(part.funded)
         commission = commission.plus(part.commission)
         goodsOwed = goodsOwed.plus(owed)
@@ -215,6 +220,7 @@ export async function buildInvoiceDraft(
           owed: s2(owed),
           paidEstimated: s2(est),
           paidDeposit: s2(part.deposit),
+          ...(part.refunded.gt(0) ? { refunded: s2(part.refunded) } : {}),
         }
       } else {
         goods = { ...base, state: 'CUSTOMER_PAID_DIRECT', paidByCustomer: s2(part ? part.value : value), fundedByCompany: '0.00', commissionPercent: '0', commission: '0.00', owed: '0.00', paidEstimated: '0.00' }
@@ -245,7 +251,7 @@ export async function buildInvoiceDraft(
   })
 
   const grand = money(shippingTotal.plus(goodsOwed))
-  const paidTotal = money(paidRecorded.plus(paidEstShipping).plus(paidEstGoods).plus(paidDeposit).plus(creditNotes))
+  const paidTotal = money(paidRecorded.plus(paidEstShipping).plus(paidEstGoods).plus(paidDeposit).plus(creditNotes).plus(goodsRefunds))
   const remaining = grand.minus(paidTotal).lt(0) ? money(0) : money(grand.minus(paidTotal))
 
   const remarks: string[] = []
@@ -255,6 +261,7 @@ export async function buildInvoiceDraft(
     remarks.push('"Estimated" payments come from payments on your account that are not tied to one shipment. Your account statement is the exact record.')
   }
   if (creditNotes.gt(0)) remarks.push('Credit notes reduce the shipping of the parcels above; each credit note is a separate document (CN-…).')
+  if (goodsRefunds.gt(0)) remarks.push('Goods refunds are for goods returned to the merchant: only the money the merchant actually gave back (or the company wrote off) is credited.')
   if (paidDeposit.gt(0)) remarks.push('Your deposit is used first for the goods and shipping of the order it was paid for, then for your other charges, oldest first.')
   const unusedCredit = credit.unused.get(`${customer.id}|${lines[0].shippingCurrencyId}`)
   if (unusedCredit && unusedCredit.gt(0)) remarks.push(`Credit still available on your account: ${currency} ${unusedCredit.toFixed(2)}.`)
@@ -275,7 +282,7 @@ export async function buildInvoiceDraft(
       shipping: s2(shipping), deliveryFees: s2(deliveryFees), additionalFees: s2(additional), discounts: s2(discounts),
       shippingTotal: s2(shippingTotal), goodsFunded: s2(goodsFunded), commission: s2(commission), goodsOwed: s2(goodsOwed),
       grandTotal: s2(grand), paidRecorded: s2(paidRecorded), paidEstimatedShipping: s2(paidEstShipping),
-      paidEstimatedGoods: s2(paidEstGoods), paidDeposit: s2(paidDeposit), creditNotes: s2(creditNotes), paidTotal: s2(paidTotal), remaining: s2(remaining),
+      paidEstimatedGoods: s2(paidEstGoods), paidDeposit: s2(paidDeposit), creditNotes: s2(creditNotes), goodsRefunds: s2(goodsRefunds), paidTotal: s2(paidTotal), remaining: s2(remaining),
     },
     remarks,
   }

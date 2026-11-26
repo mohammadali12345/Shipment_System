@@ -218,6 +218,8 @@ enum LedgerReferenceType {
   REVERSAL
   CASH_MOVEMENT
   CASH_COUNT
+  /// A goods-return refund settlement (merchant deduction, merchant cash, or company write-off); references the settlement.
+  GOODS_RETURN
 }
 
 enum ExpenseType {
@@ -573,6 +575,7 @@ model Customer {
 
   account    Account?
   receivings Receiving[]
+  goodsReturns GoodsReturn[]
   receivingLines ReceivingLine[] @relation("ReceivingLineCustomer")
   shipments  Shipment[]
   deliveries Delivery[]
@@ -603,6 +606,7 @@ model Merchant {
 
   account    Account?
   receivings Receiving[]
+  goodsReturns GoodsReturn[]
   receivingLines ReceivingLine[] @relation("ReceivingLineMerchant")
   shipments  Shipment[]
   expenses   Expense[]
@@ -748,6 +752,7 @@ model Receiving {
 
   shipment Shipment?
   lines    ReceivingLine[]
+  goodsReturns GoodsReturn[]
 
   @@unique([customerId, customerParcelSeq])
   @@unique([packageBagNumber])
@@ -1539,4 +1544,110 @@ model InvoiceVoid {
   voidedAt    DateTime @default(now()) @map("voided_at") @db.Timestamptz
 
   @@map("invoice_voids")
+}
+
+// ─── Merchant goods returns and refunds (owner decisions 26 Nov 2026) ────────
+
+/// Where the returned goods physically are. Tracked apart from the money (rule 3).
+enum GoodsReturnStatus {
+  REQUESTED
+  SENT_BACK
+  RECEIVED_BY_MERCHANT
+  REJECTED_BY_MERCHANT
+  CANCELLED
+}
+
+/// The money side of a goods return.
+enum GoodsRefundStatus {
+  /// The customer paid the merchant directly: the company records no money (decision D3).
+  NOT_APPLICABLE
+  PENDING_APPROVAL
+  REJECTED
+  /// Approved by Admin/Owner; the merchant has not settled anything yet (an open claim, not a ledger balance).
+  APPROVED
+  PARTLY_SETTLED
+  SETTLED
+  /// Closed by Admin/Owner with a reason: the unrecovered part was written off by the company (decision D1).
+  CLOSED_COMPANY_ABSORBED
+  /// Closed by Admin/Owner with a reason: the customer bears the unrecovered part (decision D1).
+  CLOSED_CUSTOMER_BEARS
+}
+
+enum GoodsRefundMethod {
+  /// Taken off what the company still owes the merchant.
+  MERCHANT_DEDUCTION
+  /// The merchant paid the company back into a cashbox.
+  MERCHANT_CASH
+  /// The company absorbs the unrecovered part (Admin/Owner decision, D1).
+  COMPANY_WRITE_OFF
+}
+
+/// One return of goods to the merchant: a whole receiving, or one line of a shared carton.
+model GoodsReturn {
+  id               String            @id @default(uuid()) @db.Uuid
+  returnNumber     String            @unique @map("return_number")
+  receivingId      String            @map("receiving_id") @db.Uuid
+  receiving        Receiving         @relation(fields: [receivingId], references: [id])
+  /// The shared-carton line returned. Null = the whole (unshared) receiving.
+  receivingLineId  String?           @map("receiving_line_id") @db.Uuid
+  customerId       String            @map("customer_id") @db.Uuid
+  customer         Customer          @relation(fields: [customerId], references: [id])
+  merchantId       String            @map("merchant_id") @db.Uuid
+  merchant         Merchant          @relation(fields: [merchantId], references: [id])
+  currencyId       String            @map("currency_id") @db.Uuid
+  /// Basis when the return was recorded: goods value, company-funded part and commission of the line / receiving.
+  basisValue       Decimal           @map("basis_value") @db.Decimal(18, 2)
+  basisFunded      Decimal           @map("basis_funded") @db.Decimal(18, 2)
+  basisCommission  Decimal           @map("basis_commission") @db.Decimal(18, 2)
+  /// Goods value being returned (requested).
+  returnedValue    Decimal           @map("returned_value") @db.Decimal(18, 2)
+  pieces           Int?
+  reason           String
+  physicalStatus   GoodsReturnStatus @default(REQUESTED) @map("physical_status")
+  refundStatus     GoodsRefundStatus @map("refund_status")
+  /// Goods value approved by Admin/Owner.
+  approvedValue    Decimal?          @map("approved_value") @db.Decimal(18, 2)
+  /// What the customer can be credited: approved value × funded / value (D4), and the matching commission.
+  refundGoods      Decimal?          @map("refund_goods") @db.Decimal(18, 2)
+  refundCommission Decimal?          @map("refund_commission") @db.Decimal(18, 2)
+  decidedById      String?           @map("decided_by_id") @db.Uuid
+  decidedAt        DateTime?         @map("decided_at") @db.Timestamptz
+  decisionNote     String?           @map("decision_note")
+  closedById       String?           @map("closed_by_id") @db.Uuid
+  closedAt         DateTime?         @map("closed_at") @db.Timestamptz
+  closeReason      String?           @map("close_reason")
+  createdById      String            @map("created_by_id") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  clientMutationId String?           @unique @map("client_mutation_id")
+
+  settlements GoodsReturnSettlement[]
+
+  @@index([receivingId])
+  @@index([customerId])
+  @@index([merchantId])
+  @@map("goods_returns")
+}
+
+/// Money actually recovered (or written off) on a goods return. Its ledger entries reference this row (GOODS_RETURN).
+model GoodsReturnSettlement {
+  id               String            @id @default(uuid()) @db.Uuid
+  settlementNumber String            @unique @map("settlement_number")
+  goodsReturnId    String            @map("goods_return_id") @db.Uuid
+  goodsReturn      GoodsReturn       @relation(fields: [goodsReturnId], references: [id])
+  method           GoodsRefundMethod
+  /// Goods money credited to the customer (and recovered from the merchant, unless written off).
+  goodsAmount      Decimal           @map("goods_amount") @db.Decimal(18, 2)
+  /// Commission given back to the customer with it (proportional).
+  commissionAmount Decimal           @map("commission_amount") @db.Decimal(18, 2)
+  cashboxAccountId String?           @map("cashbox_account_id") @db.Uuid
+  note             String?
+  occurredAt       DateTime          @map("occurred_at") @db.Timestamptz
+  createdById      String            @map("created_by_id") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  clientMutationId String?           @unique @map("client_mutation_id")
+  reversedAt       DateTime?         @map("reversed_at") @db.Timestamptz
+
+  @@index([goodsReturnId])
+  @@map("goods_return_settlements")
 }

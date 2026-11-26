@@ -3,6 +3,7 @@ import { Decimal, d, money } from '../../utils/decimal.js'
 import { postedSharedShares } from '../finance/goodsPlan.js'
 import { officeShippingCreditByDelivery } from './officeShippingCredit.js'
 import { creditNotesByShipment } from '../finance/creditNoteService.js'
+import { goodsRefundsByItem } from '../finance/goodsReturnService.js'
 
 /**
  * Where each customer's money goes, worked out from the ledger every time (never stored, so it can never drift).
@@ -26,6 +27,10 @@ import { creditNotesByShipment } from '../finance/creditNoteService.js'
  * inside an order, and like every charge they only take credit in time order (previously settled amounts never move).
  * Office payments are counted per order too (officeToOrder), so the order balance agrees with the door and invoice.
  * Per customer and currency. Amounts in cents with Decimal; no rounding is involved (only whole amounts move).
+ *
+ * Goods refunds (owner decisions 26 Nov 2026, goodsReturnService.ts): money the merchant gave back for returned goods
+ * (or the company wrote off) settles that goods item's own charge first, like a credit note settles its shipment; any
+ * part above what that item still charged joins the customer's credit at that time.
  */
 
 type Db = Prisma.TransactionClient | PrismaClient
@@ -57,6 +62,8 @@ export interface GoodsCredit {
   value: Decimal
   /** On a shared receiving: the customer's first line (their goods are shown once, there). */
   firstLineId: string | null
+  /** Goods refunds (returned goods) that settled this item's charge (goodsReturnService.ts). */
+  refunded: Decimal
   /** Goods paid at the office given to this item. */
   office: Decimal
   /** Deposit / customer credit given to this item. */
@@ -76,7 +83,12 @@ export interface CustomerCredit {
   officeLeftover: Map<string, Decimal>
   /** Credit notes that settled each order's own shipping, per currency (counted as paid on the order). */
   creditedToOrder: Map<string, Map<string, Decimal>>
-  /** Part of credit notes above what was still owed on their shipment (the charge was already paid): customer credit. */
+  /** Goods refunds that settled each order's own goods, per currency (counted as paid on the order). */
+  refundedToOrder: Map<string, Map<string, Decimal>>
+  /**
+   * Part of credit notes above what was still owed on their shipment (the charge was already paid), and of goods
+   * refunds above what their goods item still charged: customer credit.
+   */
   creditNoteExcess: Map<string, Decimal>
   /**
    * Shipping still charged on cancelled / returned deliveries that office money the customer paid has settled (never
@@ -116,7 +128,7 @@ interface Charge {
 
 export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): Promise<CustomerCredit> {
   const customerIds = [...new Set(customerIdsIn)].filter(Boolean)
-  const result: CustomerCredit = { byDelivery: new Map(), byGoods: new Map(), depositToOrder: new Map(), officeToOrder: new Map(), byFee: new Map(), officeLeftover: new Map(), closedSettled: new Map(), creditedToOrder: new Map(), creditNoteExcess: new Map(), unused: new Map() }
+  const result: CustomerCredit = { byDelivery: new Map(), byGoods: new Map(), depositToOrder: new Map(), officeToOrder: new Map(), byFee: new Map(), officeLeftover: new Map(), closedSettled: new Map(), creditedToOrder: new Map(), refundedToOrder: new Map(), creditNoteExcess: new Map(), unused: new Map() }
   const addTo = (map: Map<string, Map<string, Decimal>>, orderId: string, currencyId: string, amount: Decimal) => {
     const perCurrency = map.get(orderId) ?? new Map<string, Decimal>()
     perCurrency.set(currencyId, money((perCurrency.get(currencyId) ?? zero()).plus(amount)))
@@ -181,6 +193,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
     const net = money(d(row?._sum.credit?.toString() ?? '0').minus(row?._sum.debit?.toString() ?? '0'))
     if (net.gt(0)) officeGoodsPool.set(key(a.customerId!, a.currencyId), net)
   }
+  const refunds = await goodsRefundsByItem(db, customerIds)
   const goods: GoodsCredit[] = []
   for (const r of receivings) {
     const shares = postedSharedShares(r)
@@ -208,15 +221,32 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
       goods.push({
         receivingId: r.id, customerId, currencyId: r.goodsCurrencyId,
         orderId: ownOrder(r.merchantOrder?.customerOrderId, customerId),
-        receivedAt: r.receivedAt, postedAt: r.goodsPostedAt, ...part, office: zero(), deposit: zero(),
+        receivedAt: r.receivedAt, postedAt: r.goodsPostedAt, ...part, refunded: zero(), office: zero(), deposit: zero(),
       })
     }
   }
   goods.sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime() || a.receivingId.localeCompare(b.receivingId))
+  // Goods refunds first: they settle their own goods item; the part above what it charged becomes customer credit.
+  const refundExcess: Array<{ customerId: string; currencyId: string; amount: Decimal; at: Date }> = []
+  for (const g of goods) {
+    let owed = money(g.funded.plus(g.commission))
+    for (const x of refunds.get(`${g.receivingId}|${g.customerId}`) ?? []) {
+      const take = owed.gt(0) ? min(x.amount, owed) : zero()
+      g.refunded = money(g.refunded.plus(take))
+      owed = money(owed.minus(take))
+      const extra = money(x.amount.minus(take))
+      if (extra.gt(0)) {
+        refundExcess.push({ customerId: g.customerId, currencyId: g.currencyId, amount: extra, at: x.at })
+        const k = key(g.customerId, g.currencyId)
+        result.creditNoteExcess.set(k, money((result.creditNoteExcess.get(k) ?? zero()).plus(extra)))
+      }
+    }
+    if (g.refunded.gt(0) && g.orderId) addTo(result.refundedToOrder, g.orderId, g.currencyId, g.refunded)
+  }
   for (const g of goods) {
     const k = key(g.customerId, g.currencyId)
     const pool = officeGoodsPool.get(k) ?? zero()
-    const owed = money(g.funded.plus(g.commission))
+    const owed = money(g.funded.plus(g.commission).minus(g.refunded))
     const take = min(pool, owed)
     g.office = take
     officeGoodsPool.set(k, money(pool.minus(take)))
@@ -227,7 +257,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   // ---- charges: shipping of open deliveries (with office shipping credit taken off) ----
   const charges: Charge[] = []
   for (const g of goods) {
-    const open = money(g.funded.plus(g.commission).minus(g.office))
+    const open = money(g.funded.plus(g.commission).minus(g.refunded).minus(g.office))
     if (open.lte(0)) continue
     charges.push({
       kind: 'GOODS', id: `${g.receivingId}|${g.customerId}`, customerId: g.customerId, currencyId: g.currencyId, orderId: g.orderId, open,
@@ -385,7 +415,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
     const orderId = e.referenceType === 'MANUAL' ? ownOrder(e.referenceId, acc.customerId!) : null
     events.push({ at: e.occurredAt.getTime(), kind: 1, seq: n++, credit: { amount: money(e.credit.toString()), orderId, customerId: acc.customerId!, currencyId: acc.currencyId } })
   }
-  for (const x of noteExcess) {
+  for (const x of [...noteExcess, ...refundExcess]) {
     events.push({ at: x.at.getTime(), kind: 1, seq: n++, credit: { amount: x.amount, orderId: null, customerId: x.customerId, currencyId: x.currencyId } })
   }
   for (const o of officeCredits) {

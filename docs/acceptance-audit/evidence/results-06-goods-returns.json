@@ -1,0 +1,212 @@
+[
+  {
+    "area": "GR",
+    "name": "G1 funded: c6 +306.00",
+    "expected": "356.00",
+    "actual": "356.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "G1 partial return recorded, refund waits for approval",
+    "expected": "PENDING_APPROVAL",
+    "actual": "PENDING_APPROVAL",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Returning more than the goods value left (180.00) is refused",
+    "expected": "422 RETURN_EXCEEDS_GOODS",
+    "actual": "422 RETURN_EXCEEDS_GOODS",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "finance cannot approve a goods refund",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "turkey1 cannot approve a goods refund",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "lebanon1 cannot approve a goods refund",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "G1 approved refund = 100.00 + commission 2.00",
+    "expected": "100.00/2.00",
+    "actual": "100.00/2.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Approved and returned, merchant not yet repaid: c6 still owes 306.00 more",
+    "expected": "356.00",
+    "actual": "356.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Approved and returned, merchant not yet repaid: m3 unchanged",
+    "expected": "320.00",
+    "actual": "320.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Finance cannot record a merchant refund",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Repeating the same cash refund request posts nothing more",
+    "expected": "2",
+    "actual": "2",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "G1 refund settled",
+    "expected": "SETTLED",
+    "actual": "SETTLED",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "A refund beyond the approved claim is refused",
+    "expected": "422 REFUND_NOT_OPEN",
+    "actual": "422 REFUND_NOT_OPEN",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Turkey cashbox +40.00",
+    "expected": "733.00",
+    "actual": "733.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "c6 after G1 refunds: +306.00 − 102.00",
+    "expected": "254.00",
+    "actual": "254.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "m3 after the deduction: 300.00 − 60.00",
+    "expected": "260.00",
+    "actual": "260.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "A refund is reversed only once",
+    "expected": "409",
+    "actual": "409",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "After the reversal the claim is open again (40.00)",
+    "expected": "PARTLY_SETTLED/40.00",
+    "actual": "PARTLY_SETTLED/40.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Goods funding with returns cannot be reversed",
+    "expected": "422 GOODS_RETURNS_EXIST",
+    "actual": "422 GOODS_RETURNS_EXIST",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Original G1 charge and commission untouched (rule 7)",
+    "expected": "COMMISSION 6.00 -, GOODS_CHARGE 300.00 -",
+    "actual": "COMMISSION 6.00 -, GOODS_CHARGE 300.00 -",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "G2 partly funded: refund is the funded share 50.00 + 1.00",
+    "expected": "50.00/1.00",
+    "actual": "50.00/1.00",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Finance cannot decide who bears an unrecovered refund",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "G2 closed: customer bears the rest, nothing posted",
+    "expected": "CLOSED_CUSTOMER_BEARS 284.60",
+    "actual": "CLOSED_CUSTOMER_BEARS 284.60",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Shared carton: the returned line must be chosen",
+    "expected": "422 LINE_REQUIRED",
+    "actual": "422 LINE_REQUIRED",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Shared carton return belongs to c4 and m2 only",
+    "expected": "7c57681d-b925-4da9-a240-82f89dfc3267 706cbd7f-21b8-498b-adf9-842b59cf048c",
+    "actual": "7c57681d-b925-4da9-a240-82f89dfc3267 706cbd7f-21b8-498b-adf9-842b59cf048c",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "G3 closed: the company absorbs it",
+    "expected": "CLOSED_COMPANY_ABSORBED",
+    "actual": "CLOSED_COMPANY_ABSORBED",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "G3 write-off moves no cash and no merchant balance; c1 untouched",
+    "expected": "753.00 385.00 106.40",
+    "actual": "753.00 385.00 106.40",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Customer-direct goods: no company refund",
+    "expected": "NOT_APPLICABLE 422 NO_COMPANY_MONEY",
+    "actual": "NOT_APPLICABLE 422 NO_COMPANY_MONEY",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Customer-direct return posts nothing",
+    "expected": "106.40",
+    "actual": "106.40",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "No open merchant claim is left",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  }
+]

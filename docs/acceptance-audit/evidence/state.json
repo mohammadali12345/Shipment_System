@@ -1,140 +1,140 @@
 {
   "areas": {
-    "Beirut": "5cc622cd-a8de-462a-84d0-ffbd852b3d29",
-    "Dahieh": "3afeff2c-aaab-4675-aeb6-e634bc0a5329",
-    "Jounieh": "06444b7c-f56e-4c75-bbac-a8a0a6f07d97",
-    "Tripoli": "6e0fe2f9-5cae-4de0-bfba-4a5f178e9034",
-    "Saida": "fae31d99-8bc8-4a3a-b3dd-aa832ebcf9c3",
-    "Zahle": "6ea23611-0a81-4230-b0c3-6a7fe2af163a",
-    "Baabda": "992d857e-92a3-4ed4-ae4d-0afb517ee260",
-    "Aley": "e92c73b9-e270-420f-a3fb-b49fd28d840f"
+    "Beirut": "91b2021a-3e26-4b22-bc85-dc8c14bb473e",
+    "Dahieh": "c1142329-6531-41af-a822-ad5276cdd16e",
+    "Jounieh": "1c679539-cb4a-415b-9f3f-5ef4e41d9915",
+    "Tripoli": "753c2444-821f-43ac-881d-d5bd8c36a73f",
+    "Saida": "a1276fa8-b38c-489a-adba-78c96b0c1e91",
+    "Zahle": "59370afb-84a9-41df-8760-47a663b72a34",
+    "Baabda": "875a5acd-fe86-41b2-9c5b-9b176a53a81b",
+    "Aley": "c2592c72-0ba5-4bcb-8e1e-d21837545fba"
   },
   "cur": {
-    "LBP": "66e7ae0d-1590-49bf-b582-faa229b79d55",
-    "TRY": "6a9cd2d7-07c2-4b5f-ae5d-3164947a502c",
-    "USD": "8a5d881b-a446-4ae3-a607-31e98a5d4faa"
+    "LBP": "77a584a4-de2b-44eb-8c24-019da9dfe5cf",
+    "TRY": "2ddf864b-6534-4f4c-bf5a-2253fd017fa4",
+    "USD": "1c1476a4-ca24-4101-a933-241e0510fa69"
   },
   "goodsTypes": [
     {
-      "id": "86e4c83b-40e4-4023-932e-5122df275711",
+      "id": "ec5fe64b-22eb-4c4c-892b-99d3f8a1f3bd",
       "name": "Clothes"
     },
     {
-      "id": "d3c1bea5-7749-4e42-8695-4d1e45c3b0ec",
+      "id": "b978f619-093f-49f6-9075-18f36ec67f39",
       "name": "Cosmetics"
     },
     {
-      "id": "e6ab93d9-1bfc-4ac7-b0ea-00aad3842454",
+      "id": "95b8faa1-04d1-481d-ad67-942d96f9d763",
       "name": "Electronics"
     },
     {
-      "id": "b3d0d66e-6949-4780-b591-71f04477a868",
+      "id": "163b8683-36b8-45ba-a7df-2c081d9f0a54",
       "name": "General"
     },
     {
-      "id": "d0de75af-ee6f-41a7-9da4-bfb51311e31c",
+      "id": "a2facea6-5c38-4f90-ad8e-0cea685daaa5",
       "name": "Shoes"
     },
     {
-      "id": "aab6c314-7cdd-439a-985e-de49dfcf50fc",
+      "id": "fcf75a1c-043c-469c-a05e-d7d80c31df9d",
       "name": "Textiles"
     }
   ],
   "users": {
     "owner": {
-      "id": "319e42fc-69be-4287-ac33-7daa77eefd35",
+      "id": "56fe31ee-7858-4040-8052-214fa5dbf85e",
       "email": "acc.owner@audit.test",
       "role": "OWNER"
     },
     "admin": {
-      "id": "c257b63e-c8d6-4ef6-98e5-5ba99ea6d21a",
+      "id": "5cfe899b-e4d0-46f8-89ab-a4e9c6eed260",
       "email": "acc.admin@audit.test",
       "role": "ADMIN"
     },
     "turkey1": {
-      "id": "2d4c3969-b511-448e-83fa-971dc5b8b7f1",
+      "id": "e3bb0ed1-4c96-42bf-9d4b-5d38d7874d41",
       "email": "acc.turkey1@audit.test",
       "role": "TURKEY_OPERATIONS"
     },
     "turkey2": {
-      "id": "b6bd22a8-45bc-402d-974d-c2893ed12e4f",
+      "id": "861a99e4-8bad-4ee0-b61b-80e5684d83b1",
       "email": "acc.turkey2@audit.test",
       "role": "TURKEY_OPERATIONS"
     },
     "lebanon1": {
-      "id": "2cbe83d2-f9b1-4b06-bbfb-6138f58d27b7",
+      "id": "adf413b7-ef54-47e0-aae4-26d70be05f1f",
       "email": "acc.lebanon1@audit.test",
       "role": "LEBANON_OPERATIONS"
     },
     "lebanon2": {
-      "id": "372db81b-35c1-44fc-acae-4b4bd0b6a1e6",
+      "id": "94909312-0a55-4116-91af-23d3e817e92a",
       "email": "acc.lebanon2@audit.test",
       "role": "LEBANON_OPERATIONS"
     },
     "finance": {
-      "id": "8cb2d616-ea35-41c3-be36-431492d58449",
+      "id": "276e12dc-81d7-46be-b646-3a710c6eb277",
       "email": "acc.finance@audit.test",
       "role": "FINANCE"
     }
   },
   "drivers": {
     "d1": {
-      "id": "b872e188-2afc-4c50-b312-dc71ce466ada",
+      "id": "b3a93822-99a2-4296-b16e-9d506ccafca5",
       "code": "DRV-009",
-      "userId": "b57b06e1-a6ec-405a-99ce-a54f7d9153c7",
+      "userId": "fac48b39-5852-4281-995b-dcbb55a15b5d",
       "email": "acc.d1@audit.test",
       "accounts": {
-        "MAIN:USD": "caf4b210-9698-4402-b687-9b47d7dc86d4"
+        "MAIN:USD": "707d4a20-b009-4ce3-bc6a-0b9ec27aa2a5"
       }
     },
     "d2": {
-      "id": "7676dd5b-2cc2-4afd-80c7-644952a82639",
+      "id": "eb8d1fd8-644d-460f-9841-72a313ffd2d9",
       "code": "DRV-010",
-      "userId": "170e4a5b-e51c-4139-99c5-f452c1b0c701",
+      "userId": "6015c292-8f09-41c3-b595-452d1127b5a1",
       "email": "acc.d2@audit.test",
       "accounts": {
-        "MAIN:USD": "6c1dbee3-b618-4dd3-bd69-9119f5afa8ad"
+        "MAIN:USD": "54c0e48f-7bd3-422e-8ba1-247961542a28"
       }
     },
     "d3": {
-      "id": "d7ab511f-0cc3-4d3e-a9be-7230cbd51f15",
+      "id": "e645aae4-db04-4aec-8a32-c089b1842743",
       "code": "DRV-011",
-      "userId": "f0bacc2a-8e23-4b1d-9833-c45fe0baf175",
+      "userId": "0e526de8-697d-4b7a-b992-ed9a54c7d3cb",
       "email": "acc.d3@audit.test",
       "accounts": {
-        "MAIN:USD": "1f5fa303-ca66-45be-9ec8-8f8c754a5a60"
+        "MAIN:USD": "2ebe7cc3-1c3c-4017-a22c-fd90d8235718"
       }
     }
   },
   "merchants": {
     "m1": {
-      "id": "f8abac29-ecde-4b92-8fa1-8e44da37d2cb",
+      "id": "7aa1d494-d566-4267-840f-36b63044c768",
       "code": "M-009",
       "name": "Acc Merchant Istanbul Textiles",
       "accounts": {
-        "USD": "3ea4916b-8785-4f77-ab1f-bcbe8250d9ac"
+        "USD": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f"
       }
     },
     "m2": {
-      "id": "a0d8a46d-37a7-4bff-8508-c275485dd026",
+      "id": "706cbd7f-21b8-498b-adf9-842b59cf048c",
       "code": "M-010",
       "name": "Acc Merchant Bursa Electronics",
       "accounts": {
-        "USD": "8d4e9c31-a1f9-4c4d-b3f1-e4be42c189fb"
+        "USD": "765d1ae6-dd33-4b7b-8dbd-6ca7d596951f"
       }
     },
     "m3": {
-      "id": "f226cfde-eb35-47d6-a814-e83d773df010",
+      "id": "a7eb0de9-8927-4c3f-8b13-1043add3b416",
       "code": "M-011",
       "name": "Acc Merchant Izmir Home",
       "accounts": {
-        "USD": "acacf56c-cab9-4fb0-a8c1-f7aaaf5ed169"
+        "USD": "18a6e695-23a4-4030-a36f-cf09f046200b"
       }
     }
   },
   "customers": {
     "c1": {
-      "id": "1ccca58a-d4eb-46e9-a518-5f625ef913a2",
+      "id": "7a0a9a0d-ab89-48d0-b95b-dbf8df15eea3",
       "code": "C-021",
       "name": "Acc Customer Layla Haddad",
       "phone": "+96171300001",
@@ -142,11 +142,11 @@
       "sea": "5.00",
       "air": "9.00",
       "accounts": {
-        "USD": "56abaa59-c368-4de1-8a60-0de71c66f807"
+        "USD": "bded4ebd-19d8-4870-812a-4f11359cda2d"
       }
     },
     "c2": {
-      "id": "8005e960-720a-45a4-9cf0-65792bb5178a",
+      "id": "1f5fcb76-ca5e-4600-9f7e-5fa727ac342e",
       "code": "C-022",
       "name": "Acc Customer Omar Khalil",
       "phone": "+96171300002",
@@ -154,11 +154,11 @@
       "sea": "4.50",
       "air": "8.50",
       "accounts": {
-        "USD": "4d69ff17-85aa-42b4-ae15-0a7158c20867"
+        "USD": "bdffe488-d80a-45d5-9575-d29d84c97f50"
       }
     },
     "c3": {
-      "id": "2b616772-c8a8-4fc5-b2a9-00c25340b1fa",
+      "id": "0d2e2141-623c-4bc7-8463-486799d1ced5",
       "code": "C-023",
       "name": "Acc Customer Rima Saad",
       "phone": "+96171300003",
@@ -166,11 +166,11 @@
       "sea": "6.00",
       "air": "10.00",
       "accounts": {
-        "USD": "0087776b-139c-4d76-8a80-403a860b7229"
+        "USD": "de3484bf-8196-43f5-9e74-ce2ad0a48edc"
       }
     },
     "c4": {
-      "id": "b64f03c2-71bd-46ca-a47d-1e8c624c9edc",
+      "id": "7c57681d-b925-4da9-a240-82f89dfc3267",
       "code": "C-024",
       "name": "Acc Customer Tarek Nassar",
       "phone": "+96171300004",
@@ -178,11 +178,11 @@
       "sea": "5.00",
       "air": "9.00",
       "accounts": {
-        "USD": "9c2b475b-4e04-4762-b147-73a2a66315fe"
+        "USD": "596042a9-a76c-4c50-98b4-abc7d7d34d58"
       }
     },
     "c5": {
-      "id": "52eec68f-2fae-4b35-877d-7cf165bb2110",
+      "id": "bd1df657-ade1-46d2-ac08-69c700c637ff",
       "code": "C-025",
       "name": "Acc Customer Hiba Fares",
       "phone": "+96171300005",
@@ -190,155 +190,155 @@
       "sea": "5.50",
       "air": "9.50",
       "accounts": {
-        "USD": "71f853a7-2630-40e3-b171-6e3d1d160533"
+        "USD": "a423ca02-f857-4ca1-9727-b1edda74f8fe"
       }
     },
     "c6": {
-      "id": "51a3f762-3315-4d33-87a4-bd9bce440977",
+      "id": "9ee58168-879f-4d00-8393-a59d74ad8be4",
       "code": "C-028",
       "name": "Acc Customer Deposit Example",
       "accounts": {
-        "USD": "a0de3310-29e1-4a9a-b947-f81b87a090c1"
+        "USD": "65d8e007-ade3-4f8c-a782-d4a56553b41d"
       }
     }
   },
-  "replayCustomer": "786ee5c3-1888-4c1e-b4d8-0a4785fa914f",
-  "dupCustomer": "d9177ca8-7321-448a-a261-8a3f0ec38225",
+  "replayCustomer": "afe5003d-b571-46c1-b7db-a15830f14f20",
+  "dupCustomer": "cd378c54-2ede-4986-b61b-0dc80edbe085",
   "orders": {
     "o1": {
-      "id": "6790e980-eaf1-4dfa-b711-dfe00a21848f",
+      "id": "babc5e7d-29c8-40c1-8915-1fa017e2643d",
       "number": "CO-0001",
       "customer": "c1"
     },
     "o2": {
-      "id": "023384ee-6239-46a4-93b6-64d461d74ffe",
+      "id": "ee649924-0f07-49ea-b968-6f58d8c27c80",
       "number": "CO-0002",
       "customer": "c2"
     },
     "o3": {
-      "id": "ae5b64e6-930a-419b-a8ae-2ee139070dd5",
+      "id": "b4772e1a-e1be-4cd0-b527-682bbcef32ae",
       "number": "CO-0003",
       "customer": "c3"
     },
     "o4": {
-      "id": "b5cbd904-51a1-4780-bdd9-0fa6f793917a",
+      "id": "59949c46-2793-43d8-bf3a-fa2cf249ce74",
       "number": "CO-0004",
       "customer": "c4"
     },
     "o5": {
-      "id": "5c8204a3-2753-40db-8cd2-6a97df1e1e10",
+      "id": "34aa30bc-78dd-4b16-b94b-09889ccfbcd8",
       "number": "CO-0005",
       "customer": "c5"
     }
   },
   "mos": {
     "mo1": {
-      "id": "66006bb8-a94b-4f30-80fd-15cb63d98bc4",
+      "id": "7672371b-a6fd-4859-8d63-7d591d314815",
       "order": "o1",
       "merchant": "m1"
     },
     "mo2a": {
-      "id": "55729079-d3bb-4b85-b244-708db6e4e40c",
+      "id": "daa1ae7b-ce39-4cbb-ac5c-df1ceb1b8912",
       "order": "o2",
       "merchant": "m1"
     },
     "mo2b": {
-      "id": "f6b6b236-d862-4526-a273-3506e2df8bfc",
+      "id": "c37dbe96-16e7-44c9-85cb-555765bc5927",
       "order": "o2",
       "merchant": "m2"
     },
     "mo2c": {
-      "id": "0f420f4e-ccf7-4acc-bee4-edd564698d1e",
+      "id": "5ec7bcd9-0079-4150-b3a8-eca2eeec1693",
       "order": "o2",
       "merchant": "m3"
     },
     "mo3": {
-      "id": "166d2da1-a97d-4c09-a922-77a19b530065",
+      "id": "423583be-9cce-4cef-9968-75f0fdec515b",
       "order": "o3",
       "merchant": "m2"
     },
     "mo4": {
-      "id": "c9c07540-43ea-4a4b-a3fe-9750929197d3",
+      "id": "b026de70-d6e7-4ac2-bc12-deabc1c367c5",
       "order": "o4",
       "merchant": "m1"
     },
     "mo5": {
-      "id": "a873cedb-70f6-431e-af13-e1502575c66c",
+      "id": "ea274fdc-4384-4030-b630-2119e82285fd",
       "order": "o5",
       "merchant": "m3"
     }
   },
   "rcv": {
     "r1a": {
-      "id": "4ca5bbb8-8595-4a15-98cb-fc2970e070c6",
+      "id": "4799ea86-399f-4d9a-8a66-7c3f00b13739",
       "number": "RCV-0027",
       "status": "RECEIVED"
     },
     "r1b": {
-      "id": "8d9ce50a-0281-456a-9390-48d0b6b5dd45",
+      "id": "89fb9674-5cf6-4188-814b-22b65066853b",
       "number": "RCV-0028"
     },
     "r2a": {
-      "id": "6fb28d35-8050-4d25-b1d0-64d92579f32e",
+      "id": "7a686804-6de8-43ae-b704-46fb776442e8",
       "number": "RCV-0029",
       "status": "RECEIVED"
     },
     "r2b": {
-      "id": "114cf79b-aef3-4fed-9433-69b41612627b",
+      "id": "f829f94e-810e-40bb-8fc3-c64c6573db65",
       "number": "RCV-0030",
       "weightKg": "1.5"
     },
     "r3": {
-      "id": "c67ae3a8-5df9-4b0c-937a-baabe0d47eed",
+      "id": "feb6ee23-b7cc-4fa3-bb60-319fc22fb207",
       "number": "RCV-0031",
       "status": "RECEIVED"
     },
     "r5a": {
-      "id": "65173337-4362-42e0-b2ec-a53f73d1496b",
+      "id": "8ddf098b-c6db-483e-9df0-5a4a999d3971",
       "number": "RCV-0032"
     },
     "r5b": {
-      "id": "9d3f008d-5fbe-4914-8829-9b2b79b4b41d",
+      "id": "cdf3148e-9f80-4741-a7f6-4a25037f0402",
       "number": "RCV-0033"
     },
     "r5c": {
-      "id": "3f087bb8-59dd-4d1a-b5ab-4d71ed522318",
+      "id": "df1a3a35-18d8-4fdc-9a72-b3a2f4b5bc5c",
       "number": "RCV-0034"
     },
     "shared": {
-      "id": "4bf278e8-9eb2-45d6-8e68-68cea4ba6cfe",
+      "id": "c5a7dd99-84a3-408e-bb19-154b2c7fadc3",
       "number": "RCV-0035",
       "lines": [
         {
-          "id": "de0b226c-f5ea-4e74-ae22-f329b9c61e33",
-          "customerId": "b64f03c2-71bd-46ca-a47d-1e8c624c9edc",
+          "id": "6bf4c70b-c2fc-4bcf-a728-ededd710d66a",
+          "customerId": "7c57681d-b925-4da9-a240-82f89dfc3267",
           "weightKg": "12"
         },
         {
-          "id": "d633e8eb-9a2d-483d-ad60-d3554c3b9895",
-          "customerId": "1ccca58a-d4eb-46e9-a518-5f625ef913a2",
+          "id": "ce64f975-8de0-48b7-8650-f21f131a6823",
+          "customerId": "7a0a9a0d-ab89-48d0-b95b-dbf8df15eea3",
           "weightKg": "3"
         }
       ],
       "status": "RECEIVED"
     },
     "replay": {
-      "id": "1ec7ff11-b562-4228-b16f-48b66f813a29"
+      "id": "766ce0af-58b6-4ed1-af8b-65f972ccc45d"
     },
     "uiShared": {
-      "id": "085130c9-bc6b-4fe0-b17f-6ea817a0188b",
+      "id": "1daa77b7-0a91-4879-b7de-c4b8a7749b54",
       "number": "RCV-0037"
     },
     "r2c": {
-      "id": "6080f18d-4a3e-4e9d-8aa4-fa4f31447893"
+      "id": "9b50a792-b0ea-4fb0-80df-63ac2073a6aa"
     }
   },
   "rcvStray": [
-    "431d055e-9ac5-4b15-9a90-a78609ed9378"
+    "a49d4da9-0b78-43e2-a845-ddf7de3ab5c7"
   ],
   "cb": {
-    "turkey": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
-    "lebanon": "a96d15dc-7734-401a-8580-d0ad0eee9a59"
+    "turkey": "2701464e-8c7c-4112-a874-c5504650e657",
+    "lebanon": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b"
   },
   "cbOpening": {
     "turkey": "-1000.00",
@@ -346,490 +346,490 @@
   },
   "expected": [
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "OPENING_BALANCE",
       "debit": "2000.00",
       "credit": "0.00",
       "why": "Turkey opening balance 2000.00",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.098Z"
+      "at": "2026-11-26T10:39:32.783Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "OPENING_BALANCE",
       "debit": "500.00",
       "credit": "0.00",
       "why": "Lebanon opening balance 500.00",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.191Z"
+      "at": "2026-11-26T10:39:32.821Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "CAPITAL_IN",
       "debit": "1000.00",
       "credit": "0.00",
       "why": "Owner puts 1000.00 into the Turkey cashbox",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.228Z"
+      "at": "2026-11-26T10:39:32.836Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "CAPITAL_IN",
       "debit": "25.00",
       "credit": "0.00",
       "why": "Company injection 25.00 (first click)",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.321Z"
+      "at": "2026-11-26T10:39:32.872Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "GOODS_CHARGE",
       "debit": "150.00",
       "credit": "0.00",
       "why": "c2 owes goods funded by the company (r2a, m1)",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.475Z"
+      "at": "2026-11-26T10:39:32.955Z"
     },
     {
-      "accountId": "3ea4916b-8785-4f77-ab1f-bcbe8250d9ac",
+      "accountId": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f",
       "type": "GOODS_CHARGE",
       "debit": "150.00",
       "credit": "0.00",
       "why": "We owe m1 for r2a",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.476Z"
+      "at": "2026-11-26T10:39:32.955Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "COMMISSION",
       "debit": "1.50",
       "credit": "0.00",
       "why": "Commission 1% on 150.00",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.476Z"
+      "at": "2026-11-26T10:39:32.955Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "GOODS_CHARGE",
       "debit": "600.00",
       "credit": "0.00",
       "why": "c2 owes goods funded (r2b, m2)",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.612Z"
+      "at": "2026-11-26T10:39:33.035Z"
     },
     {
-      "accountId": "8d4e9c31-a1f9-4c4d-b3f1-e4be42c189fb",
+      "accountId": "765d1ae6-dd33-4b7b-8dbd-6ca7d596951f",
       "type": "GOODS_CHARGE",
       "debit": "600.00",
       "credit": "0.00",
       "why": "We owe m2 for r2b",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.612Z"
+      "at": "2026-11-26T10:39:33.035Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "COMMISSION",
       "debit": "6.00",
       "credit": "0.00",
       "why": "Commission 1% on 600.00",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.612Z"
+      "at": "2026-11-26T10:39:33.035Z"
     },
     {
-      "accountId": "8d4e9c31-a1f9-4c4d-b3f1-e4be42c189fb",
+      "accountId": "765d1ae6-dd33-4b7b-8dbd-6ca7d596951f",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "200.00",
       "why": "Paid m2 200.00 at confirmation",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.612Z"
+      "at": "2026-11-26T10:39:33.036Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "200.00",
       "why": "Turkey cashbox pays m2 200.00",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.612Z"
+      "at": "2026-11-26T10:39:33.036Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "GOODS_CHARGE",
       "debit": "300.00",
       "credit": "0.00",
       "why": "Shared carton: c4's own goods",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.796Z"
+      "at": "2026-11-26T10:39:33.127Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "GOODS_CHARGE",
       "debit": "50.00",
       "credit": "0.00",
       "why": "Shared carton: c1's own goods",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.796Z"
+      "at": "2026-11-26T10:39:33.127Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "COMMISSION",
       "debit": "3.00",
       "credit": "0.00",
       "why": "Shared carton: commission on c4's part",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.796Z"
+      "at": "2026-11-26T10:39:33.127Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "COMMISSION",
       "debit": "0.50",
       "credit": "0.00",
       "why": "Shared carton: commission on c1's part",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.797Z"
+      "at": "2026-11-26T10:39:33.127Z"
     },
     {
-      "accountId": "3ea4916b-8785-4f77-ab1f-bcbe8250d9ac",
+      "accountId": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f",
       "type": "GOODS_CHARGE",
       "debit": "350.00",
       "credit": "0.00",
       "why": "Shared carton: we owe m1 the whole carton",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.797Z"
+      "at": "2026-11-26T10:39:33.127Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "GOODS_CHARGE",
       "debit": "0.00",
       "credit": "300.00",
       "why": "Shared carton: c4's own goods (reversal)",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.999Z"
+      "at": "2026-11-26T10:39:33.232Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "GOODS_CHARGE",
       "debit": "0.00",
       "credit": "50.00",
       "why": "Shared carton: c1's own goods (reversal)",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.999Z"
+      "at": "2026-11-26T10:39:33.232Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "COMMISSION",
       "debit": "0.00",
       "credit": "3.00",
       "why": "Shared carton: commission on c4's part (reversal)",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.999Z"
+      "at": "2026-11-26T10:39:33.232Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "COMMISSION",
       "debit": "0.00",
       "credit": "0.50",
       "why": "Shared carton: commission on c1's part (reversal)",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:41.999Z"
+      "at": "2026-11-26T10:39:33.232Z"
     },
     {
-      "accountId": "3ea4916b-8785-4f77-ab1f-bcbe8250d9ac",
+      "accountId": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f",
       "type": "GOODS_CHARGE",
       "debit": "0.00",
       "credit": "350.00",
       "why": "Shared carton: we owe m1 the whole carton (reversal)",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:41.999Z"
+      "at": "2026-11-26T10:39:33.232Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "GOODS_CHARGE",
       "debit": "300.00",
       "credit": "0.00",
       "why": "Shared carton: c4's own goods",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:42.192Z"
+      "at": "2026-11-26T10:39:33.368Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "GOODS_CHARGE",
       "debit": "50.00",
       "credit": "0.00",
       "why": "Shared carton: c1's own goods",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:42.192Z"
+      "at": "2026-11-26T10:39:33.368Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "COMMISSION",
       "debit": "3.00",
       "credit": "0.00",
       "why": "Shared carton: commission on c4's part",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:42.192Z"
+      "at": "2026-11-26T10:39:33.368Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "COMMISSION",
       "debit": "0.50",
       "credit": "0.00",
       "why": "Shared carton: commission on c1's part",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:42.192Z"
+      "at": "2026-11-26T10:39:33.368Z"
     },
     {
-      "accountId": "3ea4916b-8785-4f77-ab1f-bcbe8250d9ac",
+      "accountId": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f",
       "type": "GOODS_CHARGE",
       "debit": "350.00",
       "credit": "0.00",
       "why": "Shared carton: we owe m1 the whole carton",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.192Z"
+      "at": "2026-11-26T10:39:33.368Z"
     },
     {
-      "accountId": "0087776b-139c-4d76-8a80-403a860b7229",
+      "accountId": "de3484bf-8196-43f5-9e74-ce2ad0a48edc",
       "type": "GOODS_CHARGE",
       "debit": "80.00",
       "credit": "0.00",
       "why": "Screen carton: c3 own goods",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:42.386Z"
+      "at": "2026-11-26T10:39:33.461Z"
     },
     {
-      "accountId": "0087776b-139c-4d76-8a80-403a860b7229",
+      "accountId": "de3484bf-8196-43f5-9e74-ce2ad0a48edc",
       "type": "COMMISSION",
       "debit": "0.80",
       "credit": "0.00",
       "why": "Screen carton: c3 commission",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:42.386Z"
+      "at": "2026-11-26T10:39:33.461Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "GOODS_CHARGE",
       "debit": "20.00",
       "credit": "0.00",
       "why": "Screen carton: c5 own goods",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:42.386Z"
+      "at": "2026-11-26T10:39:33.461Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "COMMISSION",
       "debit": "0.20",
       "credit": "0.00",
       "why": "Screen carton: c5 commission",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:42.386Z"
+      "at": "2026-11-26T10:39:33.461Z"
     },
     {
-      "accountId": "8d4e9c31-a1f9-4c4d-b3f1-e4be42c189fb",
+      "accountId": "765d1ae6-dd33-4b7b-8dbd-6ca7d596951f",
       "type": "GOODS_CHARGE",
       "debit": "80.00",
       "credit": "0.00",
       "why": "Screen carton: we owe m2 for c3 line",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.386Z"
+      "at": "2026-11-26T10:39:33.461Z"
     },
     {
-      "accountId": "acacf56c-cab9-4fb0-a8c1-f7aaaf5ed169",
+      "accountId": "18a6e695-23a4-4030-a36f-cf09f046200b",
       "type": "GOODS_CHARGE",
       "debit": "20.00",
       "credit": "0.00",
       "why": "Screen carton: we owe m3 for c5 line",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.386Z"
+      "at": "2026-11-26T10:39:33.461Z"
     },
     {
-      "accountId": "8d4e9c31-a1f9-4c4d-b3f1-e4be42c189fb",
+      "accountId": "765d1ae6-dd33-4b7b-8dbd-6ca7d596951f",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "150.00",
       "why": "Partial payment to m2",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.568Z"
+      "at": "2026-11-26T10:39:33.546Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "150.00",
       "why": "Turkey cashbox pays m2 150.00",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.568Z"
+      "at": "2026-11-26T10:39:33.546Z"
     },
     {
-      "accountId": "3ea4916b-8785-4f77-ab1f-bcbe8250d9ac",
+      "accountId": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "500.00",
       "why": "Full payment to m1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.634Z"
+      "at": "2026-11-26T10:39:33.583Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "500.00",
       "why": "Turkey cashbox pays m1 in full",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.634Z"
+      "at": "2026-11-26T10:39:33.583Z"
     },
     {
-      "accountId": "3ea4916b-8785-4f77-ab1f-bcbe8250d9ac",
+      "accountId": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f",
       "type": "PAYMENT",
       "debit": "500.00",
       "credit": "0.00",
       "why": "Reversal of the m1 payment",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.698Z"
+      "at": "2026-11-26T10:39:33.616Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "PAYMENT",
       "debit": "500.00",
       "credit": "0.00",
       "why": "Cash returned to Turkey cashbox by reversal",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.698Z"
+      "at": "2026-11-26T10:39:33.616Z"
     },
     {
-      "accountId": "3ea4916b-8785-4f77-ab1f-bcbe8250d9ac",
+      "accountId": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "500.00",
       "why": "Re-payment to m1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.805Z"
+      "at": "2026-11-26T10:39:33.675Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "500.00",
       "why": "Turkey cashbox pays m1 again",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:42.805Z"
+      "at": "2026-11-26T10:39:33.675Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "SHIPPING_CHARGE",
       "debit": "50.00",
       "credit": "0.00",
       "why": "Shipping s1a (SHP-00021) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.964Z"
+      "at": "2026-11-26T10:39:35.707Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "SHIPPING_CHARGE",
       "debit": "39.00",
       "credit": "0.00",
       "why": "Shipping s2a (SHP-00023) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.964Z"
+      "at": "2026-11-26T10:39:35.707Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "SHIPPING_CHARGE",
       "debit": "6.75",
       "credit": "0.00",
       "why": "Shipping s2b (SHP-00024) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.964Z"
+      "at": "2026-11-26T10:39:35.707Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "SHIPPING_CHARGE",
       "debit": "18.00",
       "credit": "0.00",
       "why": "Shipping s2c (SHP-00025) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.964Z"
+      "at": "2026-11-26T10:39:35.708Z"
     },
     {
-      "accountId": "0087776b-139c-4d76-8a80-403a860b7229",
+      "accountId": "de3484bf-8196-43f5-9e74-ce2ad0a48edc",
       "type": "SHIPPING_CHARGE",
       "debit": "21.00",
       "credit": "0.00",
       "why": "Shipping s3 (SHP-00026) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.964Z"
+      "at": "2026-11-26T10:39:35.708Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "SHIPPING_CHARGE",
       "debit": "60.00",
       "credit": "0.00",
       "why": "Shipping s4 (SHP-00030) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.965Z"
+      "at": "2026-11-26T10:39:35.708Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "SHIPPING_CHARGE",
       "debit": "15.00",
       "credit": "0.00",
       "why": "Shipping s1c (SHP-00031) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.965Z"
+      "at": "2026-11-26T10:39:35.708Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "SHIPPING_CHARGE",
       "debit": "11.00",
       "credit": "0.00",
       "why": "Shipping s5a (SHP-00027) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.965Z"
+      "at": "2026-11-26T10:39:35.708Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "SHIPPING_CHARGE",
       "debit": "11.00",
       "credit": "0.00",
       "why": "Shipping s5b (SHP-00028) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.965Z"
+      "at": "2026-11-26T10:39:35.708Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "SHIPPING_CHARGE",
       "debit": "11.00",
       "credit": "0.00",
       "why": "Shipping s5c (SHP-00029) on L1",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:44.965Z"
+      "at": "2026-11-26T10:39:35.708Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "SHIPPING_CHARGE",
       "debit": "54.00",
       "credit": "0.00",
       "why": "Shipping s1b on L2 (AIR)",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:45.515Z"
+      "at": "2026-11-26T10:39:36.127Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "50.00",
       "why": "Door collection s1a ",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:48.659Z"
+      "at": "2026-11-26T10:39:38.455Z"
     },
     {
-      "accountId": "caf4b210-9698-4402-b687-9b47d7dc86d4",
+      "accountId": "707d4a20-b009-4ce3-bc6a-0b9ec27aa2a5",
       "type": "COLLECTION",
       "debit": "50.00",
       "credit": "0.00",
       "why": "d1 holds cash collected on s1a",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:48.674Z"
+      "at": "2026-11-26T10:39:38.463Z"
     },
     {
       "accountId": "pending-earnings-d1",
@@ -838,97 +838,97 @@
       "credit": "3.00",
       "why": "Earning for delivering s1a",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:49.017Z"
+      "at": "2026-11-26T10:39:38.682Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "15.00",
       "why": "Door collection s1c ",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:49.137Z"
+      "at": "2026-11-26T10:39:38.801Z"
     },
     {
-      "accountId": "caf4b210-9698-4402-b687-9b47d7dc86d4",
+      "accountId": "707d4a20-b009-4ce3-bc6a-0b9ec27aa2a5",
       "type": "COLLECTION",
       "debit": "15.00",
       "credit": "0.00",
       "why": "d1 holds cash collected on s1c",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:49.141Z"
+      "at": "2026-11-26T10:39:38.803Z"
     },
     {
-      "accountId": "3bb99f2e-3688-46e7-8a6b-682f4aa8cb29",
+      "accountId": "4d94316c-6233-4833-b5c9-a2efaf3e6f3c",
       "type": "DRIVER_EARNING",
       "debit": "0.00",
       "credit": "3.00",
       "why": "Earning for delivering s1c",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:49.448Z"
+      "at": "2026-11-26T10:39:38.999Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "54.00",
       "why": "Door collection s1b ",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:49.603Z"
+      "at": "2026-11-26T10:39:39.105Z"
     },
     {
-      "accountId": "caf4b210-9698-4402-b687-9b47d7dc86d4",
+      "accountId": "707d4a20-b009-4ce3-bc6a-0b9ec27aa2a5",
       "type": "COLLECTION",
       "debit": "54.00",
       "credit": "0.00",
       "why": "d1 holds cash collected on s1b",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:49.606Z"
+      "at": "2026-11-26T10:39:39.107Z"
     },
     {
-      "accountId": "3bb99f2e-3688-46e7-8a6b-682f4aa8cb29",
+      "accountId": "4d94316c-6233-4833-b5c9-a2efaf3e6f3c",
       "type": "DRIVER_EARNING",
       "debit": "0.00",
       "credit": "3.00",
       "why": "Earning for delivering s1b",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:49.871Z"
+      "at": "2026-11-26T10:39:39.341Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "50.00",
       "why": "c2 pays 50.00 for shipping at the Lebanon office",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:50.325Z"
+      "at": "2026-11-26T10:39:39.542Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "PAYMENT",
       "debit": "50.00",
       "credit": "0.00",
       "why": "Lebanon cashbox receives c2 office payment",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:50.325Z"
+      "at": "2026-11-26T10:39:39.542Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "300.00",
       "why": "c2 pays 300.00 towards goods",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:50.738Z"
+      "at": "2026-11-26T10:39:39.901Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "PAYMENT",
       "debit": "300.00",
       "credit": "0.00",
       "why": "Lebanon cashbox receives c2 goods payment",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:50.738Z"
+      "at": "2026-11-26T10:39:39.901Z"
     },
     {
       "accountId": "pending-earnings-d2",
@@ -937,61 +937,61 @@
       "credit": "3.00",
       "why": "Earning for delivering s2a",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:51.300Z"
+      "at": "2026-11-26T10:39:40.512Z"
     },
     {
-      "accountId": "25a1b026-9959-4083-b777-8fa2a8eee358",
+      "accountId": "6a5efd72-b8a5-4793-a3e0-214cd6eeaff9",
       "type": "DRIVER_EARNING",
       "debit": "0.00",
       "credit": "3.00",
       "why": "Earning for delivering s2b",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:51.760Z"
+      "at": "2026-11-26T10:39:40.549Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "6.88",
       "why": "Door collection s2c (partial)",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:51.871Z"
+      "at": "2026-11-26T10:39:40.644Z"
     },
     {
-      "accountId": "6c1dbee3-b618-4dd3-bd69-9119f5afa8ad",
+      "accountId": "54c0e48f-7bd3-422e-8ba1-247961542a28",
       "type": "COLLECTION",
       "debit": "6.88",
       "credit": "0.00",
       "why": "d2 holds cash collected on s2c",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:51.873Z"
+      "at": "2026-11-26T10:39:40.646Z"
     },
     {
-      "accountId": "25a1b026-9959-4083-b777-8fa2a8eee358",
+      "accountId": "6a5efd72-b8a5-4793-a3e0-214cd6eeaff9",
       "type": "DRIVER_EARNING",
       "debit": "0.00",
       "credit": "3.00",
       "why": "Earning for delivering s2c",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:52.304Z"
+      "at": "2026-11-26T10:39:40.838Z"
     },
     {
-      "accountId": "0087776b-139c-4d76-8a80-403a860b7229",
+      "accountId": "de3484bf-8196-43f5-9e74-ce2ad0a48edc",
       "type": "ADVANCE",
       "debit": "0.00",
       "credit": "100.00",
       "why": "Deposit 100.00 on order o3",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:52.468Z"
+      "at": "2026-11-26T10:39:41.006Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "COLLECTION",
       "debit": "100.00",
       "credit": "0.00",
       "why": "Turkey cashbox receives o3 deposit",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:52.468Z"
+      "at": "2026-11-26T10:39:41.006Z"
     },
     {
       "accountId": "pending-earnings-d3",
@@ -1000,187 +1000,187 @@
       "credit": "3.00",
       "why": "Earning for delivering s3",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:54.237Z"
+      "at": "2026-11-26T10:39:41.649Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "60.00",
       "why": "c4 door collection",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:55.154Z"
+      "at": "2026-11-26T10:39:41.819Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "ADVANCE",
       "debit": "0.00",
       "credit": "20.00",
       "why": "c4 overpaid 20.00 → advance",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:55.154Z"
+      "at": "2026-11-26T10:39:41.819Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "COLLECTION",
       "debit": "80.00",
       "credit": "0.00",
       "why": "Lebanon cashbox receives 80.00 from c4",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:55.154Z"
+      "at": "2026-11-26T10:39:41.819Z"
     },
     {
-      "accountId": "7e41f142-8573-4d5b-956d-bbb3f19a5bfc",
+      "accountId": "de7a83fa-213d-4628-b5dc-21f61ec6e255",
       "type": "DRIVER_EARNING",
       "debit": "0.00",
       "credit": "3.00",
       "why": "Earning for delivering s4",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:55.698Z"
+      "at": "2026-11-26T10:39:42.084Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "11.00",
       "why": "collection on failed",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:56.679Z"
+      "at": "2026-11-26T10:39:42.579Z"
     },
     {
-      "accountId": "1f5fa303-ca66-45be-9ec8-8f8c754a5a60",
+      "accountId": "2ebe7cc3-1c3c-4017-a22c-fd90d8235718",
       "type": "COLLECTION",
       "debit": "11.00",
       "credit": "0.00",
       "why": "d3 holds",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:56.682Z"
+      "at": "2026-11-26T10:39:42.582Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "11.00",
       "why": "Door collection s5b ",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:57.390Z"
+      "at": "2026-11-26T10:39:42.994Z"
     },
     {
-      "accountId": "1f5fa303-ca66-45be-9ec8-8f8c754a5a60",
+      "accountId": "2ebe7cc3-1c3c-4017-a22c-fd90d8235718",
       "type": "COLLECTION",
       "debit": "11.00",
       "credit": "0.00",
       "why": "d3 holds cash collected on s5b",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:57.392Z"
+      "at": "2026-11-26T10:39:42.996Z"
     },
     {
-      "accountId": "7e41f142-8573-4d5b-956d-bbb3f19a5bfc",
+      "accountId": "de7a83fa-213d-4628-b5dc-21f61ec6e255",
       "type": "DRIVER_EARNING",
       "debit": "0.00",
       "credit": "3.00",
       "why": "Earning for delivering s5b",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:57.891Z"
+      "at": "2026-11-26T10:39:43.248Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "31.20",
       "why": "c5 settles the full balance at the office",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:58.065Z"
+      "at": "2026-11-26T10:39:43.447Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "PAYMENT",
       "debit": "31.20",
       "credit": "0.00",
       "why": "Lebanon cashbox receives c5 settlement",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:58.065Z"
+      "at": "2026-11-26T10:39:43.447Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "10.00",
       "why": "c4 goods payment 10.00 (double click, one kept)",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:37:59.071Z"
+      "at": "2026-11-26T10:39:43.778Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "PAYMENT",
       "debit": "10.00",
       "credit": "0.00",
       "why": "Lebanon cashbox +10.00",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:59.072Z"
+      "at": "2026-11-26T10:39:43.778Z"
     },
     {
-      "accountId": "4d69ff17-85aa-42b4-ae15-0a7158c20867",
+      "accountId": "bdffe488-d80a-45d5-9575-d29d84c97f50",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "6.87",
       "why": "race: remainder of c2 partial delivery",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:37:59.912Z"
+      "at": "2026-11-26T10:39:44.075Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "COLLECTION",
       "debit": "6.87",
       "credit": "0.00",
       "why": "race: Lebanon cashbox receives 1 collection(s)",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:59.913Z"
+      "at": "2026-11-26T10:39:44.075Z"
     },
     {
-      "accountId": "caf4b210-9698-4402-b687-9b47d7dc86d4",
+      "accountId": "707d4a20-b009-4ce3-bc6a-0b9ec27aa2a5",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "105.00",
       "why": "d1 hands over cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:59.958Z"
+      "at": "2026-11-26T10:39:44.121Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "HANDOVER",
       "debit": "105.00",
       "credit": "0.00",
       "why": "Lebanon cashbox receives d1 cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:59.958Z"
+      "at": "2026-11-26T10:39:44.121Z"
     },
     {
-      "accountId": "caf4b210-9698-4402-b687-9b47d7dc86d4",
+      "accountId": "707d4a20-b009-4ce3-bc6a-0b9ec27aa2a5",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "9.00",
       "why": "d1 keeps his earnings",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:59.958Z"
+      "at": "2026-11-26T10:39:44.121Z"
     },
     {
-      "accountId": "3bb99f2e-3688-46e7-8a6b-682f4aa8cb29",
+      "accountId": "4d94316c-6233-4833-b5c9-a2efaf3e6f3c",
       "type": "DRIVER_EARNING",
       "debit": "9.00",
       "credit": "0.00",
       "why": "d1 earnings paid by keeping cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:59.958Z"
+      "at": "2026-11-26T10:39:44.121Z"
     },
     {
-      "accountId": "caf4b210-9698-4402-b687-9b47d7dc86d4",
+      "accountId": "707d4a20-b009-4ce3-bc6a-0b9ec27aa2a5",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "5.00",
       "why": "d1 shortage taken off his cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:59.960Z"
+      "at": "2026-11-26T10:39:44.124Z"
     },
     {
       "accountId": "pending-shortage-d1",
@@ -1189,61 +1189,61 @@
       "credit": "0.00",
       "why": "d1 owes a 5.00 shortage",
       "appliesTo": null,
-      "at": "2026-11-25T18:37:59.960Z"
+      "at": "2026-11-26T10:39:44.124Z"
     },
     {
-      "accountId": "6c1dbee3-b618-4dd3-bd69-9119f5afa8ad",
+      "accountId": "54c0e48f-7bd3-422e-8ba1-247961542a28",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "6.88",
       "why": "d2 hands over all cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:00.340Z"
+      "at": "2026-11-26T10:39:44.359Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "HANDOVER",
       "debit": "6.88",
       "credit": "0.00",
       "why": "Lebanon cashbox receives d2 cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:00.340Z"
+      "at": "2026-11-26T10:39:44.359Z"
     },
     {
-      "accountId": "6c1dbee3-b618-4dd3-bd69-9119f5afa8ad",
+      "accountId": "54c0e48f-7bd3-422e-8ba1-247961542a28",
       "type": "HANDOVER",
       "debit": "6.88",
       "credit": "0.00",
       "why": "Reversal of d2 hand-over",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.021Z"
+      "at": "2026-11-26T10:39:44.413Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "6.88",
       "why": "Reversal takes the cash back out of the cashbox",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.021Z"
+      "at": "2026-11-26T10:39:44.413Z"
     },
     {
-      "accountId": "6c1dbee3-b618-4dd3-bd69-9119f5afa8ad",
+      "accountId": "54c0e48f-7bd3-422e-8ba1-247961542a28",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "6.88",
       "why": "d2 hands over again",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.121Z"
+      "at": "2026-11-26T10:39:44.486Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "HANDOVER",
       "debit": "6.88",
       "credit": "0.00",
       "why": "Lebanon cashbox receives d2 cash again",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.121Z"
+      "at": "2026-11-26T10:39:44.486Z"
     },
     {
       "accountId": "pending-adv-d3",
@@ -1252,470 +1252,722 @@
       "credit": "0.00",
       "why": "d3 receives a 20.00 advance",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.158Z"
+      "at": "2026-11-26T10:39:44.541Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "ADVANCE",
       "debit": "0.00",
       "credit": "20.00",
       "why": "Lebanon cashbox pays d3 advance",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.158Z"
+      "at": "2026-11-26T10:39:44.541Z"
     },
     {
-      "accountId": "5b247e56-b68c-4d45-ace4-f19db860d41d",
+      "accountId": "a8c9ded0-d952-46ac-b6a8-2230c3135505",
       "type": "REPAYMENT",
       "debit": "0.00",
       "credit": "5.00",
       "why": "d3 repays 5.00 in cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.204Z"
+      "at": "2026-11-26T10:39:44.580Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "REPAYMENT",
       "debit": "5.00",
       "credit": "0.00",
       "why": "Lebanon cashbox receives d3 repayment",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.204Z"
+      "at": "2026-11-26T10:39:44.580Z"
     },
     {
-      "accountId": "1f5fa303-ca66-45be-9ec8-8f8c754a5a60",
+      "accountId": "2ebe7cc3-1c3c-4017-a22c-fd90d8235718",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "3.00",
       "why": "d3 hands over cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.256Z"
+      "at": "2026-11-26T10:39:44.665Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "HANDOVER",
       "debit": "3.00",
       "credit": "0.00",
       "why": "Lebanon cashbox receives d3 cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.256Z"
+      "at": "2026-11-26T10:39:44.665Z"
     },
     {
-      "accountId": "1f5fa303-ca66-45be-9ec8-8f8c754a5a60",
+      "accountId": "2ebe7cc3-1c3c-4017-a22c-fd90d8235718",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "9.00",
       "why": "d3 keeps his earnings",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.256Z"
+      "at": "2026-11-26T10:39:44.665Z"
     },
     {
-      "accountId": "7e41f142-8573-4d5b-956d-bbb3f19a5bfc",
+      "accountId": "de7a83fa-213d-4628-b5dc-21f61ec6e255",
       "type": "DRIVER_EARNING",
       "debit": "9.00",
       "credit": "0.00",
       "why": "d3 earnings settled",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.256Z"
+      "at": "2026-11-26T10:39:44.665Z"
     },
     {
-      "accountId": "1f5fa303-ca66-45be-9ec8-8f8c754a5a60",
+      "accountId": "2ebe7cc3-1c3c-4017-a22c-fd90d8235718",
       "type": "HANDOVER",
       "debit": "0.00",
       "credit": "10.00",
       "why": "d3 repays advance from cash",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.256Z"
+      "at": "2026-11-26T10:39:44.665Z"
     },
     {
-      "accountId": "5b247e56-b68c-4d45-ace4-f19db860d41d",
+      "accountId": "a8c9ded0-d952-46ac-b6a8-2230c3135505",
       "type": "REPAYMENT",
       "debit": "0.00",
       "credit": "10.00",
       "why": "d3 advance reduced",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.256Z"
+      "at": "2026-11-26T10:39:44.665Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "EXPENSE",
       "debit": "0.00",
       "credit": "15.00",
       "why": "Lebanon office expense 15.00 (fuel)",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.325Z"
+      "at": "2026-11-26T10:39:44.845Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "TRANSFER",
       "debit": "0.00",
       "credit": "100.00",
       "why": "Lebanon → Turkey transfer 100.00",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.367Z"
+      "at": "2026-11-26T10:39:44.891Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "TRANSFER",
       "debit": "98.00",
       "credit": "0.00",
       "why": "Turkey receives 98.00 (2.00 fee)",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.367Z"
+      "at": "2026-11-26T10:39:44.891Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "CAPITAL_OUT",
       "debit": "0.00",
       "credit": "675.00",
       "why": "Owner withdrawal (race winner)",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.479Z"
+      "at": "2026-11-26T10:39:44.975Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "ADJUSTMENT",
       "debit": "0.00",
       "credit": "2.00",
       "why": "Approved cash count shortage 2.00",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.518Z"
+      "at": "2026-11-26T10:39:45.026Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "CAPITAL_IN",
       "debit": "40.00",
       "credit": "0.00",
       "why": "Company puts 40.00 in after the count",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.677Z"
+      "at": "2026-11-26T10:39:45.150Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "ADJUSTMENT",
       "debit": "0.00",
       "credit": "1.00",
       "why": "Stale count difference applied",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:01.730Z"
+      "at": "2026-11-26T10:39:45.190Z"
     },
     {
-      "accountId": "a0de3310-29e1-4a9a-b947-f81b87a090c1",
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
       "type": "ADVANCE",
       "debit": "0.00",
       "credit": "100.00",
       "why": "c6 deposit 100.00",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:05.899Z"
+      "at": "2026-11-26T10:39:47.704Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "COLLECTION",
       "debit": "100.00",
       "credit": "0.00",
       "why": "Turkey cashbox receives c6 deposit",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:05.899Z"
+      "at": "2026-11-26T10:39:47.704Z"
     },
     {
-      "accountId": "a0de3310-29e1-4a9a-b947-f81b87a090c1",
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
       "type": "SHIPPING_CHARGE",
       "debit": "50.00",
       "credit": "0.00",
       "why": "Shipping s6 (10 kg × 5.00)",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:06.231Z"
+      "at": "2026-11-26T10:39:48.059Z"
     },
     {
-      "accountId": "a0de3310-29e1-4a9a-b947-f81b87a090c1",
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
       "type": "ADVANCE",
       "debit": "100.00",
       "credit": "0.00",
       "why": "Reversal of c6 deposit",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:06.707Z"
+      "at": "2026-11-26T10:39:48.464Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "100.00",
       "why": "Deposit cash leaves Turkey cashbox",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:06.707Z"
+      "at": "2026-11-26T10:39:48.464Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "COLLECTION",
       "debit": "60.00",
       "credit": "0.00",
       "why": "Reversal of c4 collection leg COLLECTION",
       "appliesTo": "SHIPPING",
-      "at": "2026-11-25T18:38:07.417Z"
+      "at": "2026-11-26T10:39:48.723Z"
     },
     {
-      "accountId": "9c2b475b-4e04-4762-b147-73a2a66315fe",
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
       "type": "ADVANCE",
       "debit": "20.00",
       "credit": "0.00",
       "why": "Reversal of c4 collection leg ADVANCE",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:07.417Z"
+      "at": "2026-11-26T10:39:48.723Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "COLLECTION",
       "debit": "0.00",
       "credit": "80.00",
       "why": "Reversal of c4 collection leg COLLECTION",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:07.417Z"
+      "at": "2026-11-26T10:39:48.723Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "PAYMENT",
       "debit": "0.00",
       "credit": "10.00",
       "why": "c1 pays 10.00 for goods; the LBP field in the request is ignored",
       "appliesTo": "GOODS",
-      "at": "2026-11-25T18:38:07.798Z"
+      "at": "2026-11-26T10:39:49.037Z"
     },
     {
-      "accountId": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+      "accountId": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
       "type": "PAYMENT",
       "debit": "10.00",
       "credit": "0.00",
       "why": "Lebanon cashbox receives 10.00 USD",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:07.799Z"
+      "at": "2026-11-26T10:39:49.037Z"
     },
     {
-      "accountId": "0087776b-139c-4d76-8a80-403a860b7229",
+      "accountId": "de3484bf-8196-43f5-9e74-ce2ad0a48edc",
       "type": "ADDITIONAL_FEE",
       "debit": "12.00",
       "credit": "0.00",
       "why": "Handling fee charged by Finance",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:10.769Z"
+      "at": "2026-11-26T10:39:51.588Z"
     },
     {
-      "accountId": "0087776b-139c-4d76-8a80-403a860b7229",
+      "accountId": "de3484bf-8196-43f5-9e74-ce2ad0a48edc",
       "type": "ADVANCE",
       "debit": "0.00",
       "credit": "20.00",
       "why": "Second deposit 20.00 on order o3",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:10.797Z"
+      "at": "2026-11-26T10:39:51.641Z"
     },
     {
-      "accountId": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
       "type": "COLLECTION",
       "debit": "20.00",
       "credit": "0.00",
       "why": "Turkey cashbox receives o3 second deposit",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:10.797Z"
+      "at": "2026-11-26T10:39:51.641Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "ADDITIONAL_FEE",
       "debit": "30.00",
       "credit": "0.00",
       "why": "Re-delivery fee on s1a (order o1)",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:11.741Z"
+      "at": "2026-11-26T10:39:51.896Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "ADJUSTMENT",
       "debit": "0.00",
       "credit": "11.00",
       "why": "Credit note on cancelled s5c",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:12.399Z"
+      "at": "2026-11-26T10:39:52.062Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "ADJUSTMENT",
       "debit": "0.00",
       "credit": "5.00",
       "why": "Credit note on returned s5a (return fee kept)",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:12.689Z"
+      "at": "2026-11-26T10:39:52.309Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "ADJUSTMENT",
       "debit": "5.00",
       "credit": "0.00",
       "why": "Reversal of the s5a credit note (entered by mistake)",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:12.885Z"
+      "at": "2026-11-26T10:39:52.451Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "a423ca02-f857-4ca1-9727-b1edda74f8fe",
       "type": "ADJUSTMENT",
       "debit": "0.00",
       "credit": "5.00",
       "why": "Credit note on returned s5a issued again",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:13.118Z"
+      "at": "2026-11-26T10:39:52.603Z"
     },
     {
-      "accountId": "56abaa59-c368-4de1-8a60-0de71c66f807",
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
       "type": "ADJUSTMENT",
       "debit": "0.00",
       "credit": "10.00",
       "why": "Exceptional goodwill credit on delivered s1a",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:13.333Z"
+      "at": "2026-11-26T10:39:52.783Z"
     },
     {
-      "accountId": "7e41f142-8573-4d5b-956d-bbb3f19a5bfc",
+      "accountId": "de7a83fa-213d-4628-b5dc-21f61ec6e255",
       "type": "DRIVER_EARNING",
       "debit": "0.00",
       "credit": "2.00",
       "why": "Owner-approved compensation for returned s5a",
       "appliesTo": null,
-      "at": "2026-11-25T18:38:13.840Z"
+      "at": "2026-11-26T10:39:53.193Z"
     },
     {
-      "accountId": "71f853a7-2630-40e3-b171-6e3d1d160533",
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "GOODS_CHARGE",
+      "debit": "300.00",
+      "credit": "0.00",
+      "why": "G1 goods funded for c6 (m3)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:54.555Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "COMMISSION",
+      "debit": "6.00",
+      "credit": "0.00",
+      "why": "G1 commission 2% of 300.00",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:54.555Z"
+    },
+    {
+      "accountId": "18a6e695-23a4-4030-a36f-cf09f046200b",
+      "type": "GOODS_CHARGE",
+      "debit": "300.00",
+      "credit": "0.00",
+      "why": "G1 we owe m3 for c6 goods",
+      "appliesTo": null,
+      "at": "2026-11-26T10:39:54.656Z"
+    },
+    {
+      "accountId": "18a6e695-23a4-4030-a36f-cf09f046200b",
       "type": "ADJUSTMENT",
       "debit": "0.00",
-      "credit": "6.00",
-      "why": "UI: credit note 6.00 on returned SHP-00027 (return fee waived)",
+      "credit": "60.00",
+      "why": "G1 refund deducted from what we owe m3",
       "appliesTo": null,
-      "at": "2026-11-25T18:41:22.038Z"
+      "at": "2026-11-26T10:39:54.797Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "60.00",
+      "why": "G1 goods refund (deduction)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:54.797Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "1.20",
+      "why": "G1 commission refund 2.00 × 60/100",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:54.797Z"
+    },
+    {
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
+      "type": "REPAYMENT",
+      "debit": "40.00",
+      "credit": "0.00",
+      "why": "G1 m3 refunds 40.00 cash",
+      "appliesTo": null,
+      "at": "2026-11-26T10:39:54.880Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "40.00",
+      "why": "G1 goods refund (cash)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:54.880Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "0.80",
+      "why": "G1 commission refund rest",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:54.880Z"
+    },
+    {
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
+      "type": "REPAYMENT",
+      "debit": "0.00",
+      "credit": "40.00",
+      "why": "Reversal of G1 cash refund",
+      "appliesTo": null,
+      "at": "2026-11-26T10:39:54.988Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "40.00",
+      "credit": "0.00",
+      "why": "Reversal of G1 goods refund (cash)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:54.988Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.80",
+      "credit": "0.00",
+      "why": "Reversal of G1 commission refund rest",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:54.988Z"
+    },
+    {
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
+      "type": "REPAYMENT",
+      "debit": "40.00",
+      "credit": "0.00",
+      "why": "G1 m3 refunds 40.00 cash (recorded again)",
+      "appliesTo": null,
+      "at": "2026-11-26T10:39:55.098Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "40.00",
+      "why": "G1 goods refund (cash, again)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.098Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "0.80",
+      "why": "G1 commission refund rest (again)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.098Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "GOODS_CHARGE",
+      "debit": "50.00",
+      "credit": "0.00",
+      "why": "G2 funded part for c6",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.219Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "COMMISSION",
+      "debit": "1.00",
+      "credit": "0.00",
+      "why": "G2 commission 2% of 50.00",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.219Z"
+    },
+    {
+      "accountId": "18a6e695-23a4-4030-a36f-cf09f046200b",
+      "type": "GOODS_CHARGE",
+      "debit": "50.00",
+      "credit": "0.00",
+      "why": "G2 we owe m3 the funded part",
+      "appliesTo": null,
+      "at": "2026-11-26T10:39:55.219Z"
+    },
+    {
+      "accountId": "2701464e-8c7c-4112-a874-c5504650e657",
+      "type": "REPAYMENT",
+      "debit": "20.00",
+      "credit": "0.00",
+      "why": "G2 m3 refunds 20.00 cash",
+      "appliesTo": null,
+      "at": "2026-11-26T10:39:55.325Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "20.00",
+      "why": "G2 goods refund (cash)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.325Z"
+    },
+    {
+      "accountId": "65d8e007-ade3-4f8c-a782-d4a56553b41d",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "0.40",
+      "why": "G2 commission refund 1.00 × 20/50",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.325Z"
+    },
+    {
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
+      "type": "GOODS_CHARGE",
+      "debit": "45.00",
+      "credit": "0.00",
+      "why": "G3 c1 own line",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.511Z"
+    },
+    {
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
+      "type": "GOODS_CHARGE",
+      "debit": "55.00",
+      "credit": "0.00",
+      "why": "G3 c4 own line",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.511Z"
+    },
+    {
+      "accountId": "09689dc6-1eb8-4440-b345-c3b74bf3cd4f",
+      "type": "GOODS_CHARGE",
+      "debit": "45.00",
+      "credit": "0.00",
+      "why": "G3 m1 own line",
+      "appliesTo": null,
+      "at": "2026-11-26T10:39:55.511Z"
+    },
+    {
+      "accountId": "765d1ae6-dd33-4b7b-8dbd-6ca7d596951f",
+      "type": "GOODS_CHARGE",
+      "debit": "55.00",
+      "credit": "0.00",
+      "why": "G3 m2 own line",
+      "appliesTo": null,
+      "at": "2026-11-26T10:39:55.511Z"
+    },
+    {
+      "accountId": "bded4ebd-19d8-4870-812a-4f11359cda2d",
+      "type": "COMMISSION",
+      "debit": "0.90",
+      "credit": "0.00",
+      "why": "G3 c1 commission 2% of 45",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.511Z"
+    },
+    {
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
+      "type": "COMMISSION",
+      "debit": "1.10",
+      "credit": "0.00",
+      "why": "G3 c4 commission 2% of 55",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.511Z"
+    },
+    {
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "55.00",
+      "why": "G3 company write-off (goods)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.797Z"
+    },
+    {
+      "accountId": "596042a9-a76c-4c50-98b4-abc7d7d34d58",
+      "type": "ADJUSTMENT",
+      "debit": "0.00",
+      "credit": "1.10",
+      "why": "G3 company write-off (commission)",
+      "appliesTo": "GOODS",
+      "at": "2026-11-26T10:39:55.797Z"
     }
   ],
   "commissionPct": "1",
-  "sharedReversal": "5ea66faf-439e-4a0e-8fb8-e8cd7a26be04",
+  "sharedReversal": "4bcfb49a-1a6d-41da-ae50-a1e2cc245316",
   "shp": {
     "s1a": {
-      "id": "a0312959-cf93-4022-9fb5-750c3b9afdcd",
+      "id": "b93aca13-be73-4efc-9897-ecb1e97f2187",
       "number": "SHP-00021",
       "customer": "c1",
       "method": "SEA",
       "expectCharge": "50.00",
-      "deliveryId": "151b8288-f103-4a5a-9147-04859bb78aa9",
-      "deliveryNumber": "DEL-0018"
+      "deliveryId": "48281d84-dd4d-4a3d-aa62-c7c09d17066a",
+      "deliveryNumber": "DEL-0017"
     },
     "s1b": {
-      "id": "5dec6b30-f350-4ac0-9c3b-35c5ef3334fc",
+      "id": "3ddece89-256e-4b22-85fc-fe2ff0014acd",
       "number": "SHP-00022",
       "customer": "c1",
       "method": "AIR",
       "expectCharge": "54.00",
-      "deliveryId": "14c17d28-dc2b-429a-bc2f-bf84f510db2d"
+      "deliveryId": "b57de4b3-35b8-4bee-ad46-066323106854"
     },
     "s2a": {
-      "id": "9176d2e0-c9bf-4c18-915b-1d3c8be26f47",
+      "id": "c385860c-de68-48a4-beb9-c870b0be62eb",
       "number": "SHP-00023",
       "customer": "c2",
       "method": "SEA",
       "expectCharge": "39.00",
-      "deliveryId": "5cfb8c32-0bad-4b8a-8ca7-926f82dd819a",
+      "deliveryId": "6842f98f-81c9-4056-9d55-26c316909a42",
       "deliveryNumber": "DEL-0009"
     },
     "s2b": {
-      "id": "d531d061-10e7-4561-a6cd-a6f62933fe93",
+      "id": "9356007b-581f-4977-9d2b-0b2cae054110",
       "number": "SHP-00024",
       "customer": "c2",
       "method": "SEA",
       "expectCharge": "6.75",
-      "deliveryId": "b9500ca8-c44a-40c7-96da-d35f49f02873",
+      "deliveryId": "aeba5582-c655-43aa-ae8b-59830984a3ca",
       "deliveryNumber": "DEL-0010"
     },
     "s2c": {
-      "id": "884d466e-8bf9-4ae3-9827-6ff32680c546",
+      "id": "107bda83-5cc8-48b1-a230-ba7d240c4476",
       "number": "SHP-00025",
       "customer": "c2",
       "method": "SEA",
       "expectCharge": "18.00",
-      "deliveryId": "9d43187c-8af3-4ce8-bb60-937d81e3fa94",
+      "deliveryId": "4774e76f-8379-48b1-ae80-364228002470",
       "deliveryNumber": "DEL-0011"
     },
     "s3": {
-      "id": "41289b2f-a7ee-4edc-9893-f07657cb0811",
+      "id": "741f27fc-dd7d-4a92-af8f-eb356d463ed7",
       "number": "SHP-00026",
       "customer": "c3",
       "method": "SEA",
       "expectCharge": "21.00",
-      "deliveryId": "590cae61-0c59-4a17-89f9-462fcd29f6f0",
-      "deliveryNumber": "DEL-0013"
+      "deliveryId": "e5e82a4e-fc23-405f-9528-8e6b4645a027",
+      "deliveryNumber": "DEL-0012"
     },
     "s5a": {
-      "id": "188467d9-47dd-46ca-905b-0ef24f098081",
+      "id": "6722ef91-16b7-4fe0-8f95-d9a0cddb7b72",
       "number": "SHP-00027",
       "customer": "c5",
       "method": "SEA",
       "expectCharge": "11.00",
-      "deliveryId": "5926e597-e708-4017-b976-7c9550abcb41",
-      "deliveryNumber": "DEL-0014"
+      "deliveryId": "9116c307-6f7c-4a94-954b-23ab673c261e",
+      "deliveryNumber": "DEL-0013"
     },
     "s5b": {
-      "id": "0fbc3c5f-7617-4913-975d-22bf52a4ee8f",
+      "id": "c764431a-3b65-4fda-946d-586b9e93208b",
       "number": "SHP-00028",
       "customer": "c5",
       "method": "SEA",
       "expectCharge": "11.00",
-      "deliveryId": "6f7dc812-d7c9-46e8-b44c-29d5200e616d",
-      "deliveryNumber": "DEL-0015"
+      "deliveryId": "4992ff78-91a9-422c-97e8-1af2dcc1b12e",
+      "deliveryNumber": "DEL-0014"
     },
     "s5c": {
-      "id": "1ddb5300-e957-4c01-9180-f86e3e7026b7",
+      "id": "34b42b47-bff6-40cb-adb3-e9964f7b819e",
       "number": "SHP-00029",
       "customer": "c5",
       "method": "SEA",
       "expectCharge": "11.00",
-      "deliveryId": "505640bb-91f6-43ae-9aec-0c7624b7a813",
-      "deliveryNumber": "DEL-0012"
+      "deliveryId": "100aab6c-3b64-41cb-b685-258bdac3ed8b",
+      "deliveryNumber": "DEL-0018"
     },
     "s4": {
-      "id": "b57701e2-2393-4bbf-b6af-9e238ef16661",
+      "id": "7b184db2-ebb3-4326-82c5-7aac47be6799",
       "number": "SHP-00030",
       "customer": "c4",
       "method": "SEA",
       "expectCharge": "60.00",
-      "deliveryId": "59a2ba04-9782-4c08-b8ef-f087190e5431",
-      "deliveryNumber": "DEL-0016"
+      "deliveryId": "9abc53ac-eb3f-4eef-96af-c326c3cac91c",
+      "deliveryNumber": "DEL-0015"
     },
     "s1c": {
-      "id": "0d84b53d-c278-4a58-9b33-7c10402b7fae",
+      "id": "1a7f2eb2-d9e7-49af-bfab-2c5271b36bd5",
       "number": "SHP-00031",
       "customer": "c1",
       "method": "SEA",
       "expectCharge": "15.00",
-      "deliveryId": "5d34181f-5f0b-4526-91cf-55e37228ce72",
-      "deliveryNumber": "DEL-0017"
+      "deliveryId": "eff13abc-1027-48ab-b6ca-5a8404e440c8",
+      "deliveryNumber": "DEL-0016"
     },
     "s6": {
-      "id": "e350ca8a-287a-4c7a-a4eb-2356b313e4fe",
+      "id": "97b540aa-730c-4a6c-9994-fe4db60df35c",
       "number": "SHP-00032",
       "customer": "c6",
       "method": "SEA",
       "expectCharge": "50.00",
-      "deliveryId": "aea7390b-0200-46b8-bd43-f983908d7fdc"
+      "deliveryId": "eae01cbb-b97c-476f-92c0-fd6bb6ad6cff"
     }
   },
   "loads": {
     "L1": {
-      "id": "6421be46-4dcf-4379-a6d3-eed8a04ee9bd",
+      "id": "54022cc4-b4b9-415f-9811-fe84a39bd58b",
       "number": "SEA-0003",
       "method": "SEA"
     },
     "L2": {
-      "id": "e46cbd58-c4c1-4999-8a7e-ba69bf4f1857",
+      "id": "98ea1c4b-43a9-427e-af20-515fbc338871",
       "number": "AIR-0004",
       "method": "AIR"
     },
     "L3": {
-      "id": "91c2dbd8-3103-4859-8c35-c24392e36a9c",
+      "id": "2b12f915-9395-44b8-afa3-ea381db0a6b7",
       "number": "SEA-0004",
       "method": "SEA"
     },
     "L4": {
-      "id": "17ba2383-8fce-4a03-9425-f3f76c1e90db",
+      "id": "dbc9e831-c1f5-4619-8832-c8a4865bc1c6",
       "number": "SEA-0005",
       "method": "SEA"
     }
@@ -1740,6 +1992,7 @@
       "paidEstimatedGoods": "0.00",
       "paidDeposit": "21.00",
       "creditNotes": "0.00",
+      "goodsRefunds": "0.00",
       "paidTotal": "21.00",
       "remaining": "0.00"
     },
@@ -1749,10 +2002,10 @@
   "cashSummary": {
     "data": [
       {
-        "id": "2ee1170a-5730-4f53-abf4-643b6ae8e9f9",
+        "id": "2701464e-8c7c-4112-a874-c5504650e657",
         "name": "Turkey Cashbox (USD)",
         "currency": {
-          "id": "8a5d881b-a446-4ae3-a607-31e98a5d4faa",
+          "id": "1c1476a4-ca24-4101-a933-241e0510fa69",
           "code": "USD",
           "name": "US Dollar"
         },
@@ -1762,10 +2015,10 @@
         "lastCount": null
       },
       {
-        "id": "a96d15dc-7734-401a-8580-d0ad0eee9a59",
+        "id": "ae731fff-fcdb-4a0c-85df-6d2eaed18a5b",
         "name": "Lebanon Cashbox (USD)",
         "currency": {
-          "id": "8a5d881b-a446-4ae3-a607-31e98a5d4faa",
+          "id": "1c1476a4-ca24-4101-a933-241e0510fa69",
           "code": "USD",
           "name": "US Dollar"
         },
@@ -1773,9 +2026,9 @@
         "hasOpeningBalance": true,
         "pendingCounts": 0,
         "lastCount": {
-          "id": "98f8cd5f-32b8-4411-aa7e-323fa8f1780e",
+          "id": "d9692fa3-ae7c-40a0-96d6-21c83123cc07",
           "countNumber": "CNT-0003",
-          "countedAt": "2026-11-25T18:38:01.668Z",
+          "countedAt": "2026-11-26T10:39:45.141Z",
           "status": "APPROVED",
           "difference": "-1",
           "countedAmount": "1984.95"
@@ -1784,7 +2037,7 @@
     ]
   },
   "invC2": {
-    "id": "cb3d7056-4848-4a68-a8b8-ca74a3465cd8",
+    "id": "e10597f2-5221-4652-81a6-3c6ce14bdb73",
     "number": "INV-0001"
   },
   "depositExample": {
@@ -1987,5 +2240,11 @@
       "finance": "denied",
       "d1": "denied"
     }
-  ]
+  ],
+  "gr": {
+    "g1": "f459e967-2127-4bb5-823f-ed04fa0bb81a",
+    "g2": "ec4a2636-42b9-4a38-ba1c-05166ad5eca7",
+    "g3": "44708314-6b36-462d-8bce-a0bbff2b7865",
+    "g4": "eb6bf40d-240a-44fb-9f2d-4d37a7c803b0"
+  }
 }

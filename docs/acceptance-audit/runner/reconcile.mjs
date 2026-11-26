@@ -98,7 +98,7 @@ let creditProblems = 0
     for (const g of alloc.byGoods.values()) {
       if (g.customerId !== c.id) continue
       applied = applied.plus(g.deposit)
-      if (D(g.office).plus(g.deposit).gt(D(g.funded).plus(g.commission))) over++
+      if (D(g.office).plus(g.deposit).plus(D(g.refunded ?? 0)).gt(D(g.funded).plus(g.commission))) over++
     }
     for (const dl of dels) applied = applied.plus(D(alloc.closedSettled.get(dl.id) ?? 0))
     for (const f of alloc.byFee.values()) {
@@ -150,7 +150,7 @@ const orderRows = []
         open = open.plus(D(x.delivery.amountDue).minus(x.delivery.amountCollected).minus(D(alloc.byDelivery.get(x.delivery.id)?.credited ?? 0)).minus(D(alloc.closedSettled.get(x.delivery.id) ?? 0)))
       } else open = open.plus(leftAtDoor(x.delivery, alloc.byDelivery.get(x.delivery.id)))
     }
-    for (const g of alloc.byGoods.values()) if (g.orderId === o.id) open = open.plus(D(g.funded).plus(g.commission).minus(g.office).minus(g.deposit))
+    for (const g of alloc.byGoods.values()) if (g.orderId === o.id) open = open.plus(D(g.funded).plus(g.commission).minus(D(g.refunded ?? 0)).minus(g.office).minus(g.deposit))
     for (const f of alloc.byFee.values()) if (f.orderId === o.id) open = open.plus(D(f.amount).minus(f.deposit))
     const line = pay.get(o.id)?.byCurrency[0]
     const remaining = D(line?.remaining ?? 0)
@@ -159,12 +159,67 @@ const orderRows = []
 }
 const orderProblems = orderRows.filter((r) => r.ok === false).length
 
-const out = { auditStart, orders: orderRows, orderProblems, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
+// Goods returns (owner decisions 26 Nov 2026), recomputed independently from the return rows and the ledger table:
+//  - the approved refund is the funded share (approved × funded / value, D4) and never more than was funded;
+//  - the value approved / returned on the same goods never exceeds their value;
+//  - every settlement in force has exactly its postings: customer credits = goods + commission (the return's own
+//    customer only), and a merchant deduction (that merchant only) or a cashbox cash-in of the goods amount;
+//    a company write-off has customer credits only; reversed settlements are fully mirrored;
+//  - the status agrees with what is settled; nothing is credited without a settlement (rule 6).
+const goodsReturnRows = []
+{
+  const all = await db.goodsReturn.findMany({ include: { settlements: true } })
+  const byBasis = new Map()
+  for (const g of all) {
+    const k = `${g.receivingId}|${g.receivingLineId ?? ''}`
+    const live = g.physicalStatus !== 'CANCELLED' && g.refundStatus !== 'REJECTED'
+    const b = byBasis.get(k) ?? { value: D(g.basisValue), funded: D(g.basisFunded), used: D(0), refunded: D(0) }
+    if (live) { b.used = b.used.plus(D(g.approvedValue ?? g.returnedValue)); b.refunded = b.refunded.plus(D(g.refundGoods ?? 0)) }
+    byBasis.set(k, b)
+    const problems = []
+    if (g.refundGoods != null) {
+      const share = D(g.approvedValue).times(g.basisFunded).div(g.basisValue)
+      if (D(g.refundGoods).minus(share).abs().gt('0.01')) problems.push(`refund ${D(g.refundGoods).toFixed(2)} is not the funded share ${share.toFixed(4)}`)
+    }
+    let settledGoods = D(0)
+    for (const st of g.settlements) {
+      const es = await db.ledgerEntry.findMany({ where: { referenceType: 'GOODS_RETURN', referenceId: st.id }, include: { account: true } })
+      const mirrors = await db.ledgerEntry.findMany({ where: { reversesEntryId: { in: es.map((e) => e.id) } } })
+      const custCredit = es.filter((e) => e.account.type === 'CUSTOMER').reduce((t, e) => t.plus(e.credit).minus(e.debit), D(0))
+      if (es.some((e) => e.account.type === 'CUSTOMER' && e.account.customerId !== g.customerId)) problems.push(`${st.settlementNumber} credits another customer`)
+      if (!custCredit.equals(D(st.goodsAmount).plus(st.commissionAmount))) problems.push(`${st.settlementNumber} customer credit ${custCredit.toFixed(2)} ≠ ${D(st.goodsAmount).plus(st.commissionAmount).toFixed(2)}`)
+      const merchantSide = es.filter((e) => e.account.type === 'MERCHANT')
+      const cashSide = es.filter((e) => e.account.type === 'INTERNAL')
+      if (st.method === 'MERCHANT_DEDUCTION' && !(merchantSide.length === 1 && merchantSide[0].account.merchantId === g.merchantId && D(merchantSide[0].credit).equals(st.goodsAmount) && cashSide.length === 0)) problems.push(`${st.settlementNumber} deduction postings wrong`)
+      if (st.method === 'MERCHANT_CASH' && !(cashSide.length === 1 && cashSide[0].accountId === st.cashboxAccountId && D(cashSide[0].debit).equals(st.goodsAmount) && merchantSide.length === 0)) problems.push(`${st.settlementNumber} cash postings wrong`)
+      if (st.method === 'COMPANY_WRITE_OFF' && (merchantSide.length || cashSide.length)) problems.push(`${st.settlementNumber} write-off moved merchant or cash`)
+      if (st.reversedAt ? mirrors.length !== es.length : mirrors.length !== 0) problems.push(`${st.settlementNumber} reversal mirrors ${mirrors.length}/${es.length}`)
+      if (!st.reversedAt) settledGoods = settledGoods.plus(st.goodsAmount)
+    }
+    if (g.refundGoods == null && g.settlements.length) problems.push('settled without an approved refund')
+    if (g.refundGoods != null && settledGoods.gt(g.refundGoods)) problems.push('settled more than the refund')
+    const expectStatus = g.refundGoods == null ? null
+      : g.closedAt ? null
+      : settledGoods.gte(g.refundGoods) && settledGoods.gt(0) ? 'SETTLED' : settledGoods.gt(0) ? 'PARTLY_SETTLED' : 'APPROVED'
+    if (expectStatus && g.refundStatus !== expectStatus) problems.push(`status ${g.refundStatus}, expected ${expectStatus}`)
+    goodsReturnRows.push({ ret: g.returnNumber, physical: g.physicalStatus, refund: g.refundStatus, approved: g.approvedValue ? D(g.approvedValue).toFixed(2) : '-', refundGoods: g.refundGoods ? D(g.refundGoods).toFixed(2) : '-', settledGoods: settledGoods.toFixed(2), ok: problems.length === 0, problems: problems.join('; ') })
+  }
+  for (const [k, b] of byBasis) {
+    if (b.used.gt(b.value) || b.refunded.gt(b.funded)) goodsReturnRows.push({ ret: `basis ${k}`, ok: false, problems: `returned ${b.used.toFixed(2)} of ${b.value.toFixed(2)}, refunded ${b.refunded.toFixed(2)} of funded ${b.funded.toFixed(2)}` })
+  }
+  // No customer goods-refund credit exists without a settlement.
+  const orphan = await db.ledgerEntry.count({ where: { referenceType: 'GOODS_RETURN', referenceId: { notIn: (await db.goodsReturnSettlement.findMany({ select: { id: true } })).map((x) => x.id) } } })
+  if (orphan) goodsReturnRows.push({ ret: 'orphan postings', ok: false, problems: `${orphan} GOODS_RETURN entries without a settlement` })
+}
+const goodsReturnProblems = goodsReturnRows.filter((r) => !r.ok).length
+
+const out = { auditStart, goodsReturns: goodsReturnRows, goodsReturnProblems, orders: orderRows, orderProblems, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
 writeFileSync(join(EVIDENCE, 'reconciliation.json'), JSON.stringify(out, null, 2))
 console.table(rows.map((r) => ({ account: r.account, expBal: r.expectedBalance, actBal: r.actualBalance, diff: r.difference })))
 if (typeRows.length) console.table(typeRows)
 if (creditRows.length) console.table(creditRows)
 console.table(statementRows)
 console.table(orderRows)
-console.log({ orderProblems, statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
+if (goodsReturnRows.length) console.table(goodsReturnRows)
+console.log({ goodsReturnProblems, orderProblems, statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
 await db.$disconnect()

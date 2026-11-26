@@ -222,6 +222,7 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
       : []),
     ...(money(t.paidDeposit ?? 0).gt(0) ? [{ label: 'Paid from your deposit', value: `-${amount(t.paidDeposit!)}` }] : []),
     ...(money(t.creditNotes ?? 0).gt(0) ? [{ label: 'Credit notes (shipping)', value: `-${amount(t.creditNotes!)}` }] : []),
+    ...(money(t.goodsRefunds ?? 0).gt(0) ? [{ label: 'Goods refunds (returned goods)', value: `-${amount(t.goodsRefunds!)}` }] : []),
     { label: 'Balance Due', value: `${cur} ${amount(t.remaining)}`, bold: true, rule: true },
   ]
   ensure(totalRows.length * 15 + 30)
@@ -244,6 +245,7 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
     if (s.goods && money(s.goods.paidEstimated).gt(0)) paidRows.push([`${s.shipmentNumber} goods`, '—', amount(s.goods.paidEstimated)])
     if (money(s.paidDeposit ?? 0).gt(0)) paidRows.push([`${s.shipmentNumber} shipping (deposit)`, '—', amount(s.paidDeposit!)])
     if (s.goods && money(s.goods.paidDeposit ?? 0).gt(0)) paidRows.push([`${s.shipmentNumber} goods (deposit)`, '—', amount(s.goods.paidDeposit!)])
+    if (s.goods && money(s.goods.refunded ?? 0).gt(0)) paidRows.push([`${s.shipmentNumber} goods (refund, returned goods)`, '—', amount(s.goods.refunded!)])
   }
   if (paidRows.length > 0) {
     sectionTitle('Payments received', 'Recorded = money recorded against the shipment. Estimated = from payments on your account, shown oldest first for this invoice only.')
