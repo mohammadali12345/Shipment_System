@@ -160,3 +160,14 @@ PRODUCTION_BLOCKERS_PLAN.md.
 - browser checks at desktop (1366) and tablet (1024/768) widths for each role;
 - new end-to-end journeys (registration → receiving → shipment → load → delivery → payment → invoice → return)
   added to the audit runner.
+
+## 5. Progress (26 Nov 2026, local commits only)
+
+| Wave | Status | Commit |
+|---|---|---|
+| A — Customer 360 | **Done.** Timeline, Returns & credits, shared cartons, in-place receiving and new receiving, load links, unused credit, panels refresh all caches. | 6ced706 |
+| B — connect the records | **Done** for the receiving drawer, deliveries board, shipment detail, load detail and driver profile. Remaining: invoice shipment links, links on reversal and count rows. | 8281688 |
+| C — queues and speed | **Partly done.** Done: scan box and scan lookup, bag-number search, deliveries in global search, Finance refund queues (collect / approve), real queue errors, client permission sync, page size 25. **Remaining:** Lebanon exceptions handled in place. | 8281688 |
+| D — financial completeness | **Waiting for your decisions** (PRODUCTION_BLOCKERS_PLAN.md, X1–M2). | — |
+| E — UX polish | Not started: tablet nav rail, remembered collapse, column priority, error boundary, unified form controls. | — |
+| F — validation | Run after each wave. Latest: server 635/635, client 14/14, build OK, audit 355 pass / 0 fail, all 19 accounts reconcile exactly, browser checks at 1366 / 1024 / 768 with no page errors. | — |
