@@ -137,8 +137,8 @@
   {
     "area": "A-customer",
     "name": "Replaying a create with the same clientMutationId returns the same customer",
-    "expected": "afe5003d-b571-46c1-b7db-a15830f14f20",
-    "actual": "afe5003d-b571-46c1-b7db-a15830f14f20",
+    "expected": "496e0946-90d8-4291-bbdd-db6e80108f2b",
+    "actual": "496e0946-90d8-4291-bbdd-db6e80108f2b",
     "result": "PASS",
     "evidence": "replay status 200"
   },
@@ -148,7 +148,7 @@
     "expected": "true",
     "actual": "true",
     "result": "PASS",
-    "evidence": "{\"phoneMatches\":[{\"id\":\"7a0a9a0d-ab89-48d0-b95b-dbf8df15eea3\",\"code\":\"C-021\",\"name\":\"Acc Customer Layla Haddad\",\"phone\":\"+96171300001\"}],\"similarNames\":[{\"id\":\"7a0a9a0d-ab89-48d0-b95b-dbf8df15eea3\",\"c"
+    "evidence": "{\"phoneMatches\":[{\"id\":\"8fd12724-404c-40e5-adc2-cd4e431080c1\",\"code\":\"C-021\",\"name\":\"Acc Customer Layla Haddad\",\"phone\":\"+96171300001\"}],\"similarNames\":[{\"id\":\"8fd12724-404c-40e5-adc2-cd4e431080c1\",\"c"
   },
   {
     "area": "A-customer",

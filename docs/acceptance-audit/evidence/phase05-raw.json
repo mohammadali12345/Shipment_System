@@ -6,7 +6,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "1f5fcb76-ca5e-4600-9f7e-5fa727ac342e",
+      "id": "e8cc33bd-800a-4282-a551-9422c0f000ef",
       "code": "C-022",
       "name": "Acc Customer Omar Khalil",
       "phone": "+96171300002",
@@ -17,9 +17,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "c385860c-de68-48a4-beb9-c870b0be62eb",
+        "shipmentId": "1d4a26f3-592b-4172-9fd3-aeb063d714f9",
         "shipmentNumber": "SHP-00023",
-        "date": "2026-11-26T10:39:31.094Z",
+        "date": "2026-11-26T10:57:13.225Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "8.0",
@@ -51,9 +51,9 @@
         }
       },
       {
-        "shipmentId": "9356007b-581f-4977-9d2b-0b2cae054110",
+        "shipmentId": "29453c0c-cd46-4c0d-8b72-95d60582cbc5",
         "shipmentNumber": "SHP-00024",
-        "date": "2026-11-26T10:39:31.129Z",
+        "date": "2026-11-26T10:57:13.250Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "1.5",
@@ -85,9 +85,9 @@
         }
       },
       {
-        "shipmentId": "107bda83-5cc8-48b1-a230-ba7d240c4476",
+        "shipmentId": "170fecce-7789-4c24-a1b1-72c4894d7e97",
         "shipmentNumber": "SHP-00025",
-        "date": "2026-11-26T10:39:33.723Z",
+        "date": "2026-11-26T10:57:20.907Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "4.0",
@@ -148,7 +148,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "7c57681d-b925-4da9-a240-82f89dfc3267",
+      "id": "1dc099d4-ea9f-4c17-aba2-4bee99f78dc1",
       "code": "C-024",
       "name": "Acc Customer Tarek Nassar",
       "phone": "+96171300004",
@@ -159,9 +159,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "7b184db2-ebb3-4326-82c5-7aac47be6799",
+        "shipmentId": "608135ac-8288-42d1-a8a5-e38c361289ec",
         "shipmentNumber": "SHP-00030",
-        "date": "2026-11-26T10:39:31.250Z",
+        "date": "2026-11-26T10:57:13.386Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "12.0",
@@ -224,7 +224,7 @@
       "subtitle": "AIR · SEA · LOGISTICS"
     },
     "customer": {
-      "id": "7a0a9a0d-ab89-48d0-b95b-dbf8df15eea3",
+      "id": "8fd12724-404c-40e5-adc2-cd4e431080c1",
       "code": "C-021",
       "name": "Acc Customer Layla Haddad",
       "phone": "+96171300001",
@@ -235,9 +235,9 @@
     "notes": null,
     "shipments": [
       {
-        "shipmentId": "1a7f2eb2-d9e7-49af-bfab-2c5271b36bd5",
+        "shipmentId": "3d5c1673-b1b7-469c-9466-9f6b583f2a82",
         "shipmentNumber": "SHP-00031",
-        "date": "2026-11-26T10:39:31.250Z",
+        "date": "2026-11-26T10:57:13.386Z",
         "method": "SEA",
         "parcels": 1,
         "weightKg": "3.0",
@@ -316,20 +316,20 @@
   "creditNotes": {
     "s5c": [
       {
-        "id": "e0866f06-fac9-4d51-8037-eee3680cc93a",
+        "id": "fbba8ae0-71af-48e9-a785-fae353081b20",
         "number": "CN-0001",
-        "shipmentId": "34b42b47-bff6-40cb-adb3-e9964f7b819e",
+        "shipmentId": "ab242855-246b-4261-a746-7bab95efa9dd",
         "shipmentNumber": "SHP-00029",
-        "customerId": "bd1df657-ade1-46d2-ac08-69c700c637ff",
+        "customerId": "eb63dcc3-02b7-4798-b0ca-7a28c233b26b",
         "amount": "11.00",
         "currencyCode": "USD",
-        "reason": "Cancelled by the customer before delivery",
-        "category": "CANCELLED",
+        "reason": "Credit note CN-0001 — SHP-00029: Cancelled by the customer before delivery",
+        "category": null,
         "invoiceId": null,
         "invoiceNumber": null,
-        "issuedAt": "2026-11-26T10:39:52.125Z",
+        "issuedAt": "2026-11-26T10:57:44.541Z",
         "issuedBy": {
-          "id": "56fe31ee-7858-4040-8052-214fa5dbf85e",
+          "id": "0c6178c2-1e1c-4e79-ae46-c622cb0a96dc",
           "name": "Acc Owner Nadim"
         },
         "reversed": false,
@@ -338,65 +338,65 @@
     ],
     "s5a": [
       {
-        "id": "59f639cd-1431-4510-a567-2c42dd7cae9d",
+        "id": "73a64408-f22b-4b4a-94b7-e3d06dbc95b8",
         "number": "CN-0003",
-        "shipmentId": "6722ef91-16b7-4fe0-8f95-d9a0cddb7b72",
+        "shipmentId": "26bc31b2-25bb-466e-94a9-6476438f743a",
         "shipmentNumber": "SHP-00027",
-        "customerId": "bd1df657-ade1-46d2-ac08-69c700c637ff",
+        "customerId": "eb63dcc3-02b7-4798-b0ca-7a28c233b26b",
         "amount": "5.00",
         "currencyCode": "USD",
         "reason": "Returned parcel, return fee 6.00 kept",
         "category": "RETURNED",
         "invoiceId": null,
         "invoiceNumber": null,
-        "issuedAt": "2026-11-26T10:39:52.630Z",
+        "issuedAt": "2026-11-26T10:57:45.147Z",
         "issuedBy": {
-          "id": "56fe31ee-7858-4040-8052-214fa5dbf85e",
+          "id": "0c6178c2-1e1c-4e79-ae46-c622cb0a96dc",
           "name": "Acc Owner Nadim"
         },
         "reversed": false,
         "reversal": null
       },
       {
-        "id": "90e15719-15f0-4b2a-a9e2-31c3ed6d0462",
+        "id": "e056f626-42fa-4698-9e98-868a2d6f3ddf",
         "number": "CN-0002",
-        "shipmentId": "6722ef91-16b7-4fe0-8f95-d9a0cddb7b72",
+        "shipmentId": "26bc31b2-25bb-466e-94a9-6476438f743a",
         "shipmentNumber": "SHP-00027",
-        "customerId": "bd1df657-ade1-46d2-ac08-69c700c637ff",
+        "customerId": "eb63dcc3-02b7-4798-b0ca-7a28c233b26b",
         "amount": "5.00",
         "currencyCode": "USD",
         "reason": "Returned parcel, return fee 6.00 kept",
         "category": "RETURNED",
         "invoiceId": null,
         "invoiceNumber": null,
-        "issuedAt": "2026-11-26T10:39:52.335Z",
+        "issuedAt": "2026-11-26T10:57:44.765Z",
         "issuedBy": {
-          "id": "5cfe899b-e4d0-46f8-89ab-a4e9c6eed260",
+          "id": "c4bae397-1d25-4927-aa7d-79ea0f166846",
           "name": "Acc Admin Rana"
         },
         "reversed": true,
         "reversal": {
           "reason": "Entered by mistake, wrong amount",
-          "at": "2026-11-26T10:39:52.480Z"
+          "at": "2026-11-26T10:57:44.941Z"
         }
       }
     ],
     "s1a": [
       {
-        "id": "f2905ac9-3028-4d8d-a3a8-d6827be6f1c4",
+        "id": "c700ab2d-6f93-4f60-9ac4-677cd369d118",
         "number": "CN-0004",
-        "shipmentId": "b93aca13-be73-4efc-9897-ecb1e97f2187",
+        "shipmentId": "23da4f15-7892-4458-a218-e1f2d56e03f2",
         "shipmentNumber": "SHP-00021",
-        "customerId": "7a0a9a0d-ab89-48d0-b95b-dbf8df15eea3",
+        "customerId": "8fd12724-404c-40e5-adc2-cd4e431080c1",
         "amount": "10.00",
         "currencyCode": "USD",
         "reason": "Late delivery goodwill",
         "category": "EXCEPTIONAL_DELIVERED",
         "invoiceId": null,
         "invoiceNumber": null,
-        "issuedAt": "2026-11-26T10:39:52.807Z",
+        "issuedAt": "2026-11-26T10:57:45.293Z",
         "issuedBy": {
-          "id": "56fe31ee-7858-4040-8052-214fa5dbf85e",
+          "id": "0c6178c2-1e1c-4e79-ae46-c622cb0a96dc",
           "name": "Acc Owner Nadim"
         },
         "reversed": false,

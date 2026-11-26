@@ -1,5 +1,5 @@
 {
-  "auditStart": "2026-11-26T10:39:23.248Z",
+  "auditStart": "2026-11-26T10:57:01.690Z",
   "goodsReturns": [
     {
       "ret": "GR-0001",
@@ -35,16 +35,6 @@
       "ret": "GR-0004",
       "physical": "REQUESTED",
       "refund": "NOT_APPLICABLE",
-      "approved": "-",
-      "refundGoods": "-",
-      "settledGoods": "0.00",
-      "ok": true,
-      "problems": ""
-    },
-    {
-      "ret": "GR-0005",
-      "physical": "REQUESTED",
-      "refund": "REJECTED",
       "approved": "-",
       "refundGoods": "-",
       "settledGoods": "0.00",

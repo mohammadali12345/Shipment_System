@@ -32,13 +32,16 @@ Status: **decided 26 Nov 2026 and implemented** (local only, isolated test datab
     which re-opens the claim);
   - goods funding cannot be reversed while returns exist.
 
-**Points I implemented the safest way — please confirm:**
-1. "Customer bears it" keeps the commission on the unrecovered part, because commission is reversed only with money
-   actually credited. Should the commission on that part be given back anyway?
-2. Recording the merchant's cash or deduction is Admin/Owner only, not Finance. Rule 2 names approval only; I applied
-   it to every money step.
-3. A "customer bears it" decision cannot be undone in the system.
-4. Approval does not require the merchant to have received the goods physically. The two are tracked separately.
+**Refinements decided 26 Nov 2026 (implemented):**
+1. Commission is kept when it was earned under the agreed terms. It is given back only together with goods money
+   actually credited, and never when the customer bears the loss.
+2. Admin/Owner approve refunds. Finance may record the merchant's settlement (deduction or cash) once a refund is
+   approved. The audit record keeps the role of whoever recorded it.
+3. Admin/Owner may re-open a mistaken "customer bears it" decision, with a reason. Re-opening posts nothing, and the
+   earlier decision (who, when, why) stays in the audit log.
+4. A merchant settlement needs the goods confirmed as received by the merchant. Admin/Owner may record an exception,
+   with a written reason; Finance cannot. A company write-off is not a merchant settlement, so this rule does not
+   apply to it.
 
 ---
 

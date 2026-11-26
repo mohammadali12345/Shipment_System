@@ -2,6 +2,73 @@
 
 Date: 24 Nov 2026 · Branch `feature/p0-workflow-fixes` · nothing pushed, nothing deployed.
 
+## Update 6 — 26 Nov 2026: goods-return refinements, and what remains before production
+
+**Refinements (owner decisions, implemented):**
+1. Commission is kept when it was earned. It is given back only with goods money actually credited, never when the
+   customer bears the loss.
+2. Finance may record the merchant's settlement once Admin/Owner approved the refund. The audit record keeps the role.
+3. Admin/Owner may re-open a mistaken "customer bears it" decision, with a reason. Re-opening posts nothing, and the
+   original decision stays in the audit history.
+4. A settlement needs the goods confirmed as received by the merchant (`GOODS_NOT_AT_MERCHANT`). Admin/Owner may
+   record an exception with a written reason; Finance cannot.
+
+**Verified:**
+- The goods-returns integration test was extended for all four rules; 8 steps pass.
+- Server suite on the isolated test database: 625 pass. The only failure is the known bag-number race baseline.
+- Client: 14 pass, and the build succeeds.
+- **Full audit replayed from an empty database: 355 checks pass, 0 fail.** Phase 06 now has 37 checks.
+- **Reconciliation:** all 19 accounts match the hand-declared postings exactly: the 6 customers, 3 merchants,
+  2 cashboxes and 8 driver accounts. There are 0 type mismatches and 0 credit, statement, order or goods-return
+  problems, and 12/12 deliveries agree.
+- **Browser (Owner):** the closed "customer bears it" return shows its Re-open button and its settlement history. An
+  over-return is refused on screen.
+
+**What remains before production** (nothing below is implemented; each needs a business decision):
+
+*Blocking (money can be wrong or untraceable):*
+1. **Daily cashbox closing (H-5).**
+   - There is no day close or period lock.
+   - Cash movements, hand-overs and finance entries accept back-dated `occurredAt` values. A counted day can therefore
+     change afterwards.
+   - Needed: a close per cashbox and day (count → approve → lock), with posting into a closed day refused, and an
+     Admin-only reopen with a reason.
+2. **Stale cash-count approval (H-6).**
+   - Approving a count posts the difference measured at count time, even if cash moved since.
+   - Pending counts never expire, and there is no one-count-per-day rule.
+   - The adjustment is posted on the cashbox only; there is no shortage/overage expense account.
+3. **Driver shortage repayment (H-4).**
+   - Shortages are recorded on DRIVER_SHORTAGE.
+   - There is no repay action, no deduction from earnings or payout, and no write-off. Today only a transfer can move
+     it (audit: UNSUPPORTED). For example, driver d1 has a 5.00 shortage that cannot be cleared properly.
+   - Needed: driver repays cash; deduction from a payout (who may approve); Admin write-off with a reason.
+4. **Finance screen for goods refunds.** Finance may now record merchant settlements, but the screen for it is in the
+   receiving drawer, which Finance cannot open. It works through the API only. Needed: an "open merchant refund
+   claims" list in the Finance workspace.
+
+*Important, not blocking:*
+5. **Currencies (H-10).** One account per customer, created in USD. There are no LBP accounts and no exchange rates.
+6. **Roles (H-8).** Should Finance issue invoices and read customer orders (audit REVIEW)? Should the Owner approve
+   counts and void invoices?
+7. **Duplicate customers (H-9).** This is only a warning today.
+8. **Another customer's merchant order (H-11).** A receiving can be linked to another customer's merchant order.
+9. **Driver compensation cap.** Any amount is accepted today.
+10. **Missing or damaged parcels.** There is no process.
+11. **Two edits of one customer at the same time.** The last write wins, with no warning.
+12. **Statement date filter (not verified).** A date-only "to" may be read as UTC midnight and could leave out the
+    last day's entries. This needs a test.
+13. **Small items:**
+    - Rates with more than 2 decimals are rounded.
+    - Office revenue attribution.
+    - Paying a merchant in advance.
+    - The UTC time in the PDF footer.
+    - The development seed leaves the Turkey cashbox negative. Production data must start from real opening balances.
+
+*Release steps (separate approval):* production migrations including `20261126100000_goods_returns`, a backup and a
+restore test, rotating the seed and test credentials, and fixing the known bag-number race test.
+
+---
+
 ## Update 5 — 26 Nov 2026: merchant goods returns and refunds (approved rules 1–10, decisions D1–D4)
 
 **Decisions** (GOODS_RETURN_DECISIONS.md):

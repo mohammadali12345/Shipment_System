@@ -128,9 +128,12 @@ describe.skipIf(!runIntegration)('Merchant goods returns and refunds (isolated d
   }, 60_000)
 
   it('2. merchant settles by deduction then cash; customer credited only that, with proportional commission', async () => {
-    expect((await settle('finance', GR1, 'MERCHANT_DEDUCTION', '30.00')).status).toBe(403)
+    expect((await settle('turkey', GR1, 'MERCHANT_DEDUCTION', '30.00')).status).toBe(403)
+    // Refinement 2: Finance records the settlement once Admin/Owner approved, fully audited.
     // Deduction 30 → M1 200 − 30 = 170; A credited 30 + 5 × 30/50 = 3.00 → 220 − 33 = 187.
-    const s1 = await settle('owner', GR1, 'MERCHANT_DEDUCTION', '30.00')
+    const s1 = await settle('finance', GR1, 'MERCHANT_DEDUCTION', '30.00')
+    const settledAudit = await prisma.auditLog.findFirst({ where: { entityType: 'GoodsReturn', entityId: GR1, action: 'PAYMENT' } })
+    expect((settledAudit?.afterJson as { actorRole: string }).actorRole).toBe('FINANCE')
     expect([s1.status, s1.body.refundStatus, s1.body.outstandingGoods]).toEqual([200, 'PARTLY_SETTLED', '20.00'])
     expect([await bal({ customerId: A }), await bal({ merchantId: M1 })]).toEqual(['187.00', '170.00'])
     expect((await settle('owner', GR1, 'MERCHANT_CASH', '20.01')).code).toBe('REFUND_EXCEEDS_CLAIM')
@@ -177,13 +180,30 @@ describe.skipIf(!runIntegration)('Merchant goods returns and refunds (isolated d
     const ap = await decide('admin', gr2, '100.00')
     expect([ap.body.refundGoods, ap.body.refundCommission]).toEqual(['100.00', '10.00'])
     expect((await decide('owner', gr2, '100.01')).code).toBe('ALREADY_DECIDED')
-    const ded = await settle('owner', gr2, 'MERCHANT_DEDUCTION', '10.00')
+    // Refinement 4: the goods have not reached the merchant → no settlement, unless Admin/Owner records an exception.
+    expect((await settle('finance', gr2, 'MERCHANT_DEDUCTION', '10.00')).code).toBe('GOODS_NOT_AT_MERCHANT')
+    expect((await settle('finance', gr2, 'MERCHANT_DEDUCTION', '10.00', { physicalException: true, note: 'Merchant confirmed by phone' })).status).toBe(403)
+    expect((await settle('owner', gr2, 'MERCHANT_DEDUCTION', '10.00', { physicalException: true })).code).toBe('REASON_REQUIRED')
+    const ded = await settle('owner', gr2, 'MERCHANT_DEDUCTION', '10.00', { physicalException: true, note: 'Merchant confirmed by phone' })
     expect(ded.code).toBe('MERCHANT_BALANCE_TOO_LOW')
     // D1, case by case: the customer bears it. Nothing is posted.
     expect((await close('finance', gr2, 'CUSTOMER_BEARS')).status).toBe(403)
     const closed = await close('owner', gr2, 'CUSTOMER_BEARS')
     expect([closed.body.refundStatus, closed.body.outstandingGoods]).toEqual(['CLOSED_CUSTOMER_BEARS', '0.00'])
     expect((await check(A)).ledger).toBe('165.00')
+    // Refinement 1: the commission (10% on R1) stays earned — no commission credit exists for this return.
+    expect(await prisma.ledgerEntry.count({ where: { referenceType: 'GOODS_RETURN', account: { customerId: A }, description: { contains: 'Commission refund' }, referenceId: { in: (await prisma.goodsReturnSettlement.findMany({ where: { goodsReturnId: gr2 } })).map((x) => x.id) } } })).toBe(0)
+    // Refinement 3: a wrong "customer bears it" is re-opened by Admin/Owner with a reason; the history stays.
+    const reopen = (role: string, reason = 'Closed on the wrong return by mistake') => call(role, 'POST', `/receivings/goods-returns/${gr2}/reopen`, { reason })
+    expect((await reopen('finance')).status).toBe(403)
+    expect((await reopen('owner', 'no')).code).toBe('REASON_REQUIRED')
+    const re = await reopen('admin')
+    expect([re.body.refundStatus, re.body.outstandingGoods]).toEqual(['APPROVED', '100.00'])
+    expect((await reopen('owner')).code).toBe('NOT_REOPENABLE')
+    const trail = await prisma.auditLog.findFirst({ where: { entityType: 'GoodsReturn', entityId: gr2, action: 'REVERSAL' } })
+    expect((trail?.beforeJson as { closeReason: string }).closeReason).toBe('Merchant refuses to refund the rest')
+    expect(await bal({ customerId: A })).toBe('165.00') // re-opening posts nothing
+    expect((await close('owner', gr2, 'CUSTOMER_BEARS')).body.refundStatus).toBe('CLOSED_CUSTOMER_BEARS')
     // Value cap: 50 + 100 approved = 150 of 200 → 50 left.
     expect((await newReturn('turkey', R1, '50.01')).code).toBe('RETURN_EXCEEDS_GOODS')
   }, 60_000)
@@ -202,9 +222,11 @@ describe.skipIf(!runIntegration)('Merchant goods returns and refunds (isolated d
     const a4 = await decide('owner', g4)
     expect([a4.body.refundGoods, a4.body.refundCommission]).toEqual(['36.00', '1.80'])
     // GR3: M2 pays 24 by deduction → M2 60 − 24 = 36; A − 25.20 → 202.80.
+    for (const st of ['SENT_BACK', 'RECEIVED_BY_MERCHANT']) await ok('turkey', 'POST', `/receivings/goods-returns/${g3}/physical`, { status: st })
     await ok('owner', 'POST', `/receivings/goods-returns/${g3}/settlements`, { method: 'MERCHANT_DEDUCTION', amount: '24.00' })
     // GR4: M2 pays 10 cash → A − (10 + 1.80 × 10/36 = 0.50) → 192.30; then refuses the rest; the company absorbs 26 + 1.30.
-    const s4 = await settle('owner', g4, 'MERCHANT_CASH', '10.00')
+    const s4 = await settle('owner', g4, 'MERCHANT_CASH', '10.00', { physicalException: true, note: 'Merchant paid part before the goods arrived' })
+    expect(s4.status).toBe(200)
     expect(s4.body.settlements[0].commission).toBe('0.50')
     const cashBefore = Number(await cash())
     const w = await close('admin', g4, 'COMPANY_ABSORBS')
@@ -237,6 +259,7 @@ describe.skipIf(!runIntegration)('Merchant goods returns and refunds (isolated d
     const g = (await newReturn('turkey', R3, '30.00', { receivingLineId: lines[1].id })).body
     expect([g.customer.id, g.merchant.id, g.fundedValue, g.commissionValue]).toEqual([B, M2, '30.00', '3.00'])
     await decide('owner', g.id)
+    for (const st of ['SENT_BACK', 'RECEIVED_BY_MERCHANT']) await ok('turkey', 'POST', `/receivings/goods-returns/${g.id}/physical`, { status: st })
     // Two settlements at once for the whole claim: exactly one passes (row lock), never a double refund.
     const both = await Promise.all([settle('owner', g.id, 'MERCHANT_DEDUCTION', '30.00', { clientMutationId: uid('x') }), settle('owner', g.id, 'MERCHANT_DEDUCTION', '30.00', { clientMutationId: uid('y') })])
     expect(both.map((r) => r.status).sort()).toEqual([200, 422])
@@ -266,7 +289,8 @@ describe.skipIf(!runIntegration)('Merchant goods returns and refunds (isolated d
     expect(await bal({ customerId: B })).toBe('0.00')
     const g = (await newReturn('turkey', R5, '50.00')).body.id
     await decide('owner', g)
-    await ok('owner', 'POST', `/receivings/goods-returns/${g}/settlements`, { method: 'MERCHANT_CASH', amount: '50.00', cashboxAccountId: cashbox })
+    for (const st of ['SENT_BACK', 'RECEIVED_BY_MERCHANT']) await ok('turkey', 'POST', `/receivings/goods-returns/${g}/physical`, { status: st })
+    await ok('finance', 'POST', `/receivings/goods-returns/${g}/settlements`, { method: 'MERCHANT_CASH', amount: '50.00', cashboxAccountId: cashbox })
     // The refund settles R5 first, so the office 50 is free: B holds 50 of credit (balance −50). No cash is paid out.
     const v = await check(B)
     expect([v.ledger, v.unused]).toEqual(['-50.00', '50.00'])

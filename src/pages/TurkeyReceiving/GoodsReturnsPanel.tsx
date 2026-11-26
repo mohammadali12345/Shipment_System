@@ -41,7 +41,7 @@ const NEXT_LABEL: Partial<Record<ApiGoodsReturn['physicalStatus'], string>> = {
   SENT_BACK: 'Sent back', RECEIVED_BY_MERCHANT: 'Merchant received', REJECTED_BY_MERCHANT: 'Merchant refused', CANCELLED: 'Cancel return',
 }
 
-type Mode = null | 'create' | 'approve' | 'reject' | 'settle' | 'close' | 'reverse' | 'cancel'
+type Mode = null | 'create' | 'approve' | 'reject' | 'settle' | 'close' | 'reverse' | 'cancel' | 'reopen'
 const field = 'rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2'
 
 /**
@@ -55,6 +55,7 @@ export function GoodsReturnsPanel({ receiving }: {
   const { can, role } = useAuth()
   const { showToast } = useApp()
   const canDecide = role === 'ADMIN' || role === 'OWNER'
+  const canSettle = canDecide || role === 'FINANCE'
   const [rows, setRows] = useState<ApiGoodsReturn[]>([])
   const [mode, setMode] = useState<Mode>(null)
   const [target, setTarget] = useState<ApiGoodsReturn | null>(null)
@@ -66,6 +67,7 @@ export function GoodsReturnsPanel({ receiving }: {
   const [decision, setDecision] = useState<'COMPANY_ABSORBS' | 'CUSTOMER_BEARS'>('CUSTOMER_BEARS')
   const [cashboxes, setCashboxes] = useState<ApiCashbox[]>([])
   const [cashbox, setCashbox] = useState('')
+  const [exception, setException] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -81,7 +83,7 @@ export function GoodsReturnsPanel({ receiving }: {
   const canRecord = can('receiving:write') && Boolean(receiving.goodsPostedAt) && !receiving.noGoodsValue
   if (!canRecord && rows.length === 0) return null
 
-  const reset = () => { setMode(null); setTarget(null); setSettlementId(null); setAmount(''); setText(''); setLineId(''); setError(null) }
+  const reset = () => { setMode(null); setTarget(null); setSettlementId(null); setAmount(''); setText(''); setLineId(''); setException(false); setError(null) }
   const open = (m: Mode, gr: ApiGoodsReturn | null = null) => { reset(); setMode(m); setTarget(gr) }
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true); setError(null)
@@ -92,23 +94,25 @@ export function GoodsReturnsPanel({ receiving }: {
     else if (!target && mode !== 'reverse') return
     else if (mode === 'approve') void run(() => goodsReturnsApi.decide(target!.id, { approve: true, approvedValue: amount || undefined, note: text }), 'Refund approved. Nothing is credited until the merchant refunds.')
     else if (mode === 'reject') void run(() => goodsReturnsApi.decide(target!.id, { approve: false, note: text }), 'Refund rejected.')
-    else if (mode === 'settle') void run(() => goodsReturnsApi.settle(target!.id, { method, amount, cashboxAccountId: method === 'MERCHANT_CASH' ? cashbox : undefined, note: text || undefined }), 'Merchant refund recorded; the customer is credited.')
+    else if (mode === 'settle') void run(() => goodsReturnsApi.settle(target!.id, { method, amount, cashboxAccountId: method === 'MERCHANT_CASH' ? cashbox : undefined, note: text || undefined, physicalException: exception || undefined }), 'Merchant refund recorded; the customer is credited.')
     else if (mode === 'close') void run(() => goodsReturnsApi.close(target!.id, { decision, reason: text }), 'Decision recorded.')
+    else if (mode === 'reopen') void run(() => goodsReturnsApi.reopen(target!.id, text), 'Refund re-opened.')
     else if (mode === 'cancel') void run(() => goodsReturnsApi.physical(target!.id, 'CANCELLED', text), 'Return cancelled.')
     else if (mode === 'reverse' && settlementId) void run(() => goodsReturnsApi.reverseSettlement(settlementId, text), 'Refund reversed.')
   }
   const title: Record<Exclude<Mode, null>, string> = {
     create: 'Record goods returned to the merchant', approve: `Approve the refund on ${target?.returnNumber ?? ''}`, reject: `Reject the refund on ${target?.returnNumber ?? ''}`,
-    settle: `Merchant refund on ${target?.returnNumber ?? ''}`, close: `The merchant does not repay — ${target?.returnNumber ?? ''}`, reverse: 'Reverse a recorded refund', cancel: `Cancel ${target?.returnNumber ?? ''}`,
+    settle: `Merchant refund on ${target?.returnNumber ?? ''}`, close: `The merchant does not repay — ${target?.returnNumber ?? ''}`, reverse: 'Reverse a recorded refund', reopen: `Re-open ${target?.returnNumber ?? ''}`, cancel: `Cancel ${target?.returnNumber ?? ''}`,
   }
   const help: Record<Exclude<Mode, null>, string> = {
     create: 'Full or partial. Goods the company paid for need an Admin/Owner refund approval; nothing is credited until the merchant actually refunds.',
     approve: 'The customer will be credited the company-funded share of this value, plus the same share of the commission — but only when the merchant refunds.',
     reject: 'The customer gets no refund for this return.',
-    settle: 'Record only money the merchant actually gave back. A deduction can never take more than the company still owes this merchant.',
+    settle: 'Record only money the merchant actually gave back. A deduction can never take more than the company still owes this merchant. The goods must be confirmed as received by the merchant first (Admin/Owner may record an exception).',
     close: 'Decide, case by case, who bears what the merchant did not refund. Company absorbs: the customer is credited now (no cash moves). Customer bears: nothing more is credited.',
     reverse: 'Only for a refund recorded by mistake. The customer owes that part again and the merchant claim re-opens.',
     cancel: 'Only possible while no refund is approved.',
+    reopen: 'Only for a "customer bears it" decision made by mistake. The claim on the merchant is open again; the earlier decision stays in the history.',
   }
 
   return (
@@ -153,12 +157,9 @@ export function GoodsReturnsPanel({ receiving }: {
                       <Button size="sm" variant="secondary" onClick={() => open('reject', g)}>Reject</Button>
                     </>
                   ) : null}
-                  {canDecide && openClaim ? (
-                    <>
-                      <Button size="sm" onClick={() => { open('settle', g); setAmount(g.outstandingGoods) }}>Merchant refunded</Button>
-                      <Button size="sm" variant="secondary" onClick={() => open('close', g)}>Merchant will not repay</Button>
-                    </>
-                  ) : null}
+                  {canSettle && openClaim ? <Button size="sm" onClick={() => { open('settle', g); setAmount(g.outstandingGoods) }}>Merchant refunded</Button> : null}
+                  {canDecide && openClaim ? <Button size="sm" variant="secondary" onClick={() => open('close', g)}>Merchant will not repay</Button> : null}
+                  {canDecide && g.refundStatus === 'CLOSED_CUSTOMER_BEARS' ? <Button size="sm" variant="secondary" onClick={() => open('reopen', g)}>Re-open</Button> : null}
                 </div>
               </li>
             )
@@ -206,6 +207,14 @@ export function GoodsReturnsPanel({ receiving }: {
               </select>
             </label>
           ) : null}
+          {mode === 'settle' && target && target.physicalStatus !== 'RECEIVED_BY_MERCHANT' ? (
+            canDecide ? (
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={exception} onChange={(e) => setException(e.target.checked)} className="mt-0.5" />
+                <span>The merchant has not confirmed receiving the goods. I approve recording this refund as an exception (write the reason in the note).</span>
+              </label>
+            ) : <p className="text-[var(--color-warning-text)]">The merchant has not confirmed receiving the goods yet. Only the Admin or the Owner can record a refund before that.</p>
+          ) : null}
           {mode === 'close' ? (
             <label className="flex flex-col gap-1">
               <span className="font-semibold">Who bears the unrefunded part ({target ? formatMoney(target.outstandingGoods, target.currencyCode) : ''})</span>
@@ -223,7 +232,7 @@ export function GoodsReturnsPanel({ receiving }: {
           ) : null}
           {mode !== null ? (
             <label className="flex flex-col gap-1">
-              <span className="font-semibold">{mode === 'settle' ? 'Note (optional)' : mode === 'approve' ? 'Approval note' : 'Reason'}</span>
+              <span className="font-semibold">{mode === 'settle' ? (exception ? 'Reason for the exception' : 'Note (optional)') : mode === 'approve' ? 'Approval note' : 'Reason'}</span>
               <textarea name="reason" value={text} onChange={(e) => setText(e.target.value)} rows={2} className={field} />
             </label>
           ) : null}

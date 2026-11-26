@@ -8,7 +8,7 @@ import * as receivingService from '../services/operations/receivingService.js'
 import { syncMerchantOrderStatus } from '../services/operations/customerOrderService.js'
 import { notifyGoodsReceived } from '../services/notifications/whatsapp.js'
 import { confirmGoodsPayment } from '../services/finance/goodsService.js'
-import { GOODS_REFUND_ROLES, closeGoodsRefund, createGoodsReturn, decideGoodsRefund, listGoodsReturns, settleGoodsRefund, updateGoodsReturnPhysical } from '../services/finance/goodsReturnService.js'
+import { GOODS_REFUND_ROLES, closeGoodsRefund, createGoodsReturn, decideGoodsRefund, listGoodsReturns, reopenGoodsRefund, settleGoodsRefund, updateGoodsReturnPhysical } from '../services/finance/goodsReturnService.js'
 import { reverseEvent } from '../services/finance/reversalService.js'
 import { customerOverrideFrom } from '../utils/customerOverride.js'
 import { normalizeMoneyString } from '../utils/moneyString.js'
@@ -95,7 +95,7 @@ export async function receivingRoutes(app: FastifyInstance) {
   })
   app.get('/:id/goods-returns', { preHandler: [app.authenticate, requirePermission('receiving:read')] }, async (request) => {
     const { id } = request.params as { id: string }
-    return serialize({ data: await listGoodsReturns(app.prisma, { receivingId: id }), canDecide: canDecide(request.authUser!.role) })
+    return serialize({ data: await listGoodsReturns(app.prisma, { receivingId: id }), canDecide: canDecide(request.authUser!.role), canSettle: canDecide(request.authUser!.role) || request.authUser!.role === 'FINANCE' })
   })
   app.post('/:id/goods-returns', { preHandler: [app.authenticate, requirePermission('receiving:write')] }, async (request) => {
     const { id } = request.params as { id: string }
@@ -121,9 +121,10 @@ export async function receivingRoutes(app: FastifyInstance) {
   })
   app.post('/goods-returns/:returnId/settlements', { preHandler: [app.authenticate, requirePermission('finance:write')] }, async (request) => {
     const { returnId } = request.params as { returnId: string }
-    refundRoleOnly(request.authUser!.role)
+    // Finance may record the merchant's settlement once Admin/Owner approved the refund (checked in the service).
     const body = z.object({
       method: z.enum(['MERCHANT_DEDUCTION', 'MERCHANT_CASH']),
+      physicalException: z.boolean().optional(),
       amount: z.string().min(1).max(30),
       cashboxAccountId: z.string().uuid().optional(),
       note: z.string().max(1000).optional(),
@@ -136,6 +137,12 @@ export async function receivingRoutes(app: FastifyInstance) {
     refundRoleOnly(request.authUser!.role)
     const body = z.object({ decision: z.enum(['COMPANY_ABSORBS', 'CUSTOMER_BEARS']), reason: z.string().max(1000) }).parse(request.body)
     return serialize(await closeGoodsRefund(app.prisma, { id: returnId, ...body, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
+  })
+  app.post('/goods-returns/:returnId/reopen', { preHandler: [app.authenticate, requirePermission('finance:write')] }, async (request) => {
+    const { returnId } = request.params as { returnId: string }
+    refundRoleOnly(request.authUser!.role)
+    const body = z.object({ reason: z.string().max(1000) }).parse(request.body)
+    return serialize(await reopenGoodsRefund(app.prisma, { id: returnId, reason: body.reason, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
   })
   app.post('/goods-returns/settlements/:settlementId/reverse', { preHandler: [app.authenticate, requirePermission('finance:write')] }, async (request) => {
     const { settlementId } = request.params as { settlementId: string }

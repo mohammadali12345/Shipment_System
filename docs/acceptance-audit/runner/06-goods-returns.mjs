@@ -48,13 +48,16 @@ await ok('turkey1', 'POST', grUrl(gr1.id, 'physical'), { status: 'SENT_BACK' })
 await ok('turkey1', 'POST', grUrl(gr1.id, 'physical'), { status: 'RECEIVED_BY_MERCHANT' })
 check('GR', 'Approved and returned, merchant not yet repaid: c6 still owes 306.00 more', c6Before.plus(306).toFixed(2), await bal(cust('c6')), { kind: 'money' })
 check('GR', 'Approved and returned, merchant not yet repaid: m3 unchanged', m3Before.plus(300).toFixed(2), await bal(m3), { kind: 'money' })
-const settleFin = await call('finance', 'POST', grUrl(gr1.id, 'settlements'), { method: 'MERCHANT_DEDUCTION', amount: '60.00' })
-check('GR', 'Finance cannot record a merchant refund', 403, settleFin.status)
+const settleTk = await call('turkey1', 'POST', grUrl(gr1.id, 'settlements'), { method: 'MERCHANT_DEDUCTION', amount: '60.00' })
+check('GR', 'Turkey staff cannot record a merchant refund', 403, settleTk.status)
 // m3 deducts 60.00 → m3 −60; c6 credited 60.00 + 2.00 × 60/100 = 1.20.
 expectPost(m3, 'ADJUSTMENT', 0, '60.00', 'G1 refund deducted from what we owe m3')
 expectPost(cust('c6'), 'ADJUSTMENT', 0, '60.00', 'G1 goods refund (deduction)', 'GOODS')
 expectPost(cust('c6'), 'ADJUSTMENT', 0, '1.20', 'G1 commission refund 2.00 × 60/100', 'GOODS')
-await ok('owner', 'POST', grUrl(gr1.id, 'settlements'), { method: 'MERCHANT_DEDUCTION', amount: '60.00', clientMutationId: uid('gr1-d') })
+// Refinement 2: Finance records the merchant's deduction on the approved refund (audited with its role).
+await ok('finance', 'POST', grUrl(gr1.id, 'settlements'), { method: 'MERCHANT_DEDUCTION', amount: '60.00', clientMutationId: uid('gr1-d') })
+const finAudit = await db.auditLog.findFirst({ where: { entityType: 'GoodsReturn', entityId: gr1.id, action: 'PAYMENT' } })
+check('GR', 'Finance settlement audited with its role', 'FINANCE', finAudit?.afterJson?.actorRole ?? '')
 // m3 pays the other 40.00 in cash into the Turkey cashbox → cash +40; c6 credited 40.00 + the commission left 0.80.
 const tk0 = D(await bal(TK))
 const cashKey = uid('gr1-c')
@@ -103,7 +106,12 @@ check('GR', 'G2 partly funded: refund is the funded share 50.00 + 1.00', '50.00/
 expectPost(TK, 'REPAYMENT', '20.00', 0, 'G2 m3 refunds 20.00 cash')
 expectPost(cust('c6'), 'ADJUSTMENT', 0, '20.00', 'G2 goods refund (cash)', 'GOODS')
 expectPost(cust('c6'), 'ADJUSTMENT', 0, '0.40', 'G2 commission refund 1.00 × 20/50', 'GOODS')
-await ok('owner', 'POST', grUrl(gr2.id, 'settlements'), { method: 'MERCHANT_CASH', amount: '20.00', cashboxAccountId: TK })
+// Refinement 4: the goods are not yet at the merchant → refused, unless Admin/Owner records an exception with a reason.
+const early = await call('finance', 'POST', grUrl(gr2.id, 'settlements'), { method: 'MERCHANT_CASH', amount: '20.00', cashboxAccountId: TK })
+check('GR', 'Refund before the merchant received the goods is refused', '422 GOODS_NOT_AT_MERCHANT', `${early.status} ${early.code ?? ''}`)
+const earlyFin = await call('finance', 'POST', grUrl(gr2.id, 'settlements'), { method: 'MERCHANT_CASH', amount: '20.00', cashboxAccountId: TK, physicalException: true, note: 'Merchant paid upfront' })
+check('GR', 'Finance cannot approve the physical-receipt exception', 403, earlyFin.status)
+await ok('owner', 'POST', grUrl(gr2.id, 'settlements'), { method: 'MERCHANT_CASH', amount: '20.00', cashboxAccountId: TK, physicalException: true, note: 'Merchant paid 20.00 upfront before the goods arrived' })
 await ok('turkey1', 'POST', grUrl(gr2.id, 'physical'), { status: 'SENT_BACK' })
 await ok('turkey1', 'POST', grUrl(gr2.id, 'physical'), { status: 'REJECTED_BY_MERCHANT' })
 const closeFin = await call('finance', 'POST', grUrl(gr2.id, 'close'), { decision: 'CUSTOMER_BEARS', reason: 'Merchant refuses the rest' })
@@ -112,6 +120,17 @@ check('GR', 'Finance cannot decide who bears an unrecovered refund', 403, closeF
 const c6mid = await bal(cust('c6'))
 const cl2 = await ok('owner', 'POST', grUrl(gr2.id, 'close'), { decision: 'CUSTOMER_BEARS', reason: 'Customer chose this merchant and accepted the risk' })
 check('GR', 'G2 closed: customer bears the rest, nothing posted', `CLOSED_CUSTOMER_BEARS ${c6mid}`, `${cl2.refundStatus} ${await bal(cust('c6'))}`)
+// Refinement 1: commission is earned — only the 0.40 that went with money actually credited was given back.
+const g2comm = await db.ledgerEntry.findMany({ where: { referenceType: 'GOODS_RETURN', account: { customerId: C.c6.id }, description: { contains: 'Commission refund' }, referenceId: { in: (await db.goodsReturnSettlement.findMany({ where: { goodsReturnId: gr2.id } })).map((x) => x.id) } } })
+check('GR', 'G2 commission given back only with money credited (0.40)', '0.40', g2comm.reduce((t, e) => t.plus(e.credit), D(0)).toFixed(2))
+// Refinement 3: a mistaken "customer bears it" is re-opened (Admin/Owner, reason), then decided again; history kept.
+const reFin = await call('finance', 'POST', grUrl(gr2.id, 'reopen'), { reason: 'Closed by mistake' })
+check('GR', 'Finance cannot re-open a closed refund', 403, reFin.status)
+const re2 = await ok('admin', 'POST', grUrl(gr2.id, 'reopen'), { reason: 'Closed before the merchant answered' })
+check('GR', 'Re-opened: claim open again for 30.00, nothing posted', `PARTLY_SETTLED 30.00 ${c6mid}`, `${re2.refundStatus} ${re2.outstandingGoods} ${await bal(cust('c6'))}`)
+const trail = await db.auditLog.findFirst({ where: { entityType: 'GoodsReturn', entityId: gr2.id, action: 'REVERSAL' } })
+check('GR', 'The original decision is kept in the audit history', 'Customer chose this merchant and accepted the risk', trail?.beforeJson?.closeReason ?? '')
+await ok('owner', 'POST', grUrl(gr2.id, 'close'), { decision: 'CUSTOMER_BEARS', reason: 'Merchant answered: no further refund' })
 
 // ---------- G3: shared carton — c1 45.00 (m1) and c4 55.00 (m2), commission 2% ----------
 const ln = (customerId, value, merchantId) => ({ customerId, goodsTypeId: goodsType, pieces: 1, weightKg: '2', goodsInvoiceValue: value, goodsCurrencyId: USD, ...(merchantId ? { merchantId } : {}) })

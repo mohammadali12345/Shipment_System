@@ -25,6 +25,12 @@ import { createLedgerEntry, ensureCustomerAccount, ensureMerchantAccount } from 
  *  - If the merchant refuses or never repays, the claim stays open until Admin/Owner decides, with a reason, case by
  *    case (D1): the company absorbs the unrecovered part (customer credited, no merchant money), or the customer bears
  *    it (nothing credited).
+ *  - Refinements (owner decisions 26 Nov 2026, second round):
+ *    1. Commission is earned: it is given back only with money actually credited (never when the customer bears it).
+ *    2. Admin/Owner approve; Finance may record the merchant's settlement once approved (fully audited).
+ *    3. Admin/Owner may re-open a wrong "customer bears it" decision, with a reason; the history is kept in the audit.
+ *    4. A merchant settlement needs the goods confirmed as received by the merchant, unless Admin/Owner records an
+ *       explicit exception with a reason.
  *  - Original goods charges, commissions and invoices are never changed. Every settlement is its own ledger entries
  *    (reference GOODS_RETURN → the settlement), reversed only through the audited reversal (Admin/Owner).
  */
@@ -32,6 +38,8 @@ import { createLedgerEntry, ensureCustomerAccount, ensureMerchantAccount } from 
 type Db = Prisma.TransactionClient | PrismaClient
 type Tx = Prisma.TransactionClient
 export const GOODS_REFUND_ROLES = ['ADMIN', 'OWNER'] as const
+/** May record a merchant settlement on an approved refund (refinement 2). */
+export const GOODS_SETTLEMENT_ROLES = ['ADMIN', 'OWNER', 'FINANCE'] as const
 
 const zero = () => money(0)
 const isRefundRole = (role: string) => (GOODS_REFUND_ROLES as readonly string[]).includes(role)
@@ -247,9 +255,15 @@ export async function decideGoodsRefund(
  */
 export async function settleGoodsRefund(
   prisma: PrismaClient,
-  input: { id: string; method: 'MERCHANT_DEDUCTION' | 'MERCHANT_CASH'; amount: string; cashboxAccountId?: string; note?: string; actorId: string; actorRole: string; clientMutationId?: string },
+  input: { id: string; method: 'MERCHANT_DEDUCTION' | 'MERCHANT_CASH'; amount: string; cashboxAccountId?: string; note?: string; physicalException?: boolean; actorId: string; actorRole: string; clientMutationId?: string },
 ) {
-  requireRefundRole(input.actorRole, 'record a goods refund from the merchant')
+  if (!(GOODS_SETTLEMENT_ROLES as readonly string[]).includes(input.actorRole)) {
+    throw new AppError('FORBIDDEN', 'Only the Admin, the Owner or Finance can record a goods refund from the merchant.', 403)
+  }
+  if (input.physicalException && !isRefundRole(input.actorRole)) {
+    throw new AppError('FORBIDDEN', 'Only the Admin or the Owner can record a refund before the merchant has received the goods.', 403)
+  }
+  const exceptionReason = input.physicalException ? cleanReason(input.note, 'reason for settling before the merchant received the goods') : null
   const amount = money(input.amount)
   if (amount.lte(0)) throw new AppError('INVALID_AMOUNT', 'The amount must be greater than zero.', 422)
   return financialTransaction(prisma, async (tx) => {
@@ -266,6 +280,13 @@ export async function settleGoodsRefund(
     const gr = await tx.goodsReturn.findUniqueOrThrow({ where: { id: input.id }, include: { merchant: true, receiving: { select: { receivingNumber: true } } } })
     if (!OPEN_CLAIM.includes(gr.refundStatus)) {
       throw new AppError('REFUND_NOT_OPEN', gr.refundStatus === 'PENDING_APPROVAL' ? 'The refund must be approved by the Admin or the Owner first.' : 'This refund is not open (it is settled, closed, rejected or not company money).', 422)
+    }
+    if (gr.physicalStatus !== 'RECEIVED_BY_MERCHANT' && !input.physicalException) {
+      throw new AppError(
+        'GOODS_NOT_AT_MERCHANT',
+        'Confirm first that the returned goods reached the merchant. Only the Admin or the Owner can record a refund before that, as an exception with a reason.',
+        422,
+      )
     }
     const settled = await settledOn(tx, gr.id)
     const refundGoods = money(gr.refundGoods!.toString()), refundCommission = money(gr.refundCommission!.toString())
@@ -316,7 +337,7 @@ export async function settleGoodsRefund(
     await tx.goodsReturn.update({ where: { id: gr.id }, data: { refundStatus: after.gte(refundGoods) ? 'SETTLED' : 'PARTLY_SETTLED' } })
     await writeAudit(tx, {
       userId: input.actorId, action: 'PAYMENT', entityType: 'GoodsReturn', entityId: gr.id,
-      afterJson: { settlementNumber, settlementId: settlement.id, method: input.method, goods: amount.toFixed(2), commission: commission.toFixed(2), cashboxAccountId: settlement.cashboxAccountId, settledGoodsAfter: after.toFixed(2), refundGoods: refundGoods.toFixed(2) },
+      afterJson: { settlementNumber, settlementId: settlement.id, method: input.method, actorRole: input.actorRole, physicalStatus: gr.physicalStatus, physicalException: exceptionReason ? { reason: exceptionReason } : null, goods: amount.toFixed(2), commission: commission.toFixed(2), cashboxAccountId: settlement.cashboxAccountId, settledGoodsAfter: after.toFixed(2), refundGoods: refundGoods.toFixed(2) },
     })
     await refreshDeliveryPaymentStatuses(tx, [gr.customerId])
     return (await listGoodsReturns(tx, { ids: [gr.id] }))[0]
@@ -368,6 +389,35 @@ export async function closeGoodsRefund(prisma: PrismaClient, input: { id: string
       afterJson: { decision: input.decision, reason, unrecoveredGoods: goods.toFixed(2), unrecoveredCommission: commission.toFixed(2), creditedNow: input.decision === 'COMPANY_ABSORBS', settlementId },
     })
     if (settlementId) await refreshDeliveryPaymentStatuses(tx, [gr.customerId])
+    return (await listGoodsReturns(tx, { ids: [gr.id] }))[0]
+  })
+}
+
+/**
+ * Refinement 3: Admin/Owner re-open a "customer bears it" decision made by mistake, with a reason. The claim is open
+ * again for what the merchant has not refunded; the earlier decision (who, when, why) stays in the audit log.
+ */
+export async function reopenGoodsRefund(prisma: PrismaClient, input: { id: string; reason: string; actorId: string; actorRole: string }) {
+  requireRefundRole(input.actorRole, 're-open a closed goods refund')
+  const reason = cleanReason(input.reason)
+  return financialTransaction(prisma, async (tx) => {
+    const first = await tx.goodsReturn.findUnique({ where: { id: input.id } })
+    if (!first) throw new AppError('NOT_FOUND', 'Goods return not found.', 404)
+    await lockRow(tx, 'receivings', first.receivingId)
+    const gr = await tx.goodsReturn.findUniqueOrThrow({ where: { id: input.id } })
+    if (gr.refundStatus !== 'CLOSED_CUSTOMER_BEARS') {
+      throw new AppError('NOT_REOPENABLE', gr.refundStatus === 'CLOSED_COMPANY_ABSORBED'
+        ? 'A company write-off is undone by reversing the write-off, not by re-opening.'
+        : 'Only a refund closed as "the customer bears it" can be re-opened.', 422)
+    }
+    const settled = await settledOn(tx, gr.id)
+    const status: GoodsRefundStatus = settled.goods.gt(0) ? 'PARTLY_SETTLED' : 'APPROVED'
+    await tx.goodsReturn.update({ where: { id: gr.id }, data: { refundStatus: status, closedById: null, closedAt: null, closeReason: null } })
+    await writeAudit(tx, {
+      userId: input.actorId, action: 'REVERSAL', entityType: 'GoodsReturn', entityId: gr.id,
+      beforeJson: { refundStatus: gr.refundStatus, closedById: gr.closedById, closedAt: gr.closedAt?.toISOString() ?? null, closeReason: gr.closeReason },
+      afterJson: { refundStatus: status, reopenReason: reason },
+    })
     return (await listGoodsReturns(tx, { ids: [gr.id] }))[0]
   })
 }

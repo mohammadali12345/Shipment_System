@@ -64,9 +64,16 @@
   },
   {
     "area": "GR",
-    "name": "Finance cannot record a merchant refund",
+    "name": "Turkey staff cannot record a merchant refund",
     "expected": "403",
     "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Finance settlement audited with its role",
+    "expected": "FINANCE",
+    "actual": "FINANCE",
     "result": "PASS"
   },
   {
@@ -148,6 +155,20 @@
   },
   {
     "area": "GR",
+    "name": "Refund before the merchant received the goods is refused",
+    "expected": "422 GOODS_NOT_AT_MERCHANT",
+    "actual": "422 GOODS_NOT_AT_MERCHANT",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Finance cannot approve the physical-receipt exception",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
     "name": "Finance cannot decide who bears an unrecovered refund",
     "expected": "403",
     "actual": "403",
@@ -162,6 +183,34 @@
   },
   {
     "area": "GR",
+    "name": "G2 commission given back only with money credited (0.40)",
+    "expected": "0.40",
+    "actual": "0.40",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Finance cannot re-open a closed refund",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "Re-opened: claim open again for 30.00, nothing posted",
+    "expected": "PARTLY_SETTLED 30.00 284.60",
+    "actual": "PARTLY_SETTLED 30.00 284.60",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
+    "name": "The original decision is kept in the audit history",
+    "expected": "Customer chose this merchant and accepted the risk",
+    "actual": "Customer chose this merchant and accepted the risk",
+    "result": "PASS"
+  },
+  {
+    "area": "GR",
     "name": "Shared carton: the returned line must be chosen",
     "expected": "422 LINE_REQUIRED",
     "actual": "422 LINE_REQUIRED",
@@ -170,8 +219,8 @@
   {
     "area": "GR",
     "name": "Shared carton return belongs to c4 and m2 only",
-    "expected": "7c57681d-b925-4da9-a240-82f89dfc3267 706cbd7f-21b8-498b-adf9-842b59cf048c",
-    "actual": "7c57681d-b925-4da9-a240-82f89dfc3267 706cbd7f-21b8-498b-adf9-842b59cf048c",
+    "expected": "1dc099d4-ea9f-4c17-aba2-4bee99f78dc1 cd2b704c-1e94-472f-a6c8-549c3ae8d795",
+    "actual": "1dc099d4-ea9f-4c17-aba2-4bee99f78dc1 cd2b704c-1e94-472f-a6c8-549c3ae8d795",
     "result": "PASS"
   },
   {

@@ -506,7 +506,7 @@
     "area": "6-edge",
     "name": "Two employees edit the same customer at the same time",
     "expected": "",
-    "actual": "both 200/200; last write wins (\"Address written by Emre\") — no edit-conflict warning",
+    "actual": "both 200/200; last write wins (\"Address written by Selin\") — no edit-conflict warning",
     "result": "OBSERVATION"
   },
   {

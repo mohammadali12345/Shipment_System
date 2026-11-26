@@ -39,10 +39,12 @@ export const goodsReturnsApi = {
     apiRequest<ApiGoodsReturn>(`${base}/${id}/physical`, { method: 'POST', body: { status, note } }),
   decide: (id: string, input: { approve: boolean; approvedValue?: string; note: string }) =>
     apiRequest<ApiGoodsReturn>(`${base}/${id}/decision`, { method: 'POST', body: input }),
-  settle: (id: string, input: { method: 'MERCHANT_DEDUCTION' | 'MERCHANT_CASH'; amount: string; cashboxAccountId?: string; note?: string }) =>
+  settle: (id: string, input: { method: 'MERCHANT_DEDUCTION' | 'MERCHANT_CASH'; amount: string; cashboxAccountId?: string; note?: string; physicalException?: boolean }) =>
     apiRequest<ApiGoodsReturn>(`${base}/${id}/settlements`, { method: 'POST', body: { ...input, clientMutationId: newClientMutationId() } }),
   close: (id: string, input: { decision: 'COMPANY_ABSORBS' | 'CUSTOMER_BEARS'; reason: string }) =>
     apiRequest<ApiGoodsReturn>(`${base}/${id}/close`, { method: 'POST', body: input }),
+  reopen: (id: string, reason: string) =>
+    apiRequest<ApiGoodsReturn>(`${base}/${id}/reopen`, { method: 'POST', body: { reason } }),
   reverseSettlement: (settlementId: string, reason: string) =>
     apiRequest<unknown>(`${base}/settlements/${settlementId}/reverse`, { method: 'POST', body: { reason } }),
 }
