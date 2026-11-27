@@ -706,6 +706,8 @@ export interface ExpenseListSummary {
 }
 
 export interface ApiExpenseListItem {
+  /** A company loss recorded for reporting only (no cash moved through it). */
+  nonCash?: boolean
   /** When the record was created (ISO). Shown as DD/MM/YYYY. */
   createdAt?: string
   id: string

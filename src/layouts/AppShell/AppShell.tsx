@@ -324,6 +324,10 @@ function OfficeShell() {
       <div className="sticky top-0 hidden h-screen shrink-0 p-3 pr-0 lg:block">
         <Sidebar />
       </div>
+      {/* Tablet (768–1023 px): a compact icon rail stays on screen, so navigation never needs the menu button. */}
+      <div className="sticky top-0 hidden h-screen shrink-0 p-2 pr-0 md:block lg:hidden">
+        <Sidebar forceCollapsed />
+      </div>
 
       {mobileNavOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">

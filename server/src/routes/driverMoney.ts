@@ -1,3 +1,5 @@
+import { dayBound } from '../utils/businessDay.js'
+import { listDriverShortageActions, recordDriverShortageAction } from '../services/finance/driverShortageService.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requirePermission } from '../middleware/auth.js'
@@ -46,8 +48,8 @@ export async function driverMoneyRoutes(app: FastifyInstance) {
     return serialize(await driverFinance.listHandovers(app.prisma, {
       ...parsePagination(request),
       driverId: query.driverId,
-      from: query.from ? new Date(query.from) : undefined,
-      to: query.to ? new Date(query.to) : undefined,
+      from: dayBound(query.from, 'from'),
+      to: dayBound(query.to, 'to'),
     }))
   })
 
@@ -79,6 +81,26 @@ export async function driverMoneyRoutes(app: FastifyInstance) {
     amount: zMoney(),
     description: optionalText('Driver money'),
     clientMutationId: z.string().max(128).optional(),
+  })
+
+  // ─── Driver shortages: repay in cash, deduct from earnings (acknowledged), write off (owner decisions S1–S5) ───
+  app.get('/drivers/:id/shortage-actions', { preHandler: [app.authenticate, requirePermission('handovers:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    return serialize({ data: await listDriverShortageActions(app.prisma, id) })
+  })
+  app.post('/drivers/:id/shortage-actions', { preHandler: [app.authenticate, requirePermission('handovers:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({
+      kind: z.enum(['REPAYMENT', 'EARNINGS_DEDUCTION', 'WRITE_OFF']),
+      amount: z.string().min(1).max(30),
+      reason: z.string().max(500),
+      cashboxAccountId: z.string().uuid().optional(),
+      driverAcknowledged: z.boolean().optional(),
+      acknowledgedName: z.string().max(120).optional(),
+      clientMutationId: z.string().max(128).optional(),
+    }).parse(request.body)
+    const u = request.authUser!
+    return serialize(await recordDriverShortageAction(app.prisma, { driverId: id, ...body, amount: normalizeMoneyString(body.amount), actorId: u.id, actorRole: u.role, actorPermissions: u.permissions }))
   })
 
   app.post('/drivers/:id/advances', { preHandler: [app.authenticate, requirePermission('finance:write')] }, async (request) => {

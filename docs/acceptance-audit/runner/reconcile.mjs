@@ -213,7 +213,62 @@ const goodsReturnRows = []
 }
 const goodsReturnProblems = goodsReturnRows.filter((r) => !r.ok).length
 
-const out = { auditStart, goodsReturns: goodsReturnRows, goodsReturnProblems, orders: orderRows, orderProblems, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
+// Financial completeness (owner decisions 27 Nov 2026), recomputed independently:
+//  - every company-loss expense matches its source: a cash-count shortage (= −difference), a driver write-off (= its
+//    amount) or a goods-refund write-off (= its goods amount); it is voided exactly when its source was reversed;
+//  - every approved count with a shortage has exactly one loss expense; no loss expense posts to the ledger;
+//  - every day-close snapshot equals the ledger: opening = balance before the day, closing = opening + in − out, and
+//    closing = the counted amount of its count.
+const lossRows = []
+{
+  const losses = await db.expense.findMany({ where: { nonCash: true } })
+  for (const e of losses) {
+    const problems = []
+    let expected = null; let sourceReversed = false
+    if (e.sourceType === 'CashCount') {
+      const c = await db.cashCount.findUnique({ where: { id: e.sourceId } })
+      expected = c ? D(c.difference).negated() : null
+    } else if (e.sourceType === 'DriverShortageAction') {
+      const a = await db.driverShortageAction.findUnique({ where: { id: e.sourceId } })
+      expected = a ? D(a.amount) : null; sourceReversed = Boolean(a?.reversedAt)
+    } else if (e.sourceType === 'GoodsReturnSettlement') {
+      const st = await db.goodsReturnSettlement.findUnique({ where: { id: e.sourceId } })
+      expected = st ? D(st.goodsAmount) : null; sourceReversed = Boolean(st?.reversedAt)
+    }
+    if (expected === null) problems.push('source missing')
+    else if (!expected.equals(D(e.amount))) problems.push(`amount ${D(e.amount).toFixed(2)} ≠ source ${expected.toFixed(2)}`)
+    if (sourceReversed !== Boolean(e.reversedAt)) problems.push(`voided ${Boolean(e.reversedAt)} but source reversed ${sourceReversed}`)
+    if (await db.ledgerEntry.count({ where: { referenceType: 'EXPENSE', referenceId: e.id } })) problems.push('loss expense posted to the ledger')
+    lossRows.push({ expense: e.expenseNumber, category: e.category, amount: D(e.amount).toFixed(2), ok: problems.length === 0, problems: problems.join('; ') })
+  }
+  const shortCounts = await db.cashCount.findMany({ where: { status: 'APPROVED', difference: { lt: 0 } } })
+  for (const c of shortCounts) {
+    const n = losses.filter((e) => e.sourceType === 'CashCount' && e.sourceId === c.id).length
+    if (n !== 1) lossRows.push({ expense: `count ${c.countNumber}`, ok: false, problems: `${n} loss expenses for an approved shortage` })
+  }
+  const closes = await db.cashboxDayClose.findMany()
+  for (const cl of closes) {
+    const day = cl.businessDate.toISOString().slice(0, 10)
+    // Business-day bounds (Asia/Beirut) computed independently of the application.
+    const offsetMin = (at) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Beirut', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(at).map((x) => [x.type, x.value])); return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(at.getTime() / 60000) * 60000) / 60000 }
+    const startOf = (d) => { const g = Date.parse(`${d}T00:00:00Z`); return new Date(g - offsetMin(new Date(g)) * 60000) }
+    const start = startOf(day); const end = startOf(new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10))
+    const sum = async (where) => { const a = await db.ledgerEntry.aggregate({ where: { accountId: cl.accountId, ...where }, _sum: { debit: true, credit: true } }); return { in: D(a._sum.debit ?? 0), out: D(a._sum.credit ?? 0) } }
+    const before = await sum({ occurredAt: { lt: start } }); const within = await sum({ occurredAt: { gte: start, lt: end } })
+    const opening = before.in.minus(before.out); const closing = opening.plus(within.in).minus(within.out)
+    const count = await db.cashCount.findUnique({ where: { id: cl.countId } })
+    const problems = []
+    if (!cl.reopenedAt) {
+      if (!opening.equals(D(cl.openingBalance))) problems.push(`opening ${D(cl.openingBalance).toFixed(2)} ≠ ledger ${opening.toFixed(2)}`)
+      if (!closing.equals(D(cl.closingBalance))) problems.push(`closing ${D(cl.closingBalance).toFixed(2)} ≠ ledger ${closing.toFixed(2)}`)
+    }
+    if (!count || !D(count.countedAmount).equals(D(cl.closingBalance))) problems.push('closing ≠ counted amount')
+    lossRows.push({ expense: `day close ${day}${cl.reopenedAt ? ' (reopened)' : ''}`, amount: D(cl.closingBalance).toFixed(2), ok: problems.length === 0, problems: problems.join('; ') })
+  }
+}
+const financialProblems = lossRows.filter((r) => !r.ok).length
+
+const out = { auditStart, financial: lossRows, financialProblems, goodsReturns: goodsReturnRows, goodsReturnProblems, orders: orderRows, orderProblems, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
 writeFileSync(join(EVIDENCE, 'reconciliation.json'), JSON.stringify(out, null, 2))
 console.table(rows.map((r) => ({ account: r.account, expBal: r.expectedBalance, actBal: r.actualBalance, diff: r.difference })))
 if (typeRows.length) console.table(typeRows)
@@ -221,5 +276,6 @@ if (creditRows.length) console.table(creditRows)
 console.table(statementRows)
 console.table(orderRows)
 if (goodsReturnRows.length) console.table(goodsReturnRows)
-console.log({ goodsReturnProblems, orderProblems, statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
+if (lossRows.length) console.table(lossRows)
+console.log({ financialProblems, goodsReturnProblems, orderProblems, statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
 await db.$disconnect()

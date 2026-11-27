@@ -1,7 +1,7 @@
 import { apiRequest, buildQuery, newClientMutationId } from './client'
 import type { PaginatedResponse } from './types'
 
-export type ReversalKind = 'COLLECTION' | 'EXPENSE' | 'TRANSFER' | 'HANDOVER' | 'GOODS_FUNDING' | 'CASH_MOVEMENT' | 'LEDGER_ENTRY' | 'ORDER_DEPOSIT'
+export type ReversalKind = 'COLLECTION' | 'EXPENSE' | 'TRANSFER' | 'HANDOVER' | 'GOODS_FUNDING' | 'CASH_MOVEMENT' | 'LEDGER_ENTRY' | 'ORDER_DEPOSIT' | 'CREDIT_NOTE' | 'GOODS_RETURN_SETTLEMENT' | 'DRIVER_SHORTAGE_ACTION' | 'HANDOVER_SHORTAGE'
 
 export interface ReverseInput {
   kind: ReversalKind
@@ -11,7 +11,7 @@ export interface ReverseInput {
 
 export type CashMovementKind = 'OPENING_BALANCE' | 'OWNER_INJECTION' | 'COMPANY_INJECTION' | 'OWNER_WITHDRAWAL'
 
-export type CashCountStatus = 'MATCHED' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED'
+export type CashCountStatus = 'MATCHED' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'EXPIRED'
 
 export interface CashSummaryRow {
   id: string
@@ -93,10 +93,30 @@ export const cashControlApi = {
   decideCount: (id: string, input: { decision: 'APPROVE' | 'REJECT'; note?: string }) =>
     apiRequest<CashCountRow>(`/cash/counts/${id}/decision`, { method: 'POST', body: input }),
 
+  /** Daily closing (owner decisions C1–C6): recent days of a cashbox, close a day, reopen (Admin). */
+  days: (accountId: string, signal?: AbortSignal) => apiRequest<CashboxDays>(`/cash/days/${accountId}`, { signal }),
+  closeDay: (accountId: string, day: string) => apiRequest<{ id: string }>(`/cash/days/${accountId}/close`, { method: 'POST', body: { day } }),
+  reopenDay: (accountId: string, day: string, reason: string) => apiRequest<{ reopened: string[] }>(`/cash/days/${accountId}/reopen`, { method: 'POST', body: { day, reason } }),
+
   dataChecks: (signal?: AbortSignal) => apiRequest<DataChecksResult>('/finance/data-checks', { signal }),
 
   approvalLimits: (signal?: AbortSignal) => apiRequest<{ limits: Record<string, string> }>('/finance/approval-limits', { signal }),
 
   saveApprovalLimits: (limits: Record<string, string | null>) =>
     apiRequest<{ limits: Record<string, string> }>('/finance/approval-limits', { method: 'PUT', body: { limits } }),
+}
+
+export interface CashboxDays {
+  today: string
+  lastClosed: string | null
+  openDaysWithActivity: number
+  balanceNow: string
+  days: Array<{
+    day: string
+    state: 'CLOSED' | 'OPEN'
+    closingBalance: string | null
+    movements: number
+    close: { id: string; closedAt: string; closedById: string } | null
+    history: Array<{ closedAt: string; reopenedAt: string | null; reopenReason: string | null; closingBalance: string }>
+  }>
 }

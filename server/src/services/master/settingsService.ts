@@ -229,8 +229,14 @@ export async function getGoodsCommissionDefault(prisma: PrismaClient): Promise<n
 }
 
 /** Expense categories: the 12 built-in ones plus any the Admin adds. Switching off hides a category from new expenses only. */
+/** Company-loss categories written only by the system (cash counts, driver shortages, goods refunds), never chosen. */
+export const SYSTEM_EXPENSE_KEYS = ['CASH_DIFFERENCE', 'DRIVER_SHORTAGE_WRITE_OFF', 'GOODS_REFUND_WRITE_OFF'] as const
+
 export async function listExpenseCategories(prisma: PrismaClient) {
-  return prisma.expenseCategoryDef.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] })
+  return prisma.expenseCategoryDef.findMany({
+    where: { OR: [{ key: null }, { key: { notIn: [...SYSTEM_EXPENSE_KEYS] } }] },
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+  })
 }
 
 export async function createExpenseCategory(prisma: PrismaClient, name: string, userId: string) {

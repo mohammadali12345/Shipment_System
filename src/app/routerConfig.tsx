@@ -1,3 +1,4 @@
+import { NotFoundPage, RouteError } from '../components/app/RouteError'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 
@@ -97,6 +98,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: protectedElement(),
+    errorElement: <RouteError />,
     children: [
       {
         // Every page sits inside a section. The section draws its tab bar. Addresses are unchanged.
@@ -151,6 +153,7 @@ export const router = createBrowserRouter([
       { path: 'import-center', element: suspense(<ImportCenterPage />) },
       { path: 'audit', element: suspense(<AuditPage />) },
       { path: 'whatsapp-history', element: suspense(<WhatsAppHistoryPage />) },
+      { path: '*', element: <NotFoundPage /> },
         ],
       },
     ],

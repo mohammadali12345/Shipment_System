@@ -5,6 +5,29 @@ import { money } from '../../utils/decimal.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 
+/**
+ * Owner decision X1a (27 Nov 2026): commission given back with goods refunds reduces commission earned, and extra cash
+ * found at an approved count is other income. (Company losses — cash shortages, driver shortages and goods refunds
+ * written off — are Expense records, so they are already in expenses.) Rows per currency and, for the monthly report,
+ * per business month.
+ */
+async function profitAdjustments(prisma: PrismaClient, occurredAt: Prisma.DateTimeFilter | undefined, currencyId: string | undefined) {
+  const [refunds, overages] = await Promise.all([
+    prisma.goodsReturnSettlement.findMany({
+      where: { reversedAt: null, commissionAmount: { gt: 0 }, ...(occurredAt ? { occurredAt } : {}), ...(currencyId ? { goodsReturn: { currencyId } } : {}) },
+      select: { occurredAt: true, commissionAmount: true, goodsReturn: { select: { currencyId: true } } },
+    }),
+    prisma.ledgerEntry.findMany({
+      where: { referenceType: 'CASH_COUNT', debit: { gt: 0 }, reversesEntryId: null, reversalId: null, account: { type: 'INTERNAL' }, ...(occurredAt ? { occurredAt } : {}), ...(currencyId ? { currencyId } : {}) },
+      select: { occurredAt: true, debit: true, currencyId: true },
+    }),
+  ])
+  return {
+    commissionRefunds: refunds.map((r) => ({ at: r.occurredAt, currencyId: r.goodsReturn.currencyId, amount: money(r.commissionAmount.toString()) })),
+    otherIncome: overages.map((o) => ({ at: o.occurredAt, currencyId: o.currencyId, amount: money(o.debit.toString()) })),
+  }
+}
+
 export interface ReportFilters {
   dateFrom?: Date
   dateTo?: Date
@@ -266,6 +289,12 @@ export async function getReport(
         }
       }
 
+      const adj = await profitAdjustments(prisma, occurredAt, filters.currencyId)
+      const commissionRefunds = new Map<string, ReturnType<typeof money>>()
+      const otherIncome = new Map<string, ReturnType<typeof money>>()
+      for (const r of adj.commissionRefunds) add(commissionRefunds, r.currencyId, r.amount.toString())
+      for (const o of adj.otherIncome) add(otherIncome, o.currencyId, o.amount.toString())
+
       const turkeyByCurrency = new Map<string, ReturnType<typeof money>>()
       const lebanonByCurrency = new Map<string, ReturnType<typeof money>>()
       const totalExpByCurrency = new Map<string, ReturnType<typeof money>>()
@@ -283,13 +312,17 @@ export async function getReport(
         ...commissionEarned.keys(),
         ...unclassified.keys(),
         ...totalExpByCurrency.keys(),
+        ...commissionRefunds.keys(),
+        ...otherIncome.keys(),
       ])
       if (filters.currencyId) currencyIds.add(filters.currencyId)
 
       const zero = money(0)
       const data = [...currencyIds].map((currencyId) => {
         const revenue = shippingCollected.get(currencyId) ?? zero
-        const commission = commissionEarned.get(currencyId) ?? zero
+        const refunded = commissionRefunds.get(currencyId) ?? zero
+        const commission = money((commissionEarned.get(currencyId) ?? zero).minus(refunded))
+        const other = otherIncome.get(currencyId) ?? zero
         const totalExpenses = totalExpByCurrency.get(currencyId) ?? zero
         return {
           label: 'Company',
@@ -298,11 +331,13 @@ export async function getReport(
           shippingCollected: revenue.toFixed(2),
           goodsCollected: (goodsCollected.get(currencyId) ?? zero).toFixed(2),
           commissionEarned: commission.toFixed(2),
+          commissionRefunded: refunded.toFixed(2),
+          otherIncome: other.toFixed(2),
           unclassifiedPayments: (unclassified.get(currencyId) ?? zero).toFixed(2),
           turkeyExpenses: (turkeyByCurrency.get(currencyId) ?? zero).toFixed(2),
           lebanonExpenses: (lebanonByCurrency.get(currencyId) ?? zero).toFixed(2),
           expenses: totalExpenses.toFixed(2),
-          profit: revenue.plus(commission).minus(totalExpenses).toFixed(2),
+          profit: revenue.plus(commission).plus(other).minus(totalExpenses).toFixed(2),
         }
       })
 
@@ -387,6 +422,12 @@ export async function getReport(
         else if (row.type === 'COMMISSION') add(shippingMap, k, money(debit).minus(credit).toString())
       }
 
+      const adj = await profitAdjustments(prisma, occurredAt, filters.currencyId)
+      const refundMap = new Map<string, ReturnType<typeof money>>()
+      const otherMap = new Map<string, ReturnType<typeof money>>()
+      for (const r of adj.commissionRefunds) add(refundMap, key(r.at.toISOString().slice(0, 7), r.currencyId), r.amount.toString())
+      for (const o of adj.otherIncome) add(otherMap, key(o.at.toISOString().slice(0, 7), o.currencyId), o.amount.toString())
+
       for (const row of expenseRows) {
         const month = row.expenseDate.toISOString().slice(0, 7)
         const k = key(month, row.currencyId)
@@ -396,16 +437,20 @@ export async function getReport(
         else if (row.office === 'LEBANON') add(lebanonMap, k, amt)
       }
 
-      const allKeys = new Set([...shippingMap.keys(), ...totalExpMap.keys()])
+      const allKeys = new Set([...shippingMap.keys(), ...totalExpMap.keys(), ...refundMap.keys(), ...otherMap.keys()])
       const zero = money(0)
       const data = [...allKeys].map((k) => {
         const [month, currencyId] = k.split('||')
-        const income = shippingMap.get(k) ?? zero
+        const refunded = refundMap.get(k) ?? zero
+        const other = otherMap.get(k) ?? zero
+        const income = money((shippingMap.get(k) ?? zero).minus(refunded).plus(other))
         const expenses = totalExpMap.get(k) ?? zero
         return {
           label: month,
           currency: codeById.get(currencyId) ?? '?',
           shippingCollected: income.toFixed(2),
+          commissionRefunded: refunded.toFixed(2),
+          otherIncome: other.toFixed(2),
           turkeyExpenses: (turkeyMap.get(k) ?? zero).toFixed(2),
           lebanonExpenses: (lebanonMap.get(k) ?? zero).toFixed(2),
           expenses: expenses.toFixed(2),

@@ -53,9 +53,13 @@ async function commissionEarnedByCurrency(prisma: PrismaClient) {
     where: { account: { type: 'CUSTOMER' }, type: 'COMMISSION' },
     _sum: { debit: true, credit: true },
   })
+  // X1a: commission given back with goods refunds (settlements in force) is no longer earned.
+  const refunds = await prisma.goodsReturnSettlement.findMany({ where: { reversedAt: null, commissionAmount: { gt: 0 } }, select: { commissionAmount: true, goodsReturn: { select: { currencyId: true } } } })
+  const refundedBy = new Map<string, ReturnType<typeof money>>()
+  for (const r of refunds) refundedBy.set(r.goodsReturn.currencyId, (refundedBy.get(r.goodsReturn.currencyId) ?? money(0)).plus(r.commissionAmount.toString()))
   const currencies = await prisma.currency.findMany({ where: { id: { in: rows.map((r) => r.currencyId) } } })
   const code = new Map(currencies.map((c) => [c.id, c.code]))
-  return toCurrencyArray(rows.map((r) => ({ code: code.get(r.currencyId) ?? '?', amount: money(r._sum.debit?.toString() ?? '0').minus(r._sum.credit?.toString() ?? '0').toFixed(2) })))
+  return toCurrencyArray(rows.map((r) => ({ code: code.get(r.currencyId) ?? '?', amount: money(r._sum.debit?.toString() ?? '0').minus(r._sum.credit?.toString() ?? '0').minus(refundedBy.get(r.currencyId) ?? 0).toFixed(2) })))
 }
 
 async function sumCollectionsByCurrency(prisma: PrismaClient, driverId?: string) {

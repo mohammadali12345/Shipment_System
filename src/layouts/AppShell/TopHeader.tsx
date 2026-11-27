@@ -78,7 +78,7 @@ export function TopHeader({
             label="Open menu"
             tone="bordered"
             onClick={onMenuClick}
-            className="lg:hidden"
+            className="md:hidden"
           >
             <Menu className="size-4" />
           </IconButton>

@@ -1,3 +1,4 @@
+import { dayBound } from '../utils/businessDay.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { driverScope } from '../utils/driverScope.js'
@@ -157,8 +158,8 @@ export async function exportRoutes(app: FastifyInstance) {
       currencyId: query.currencyId,
       loadLinked,
       office: query.office,
-      from: query.from ? new Date(query.from) : undefined,
-      to: query.to ? new Date(query.to) : undefined,
+      from: dayBound(query.from, 'from'),
+      to: dayBound(query.to, 'to'),
       role: request.authUser!.role,
     })
     await logExport(app.prisma, {
@@ -226,8 +227,8 @@ export async function exportRoutes(app: FastifyInstance) {
     const format = parseFormat(query.format)
     const result = await exportAccountLedger(app.prisma, id, {
       format,
-      from: query.from ? new Date(query.from) : undefined,
-      to: query.to ? new Date(query.to) : undefined,
+      from: dayBound(query.from, 'from'),
+      to: dayBound(query.to, 'to'),
       entryType: query.entryType,
     })
     await logExport(app.prisma, {
@@ -249,8 +250,8 @@ export async function exportRoutes(app: FastifyInstance) {
     const query = request.query as Record<string, string | undefined>
     const format = parseFormat(query.format)
     const result = await exportReport(app.prisma, reportKey, request.authUser!.permissions, {
-      dateFrom: query.dateFrom ? new Date(query.dateFrom) : undefined,
-      dateTo: query.dateTo ? new Date(query.dateTo) : undefined,
+      dateFrom: dayBound(query.dateFrom, 'from'),
+      dateTo: dayBound(query.dateTo, 'to'),
       currencyId: query.currencyId,
       driverId: query.driverId,
       customerId: query.customerId,

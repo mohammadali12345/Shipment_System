@@ -1,3 +1,4 @@
+import { EntityLink } from '../../components/shared/EntityLink'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileText, Plus } from 'lucide-react'
@@ -42,7 +43,7 @@ function DraftSummary({ draft }: { draft: ApiInvoiceDraft }) {
         {draft.shipments.map((s) => (
           <li key={s.shipmentId} className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3 text-[13px]">
             <div className="flex justify-between gap-3 font-semibold">
-              <span>{s.shipmentNumber}{s.charged ? '' : ' (not charged yet)'}</span>
+              <span><EntityLink kind="shipment" id={s.shipmentId}>{s.shipmentNumber}</EntityLink>{s.charged ? '' : ' (not charged yet)'}</span>
               <span className="tabular-nums">{formatMoney(s.total, c)}</span>
             </div>
             <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">

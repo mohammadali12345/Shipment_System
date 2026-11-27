@@ -220,6 +220,8 @@ enum LedgerReferenceType {
   CASH_COUNT
   /// A goods-return refund settlement (merchant deduction, merchant cash, or company write-off); references the settlement.
   GOODS_RETURN
+  /// A driver shortage repayment, earnings deduction or write-off; references the driver_shortage_actions row.
+  DRIVER_SHORTAGE
 }
 
 enum ExpenseType {
@@ -240,6 +242,10 @@ enum ExpenseCategory {
   MAINTENANCE
   MISCELLANEOUS
   OTHER
+  /// Company losses recorded without a second cash movement (owner decisions 27 Nov 2026, X1a).
+  CASH_DIFFERENCE
+  DRIVER_SHORTAGE_WRITE_OFF
+  GOODS_REFUND_WRITE_OFF
 }
 
 enum SettlementStatus {
@@ -1063,8 +1069,15 @@ model Expense {
   clientMutationId String?      @unique @map("client_mutation_id")
   /// Set when the expense was reversed. Reversed expenses are shown but never counted.
   reversedAt    DateTime?       @map("reversed_at") @db.Timestamptz
+  /// A company loss recorded for reporting only (X1a): no cash moved through this record — its money effect is the
+  /// source's own posting (cash-count adjustment, driver shortage write-off, goods-refund write-off).
+  nonCash       Boolean         @default(false) @map("non_cash")
+  /// The record this loss comes from (CashCount, DriverShortageAction, GoodsReturnSettlement). Reversed with it.
+  sourceType    String?         @map("source_type")
+  sourceId      String?         @map("source_id") @db.Uuid
 
   @@index([loadId, expenseDate])
+  @@index([sourceType, sourceId])
   @@map("expenses")
 }
 
@@ -1500,6 +1513,8 @@ enum CashCountStatus {
   PENDING_APPROVAL
   APPROVED
   REJECTED
+  /// Left pending longer than the approval window (24 h, K1): the cash must be counted again.
+  EXPIRED
 }
 
 /// A physical count of a cashbox against the system figure. A difference is recorded, explained and needs an
@@ -1650,4 +1665,56 @@ model GoodsReturnSettlement {
 
   @@index([goodsReturnId])
   @@map("goods_return_settlements")
+}
+
+// ─── Cashbox day close, driver shortage actions (owner decisions 27 Nov 2026) ─
+
+/// A closed cashbox day (Asia/Beirut). While in force (not reopened), no cashbox entry may be dated on or before it.
+model CashboxDayClose {
+  id             String    @id @default(uuid()) @db.Uuid
+  accountId      String    @map("account_id") @db.Uuid
+  businessDate   DateTime  @map("business_date") @db.Date
+  openingBalance Decimal   @map("opening_balance") @db.Decimal(18, 2)
+  moneyIn        Decimal   @map("money_in") @db.Decimal(18, 2)
+  moneyOut       Decimal   @map("money_out") @db.Decimal(18, 2)
+  closingBalance Decimal   @map("closing_balance") @db.Decimal(18, 2)
+  countId        String    @map("count_id") @db.Uuid
+  closedById     String    @map("closed_by_id") @db.Uuid
+  closedAt       DateTime  @default(now()) @map("closed_at") @db.Timestamptz
+  reopenedAt     DateTime? @map("reopened_at") @db.Timestamptz
+  reopenedById   String?   @map("reopened_by_id") @db.Uuid
+  reopenReason   String?   @map("reopen_reason")
+
+  @@index([accountId, businessDate])
+  @@map("cashbox_day_closes")
+}
+
+enum DriverShortageActionKind {
+  /// The driver paid the shortage back in cash (cashbox in).
+  REPAYMENT
+  /// Taken off the earnings the company owes the driver (driver acknowledged; Admin/Owner approved).
+  EARNINGS_DEDUCTION
+  /// Written off by the Admin (company loss).
+  WRITE_OFF
+}
+
+model DriverShortageAction {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  actionNumber       String                   @unique @map("action_number")
+  driverId           String                   @map("driver_id") @db.Uuid
+  kind               DriverShortageActionKind
+  amount             Decimal                  @db.Decimal(18, 2)
+  currencyId         String                   @map("currency_id") @db.Uuid
+  cashboxAccountId   String?                  @map("cashbox_account_id") @db.Uuid
+  reason             String
+  driverAcknowledged Boolean                  @default(false) @map("driver_acknowledged")
+  acknowledgedName   String?                  @map("acknowledged_name")
+  occurredAt         DateTime                 @map("occurred_at") @db.Timestamptz
+  createdById        String                   @map("created_by_id") @db.Uuid
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  clientMutationId   String?                  @unique @map("client_mutation_id")
+  reversedAt         DateTime?                @map("reversed_at") @db.Timestamptz
+
+  @@index([driverId])
+  @@map("driver_shortage_actions")
 }

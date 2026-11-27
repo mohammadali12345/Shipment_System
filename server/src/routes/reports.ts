@@ -1,3 +1,4 @@
+import { dayBound } from '../utils/businessDay.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requirePermission } from '../middleware/auth.js'
@@ -15,8 +16,8 @@ export async function reportRoutes(app: FastifyInstance) {
         app.prisma,
         reportKey,
         {
-          dateFrom: query.dateFrom ? new Date(query.dateFrom) : undefined,
-          dateTo: query.dateTo ? new Date(query.dateTo) : undefined,
+          dateFrom: dayBound(query.dateFrom, 'from'),
+          dateTo: dayBound(query.dateTo, 'to'),
           currencyId: query.currencyId,
           driverId: query.driverId,
           customerId: query.customerId,

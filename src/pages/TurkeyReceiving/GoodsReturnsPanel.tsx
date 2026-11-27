@@ -140,7 +140,7 @@ export function GoodsReturnsPanel({ receiving, list, title: panelTitle = 'Goods 
             const openClaim = g.refundStatus === 'APPROVED' || g.refundStatus === 'PARTLY_SETTLED'
             return (
               <li key={g.id} className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-2.5 text-[12.5px]">
-                <p className="font-semibold">{g.returnNumber}{list ? ` · ${g.receivingNumber}` : ''} · {g.customer.code} {g.customer.name} · returned {formatMoney(g.returnedValue, c)} of {formatMoney(g.goodsValue, c)}</p>
+                <p className="font-semibold">{g.returnNumber}{list ? ` · ${g.receivingNumber}` : ''} · {g.customer.code} {g.customer.name} · returned {formatMoney(g.returnedValue, c)} of {formatMoney(g.goodsValue, c)}{openClaim && Date.now() - new Date(g.createdAt).getTime() > 30 * 86400000 ? <span className="ml-2 rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-warning-text)]">Over 30 days</span> : null}</p>
                 <p className="text-[var(--color-text-secondary)]">Merchant {g.merchant.name} · {PHYSICAL[g.physicalStatus]} · {REFUND[g.refundStatus]}</p>
                 <p className="text-[var(--color-text-secondary)]">{g.reason}</p>
                 {g.refundGoods ? (

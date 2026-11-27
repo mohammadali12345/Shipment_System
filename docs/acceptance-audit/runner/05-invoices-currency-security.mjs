@@ -203,7 +203,8 @@ const probe = [
   ['Read the audit log', 'GET', '/audit?pageSize=1', undefined, ['admin']],
   ['Read reversals', 'GET', '/reversals?pageSize=1', undefined, ['owner', 'admin', 'finance']],
   ['Read customer orders', 'GET', '/customer-orders?pageSize=1', undefined, ['owner', 'admin', 'turkey1', 'finance']],
-  ['Read deliveries list', 'GET', '/deliveries?pageSize=1', undefined, ['owner', 'admin', 'lebanon1', 'd1']],
+  // Owner decision P1 (27 Nov 2026): Finance reads deliveries (its own "Delivered, money owed" queue opens them).
+  ['Read deliveries list', 'GET', '/deliveries?pageSize=1', undefined, ['owner', 'admin', 'lebanon1', 'd1', 'finance']],
   ['Read receivings', 'GET', '/receivings?pageSize=1', undefined, ['owner', 'admin', 'turkey1']],
   ['Read another driver’s money', 'GET', `/drivers/${state.drivers.d2.id}/money`, undefined, ['owner', 'admin', 'finance', 'lebanon1']],
   ['Read customer statement PDF', 'GET', `/documents/customers/${C.c2.id}/statement`, undefined, ['owner', 'admin', 'finance', 'turkey1', 'lebanon1']],

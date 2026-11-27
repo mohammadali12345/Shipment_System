@@ -35,6 +35,12 @@ function QueueError({ error }: { error: unknown }) {
 
 const PAGE_SIZE = 20
 
+/** Where the kind of record a reversal undid is listed (each list shows reversed rows marked). */
+const REVERSAL_PAGE: Record<string, string> = {
+  EXPENSE: '/expenses', CASH_MOVEMENT: '/cashboxes', HANDOVER: '/hand-over', HANDOVER_SHORTAGE: '/hand-over', TRANSFER: '/accounts',
+  COLLECTION: '/deliveries?tab=payments', LEDGER_ENTRY: '/accounts', DRIVER_SHORTAGE_ACTION: '/hand-over',
+}
+
 /**
  * Finance & Accounting Workspace: money waiting for a decision, a payment or a check, worked in place with the existing
  * modals. Separation of duties is unchanged: approving a count needs finance:approve, recording a payment needs
@@ -112,7 +118,7 @@ function CountsQueue({ status, page, setPage, onChanged }: { status: string; pag
             {rows.map((c) => (
               <tr key={c.id}>
                 <td className="cell-primary whitespace-nowrap">{c.countNumber}<span className="block text-[11.5px] text-[var(--color-text-muted)]">{formatDateTime(c.countedAt)}</span></td>
-                <td>{c.account.label ?? 'Cashbox'}</td>
+                <td>{can('finance:read') ? <Link to={`/cashboxes/daily?cashboxId=${c.account.id}`} className="text-[var(--color-brand-link)] hover:underline">{c.account.label ?? 'Cashbox'}</Link> : (c.account.label ?? 'Cashbox')}</td>
                 <td className="text-right tabular-nums">{formatMoney(c.countedAmount, c.currency.code)}</td>
                 <td className="text-right tabular-nums">{formatMoney(c.systemBalance, c.currency.code)}</td>
                 <td className="text-right font-semibold tabular-nums text-[var(--color-warning-text)]">{formatMoney(c.difference, c.currency.code)}</td>
@@ -240,7 +246,7 @@ function ReversalsQueue({ page, setPage }: { page: number; setPage: (p: number) 
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="cell-primary whitespace-nowrap">{r.reversalNumber}</td>
-                <td>{r.originalType.toLowerCase().replace(/_/g, ' ')}</td>
+                <td>{REVERSAL_PAGE[r.originalType] ? <Link to={REVERSAL_PAGE[r.originalType]} className="text-[var(--color-brand-link)] hover:underline">{r.originalType.toLowerCase().replace(/_/g, ' ')}</Link> : r.originalType.toLowerCase().replace(/_/g, ' ')}</td>
                 <td className="max-w-[280px] truncate" title={r.reason}>{r.reason}</td>
                 <td>{r.createdBy?.name ?? '—'}</td>
                 <td>{formatDateTime(r.createdAt)}</td>

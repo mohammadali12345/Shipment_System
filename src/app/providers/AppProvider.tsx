@@ -78,7 +78,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [apiConnected, setApiConnected] = useState(true)
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  // Remembered per browser (a convenience only; it falls back to expanded when storage is unavailable).
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return window.localStorage.getItem('skycargo.sidebarCollapsed') === '1' } catch { return false }
+  })
 
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -132,7 +135,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toggleSidebar = useCallback(() => {
 
-    setSidebarCollapsed((prev) => !prev)
+    setSidebarCollapsed((prev) => {
+      try { window.localStorage.setItem('skycargo.sidebarCollapsed', prev ? '0' : '1') } catch { /* storage unavailable */ }
+      return !prev
+    })
 
   }, [])
 

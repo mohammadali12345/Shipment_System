@@ -427,6 +427,7 @@ export function ExpensesPage() {
                           <IconChip icon={Receipt} family="finance" size="sm" motion="none" />
                           <span className="cell-primary truncate">{e.expenseNumber}</span>
                           {e.reversedAt ? <span className="rounded-[var(--radius-xs)] bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)]">Reversed</span> : null}
+                          {e.nonCash ? <span title="A company loss recorded from a cash count, a driver shortage or a goods refund. No cash moved through this expense." className="rounded-[var(--radius-xs)] bg-[var(--color-warning-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-warning-text)]">Company loss</span> : null}
                         </div>
                       </td>
                       <td>
@@ -463,7 +464,7 @@ export function ExpensesPage() {
                       </td>
                       {canReverse ? (
                         <td>
-                          {e.reversedAt ? null : (
+                          {e.reversedAt || e.nonCash ? null : (
                             <Button
                               variant="secondary"
                               size="sm"

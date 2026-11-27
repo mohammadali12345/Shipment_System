@@ -1,3 +1,4 @@
+import { CashboxDayClosePanel } from './CashboxDayClosePanel'
 import { CheckCircle, Clock, Landmark, Plus, RefreshCw, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -35,6 +36,7 @@ function countStatusBadge(status: CashCountRow['status']) {
     PENDING_APPROVAL: { label: 'Needs Approval', variant: 'warning' as const },
     APPROVED: { label: 'Approved', variant: 'success' as const },
     REJECTED: { label: 'Rejected', variant: 'danger' as const },
+    EXPIRED: { label: 'Expired — count again', variant: 'neutral' as const },
   }
   const v = map[status] ?? { label: status, variant: 'muted' as const }
   return <StatusBadge label={v.label} variant={v.variant} />
@@ -165,6 +167,7 @@ const COUNT_STATUS_LABEL: Record<CashCountRow['status'], string> = {
   PENDING_APPROVAL: 'Waiting for approval',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
+  EXPIRED: 'Expired (count again)',
 }
 
 function MovementModal({
@@ -440,6 +443,8 @@ export function CashboxesPage() {
           </div>
         )}
       </div>
+
+      {boxes.length > 0 ? <CashboxDayClosePanel boxes={boxes} /> : null}
 
       {waiting.length > 0 ? (
         <section>

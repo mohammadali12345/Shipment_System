@@ -1,3 +1,4 @@
+import { DriverShortagePanel } from './DriverShortagePanel'
 import { EntityLink } from '../../components/shared/EntityLink'
 import {
   ArrowLeft,
@@ -345,8 +346,9 @@ export function DriverProfilePage() {
       </section>
 
       {/* Financial position -------------------------------------------- */}
-      <section>
+      <section className="flex flex-col gap-4">
         <SectionHeading label="Driver Money" accent="finance" />
+        {id ? <DriverShortagePanel driverId={id} driverName={driver.name} /> : null}
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
           <Card accent="finance" className="overflow-hidden xl:col-span-2">
             <CardHeader

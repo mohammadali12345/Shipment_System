@@ -1,3 +1,4 @@
+import { dayBound } from '../utils/businessDay.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { driverScope } from '../utils/driverScope.js'
@@ -154,8 +155,8 @@ export async function financeRoutes(app: FastifyInstance) {
     return serialize(await financeService.getAccountLedger(app.prisma, id, {
       ...pagination,
       entryType: query.entryType,
-      from: query.from ? new Date(query.from) : undefined,
-      to: query.to ? new Date(query.to) : undefined,
+      from: dayBound(query.from, 'from'),
+      to: dayBound(query.to, 'to'),
     }))
   })
 
@@ -214,8 +215,8 @@ export async function financeRoutes(app: FastifyInstance) {
       office: query.office,
       loadLinked,
       role: request.authUser!.role,
-      from: query.from ? new Date(query.from) : undefined,
-      to: query.to ? new Date(query.to) : undefined,
+      from: dayBound(query.from, 'from'),
+      to: dayBound(query.to, 'to'),
     }))
   })
 
@@ -277,8 +278,8 @@ export async function financeRoutes(app: FastifyInstance) {
       accountType: query.accountType,
       status: query.status,
       currencyId: query.currencyId,
-      from: query.from ? new Date(query.from) : undefined,
-      to: query.to ? new Date(query.to) : undefined,
+      from: dayBound(query.from, 'from'),
+      to: dayBound(query.to, 'to'),
     }))
   })
 

@@ -98,9 +98,11 @@ describe.skipIf(!runIntegration)('Work queues (isolated database)', () => {
     expect(lebanonTurkey).not.toContain('orders-nothing-received')
     expect(await keys('lebanon', 'lebanon')).toEqual(expect.arrayContaining(['to-check-in', 'to-unload', 'no-driver', 'exceptions', 'delivered-unpaid']))
 
-    // Finance: no operational receiving queues; it may read collections.
+    // Finance: no operational receiving or load queues; it reads deliveries and drivers (owner decision P1, 27 Nov 2026).
     expect(await keys('finance', 'turkey')).toEqual([])
-    expect(await keys('finance', 'lebanon')).toEqual(['delivered-unpaid'])
+    const financeLebanon = await keys('finance', 'lebanon')
+    expect(financeLebanon).toEqual(expect.arrayContaining(['delivered-unpaid', 'no-driver', 'out', 'exceptions']))
+    expect(financeLebanon).not.toContain('to-check-in')
 
     // The list behind a queue still enforces its own permission.
     expect((await get('lebanon', '/api/receivings?queue=to-weigh')).statusCode).toBe(403)

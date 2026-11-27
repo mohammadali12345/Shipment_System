@@ -23,6 +23,10 @@ export const REVERSAL_KIND_LABEL: Record<ReversalKind, string> = {
   CASH_MOVEMENT: 'cash movement',
   LEDGER_ENTRY: 'entry',
   ORDER_DEPOSIT: 'order deposit',
+  CREDIT_NOTE: 'credit note',
+  GOODS_RETURN_SETTLEMENT: 'goods refund',
+  DRIVER_SHORTAGE_ACTION: 'driver shortage action',
+  HANDOVER_SHORTAGE: 'hand-over shortage',
 }
 
 /**

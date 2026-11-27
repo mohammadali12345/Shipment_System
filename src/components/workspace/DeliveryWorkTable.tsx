@@ -5,7 +5,8 @@ import type { ApiDeliveryListItem } from '../../api/types'
 import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { useRecordCollection } from '../../hooks/queries/useCollections'
-import { useDeliveries } from '../../hooks/queries/useDeliveries'
+import { useDeliveries, useUpdateDeliveryStatus } from '../../hooks/queries/useDeliveries'
+import { DeliveryExceptionModal, type DeliveryExceptionStatus } from '../../pages/Deliveries/DeliveryExceptionModal'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { apiDeliveryStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
 import { cn } from '../../lib/cn'
@@ -38,6 +39,23 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
   const { can } = useAuth()
   const { showToast } = useApp()
   const [page, setPage] = useState(1)
+  // Lebanon exceptions handled in place (same actions and server rules as the deliveries board).
+  const updateStatus = useUpdateDeliveryStatus()
+  const [exception, setException] = useState<{ delivery: ApiDeliveryListItem; status: DeliveryExceptionStatus } | null>(null)
+  const [exceptionError, setExceptionError] = useState<string | null>(null)
+  const setStatus = async (d: ApiDeliveryListItem, status: 'READY' | DeliveryExceptionStatus, input: { reason?: string; rescheduledFor?: string } = {}) => {
+    try {
+      await updateStatus.mutateAsync({ deliveryId: d.id, input: { status, ...(status === 'READY' ? {} : { reason: input.reason, rescheduledFor: input.rescheduledFor }) } })
+      showToast(status === 'READY' ? 'Back to ready: assign a driver again.' : status === 'RESCHEDULED' ? 'Delivery moved to the new day.' : status === 'CANCELLED' ? 'Delivery cancelled. No money was changed.' : status === 'RETURNED' ? 'Delivery marked as returned. No money was changed.' : 'Delivery updated.', 'success')
+      setException(null)
+      onChanged?.()
+      void query.refetch()
+    } catch (error) {
+      const message = apiErrorMessage(error, 'The delivery could not be updated.')
+      if (status === 'READY') showToast(message, 'error')
+      else setExceptionError(message)
+    }
+  }
   useEffect(() => { setPage(1) }, [queue, loadId, search])
   const debounced = useDebouncedValue(search, 250)
   const query = useDeliveries({ queue, loadId, search: debounced || undefined, page, pageSize: PAGE_SIZE })
@@ -122,8 +140,17 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
                     <div className="flex justify-end gap-1.5">
                       {canAssign && ok && !d.driver ? <Button size="sm" variant="secondary" onClick={() => setAssignFor([d])}>{d.plannedDriver ? `Assign ${d.plannedDriver.name.split(' ')[0]}` : 'Assign'}</Button> : null}
                       {canCollect && owes && !['CANCELLED', 'RETURNED'].includes(d.deliveryStatus) ? <Button size="sm" variant="secondary" onClick={() => setCollectFor(d)}>Collect</Button> : null}
-                      {['FAILED', 'DELAYED', 'RESCHEDULED', 'RETURNED'].includes(d.deliveryStatus) ? (
-                        <Link to={`/deliveries?q=${encodeURIComponent(d.shipment?.shipmentNumber ?? '')}`} className="inline-flex h-8 items-center rounded-[var(--radius-md)] border border-[var(--color-border)] px-2.5 text-[12.5px] font-semibold hover:bg-[var(--color-surface-muted)]">Re-plan</Link>
+                      {canAssign && ['FAILED', 'DELAYED', 'RESCHEDULED', 'RETURNED'].includes(d.deliveryStatus) ? (
+                        <Button size="sm" variant="secondary" disabled={updateStatus.isPending} onClick={() => void setStatus(d, 'READY')}>Back to ready</Button>
+                      ) : null}
+                      {canAssign && ['FAILED', 'DELAYED'].includes(d.deliveryStatus) ? (
+                        <Button size="sm" variant="secondary" onClick={() => { setExceptionError(null); setException({ delivery: d, status: 'RESCHEDULED' }) }}>Reschedule</Button>
+                      ) : null}
+                      {canAssign && ['FAILED', 'DELAYED'].includes(d.deliveryStatus) ? (
+                        <Button size="sm" variant="ghost" onClick={() => { setExceptionError(null); setException({ delivery: d, status: 'RETURNED' }) }}>Returned</Button>
+                      ) : null}
+                      {canAssign && ['FAILED', 'DELAYED', 'RESCHEDULED', 'RETURNED'].includes(d.deliveryStatus) ? (
+                        <Button size="sm" variant="ghost" onClick={() => { setExceptionError(null); setException({ delivery: d, status: 'CANCELLED' }) }}>Cancel</Button>
                       ) : null}
                     </div>
                   </td>
@@ -136,6 +163,15 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
       <div className="px-4 py-3">
         <Pagination page={page} totalPages={query.data?.pagination.totalPages ?? 1} totalItems={query.data?.pagination.total ?? 0} pageSize={PAGE_SIZE} onPageChange={setPage} />
       </div>
+
+      <DeliveryExceptionModal
+        status={exception?.status ?? null}
+        subject={exception ? `${exception.delivery.customer?.name ?? 'Customer'} · ${exception.delivery.shipment?.shipmentNumber ?? ''}` : undefined}
+        busy={updateStatus.isPending}
+        error={exceptionError}
+        onClose={() => setException(null)}
+        onSubmit={({ reason, rescheduledFor }) => { if (exception) void setStatus(exception.delivery, exception.status, { reason, rescheduledFor }) }}
+      />
 
       <AssignDriverModal
         open={assignFor !== null}

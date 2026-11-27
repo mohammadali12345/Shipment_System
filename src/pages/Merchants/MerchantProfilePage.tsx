@@ -1,3 +1,4 @@
+import { MerchantRefundClaims } from './MerchantRefundClaims'
 import { ArrowLeft, MoreHorizontal, Store } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useOpenEditFromNavigation } from '../../lib/useOpenEditFromNavigation'
@@ -186,6 +187,8 @@ export function MerchantProfilePage() {
           ) : null}
         </div>
       </DetailCard>
+
+      {id ? <MerchantRefundClaims merchantId={id} /> : null}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <DetailCard>

@@ -1,3 +1,5 @@
+import { guardCashboxDate } from './cashboxDayService.js'
+import { voidLossExpense } from './lossExpense.js'
 import type { LedgerEntry, Prisma, PrismaClient } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
@@ -26,7 +28,7 @@ import { assertSettlementReversible, hasLiveGoodsReturns, restoreAfterSettlement
  *  - the reversal is dated when it is made, so earlier days and closed reports are never rewritten.
  */
 
-export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT', 'CREDIT_NOTE', 'GOODS_RETURN_SETTLEMENT'] as const
+export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT', 'CREDIT_NOTE', 'GOODS_RETURN_SETTLEMENT', 'DRIVER_SHORTAGE_ACTION', 'HANDOVER_SHORTAGE'] as const
 
 /** P0-6 (owner decision): only the Admin and the Owner may reverse an order deposit, always with a written reason. */
 export const ORDER_DEPOSIT_REVERSER_ROLES = ['ADMIN', 'OWNER'] as const
@@ -89,6 +91,7 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
       const expense = await tx.expense.findUnique({ where: { id } })
       if (!expense) throw new AppError('NOT_FOUND', 'Expense not found.', 404)
       if (expense.reversedAt) throw alreadyReversed()
+      if (expense.nonCash) throw notReversible('This expense records a company loss from another record (a cash count, a driver shortage write-off or a goods-refund write-off). Reverse that record instead; this expense follows it.', 'LINKED_LOSS')
       const earning = await tx.delivery.findFirst({ where: { driverEarningExpenseId: id }, select: { deliveryNumber: true } })
       if (earning) throw notReversible('This expense is the driver earning of a delivered shipment. Correct it from the delivery, not here.', 'LINKED_TO_DELIVERY')
       const entries = await loadEntries(tx, { referenceType: 'EXPENSE', referenceId: id })
@@ -110,8 +113,36 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
     case 'HANDOVER': {
       const handover = await tx.handover.findUnique({ where: { id } })
       if (!handover) throw new AppError('NOT_FOUND', 'Hand over not found.', 404)
-      const entries = await loadEntries(tx, { referenceType: 'HANDOVER', referenceId: id })
+      // A shortage line already corrected on its own (HANDOVER_SHORTAGE) is not reversed again with the rest.
+      const entries = await loadEntries(tx, { referenceType: 'HANDOVER', referenceId: id, reversalId: null, reversesEntryId: null })
+      if (entries.length === 0) throw alreadyReversed()
       return { originalId: id, entries, describe: `hand over ${handover.handoverNumber}`, restore: async () => {} }
+    }
+    case 'HANDOVER_SHORTAGE': {
+      // Owner decision S5a: a shortage recorded by mistake in a hand-over is corrected on its own: the amount goes back
+      // to the cash the driver holds; the rest of the hand-over stands. `id` is the hand-over.
+      const handover = await tx.handover.findUnique({ where: { id } })
+      if (!handover) throw new AppError('NOT_FOUND', 'Hand over not found.', 404)
+      const all = await loadEntries(tx, { referenceType: 'HANDOVER', referenceId: id, reversesEntryId: null })
+      const shortageLeg = all.find((e) => e.type === 'SHORTAGE')
+      if (!shortageLeg) throw notReversible('This hand-over recorded no shortage.')
+      if (shortageLeg.reversalId) throw alreadyReversed()
+      const heldLeg = all.find((e) => e.type === 'HANDOVER' && !e.reversalId && e.credit.equals(shortageLeg.debit) && e.description.includes('moved to shortage'))
+      if (!heldLeg) throw notReversible('The cash-held side of this shortage could not be found, so it cannot be corrected safely. Contact support.')
+      return { originalId: `${id}`, entries: [heldLeg, shortageLeg], describe: `shortage of hand over ${handover.handoverNumber}`, restore: async () => {} }
+    }
+    case 'DRIVER_SHORTAGE_ACTION': {
+      const action = await tx.driverShortageAction.findUnique({ where: { id } })
+      if (!action) throw new AppError('NOT_FOUND', 'Shortage action not found.', 404)
+      if (action.reversedAt) throw alreadyReversed()
+      const entries = await loadEntries(tx, { referenceType: 'DRIVER_SHORTAGE', referenceId: id, reversalId: null, reversesEntryId: null })
+      return {
+        originalId: id, entries, describe: `driver shortage ${action.kind.toLowerCase().replace(/_/g, ' ')} ${action.actionNumber}`,
+        restore: async (t) => {
+          await t.driverShortageAction.update({ where: { id }, data: { reversedAt: new Date() } })
+          await voidLossExpense(t, 'DriverShortageAction', id)
+        },
+      }
     }
     case 'CASH_MOVEMENT': {
       const movement = await tx.cashMovement.findUnique({ where: { id } })
@@ -187,7 +218,7 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
         originalId: id,
         entries,
         describe: `goods refund ${settlement.settlementNumber} (${settlement.goodsReturn.returnNumber})`,
-        restore: async (t) => { await restoreAfterSettlementReversal(t, id) },
+        restore: async (t) => { await restoreAfterSettlementReversal(t, id); await voidLossExpense(t, 'GoodsReturnSettlement', id) },
       }
     }
     case 'ORDER_DEPOSIT': {
@@ -316,6 +347,8 @@ export async function reverseEvent(prisma: PrismaClient, input: ReverseInput) {
 
       const now = new Date()
       const mirrors: LedgerEntry[] = []
+      // A reversal is dated now; if today's cashbox day is already closed it cannot post there (reopen first).
+      for (const e of fresh) await guardCashboxDate(tx, e.accountId, now)
       for (const e of fresh) {
         const entryNumber = await nextNumber(tx, 'ledger', 'LED-', 5)
         mirrors.push(

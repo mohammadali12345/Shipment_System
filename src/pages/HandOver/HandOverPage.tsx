@@ -1,3 +1,4 @@
+import { ReverseModal, type ReverseTarget } from '../../components/finance/ReverseModal'
 import { HandCoins, MoreHorizontal, TriangleAlert, Truck, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useUrlParam } from '../../hooks/useUrlState'
@@ -65,6 +66,7 @@ function sumByCurrency(rows: DriverMoneyOverviewRow[], pick: (row: DriverMoneyOv
 
 export function HandOverPage() {
   const { can } = useAuth()
+  const [shortageFix, setShortageFix] = useState<ReverseTarget | null>(null)
   const { showToast } = useApp()
   const overview = useDriverMoneyOverview()
 
@@ -318,6 +320,7 @@ export function HandOverPage() {
                       <th className="col-numeric">Missing</th>
                       <th className="col-numeric">Still holding</th>
                       <th>By</th>
+                      {can('finance:reverse') ? <th /> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -340,6 +343,9 @@ export function HandOverPage() {
                           </td>
                           <td className="col-numeric tabular-nums text-[var(--color-text-secondary)]">{formatMoney(h.stillHolding, h.currency.code)}</td>
                           <td className="text-[var(--color-text-muted)]">{h.createdBy.name}</td>
+                          {can('finance:reverse') ? (
+                            <td>{hasShortage ? <Button size="sm" variant="ghost" onClick={() => setShortageFix({ kind: 'HANDOVER_SHORTAGE', id: h.id, label: `Shortage of ${h.handoverNumber} · ${formatMoney(h.shortageRecorded, h.currency.code)} (back to cash held)` })}>Correct shortage</Button> : null}</td>
+                          ) : null}
                         </tr>
                       )
                     })}
@@ -377,6 +383,7 @@ export function HandOverPage() {
           setCashLeg(null)
         }}
       />
+    <ReverseModal target={shortageFix} onClose={() => setShortageFix(null)} />
     </div>
   )
 }

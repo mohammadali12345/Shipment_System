@@ -44,7 +44,7 @@ const ROLE_LABEL: Record<string, string> = {
  * Floating navigation dock. Each module has its own gradient tile; the active
  * module becomes a lit pill, and its pages hang off a track below it.
  */
-export function Sidebar({ onNavigate, className }: SidebarProps) {
+export function Sidebar({ onNavigate, className, forceCollapsed = false }: SidebarProps & { forceCollapsed?: boolean }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { sidebarCollapsed, toggleSidebar } = useApp()
@@ -54,7 +54,7 @@ export function Sidebar({ onNavigate, className }: SidebarProps) {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
 
-  const collapsed = sidebarCollapsed && !onNavigate
+  const collapsed = (sidebarCollapsed || forceCollapsed) && !onNavigate
 
   const { main: mainGroups, admin: adminGroups } = useMemo(
     () => buildSidebarGroups(user?.role, canOpen),

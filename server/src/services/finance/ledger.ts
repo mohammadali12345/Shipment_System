@@ -1,3 +1,4 @@
+import { guardCashboxDate } from './cashboxDayService.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { Decimal, computePaymentStatus, d, money } from '../../utils/decimal.js'
 import { AppError } from '../../utils/errors.js'
@@ -42,6 +43,8 @@ export async function createLedgerEntry(
     const existing = await tx.ledgerEntry.findUnique({ where: { clientMutationId: input.clientMutationId } })
     if (existing) return existing
   }
+  // Closed cashbox days (owner decisions C3a/C4a): a cashbox entry dated in a closed day is posted now, as a late entry.
+  const guard = await guardCashboxDate(tx, input.accountId, input.occurredAt)
   const entryNumber = await nextNumber(tx, 'ledger', 'LED-', 5)
   return tx.ledgerEntry.create({
     data: {
@@ -50,11 +53,11 @@ export async function createLedgerEntry(
       type: input.type,
       referenceType: input.referenceType,
       referenceId: input.referenceId,
-      description: input.description,
+      description: guard.lateFor ? `${input.description} (late entry for ${guard.lateFor})` : input.description,
       debit: money(input.debit).toString(),
       credit: money(input.credit).toString(),
       currencyId: input.currencyId,
-      occurredAt: input.occurredAt,
+      occurredAt: guard.occurredAt,
       appliesTo: input.appliesTo,
       createdById: input.createdById,
       clientMutationId: input.clientMutationId,

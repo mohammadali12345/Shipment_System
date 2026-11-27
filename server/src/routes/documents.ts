@@ -1,3 +1,4 @@
+import { dayBound } from '../utils/businessDay.js'
 import type { FastifyInstance } from 'fastify'
 import { driverScope } from '../utils/driverScope.js'
 import { requirePermission } from '../middleware/auth.js'
@@ -25,8 +26,8 @@ export async function documentRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string }
     const query = request.query as Record<string, string | undefined>
     const result = await generateCustomerStatementPdf(app.prisma, id, {
-      from: query.from ? new Date(query.from) : undefined,
-      to: query.to ? new Date(query.to) : undefined,
+      from: dayBound(query.from, 'from'),
+      to: dayBound(query.to, 'to'),
       currencyId: query.currencyId,
     })
     await logExport(app.prisma, {
@@ -51,8 +52,8 @@ export async function documentRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string }
     const query = request.query as Record<string, string | undefined>
     const result = await generateAccountStatementPdf(app.prisma, id, {
-      from: query.from ? new Date(query.from) : undefined,
-      to: query.to ? new Date(query.to) : undefined,
+      from: dayBound(query.from, 'from'),
+      to: dayBound(query.to, 'to'),
       entryType: query.entryType,
     })
     await logExport(app.prisma, {
@@ -151,8 +152,8 @@ export async function documentRoutes(app: FastifyInstance) {
       throw new (await import('../utils/errors.js')).AppError('INVALID_REPORT', 'PDF export is available for expenses and load-profit reports.', 422)
     }
     const result = await generateFinancialReportPdf(app.prisma, reportKey, request.authUser!.permissions, {
-      dateFrom: query.dateFrom ? new Date(query.dateFrom) : undefined,
-      dateTo: query.dateTo ? new Date(query.dateTo) : undefined,
+      dateFrom: dayBound(query.dateFrom, 'from'),
+      dateTo: dayBound(query.dateTo, 'to'),
       currencyId: query.currencyId,
       category: query.category,
     })

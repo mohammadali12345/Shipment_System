@@ -1,3 +1,4 @@
+import { SYSTEM_EXPENSE_KEYS } from '../master/settingsService.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
 import { createLedgerEntry, getAccountBalance, ensureCustomerAccount } from './ledger.js'
@@ -1331,6 +1332,8 @@ export { ensureCustomerAccount }
  *   original key (so reports and driver costs behave as before); custom ones are stored as OTHER plus the link.
  * - Older callers that only send the built-in key are linked to that built-in row.
  */
+const systemCategory = () => new AppError('SYSTEM_CATEGORY', 'This category is recorded only by the system (cash counts, driver shortages, goods refunds). Choose another one.', 422)
+
 export async function resolveExpenseCategory(
   tx: Prisma.TransactionClient,
   categoryId: string | undefined,
@@ -1340,9 +1343,11 @@ export async function resolveExpenseCategory(
     const row = await tx.expenseCategoryDef.findUnique({ where: { id: categoryId } })
     if (!row) throw new AppError('CATEGORY_NOT_FOUND', 'That expense category does not exist.', 404)
     if (!row.active) throw new AppError('CATEGORY_INACTIVE', 'That expense category is switched off. Choose another one.', 422)
+    if (row.key && (SYSTEM_EXPENSE_KEYS as readonly string[]).includes(row.key)) throw systemCategory()
     return { id: row.id, key: row.key ?? 'OTHER' }
   }
   if (!key) throw new AppError('CATEGORY_REQUIRED', 'Choose an expense category.', 422)
+  if ((SYSTEM_EXPENSE_KEYS as readonly string[]).includes(key)) throw systemCategory()
   const builtin = await tx.expenseCategoryDef.findUnique({ where: { key } })
   return { id: builtin?.id ?? null, key }
 }

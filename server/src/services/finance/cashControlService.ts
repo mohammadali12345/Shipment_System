@@ -1,3 +1,4 @@
+import { createLossExpense } from './lossExpense.js'
 import type { CashMovementKind, Prisma, PrismaClient, UserRole } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
@@ -164,7 +165,8 @@ export async function recordCashCount(
         difference: difference.toString(),
         status: matched ? 'MATCHED' : 'PENDING_APPROVAL',
         explanation,
-        countedAt: input.countedAt ?? new Date(),
+        // A count is dated when it is entered (no free date), so its system figure is the one at the same moment.
+        countedAt: new Date(),
         createdById: input.createdById,
         clientMutationId: input.clientMutationId,
       },
@@ -179,6 +181,13 @@ export async function decideCashCount(
   input: { countId: string; decision: 'APPROVE' | 'REJECT'; note?: string; actorId: string; actorRole: UserRole },
 ) {
   const note = input.decision === 'REJECT' ? cleanReason(input.note, 'Write why the difference is rejected') : (input.note?.trim() || null)
+  // K1 (owner decision): a difference left pending more than 24 hours cannot be approved any more (the cash moved on).
+  // It is marked EXPIRED (kept in history) and the cashbox must be counted again.
+  const pending = await prisma.cashCount.findUnique({ where: { id: input.countId } })
+  if (pending?.status === 'PENDING_APPROVAL' && input.decision === 'APPROVE' && Date.now() - pending.countedAt.getTime() > COUNT_APPROVAL_WINDOW_MS) {
+    await expireStaleCounts(prisma)
+    throw new AppError('COUNT_EXPIRED', `Count ${pending.countNumber} is older than 24 hours, so its difference can no longer be approved. Count the cash again.`, 422)
+  }
   return financialTransaction(prisma, async (tx) => {
     const count = await tx.cashCount.findUnique({ where: { id: input.countId } })
     if (!count) throw new AppError('NOT_FOUND', 'Cash count not found.', 404)
@@ -213,6 +222,11 @@ export async function decideCashCount(
       })
       adjustmentEntryId = entry.id
       await tx.cashCount.update({ where: { id: count.id }, data: { adjustmentEntryId } })
+      // X1a / K3: missing cash is a company loss (expense "Cash difference"); extra cash is other income in the profit report.
+      if (difference.lt(0)) {
+        const box = await tx.account.findUnique({ where: { id: count.accountId }, select: { label: true } })
+        await createLossExpense(tx, { category: 'CASH_DIFFERENCE', amount: difference.negated(), currencyId: count.currencyId, description: `Cash missing at count ${count.countNumber} (${box?.label ?? 'cashbox'})${note ? `: ${note}` : ''}`, sourceType: 'CashCount', sourceId: count.id, createdById: input.actorId })
+      }
     }
     await writeAudit(tx, {
       userId: input.actorId,
@@ -225,7 +239,19 @@ export async function decideCashCount(
   })
 }
 
+/** Approval window for a count difference (owner decision K1: 24 hours). */
+export const COUNT_APPROVAL_WINDOW_MS = 24 * 3600 * 1000
+
+/** Marks counts left pending beyond the approval window as EXPIRED (history kept; a new count is needed). */
+export async function expireStaleCounts(prisma: PrismaClient | Tx) {
+  return prisma.cashCount.updateMany({
+    where: { status: 'PENDING_APPROVAL', countedAt: { lt: new Date(Date.now() - COUNT_APPROVAL_WINDOW_MS) } },
+    data: { status: 'EXPIRED', decisionNote: 'Expired: not approved within 24 hours. Count the cash again.', decidedAt: new Date() },
+  })
+}
+
 export async function listCashCounts(prisma: PrismaClient, input: PaginationParams & { accountId?: string; status?: string }) {
+  await expireStaleCounts(prisma)
   const where: Prisma.CashCountWhereInput = {}
   if (input.accountId) where.accountId = input.accountId
   if (input.status) where.status = input.status as Prisma.EnumCashCountStatusFilter['equals']

@@ -61,7 +61,24 @@ export interface DriverCashLegInput {
   description: string
 }
 
+export interface DriverShortageAction {
+  id: string
+  actionNumber: string
+  kind: 'REPAYMENT' | 'EARNINGS_DEDUCTION' | 'WRITE_OFF'
+  amount: string
+  reason: string
+  acknowledgedName: string | null
+  occurredAt: string
+  reversedAt: string | null
+}
+
 export const driverMoneyApi = {
+  /** Driver shortage actions (owner decisions S1–S5). */
+  shortageActions: (driverId: string, signal?: AbortSignal) =>
+    apiRequest<{ data: DriverShortageAction[] }>(`/drivers/${driverId}/shortage-actions`, { signal }),
+  shortageAction: (driverId: string, input: { kind: DriverShortageAction['kind']; amount: string; reason: string; cashboxAccountId?: string; driverAcknowledged?: boolean; acknowledgedName?: string }) =>
+    apiRequest<DriverShortageAction>(`/drivers/${driverId}/shortage-actions`, { method: 'POST', body: { ...input, clientMutationId: newClientMutationId() } }),
+
   overview: (signal?: AbortSignal) =>
     apiRequest<{ data: DriverMoneyOverviewRow[] }>('/handovers/overview', { signal }),
 

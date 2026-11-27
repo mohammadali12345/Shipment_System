@@ -33,6 +33,7 @@ export interface ApiGoodsReturn {
 const base = '/receivings/goods-returns'
 export const goodsReturnsApi = {
   queue: (which: 'open' | 'pending') => apiRequest<{ data: ApiGoodsReturn[]; canDecide: boolean; canSettle: boolean }>(`/receivings/goods-returns?${which}=true`),
+  listForMerchant: (merchantId: string) => apiRequest<{ data: ApiGoodsReturn[]; canDecide: boolean }>(`/receivings/goods-returns?merchantId=${merchantId}&open=true`),
   listForCustomer: (customerId: string) => apiRequest<{ data: ApiGoodsReturn[]; canDecide: boolean }>(`/receivings/goods-returns?customerId=${customerId}`),
   list: (receivingId: string) => apiRequest<{ data: ApiGoodsReturn[]; canDecide: boolean }>(`/receivings/${receivingId}/goods-returns`),
   create: (receivingId: string, input: { receivingLineId?: string | null; returnedValue: string; pieces?: number | null; reason: string }) =>

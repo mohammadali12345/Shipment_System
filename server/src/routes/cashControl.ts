@@ -1,3 +1,4 @@
+import { cashboxDayStatus, closeCashboxDay, reopenCashboxDay } from '../services/finance/cashboxDayService.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requirePermission, writeAudit } from '../middleware/auth.js'
@@ -98,6 +99,22 @@ export async function cashControlRoutes(app: FastifyInstance) {
   })
 
   // ── Data checks ────────────────────────────────────────────────────────────
+  // ─── Daily cashbox closing (owner decisions C1–C6, 27 Nov 2026) ───
+  app.get('/cash/days/:accountId', { preHandler: [app.authenticate, requirePermission('finance:read')] }, async (request) => {
+    const { accountId } = request.params as { accountId: string }
+    return serialize(await cashboxDayStatus(app.prisma, accountId))
+  })
+  app.post('/cash/days/:accountId/close', { preHandler: [app.authenticate, requirePermission('cash:count')] }, async (request) => {
+    const { accountId } = request.params as { accountId: string }
+    const body = z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(request.body)
+    return serialize(await closeCashboxDay(app.prisma, { accountId, day: body.day, actorId: request.authUser!.id }))
+  })
+  app.post('/cash/days/:accountId/reopen', { preHandler: [app.authenticate, requirePermission('finance:reverse')] }, async (request) => {
+    const { accountId } = request.params as { accountId: string }
+    const body = z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().max(500) }).parse(request.body)
+    return serialize(await reopenCashboxDay(app.prisma, { accountId, day: body.day, reason: body.reason, actorId: request.authUser!.id, actorRole: request.authUser!.role }))
+  })
+
   app.get('/finance/data-checks', { preHandler: [app.authenticate, requirePermission('finance:sensitive')] }, async () => {
     return serialize(await runDataChecks(app.prisma))
   })

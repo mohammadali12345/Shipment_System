@@ -1,3 +1,4 @@
+import { ProfitTrendChart } from '../../components/dashboard/ProfitTrendChart'
 import {
   ArrowRight,
   BarChart3,
@@ -132,6 +133,14 @@ export function ReportsOverviewPage() {
           <span>Data as of {now}</span>
         </div>
       </div>
+
+      {/* ── Profitability by month (real data; profit permission only) ── */}
+      {can('reports:profit') ? (
+        <section className="ui-card p-4 sm:p-5">
+          <h2 className="mb-3 text-[15px] font-semibold text-[var(--color-text-primary)]">Profit by month</h2>
+          <ProfitTrendChart />
+        </section>
+      ) : null}
 
       {/* ── Category summary tiles ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

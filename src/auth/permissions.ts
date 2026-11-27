@@ -129,6 +129,8 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'expenses:read', 'expenses:write',
     'settlements:read', 'settlements:write',
     'handovers:read', 'handovers:write',
+    // Owner decision P1 (27 Nov 2026): Finance reads deliveries and drivers (its own queues open them).
+    'deliveries:read', 'drivers:read',
     'reports:read', 'reports:profit',
     'customers:read', 'customers:export', 'merchants:read',
     // Kept in step with the server role list (server/src/auth/permissions.ts), which stays the authority.

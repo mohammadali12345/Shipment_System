@@ -1,3 +1,4 @@
+import { createLossExpense } from './lossExpense.js'
 import type { GoodsRefundMethod, GoodsRefundStatus, GoodsReturnStatus, Prisma, PrismaClient } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
@@ -377,6 +378,8 @@ export async function closeGoodsRefund(prisma: PrismaClient, input: { id: string
         data: { settlementNumber, goodsReturnId: gr.id, method: 'COMPANY_WRITE_OFF', goodsAmount: goods.toString(), commissionAmount: commission.toString(), note: reason, occurredAt: now, createdById: input.actorId },
       })
       settlementId = s.id
+      // X1a: the goods money the company absorbs is a company loss (the commission part is a commission refund).
+      await createLossExpense(tx, { category: 'GOODS_REFUND_WRITE_OFF', amount: goods, currencyId: gr.currencyId, description: `Goods refund written off - ${gr.returnNumber} (${gr.receiving.receivingNumber}): ${reason}`, sourceType: 'GoodsReturnSettlement', sourceId: s.id, createdById: input.actorId, merchantId: gr.merchantId, office: 'TURKEY' })
       await postCustomerRefund(tx, { accountId: customerAccount.id, referenceType: 'GOODS_RETURN', referenceId: s.id, currencyId: gr.currencyId, occurredAt: now, createdById: input.actorId, label: `${gr.returnNumber} (${gr.receiving.receivingNumber})`, goods, commission, how: 'written off by the company (merchant did not repay)' })
     }
     await tx.goodsReturn.update({

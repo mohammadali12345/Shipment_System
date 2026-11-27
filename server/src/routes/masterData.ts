@@ -1,3 +1,4 @@
+import { listExpenseCategories } from '../services/master/settingsService.js'
 import { getGoodsCommissionDefault } from '../services/master/settingsService.js'
 import type { FastifyInstance } from 'fastify'
 import { requirePermission } from '../middleware/auth.js'
@@ -25,8 +26,10 @@ export async function masterDataRoutes(app: FastifyInstance) {
   })
 
   // Every form that records an expense needs the category list, so any signed-in user may read it.
-  app.get('/expense-categories', { preHandler: [app.authenticate] }, async () => {
-    return serialize(await app.prisma.expenseCategoryDef.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }))
+  // Company-loss categories (system only) are left out of the pickers unless a filter asks for every category.
+  app.get('/expense-categories', { preHandler: [app.authenticate] }, async (request) => {
+    const all = (request.query as { includeSystem?: string }).includeSystem === 'true'
+    return serialize(all ? await app.prisma.expenseCategoryDef.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }) : await listExpenseCategories(app.prisma))
   })
 
   app.get('/airports-ports', { preHandler: [app.authenticate, requirePermission('loads:read')] }, async () => {
