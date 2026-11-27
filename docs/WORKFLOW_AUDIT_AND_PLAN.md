@@ -1,3 +1,6 @@
+> **Status, 27 Nov 2026:** waves A–F are done. Wave D (financial) was built with the decisions approved on
+> 27 Nov 2026. See ACCEPTANCE_AUDIT_REPORT.md, Update 7. Scanning is left as it is, per your instruction.
+
 # SKY CARGO — end-to-end workflow audit and implementation plan (26 Nov 2026)
 
 Scope: every module, role, page and workflow, with financial dependencies. The audit was read-only; file:line

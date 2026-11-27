@@ -2,6 +2,60 @@
 
 Date: 24 Nov 2026 · Branch `feature/p0-workflow-fixes` · nothing pushed, nothing deployed.
 
+## Update 7 — 27 Nov 2026: financial blockers closed, workflows connected, final validation
+
+**Built (owner decisions of 27 Nov 2026):**
+- Company losses are recorded as non-cash expenses, each linked to its source and voided when the source is reversed.
+- The profit report now:
+  - deducts commission refunds;
+  - counts cash found at a count as other income;
+  - includes losses in expenses.
+- Counts:
+  - a count is dated when it is entered;
+  - a difference left pending for more than 24 hours expires and the cash must be counted again.
+- Cashbox day close:
+  - a day closes per business day, in order, on a matched or approved count equal to the closing balance;
+  - cash recorded late for a closed day is posted on the current day, marked as a late entry;
+  - only the Admin reopens a day, with a reason.
+- Driver shortages:
+  - repayment in cash;
+  - deduction from earnings, acknowledged by the driver and approved by Admin/Owner;
+  - write-off by the Admin;
+  - each can be reversed;
+  - a mistaken hand-over shortage can be corrected on its own.
+- Finance can now read deliveries and drivers.
+- Open merchant refund claims appear as a memo on the merchant page, with a 30-day highlight.
+- Date-only "to" filters now include the whole last day (reports, statements, ledgers, exports, hand-overs). This was a
+  bug: the last day was left out.
+
+**Workflows and UX:**
+- Customer 360: timeline, returns and credits, shared cartons, receiving in place.
+- Links between related records, permission-aware.
+- Finance refund queues.
+- Lebanon exceptions handled in place.
+- Error and 404 pages, tablet icon rail, profit-by-month chart.
+
+**Verified:**
+- Server suite: 639/639 pass.
+- Client: 14/14 pass, and the build succeeds.
+- **Audit replayed from an empty database (phases 01–07): 379 pass, 0 fail.**
+- **Reconciliation:** all 19 accounts match the hand-declared postings exactly; 0 problems on every check (accounts,
+  credit, statements, orders, goods returns, loss expenses, day closes); 12/12 deliveries agree.
+- **Browser** at 1366, 1024 and 820 px: no page errors and no horizontal overflow.
+
+**Still open (business decisions, not built):**
+- Finance reading customer orders. The role matrix marks it REVIEW.
+- Lebanese pound accounts and exchange rates.
+- Blocking duplicate customers (today a warning only).
+- Linking another customer's merchant order.
+- A cap on driver compensation.
+- A process for missing or damaged parcels.
+- A warning when two people edit the same customer.
+- Each role opening in its own workspace.
+- Proof of delivery and offline driver work (out of scope per your instruction).
+
+---
+
 ## Update 6 — 26 Nov 2026: goods-return refinements, and what remains before production
 
 **Refinements (owner decisions, implemented):**

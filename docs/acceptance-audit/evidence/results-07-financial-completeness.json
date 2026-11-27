@@ -1,0 +1,177 @@
+[
+  {
+    "area": "7-count",
+    "name": "A count with a difference waits for approval",
+    "expected": "PENDING_APPROVAL",
+    "actual": "PENDING_APPROVAL",
+    "result": "PASS"
+  },
+  {
+    "area": "7-count",
+    "name": "Finance cannot approve a count (Admin only, four-eyes)",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "7-count",
+    "name": "The shortage is recorded as a company-loss expense (no second cash movement)",
+    "expected": "CASH_DIFFERENCE 3.00 nonCash",
+    "actual": "CASH_DIFFERENCE 3.00 nonCash",
+    "result": "PASS"
+  },
+  {
+    "area": "7-count",
+    "name": "The loss expense posts nothing to the ledger",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  },
+  {
+    "area": "7-count",
+    "name": "A loss expense cannot be reversed on its own",
+    "expected": "422 LINKED_LOSS",
+    "actual": "422 LINKED_LOSS",
+    "result": "PASS"
+  },
+  {
+    "area": "7-count",
+    "name": "A count older than 24 hours cannot be approved (expired; count again)",
+    "expected": "422 COUNT_EXPIRED EXPIRED",
+    "actual": "422 COUNT_EXPIRED EXPIRED",
+    "result": "PASS"
+  },
+  {
+    "area": "7-close",
+    "name": "Recount of the Lebanon box matches",
+    "expected": "MATCHED",
+    "actual": "MATCHED",
+    "result": "PASS"
+  },
+  {
+    "area": "7-close",
+    "name": "Turkey staff cannot close a cashbox day",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "7-close",
+    "name": "Lebanon day closed at the counted balance",
+    "expected": "1951.95",
+    "actual": "1951.95",
+    "result": "PASS"
+  },
+  {
+    "area": "7-close",
+    "name": "No cash can be posted into a closed day",
+    "expected": "409 CASHBOX_DAY_CLOSED",
+    "actual": "409 CASHBOX_DAY_CLOSED",
+    "result": "PASS"
+  },
+  {
+    "area": "7-close",
+    "name": "Only the Admin reopens a day",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "7-close",
+    "name": "Admin reopens with a reason; the close stays in history",
+    "expected": "2026-11-27 1",
+    "actual": "2026-11-27 1",
+    "result": "PASS"
+  },
+  {
+    "area": "7-shortage",
+    "name": "d1 owes 5.00 of shortage",
+    "expected": "5.00",
+    "actual": "5.00",
+    "result": "PASS"
+  },
+  {
+    "area": "7-shortage",
+    "name": "Hand-over staff record a cash repayment",
+    "expected": "200",
+    "actual": "200",
+    "result": "PASS"
+  },
+  {
+    "area": "7-shortage",
+    "name": "No deduction when no earnings are owed to the driver",
+    "expected": "422 EXCEEDS_EARNINGS",
+    "actual": "422 EXCEEDS_EARNINGS",
+    "result": "PASS"
+  },
+  {
+    "area": "7-shortage",
+    "name": "Only the Admin writes a shortage off",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "7-shortage",
+    "name": "Write-off is a company-loss expense",
+    "expected": "DRIVER_SHORTAGE_WRITE_OFF 1.00",
+    "actual": "DRIVER_SHORTAGE_WRITE_OFF 1.00",
+    "result": "PASS"
+  },
+  {
+    "area": "7-shortage",
+    "name": "Reversed write-off: shortage owed again, loss voided",
+    "expected": "3.00 voided",
+    "actual": "3.00 voided",
+    "result": "PASS"
+  },
+  {
+    "area": "7-shortage",
+    "name": "A repayment above the shortage is refused",
+    "expected": "422 EXCEEDS_SHORTAGE",
+    "actual": "422 EXCEEDS_SHORTAGE",
+    "result": "PASS"
+  },
+  {
+    "area": "7-profit",
+    "name": "Profit report: commission refunded = goods-refund settlements in force",
+    "expected": "3.50",
+    "actual": "3.50",
+    "result": "PASS"
+  },
+  {
+    "area": "7-profit",
+    "name": "Profit report: other income = cash found at approved counts (1.50)",
+    "expected": "1.50",
+    "actual": "1.50",
+    "result": "PASS"
+  },
+  {
+    "area": "7-profit",
+    "name": "Profit report: expenses include company losses (all expenses of today in force)",
+    "expected": "707.00",
+    "actual": "707.00",
+    "result": "PASS"
+  },
+  {
+    "area": "7-profit",
+    "name": "Profit = shipping collected + net commission + other income − expenses",
+    "expected": "-330.55",
+    "actual": "-330.55",
+    "result": "PASS"
+  },
+  {
+    "area": "7-access",
+    "name": "Finance reads the delivery list behind its queue",
+    "expected": "200",
+    "actual": "200",
+    "result": "PASS"
+  },
+  {
+    "area": "7-access",
+    "name": "Finance opens a driver page",
+    "expected": "200",
+    "actual": "200",
+    "result": "PASS"
+  }
+]

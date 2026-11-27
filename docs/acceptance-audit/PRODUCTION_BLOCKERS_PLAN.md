@@ -1,3 +1,10 @@
+> **Status, 27 Nov 2026: all four blockers implemented** with the decisions approved that day: the recommended
+> options, plus cash shortage = expense / overage = other income / 24-hour window, driver acknowledgement with no cap,
+> and Finance reading deliveries and drivers. Commit f779340.
+> - Kept as before: count approval stays Admin-only (K5).
+> - Not implemented: the database trigger safety net. The lock is enforced centrally in the application's single ledger
+>   writer and in the reversal writer.
+
 # Production blockers — implementation plan (for your decision)
 
 Status: **plan only. No financial rule below is implemented.** Each section gives what exists today (from the code),
