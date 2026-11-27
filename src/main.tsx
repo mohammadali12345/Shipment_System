@@ -11,10 +11,13 @@ import '@fontsource/jetbrains-mono/500.css'
 import { App } from './app/App'
 import './index.css'
 
-registerSW({
+// A new version was published: take it at once (one reload) so nobody keeps working on an old copy. Work saved for
+// offline sending lives in browser storage and survives the reload.
+const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
     window.dispatchEvent(new CustomEvent('ship-erp-sw-update'))
+    void updateSW(true)
   },
 })
 
