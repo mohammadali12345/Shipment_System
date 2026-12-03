@@ -25,7 +25,7 @@ export type WorkspaceAction =
   | { kind: 'add-merchant' }
   | { kind: 'open-receiving'; receivingId: string }
   | { kind: 'create-shipment'; receivingId: string; customerId: string }
-  | { kind: 'add-to-load'; shipmentIds: string[]; method: 'AIR' | 'SEA'; weightKg: string }
+  | { kind: 'add-to-load'; shipmentIds: string[]; method: 'AIR' | 'SEA' | 'LAND'; weightKg: string }
   | { kind: 'assign-driver'; deliveryIds: string[]; plannedDriverId?: string | null }
   | { kind: 'receive-goods'; customerId: string; merchantId: string; merchantName: string; merchantOrderId: string }
   | { kind: 'link'; to: string }

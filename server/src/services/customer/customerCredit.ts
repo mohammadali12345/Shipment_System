@@ -194,6 +194,12 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
     if (net.gt(0)) officeGoodsPool.set(key(a.customerId!, a.currencyId), net)
   }
   const refunds = await goodsRefundsByItem(db, customerIds)
+  // Additional goods costs (goodsCostService.ts) add to the funded goods of the customer's own part of the carton.
+  const extraCosts = new Map<string, Decimal>()
+  for (const a of await db.goodsCostAdjustment.findMany({ where: { customerId: { in: customerIds }, reversedAt: null }, select: { receivingId: true, customerId: true, amount: true } })) {
+    const k = `${a.receivingId}|${a.customerId}`
+    extraCosts.set(k, money((extraCosts.get(k) ?? zero()).plus(a.amount.toString())))
+  }
   const goods: GoodsCredit[] = []
   for (const r of receivings) {
     const shares = postedSharedShares(r)
@@ -218,6 +224,8 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
         }
       }
       if (!part) continue
+      const extra = extraCosts.get(`${r.id}|${customerId}`)
+      if (extra) part.funded = money(part.funded.plus(extra))
       goods.push({
         receivingId: r.id, customerId, currencyId: r.goodsCurrencyId,
         orderId: ownOrder(r.merchantOrder?.customerOrderId, customerId),

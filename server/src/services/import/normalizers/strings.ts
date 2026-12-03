@@ -45,11 +45,12 @@ export function normalizeStatus(raw: string | undefined): 'ACTIVE' | 'INACTIVE' 
   return undefined
 }
 
-export function normalizeShipmentMethod(raw: string | undefined): 'AIR' | 'SEA' | undefined {
+export function normalizeShipmentMethod(raw: string | undefined): 'AIR' | 'SEA' | 'LAND' | undefined {
   const t = trimOrUndefined(raw)?.toUpperCase()
   if (!t) return undefined
   if (t === 'AIR' || t.startsWith('AIR')) return 'AIR'
   if (t === 'SEA' || t.startsWith('SEA')) return 'SEA'
+  if (t === 'LAND' || t.startsWith('LAND') || t === 'ROAD' || t === 'TRUCK') return 'LAND'
   return undefined
 }
 

@@ -272,7 +272,7 @@ export async function getDashboard(
     activeLoads: activeLoads.map((load) => ({
       id: load.id,
       loadNumber: load.loadNumber,
-      method: load.method === 'AIR' ? 'Air' : 'Sea',
+      method: (load.method === 'AIR' ? 'Air' : load.method === 'LAND' ? 'Land' : 'Sea'),
       status: load.status.toLowerCase().replace(/_/g, '-'),
       customers: new Set(load.shipments.map((s) => s.customerId)).size,
       shipments: load.shipments.length,

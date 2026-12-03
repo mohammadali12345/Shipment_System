@@ -111,6 +111,8 @@ enum ExpenseOffice {
 enum ShipmentMethod {
   AIR
   SEA
+  /// Road transport (truck) Turkey to Lebanon.
+  LAND
 }
 
 enum ShipmentStatus {
@@ -569,6 +571,7 @@ model Customer {
   statusReason     String?        @map("status_reason")
   airShippingRatePerKg Decimal?   @map("air_shipping_rate_per_kg") @db.Decimal(18, 4)
   seaShippingRatePerKg Decimal?   @map("sea_shipping_rate_per_kg") @db.Decimal(18, 4)
+  landShippingRatePerKg Decimal?  @map("land_shipping_rate_per_kg") @db.Decimal(18, 4)
   notes            String?
   internalNotes    String?        @map("internal_notes")
   status           CustomerStatus @default(ACTIVE)
@@ -832,6 +835,9 @@ model Shipment {
   /// Driver planned before the load arrives. Copied to the delivery when it is created; never activates anything.
   plannedDriverId      String?        @map("planned_driver_id") @db.Uuid
   plannedDriver        Driver?        @relation("ShipmentPlannedDriver", fields: [plannedDriverId], references: [id], onDelete: SetNull)
+  /// Day the delivery is planned for (planning only; copied to the delivery at arrival).
+  plannedDeliveryDate  DateTime?      @map("planned_delivery_date") @db.Date
+  depotCheck           DepotCheck?
 
   /// Linked customer order, when this shipment fulfils part of a pre-arrival order.
   customerOrderId      String?        @map("customer_order_id") @db.Uuid
@@ -873,8 +879,19 @@ model Load {
   arrivalProcessedAt  DateTime?      @map("arrival_processed_at") @db.Timestamptz
   unloadingStartedAt  DateTime?      @map("unloading_started_at") @db.Timestamptz
   readyForDeliveryAt  DateTime?      @map("ready_for_delivery_at") @db.Timestamptz
+  /// The carrier (airline, trucking company, shipping line) and its own reference: AWB for air, CMR / truck plate for
+  /// land, B/L or container for sea. The authoritative cargo reference, entered by the company.
+  carrierName         String?        @map("carrier_name")
+  transportReference  String?        @map("transport_reference")
+  /// Where the load actually arrived (airport, port, border crossing, depot).
+  arrivalLocation     String?        @map("arrival_location")
+  /// Depot verification of the cartons (separate from physical arrival): set when every shipment is checked.
+  verifiedAt          DateTime?      @map("verified_at") @db.Timestamptz
+  verifiedById        String?        @map("verified_by_id") @db.Uuid
   clientMutationId    String?        @unique @map("client_mutation_id")
   version             Int            @default(1)
+  depotChecks         DepotCheck[]
+  depotIssues         DepotIssue[]
 
   shipments Shipment[]
   expenses  Expense[]
@@ -897,6 +914,18 @@ model Delivery {
   driver                 Driver?        @relation("DeliveryDriver", fields: [driverId], references: [id])
   plannedDriverId        String?        @map("planned_driver_id") @db.Uuid
   plannedDriver          Driver?        @relation("DeliveryPlannedDriver", fields: [plannedDriverId], references: [id])
+  plannedDeliveryDate    DateTime?      @map("planned_delivery_date") @db.Date
+  /// Goods physically handed to the driver by the depot (separate from assignment and from delivery).
+  goodsHandedOverAt      DateTime?      @map("goods_handed_over_at") @db.Timestamptz
+  goodsHandedOverById    String?        @map("goods_handed_over_by_id") @db.Uuid
+  goodsHandedOverDriverId String?       @map("goods_handed_over_driver_id") @db.Uuid
+  /// What the driver must collect now (set at dispatch preparation). Null = follow the customer's payment rule.
+  collectionInstruction  CollectionInstruction? @map("collection_instruction")
+  /// For SPECIAL_AMOUNT: the approved amount to collect now.
+  collectionAmount       Decimal?       @map("collection_amount") @db.Decimal(18, 2)
+  collectionReason       String?        @map("collection_reason")
+  collectionSetById      String?        @map("collection_set_by_id") @db.Uuid
+  collectionSetAt        DateTime?      @map("collection_set_at") @db.Timestamptz
   areaId                 String?        @map("area_id") @db.Uuid
   area                   Area?          @relation(fields: [areaId], references: [id])
   deliveryAddressSnapshot String?       @map("delivery_address_snapshot")
@@ -1717,4 +1746,105 @@ model DriverShortageAction {
 
   @@index([driverId])
   @@map("driver_shortage_actions")
+}
+
+// ─── Depot verification, collection instructions, goods cost adjustments (3 Dec 2026) ───
+
+enum CollectionInstruction {
+  /// Collect everything due now (shipping left at the door plus this shipment's goods still owed).
+  FULL
+  /// The driver may collect less than the full amount; the rest stays owed.
+  PARTIAL_ALLOWED
+  /// Deliver without collecting now; the amount stays on the customer's account (approved).
+  NONE_ON_ACCOUNT
+  /// Collect an approved special amount (not more than the full amount); the rest stays owed.
+  SPECIAL_AMOUNT
+}
+
+enum DepotCheckStatus {
+  /// All expected cartons of the shipment are here and fine.
+  RECEIVED
+  /// Fewer cartons than expected (some missing).
+  PARTIAL
+  /// None of the shipment's cartons arrived.
+  MISSING
+  /// Arrived but damaged (all or some cartons).
+  DAMAGED
+}
+
+/// The depot's check of one shipment's cartons on an arrived load. One per shipment (re-checks update it; history in the audit log).
+model DepotCheck {
+  id             String           @id @default(uuid()) @db.Uuid
+  shipmentId     String           @unique @map("shipment_id") @db.Uuid
+  shipment       Shipment         @relation(fields: [shipmentId], references: [id])
+  loadId         String           @map("load_id") @db.Uuid
+  load           Load             @relation(fields: [loadId], references: [id])
+  expectedParcels Int             @map("expected_parcels")
+  receivedParcels Int             @map("received_parcels")
+  damagedParcels Int              @default(0) @map("damaged_parcels")
+  status         DepotCheckStatus
+  note           String?
+  checkedById    String           @map("checked_by_id") @db.Uuid
+  checkedAt      DateTime         @default(now()) @map("checked_at") @db.Timestamptz
+
+  @@index([loadId])
+  @@map("depot_checks")
+}
+
+enum DepotIssueKind {
+  MISSING
+  DAMAGED
+  UNEXPECTED
+  MISMATCH
+}
+
+enum DepotIssueStatus {
+  OPEN
+  ESCALATED
+  RESOLVED
+}
+
+/// A discrepancy found by the depot on a load (missing, damaged, unexpected or mismatched goods), escalated to a supervisor.
+model DepotIssue {
+  id           String           @id @default(uuid()) @db.Uuid
+  issueNumber  String           @unique @map("issue_number")
+  loadId       String           @map("load_id") @db.Uuid
+  load         Load             @relation(fields: [loadId], references: [id])
+  shipmentId   String?          @map("shipment_id") @db.Uuid
+  kind         DepotIssueKind
+  status       DepotIssueStatus @default(OPEN)
+  parcels      Int              @default(0)
+  reference    String?
+  description  String
+  reportedById String           @map("reported_by_id") @db.Uuid
+  reportedAt   DateTime         @default(now()) @map("reported_at") @db.Timestamptz
+  resolvedById String?          @map("resolved_by_id") @db.Uuid
+  resolvedAt   DateTime?        @map("resolved_at") @db.Timestamptz
+  resolution   String?
+
+  @@index([loadId])
+  @@map("depot_issues")
+}
+
+/// Extra goods cost when the merchant's actual price is higher than recorded (company-funded goods only). Posted as an
+/// additional goods charge to the line's customer and an additional payable to the line's merchant.
+model GoodsCostAdjustment {
+  id               String    @id @default(uuid()) @db.Uuid
+  adjustmentNumber String    @unique @map("adjustment_number")
+  receivingId      String    @map("receiving_id") @db.Uuid
+  receivingLineId  String?   @map("receiving_line_id") @db.Uuid
+  customerId       String    @map("customer_id") @db.Uuid
+  merchantId       String    @map("merchant_id") @db.Uuid
+  currencyId       String    @map("currency_id") @db.Uuid
+  amount           Decimal   @db.Decimal(18, 2)
+  reason           String
+  reference        String?
+  createdById      String    @map("created_by_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  clientMutationId String?   @unique @map("client_mutation_id")
+  reversedAt       DateTime? @map("reversed_at") @db.Timestamptz
+
+  @@index([receivingId])
+  @@index([customerId])
+  @@map("goods_cost_adjustments")
 }

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   deliveriesApi,
   type AssignDriverInput,
+  type PlanOptions,
   type UpdateDeliveryStatusInput,
 } from '../../api/deliveries'
 import type { DeliveryListParams } from '../../api/types'
@@ -36,7 +37,7 @@ export function useAssignDriver() {
   return useMutation({
     mutationFn: (input: AssignDriverInput) =>
       input.deliveryIds.length === 1
-        ? deliveriesApi.assignDriver(input.deliveryIds[0]!, input.driverId, input.overrideReason).then((d) => [d])
+        ? deliveriesApi.assignDriver(input.deliveryIds[0]!, input.driverId, input.overrideReason, input.reason).then((d) => [d])
         : deliveriesApi.bulkAssignDriver(input).then((r) => r.data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['deliveries'] })
@@ -51,8 +52,8 @@ export function useAssignDriver() {
 export function usePlanDriver() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ deliveryIds, driverId }: { deliveryIds: string[]; driverId: string | null }) =>
-      deliveriesApi.bulkPlanDriver(deliveryIds, driverId),
+    mutationFn: ({ deliveryIds, driverId, ...options }: { deliveryIds: string[]; driverId: string | null } & PlanOptions) =>
+      deliveriesApi.bulkPlanDriver(deliveryIds, driverId, options),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['deliveries'] })
     },
@@ -62,8 +63,8 @@ export function usePlanDriver() {
 export function usePlanShipmentDriver() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ shipmentIds, driverId }: { shipmentIds: string[]; driverId: string | null }) =>
-      deliveriesApi.bulkPlanShipmentDriver(shipmentIds, driverId),
+    mutationFn: ({ shipmentIds, driverId, ...options }: { shipmentIds: string[]; driverId: string | null } & PlanOptions) =>
+      deliveriesApi.bulkPlanShipmentDriver(shipmentIds, driverId, options),
     onSuccess: () => {
       for (const key of [['loads'], ['load'], ['shipments']]) queryClient.invalidateQueries({ queryKey: key })
     },

@@ -47,7 +47,7 @@ function DraftSummary({ draft }: { draft: ApiInvoiceDraft }) {
               <span className="tabular-nums">{formatMoney(s.total, c)}</span>
             </div>
             <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">
-              {s.method === 'AIR' ? 'Air' : 'Sea'} · {s.parcels} {s.parcels === 1 ? 'parcel' : 'parcels'} · {s.weightKg} kg × {s.ratePerKg} · {s.goodsType}
+              {(s.method === 'AIR' ? 'Air' : s.method === 'LAND' ? 'Land' : 'Sea')} · {s.parcels} {s.parcels === 1 ? 'parcel' : 'parcels'} · {s.weightKg} kg × {s.ratePerKg} · {s.goodsType}
             </p>
             {s.goods ? (
               <p className="mt-1 text-[12px]">
@@ -152,7 +152,7 @@ function NewInvoiceDrawer({ open, onClose, customerId, replaces }: { open: boole
                     <span className="tabular-nums">{formatMoney(s.finalShippingCharge, s.shippingCurrency.code)}</span>
                   </span>
                   <span className="block text-[12px] text-[var(--color-text-muted)]">
-                    {formatDate(s.createdAt)} · {s.method === 'AIR' ? 'Air' : 'Sea'} · {s.parcels} {s.parcels === 1 ? 'parcel' : 'parcels'} · {mapApiStatus(apiShipmentStatusMap, s.status).label}
+                    {formatDate(s.createdAt)} · {(s.method === 'AIR' ? 'Air' : s.method === 'LAND' ? 'Land' : 'Sea')} · {s.parcels} {s.parcels === 1 ? 'parcel' : 'parcels'} · {mapApiStatus(apiShipmentStatusMap, s.status).label}
                     {s.onInvoices.length ? ` · already on ${s.onInvoices.join(', ')}` : ''}
                     {s.onVoidInvoices?.length ? ` · was on ${s.onVoidInvoices.join(', ')} (void)` : ''}
                   </span>

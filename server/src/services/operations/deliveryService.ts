@@ -1,3 +1,5 @@
+import { assertGoodsWithDriver, assertNotWithOtherDriver } from './depotService.js'
+import { assertCollectedForDelivery } from '../finance/collectionPlan.js'
 import { deliveryQueueWhere } from '../workspace/workQueues.js'
 import { enforceReleaseRule, type CustomerOverride } from '../customer/customerPolicy.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
@@ -124,7 +126,7 @@ async function buildDeliverySummary(prisma: PrismaClient, where: Prisma.Delivery
 }
 
 const deliveryInclude = {
-  customer: { select: { id: true, code: true, name: true, phone: true } },
+  customer: { select: { id: true, code: true, name: true, phone: true, secondaryPhone: true, address: true, locationNotes: true } },
   driver: { select: { id: true, code: true, name: true, phone: true, status: true } },
   plannedDriver: { select: { id: true, name: true } },
   area: true,
@@ -134,6 +136,8 @@ const deliveryInclude = {
     select: {
       id: true,
       shipmentNumber: true,
+      packageBagNumber: true,
+      description: true,
       method: true,
       parcels: true,
       pieces: true,
@@ -236,10 +240,18 @@ async function assertLoadReadyForDelivery(tx: Prisma.TransactionClient, delivery
   }
 }
 
+/** Reassigning a delivery that already has a driver needs a reason (kept in the audit); goods with one driver stay with him. */
+function assertReassignment(delivery: { driverId: string | null; goodsHandedOverAt: Date | null; goodsHandedOverDriverId: string | null; deliveryNumber: string | null }, driverId: string, reason: string | undefined) {
+  assertNotWithOtherDriver(delivery, driverId)
+  if (delivery.driverId && delivery.driverId !== driverId && (reason ?? '').trim().length < 3) {
+    throw new AppError('REASSIGN_REASON_REQUIRED', `Delivery ${delivery.deliveryNumber ?? ''} already has a driver. Write why it is reassigned (at least 3 characters).`, 422)
+  }
+}
+
 export async function assignDriver(
   prisma: PrismaClient,
   deliveryId: string,
-  input: { driverId: string; userId: string; customerOverride?: CustomerOverride },
+  input: { driverId: string; userId: string; customerOverride?: CustomerOverride; reason?: string },
 ) {
   return financialTransaction(prisma, async (tx) => {
     await lockRow(tx, 'deliveries', deliveryId)
@@ -247,6 +259,7 @@ export async function assignDriver(
     if (!delivery) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
 
     await assertActiveDriver(prisma, input.driverId)
+    assertReassignment(delivery, input.driverId, input.reason)
     await assertLoadReadyForDelivery(tx, delivery)
     await enforceReleaseRule(tx, prisma, { delivery, userId: input.userId, override: input.customerOverride })
 
@@ -279,7 +292,7 @@ export async function assignDriver(
       entityType: 'Delivery',
       entityId: deliveryId,
       beforeJson: { driverId: delivery.driverId, deliveryStatus: delivery.deliveryStatus },
-      afterJson: { driverId: updated.driverId, deliveryStatus: updated.deliveryStatus },
+      afterJson: { driverId: updated.driverId, deliveryStatus: updated.deliveryStatus, reason: input.reason?.trim() || null },
     })
 
     return updated
@@ -288,7 +301,7 @@ export async function assignDriver(
 
 export async function bulkAssignDriver(
   prisma: PrismaClient,
-  input: { deliveryIds: string[]; driverId: string; userId: string; customerOverride?: CustomerOverride },
+  input: { deliveryIds: string[]; driverId: string; userId: string; customerOverride?: CustomerOverride; reason?: string },
 ) {
   return financialTransaction(prisma, async (tx) => {
     await assertActiveDriver(prisma, input.driverId)
@@ -301,6 +314,7 @@ export async function bulkAssignDriver(
 
     const updated = []
     for (const delivery of deliveries) {
+      assertReassignment(delivery, input.driverId, input.reason)
       await assertLoadReadyForDelivery(tx, delivery)
       await enforceReleaseRule(tx, prisma, { delivery, userId: input.userId, override: input.customerOverride })
       if (delivery.deliveryStatus === 'READY') {
@@ -333,7 +347,7 @@ export async function bulkAssignDriver(
         entityType: 'Delivery',
         entityId: delivery.id,
         beforeJson: { driverId: delivery.driverId, deliveryStatus: delivery.deliveryStatus },
-        afterJson: { driverId: row.driverId, deliveryStatus: row.deliveryStatus },
+        afterJson: { driverId: row.driverId, deliveryStatus: row.deliveryStatus, reason: input.reason?.trim() || null },
       })
     }
 
@@ -348,7 +362,7 @@ export async function bulkAssignDriver(
  */
 export async function bulkPlanDriver(
   prisma: PrismaClient,
-  input: { deliveryIds: string[]; driverId: string | null; userId: string },
+  input: { deliveryIds: string[]; driverId: string | null; userId: string; plannedDeliveryDate?: string | null; reason?: string },
 ) {
   if (input.driverId) await assertActiveDriver(prisma, input.driverId)
 
@@ -371,7 +385,7 @@ export async function bulkPlanDriver(
       }
       const row = await tx.delivery.update({
         where: { id: delivery.id },
-        data: { plannedDriverId: input.driverId },
+        data: { plannedDriverId: input.driverId, ...(input.plannedDeliveryDate !== undefined ? { plannedDeliveryDate: input.plannedDeliveryDate ? new Date(`${input.plannedDeliveryDate}T12:00:00.000Z`) : null } : {}) },
       })
       updated.push(row)
       await writeAudit(tx, {
@@ -379,8 +393,8 @@ export async function bulkPlanDriver(
         action: 'ASSIGNMENT',
         entityType: 'Delivery',
         entityId: delivery.id,
-        beforeJson: { plannedDriverId: delivery.plannedDriverId },
-        afterJson: { plannedDriverId: row.plannedDriverId },
+        beforeJson: { plannedDriverId: delivery.plannedDriverId, plannedDeliveryDate: delivery.plannedDeliveryDate },
+        afterJson: { plannedDriverId: row.plannedDriverId, plannedDeliveryDate: row.plannedDeliveryDate, reason: input.reason?.trim() || null },
       })
     }
     return updated
@@ -394,7 +408,7 @@ export async function bulkPlanDriver(
  */
 export async function bulkPlanShipmentDriver(
   prisma: PrismaClient,
-  input: { shipmentIds: string[]; driverId: string | null; userId: string },
+  input: { shipmentIds: string[]; driverId: string | null; userId: string; plannedDeliveryDate?: string | null; reason?: string },
 ) {
   if (input.driverId) await assertActiveDriver(prisma, input.driverId)
   return prisma.$transaction(async (tx) => {
@@ -409,15 +423,15 @@ export async function bulkPlanShipmentDriver(
         throw new AppError('SHIPMENT_ALREADY_ARRIVED', `Shipment ${s.shipmentNumber} has arrived: plan its driver on the delivery instead.`, 422)
       }
       if (s.archivedAt) throw new AppError('SHIPMENT_ARCHIVED', `Shipment ${s.shipmentNumber} is archived.`, 422)
-      const row = await tx.shipment.update({ where: { id: s.id }, data: { plannedDriverId: input.driverId } })
+      const row = await tx.shipment.update({ where: { id: s.id }, data: { plannedDriverId: input.driverId, ...(input.plannedDeliveryDate !== undefined ? { plannedDeliveryDate: input.plannedDeliveryDate ? new Date(`${input.plannedDeliveryDate}T12:00:00.000Z`) : null } : {}) } })
       updated.push(row)
       await writeAudit(tx, {
         userId: input.userId,
         action: 'ASSIGNMENT',
         entityType: 'Shipment',
         entityId: s.id,
-        beforeJson: { plannedDriverId: s.plannedDriverId },
-        afterJson: { plannedDriverId: row.plannedDriverId },
+        beforeJson: { plannedDriverId: s.plannedDriverId, plannedDeliveryDate: s.plannedDeliveryDate },
+        afterJson: { plannedDriverId: row.plannedDriverId, plannedDeliveryDate: row.plannedDeliveryDate, reason: input.reason?.trim() || null },
       })
     }
     return updated
@@ -469,12 +483,18 @@ export async function updateDeliveryStatus(
     }
     if (input.status === 'OUT_FOR_DELIVERY' && delivery.deliveryStatus !== 'OUT_FOR_DELIVERY') {
       await enforceReleaseRule(tx, prisma, { delivery, userId: input.userId, override: input.customerOverride })
+      // Depot handover (3 Dec 2026): on a load the depot verifies, the goods must be with this driver first.
+      await assertGoodsWithDriver(tx, delivery)
     }
+    // A driver cannot close a delivery while the collection the office required is still outstanding.
+    if (input.status === 'DELIVERED' && input.driverId) await assertCollectedForDelivery(tx, delivery.id)
 
     const now = new Date()
     // Plain column values (not a relation disconnect) so the status and the driver change in ONE statement and
     // the database rule "Ready has no driver, Assigned has one" is never seen half-way.
     const data: Prisma.DeliveryUncheckedUpdateInput = { deliveryStatus: input.status }
+    // Back to Ready: the goods are back at the depot (no driver holds them any more).
+    if (input.status === 'READY') { data.goodsHandedOverAt = null; data.goodsHandedOverById = null; data.goodsHandedOverDriverId = null }
     if (input.status === 'OUT_FOR_DELIVERY') data.outForDeliveryAt = now
     if (input.status === 'DELIVERED') data.deliveredAt = now
     if (input.status === 'FAILED') {

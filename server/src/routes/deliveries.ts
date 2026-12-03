@@ -1,3 +1,5 @@
+import { collectionViews, setCollectionInstruction, type CollectionView } from '../services/finance/collectionPlan.js'
+import { recommendDrivers } from '../services/operations/dispatchService.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requirePermission } from '../middleware/auth.js'
@@ -30,6 +32,45 @@ async function withOfficeCredit<T extends { id: string; customerId: string; amou
       remainingAtDoor: leftAtDoor({ amountDue: String(r.amountDue), amountCollected: String(r.amountCollected) }, c).toFixed(2),
     }
   })
+}
+
+/**
+ * What the office decided the driver collects (collectionPlan.ts). Finance, Admin and dispatch see the full breakdown;
+ * a driver sees ONE amount (and never internal costs: goods value, rates, merchant prices).
+ */
+async function withCollection<T extends { id: string }>(prisma: FastifyInstance['prisma'], rows: T[]) {
+  const views = await collectionViews(prisma, rows.map((r) => r.id))
+  return rows.map((r) => ({ ...r, collection: views.get(r.id) ?? null }))
+}
+
+type Row = Record<string, any>
+function forDriver(r: Row) {
+  const c = r.collection as CollectionView | null
+  const shippingLeft = money(c?.shippingLeft ?? r.remainingAtDoor ?? '0')
+  const alreadyPaid = money(d(String(r.amountDue)).minus(shippingLeft))
+  const withGoods = c?.instruction === 'FULL' || c?.instruction === 'PARTIAL_ALLOWED' || c?.instruction === 'SPECIAL_AMOUNT'
+  const total = money(alreadyPaid.plus(withGoods ? c!.fullAmount : shippingLeft))
+  const pick = (o: Row | null | undefined, keys: string[]) => (o ? Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]])) : null)
+  return {
+    ...pick(r, ['id', 'deliveryNumber', 'deliveryStatus', 'paymentStatus', 'driverId', 'plannedDeliveryDate', 'rescheduledFor', 'failureReason', 'exceptionReason', 'notes', 'deliveryAddressSnapshot', 'customerPhoneSnapshot', 'customerNameSnapshot', 'goodsHandedOverAt', 'customerId', 'loadId', 'shipmentId', 'amountDue', 'amountCollected', 'createdAt', 'updatedAt', 'version', 'driverEarningAmount']),
+    customer: pick(r.customer, ['id', 'code', 'name', 'phone', 'secondaryPhone', 'address', 'locationNotes']),
+    area: pick(r.area, ['id', 'name']),
+    currency: pick(r.currency, ['id', 'code', 'symbol']),
+    load: pick(r.load, ['id', 'loadNumber', 'status']),
+    driver: pick(r.driver, ['id', 'name']),
+    shipment: pick(r.shipment, ['id', 'shipmentNumber', 'packageBagNumber', 'parcels', 'pieces', 'weightKg', 'method', 'description', 'status']),
+    collections: Array.isArray(r.collections) ? r.collections.map((x: Row) => pick(x, ['id', 'collectionNumber', 'amount', 'collectedAt', 'reversedAt', 'currency'])) : undefined,
+    remainingAtDoor: c ? c.toCollectNow : r.remainingAtDoor,
+    driverCard: {
+      total: total.toFixed(2),
+      alreadyPaid: alreadyPaid.toFixed(2),
+      toCollect: c?.toCollectNow ?? shippingLeft.toFixed(2),
+      partialAllowed: c?.partialAllowed ?? false,
+      mustCollect: c?.mustCollectBeforeDelivered ?? false,
+      instruction: c?.instruction ?? null,
+      note: c?.instruction === 'NONE_ON_ACCOUNT' ? 'Do not collect: the amount stays on the customer account.' : c?.instruction === 'PARTIAL_ALLOWED' ? 'The customer may pay part; collect what they give.' : c?.instruction === 'SPECIAL_AMOUNT' ? 'Collect exactly this amount (approved by the office).' : c?.instruction === 'FULL' ? 'Collect the full amount before handing over.' : null,
+    },
+  }
 }
 
 export async function deliveryRoutes(app: FastifyInstance) {
@@ -66,7 +107,8 @@ export async function deliveryRoutes(app: FastifyInstance) {
       unassigned,
       arrivalView: query.view === 'arrival',
     })
-    return serialize({ ...page, data: await withOfficeCredit(app.prisma, page.data) })
+    const rows = await withCollection(app.prisma, await withOfficeCredit(app.prisma, page.data))
+    return serialize({ ...page, data: request.authUser!.role === 'DRIVER' ? rows.map(forDriver) : rows })
   })
 
   app.post('/bulk-assign-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
@@ -74,10 +116,12 @@ export async function deliveryRoutes(app: FastifyInstance) {
       deliveryIds: z.array(z.string().uuid()).min(1).max(200),
       driverId: z.string().uuid(),
       overrideReason: z.string().max(500).optional(),
+      reason: z.string().max(500).optional(),
     }).parse(request.body)
     const deliveries = await deliveryService.bulkAssignDriver(app.prisma, {
       deliveryIds: body.deliveryIds,
       driverId: body.driverId,
+      reason: body.reason,
       userId: request.authUser!.id,
       customerOverride: customerOverrideFrom(request, body.overrideReason),
     })
@@ -88,10 +132,14 @@ export async function deliveryRoutes(app: FastifyInstance) {
     const body = z.object({
       deliveryIds: z.array(z.string().uuid()).min(1).max(200),
       driverId: z.string().uuid().nullable(),
+      plannedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      reason: z.string().max(500).optional(),
     }).parse(request.body)
     const deliveries = await deliveryService.bulkPlanDriver(app.prisma, {
       deliveryIds: body.deliveryIds,
       driverId: body.driverId,
+      plannedDeliveryDate: body.plannedDeliveryDate,
+      reason: body.reason,
       userId: request.authUser!.id,
     })
     return serialize({ data: deliveries })
@@ -102,10 +150,14 @@ export async function deliveryRoutes(app: FastifyInstance) {
     const body = z.object({
       shipmentIds: z.array(z.string().uuid()).min(1).max(200),
       driverId: z.string().uuid().nullable(),
+      plannedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      reason: z.string().max(500).optional(),
     }).parse(request.body)
     const shipments = await deliveryService.bulkPlanShipmentDriver(app.prisma, {
       shipmentIds: body.shipmentIds,
       driverId: body.driverId,
+      plannedDeliveryDate: body.plannedDeliveryDate,
+      reason: body.reason,
       userId: request.authUser!.id,
     })
     return serialize({ data: shipments })
@@ -171,6 +223,26 @@ export async function deliveryRoutes(app: FastifyInstance) {
     ))
   })
 
+  // Driver suggestions (assist only). Registered before /:id.
+  app.post('/recommend-drivers', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
+    const body = z.object({ deliveryIds: z.array(z.string().uuid()).min(1).max(200) }).parse(request.body)
+    return serialize(await recommendDrivers(app.prisma, body.deliveryIds))
+  })
+
+  // What the driver collects at the door (dispatch sets FULL; a manager approves anything less, with a reason).
+  app.put('/:id/collection-instruction', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({
+      instruction: z.enum(['FULL', 'PARTIAL_ALLOWED', 'NONE_ON_ACCOUNT', 'SPECIAL_AMOUNT']).nullable(),
+      amount: z.string().max(30).optional(),
+      reason: z.string().max(500).optional(),
+    }).parse(request.body)
+    if (request.authUser!.role === 'DRIVER') throw new AppError('FORBIDDEN', 'Drivers cannot change what is collected. Call the office.', 403)
+    await setCollectionInstruction(app.prisma, { deliveryId: id, ...body, actorId: request.authUser!.id, actorPermissions: request.authUser!.permissions })
+    const [view] = await withCollection(app.prisma, [{ id }])
+    return serialize(view.collection)
+  })
+
   app.get('/:id', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
     const { id } = request.params as { id: string }
     const ownDriver = driverScope(request)
@@ -178,15 +250,16 @@ export async function deliveryRoutes(app: FastifyInstance) {
     if (ownDriver && detail.driverId !== ownDriver) {
       throw new AppError('FORBIDDEN', 'Delivery is not assigned to you.', 403)
     }
-    const [withCredit] = await withOfficeCredit(app.prisma, [detail])
-    return serialize(withCredit)
+    const [withCredit] = await withCollection(app.prisma, await withOfficeCredit(app.prisma, [detail]))
+    return serialize(request.authUser!.role === 'DRIVER' ? forDriver(withCredit) : withCredit)
   })
 
   app.post('/:id/assign-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
     const { id } = request.params as { id: string }
-    const body = z.object({ driverId: z.string().uuid(), overrideReason: z.string().max(500).optional() }).parse(request.body)
+    const body = z.object({ driverId: z.string().uuid(), overrideReason: z.string().max(500).optional(), reason: z.string().max(500).optional() }).parse(request.body)
     const delivery = await deliveryService.assignDriver(app.prisma, id, {
       driverId: body.driverId,
+      reason: body.reason,
       userId: request.authUser!.id,
       customerOverride: customerOverrideFrom(request, body.overrideReason),
     })

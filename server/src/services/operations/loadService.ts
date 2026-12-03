@@ -162,6 +162,8 @@ export async function processLoadArrival(
 
           plannedDriverId: shipment.plannedDriverId,
 
+          plannedDeliveryDate: shipment.plannedDeliveryDate,
+
           clientMutationId: clientMutationId ? `${clientMutationId}:${shipment.id}` : undefined,
 
         },

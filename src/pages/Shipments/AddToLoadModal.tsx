@@ -1,3 +1,4 @@
+import { Truck } from 'lucide-react'
 import { Anchor, PlaneTakeoff } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../../app/providers/AppProvider'
@@ -13,7 +14,7 @@ interface AddToLoadModalProps {
   open: boolean
   onClose: () => void
   shipmentIds: string[]
-  primaryMethod: 'AIR' | 'SEA'
+  primaryMethod: 'AIR' | 'SEA' | 'LAND'
   totalWeightKg: string
   onAssign: (loadId: string, loadNumber: string) => void | Promise<void>
   assigning?: boolean
@@ -33,7 +34,7 @@ export function AddToLoadModal({
 
   const [tab, setTab] = useState<'existing' | 'new'>('existing')
   const [selectedLoadId, setSelectedLoadId] = useState<string | null>(null)
-  const [newMethod, setNewMethod] = useState<'AIR' | 'SEA'>(primaryMethod)
+  const [newMethod, setNewMethod] = useState<'AIR' | 'SEA' | 'LAND'>(primaryMethod)
 
   useEffect(() => {
     if (open) {
@@ -176,8 +177,8 @@ export function AddToLoadModal({
           </div>
         ) : (
           <div className="flex gap-2">
-            {(['AIR', 'SEA'] as const).map((m) => {
-              const Icon = m === 'AIR' ? PlaneTakeoff : Anchor
+            {(['AIR', 'SEA', 'LAND'] as const).map((m) => {
+              const Icon = m === 'AIR' ? PlaneTakeoff : m === 'LAND' ? Truck : Anchor
               return (
                 <button
                   key={m}

@@ -214,7 +214,7 @@ function CreateLineShipmentModal({
   const createShipment = useCreateShipmentFromReceiving()
   const currenciesQuery = useCurrencies()
   const currencies = currenciesQuery.data ?? []
-  const [method, setMethod] = useState<'AIR' | 'SEA'>('AIR')
+  const [method, setMethod] = useState<'AIR' | 'SEA' | 'LAND'>('AIR')
   const [currencyId, setCurrencyId] = useState('')
   const [ratePerKg, setRatePerKg] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -256,9 +256,10 @@ function CreateLineShipmentModal({
     >
       <form id="create-line-shipment-form" onSubmit={submit} className="flex flex-col gap-3">
         <FormField label="Method" required>
-          <select className={inputClassName} value={method} onChange={(e) => setMethod(e.target.value as 'AIR' | 'SEA')}>
+          <select className={inputClassName} value={method} onChange={(e) => setMethod(e.target.value as 'AIR' | 'SEA' | 'LAND')}>
             <option value="AIR">Air</option>
             <option value="SEA">Sea</option>
+            <option value="LAND">Land</option>
           </select>
         </FormField>
         <FormField label="Shipping currency" required>

@@ -41,7 +41,7 @@ import { AddToLoadModal } from './AddToLoadModal'
 
 const PAGE_SIZE = 25 // large volumes: fewer page turns
 
-type SelectedMeta = { parcels: number; weightKg: string; method: 'AIR' | 'SEA' }
+type SelectedMeta = { parcels: number; weightKg: string; method: 'AIR' | 'SEA' | 'LAND' }
 
 export function ShipmentsPage() {
   const navigate = useNavigate()
@@ -127,6 +127,7 @@ export function ShipmentsPage() {
           { value: 'all', label: 'All' },
           { value: 'Air', label: 'Air' },
           { value: 'Sea', label: 'Sea' },
+          { value: 'Land', label: 'Land' },
         ]}
       />
       <FilterSelect

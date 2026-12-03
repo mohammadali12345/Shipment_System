@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { opsApi } from '../../api/operationsFlow'
+import { useAuth } from '../../app/providers/AuthProvider'
+import { inputClassName } from '../ui/FormField'
 import { apiErrorMessage } from '../../api/client'
 import { useApp } from '../../app/providers/AppProvider'
 import { Modal } from '../../components/ui/Modal'
@@ -45,9 +49,20 @@ export function AssignDriverModal({
   const { data: allDrivers = [], isLoading } = useAllDrivers({ status: 'ACTIVE' })
   const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null)
   const [driverSearch, setDriverSearch] = useState('')
+  const [reason, setReason] = useState('')
+  const [plannedDate, setPlannedDate] = useState('')
+  const { can } = useAuth()
+  // Suggestions (assist only): service area, deliveries already in the same area, workload. Staff always choose.
+  const recs = useQuery({
+    queryKey: ['driver-recommendations', [...deliveryIds].sort()],
+    queryFn: () => opsApi.recommendDrivers(deliveryIds),
+    enabled: open && deliveryIds.length > 0 && !forShipments && can('deliveries:assign'),
+    staleTime: 30_000,
+  })
+  const recFor = useMemo(() => new Map((recs.data?.drivers ?? []).map((r, i) => [r.driver.id, { ...r, rank: i }])), [recs.data])
 
   useEffect(() => {
-    if (!open) { setSelectedDriverId(null); setDriverSearch('') }
+    if (!open) { setSelectedDriverId(null); setDriverSearch(''); setReason(''); setPlannedDate('') }
     else if (plannedDriverId) setSelectedDriverId(plannedDriverId)
   }, [open, plannedDriverId])
 
@@ -64,6 +79,7 @@ export function AssignDriverModal({
       const planned = active.find((d) => d.id === plannedDriverId)
       if (planned) return [planned, ...active.filter((d) => d.id !== plannedDriverId)]
     }
+    if (recFor.size) return [...active].sort((a, b) => (recFor.get(a.id)?.rank ?? 9999) - (recFor.get(b.id)?.rank ?? 9999))
     if (!suggestedAreaId) return active
     const servesArea = (driver: (typeof active)[number]) =>
       driver.areas?.some(({ area }) => area.id === suggestedAreaId) ?? false
@@ -71,18 +87,18 @@ export function AssignDriverModal({
       ...active.filter(servesArea),
       ...active.filter((d) => !servesArea(d)),
     ]
-  }, [allDrivers, suggestedAreaId, driverSearch, plannedDriverId])
+  }, [allDrivers, suggestedAreaId, driverSearch, plannedDriverId, recFor])
 
   const handleAssign = async () => {
     if (!selectedDriverId || count === 0) return
     try {
       if (forShipments) {
-        await planShipmentDriver.mutateAsync({ shipmentIds: shipmentIds!, driverId: selectedDriverId })
+        await planShipmentDriver.mutateAsync({ shipmentIds: shipmentIds!, driverId: selectedDriverId, ...(plannedDate ? { plannedDeliveryDate: plannedDate } : {}), reason: reason.trim() || undefined })
       } else if (isPlan) {
-        await planDeliveryDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId })
+        await planDeliveryDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId, ...(plannedDate ? { plannedDeliveryDate: plannedDate } : {}), reason: reason.trim() || undefined })
       } else {
         await runGuarded((overrideReason) =>
-          assignDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId, overrideReason }),
+          assignDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId, overrideReason, reason: reason.trim() || undefined }),
         )
       }
       onAssigned?.()
@@ -172,7 +188,7 @@ export function AssignDriverModal({
                     <span className="rounded-[var(--radius-sm)] bg-[var(--color-info-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-info-text)]">
                       Planned
                     </span>
-                  ) : i === 0 && suggestedAreaId && !plannedDriverId && (
+                  ) : i === 0 && (suggestedAreaId || (recFor.get(driver.id)?.score ?? 0) > 0) && !plannedDriverId && (
                     <span className="rounded-[var(--radius-sm)] bg-[var(--color-success-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-success-text)]">
                       Suggested
                     </span>
@@ -181,11 +197,25 @@ export function AssignDriverModal({
                 <span className="text-[12px] text-[var(--color-text-muted)]">
                   {driver.phone} · {areaLabels}
                 </span>
+                {recFor.get(driver.id) ? (
+                  <span className="text-[11px] text-[var(--color-text-muted)]">{recFor.get(driver.id)!.reasons.join(' · ')}</span>
+                ) : null}
               </button>
             )
           })
         )}
       </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {isPlan ? (
+          <label className="flex flex-col gap-1 text-[13px]">Planned delivery day
+            <input type="date" className={inputClassName} value={plannedDate} onChange={(e) => setPlannedDate(e.target.value)} />
+          </label>
+        ) : null}
+        <label className={cn('flex flex-col gap-1 text-[13px]', isPlan ? '' : 'sm:col-span-2')}>Reason {isPlan ? '(optional)' : '(needed when changing a driver)'}
+          <input className={inputClassName} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="e.g. driver sick, closer route" />
+        </label>
+      </div>
+      <p className="mt-2 text-[11px] text-[var(--color-text-muted)]">Suggestions only help: they use the driver's service areas, deliveries already in the same area and open workload.</p>
     </Modal>
     </>
   )

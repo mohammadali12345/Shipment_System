@@ -21,6 +21,7 @@ const createCustomerSchema = z.object({
   goodsPaymentArrangement: z.enum(['FULL_PAYMENT', 'DEPOSIT_PARTIAL', 'CREDIT_DEBT']).optional(),
   airShippingRatePerKg: z.preprocess(emptyToUndefined, zRatePerKg().optional()),
   seaShippingRatePerKg: z.preprocess(emptyToUndefined, zRatePerKg().optional()),
+  landShippingRatePerKg: z.preprocess(emptyToUndefined, zRatePerKg().optional()),
   notes: zOptionalText(MAX_NOTE, 'The notes'),
   paymentRule: z.enum(['PAY_BEFORE_RELEASE', 'PAY_ON_DELIVERY', 'PAY_LATER', 'PARTIAL_ALLOWED']).optional(),
   creditLimit: z.preprocess(emptyToUndef, zMoney({ allowZero: true }).optional()),
@@ -37,6 +38,7 @@ const updateCustomerSchema = createCustomerSchema.omit({ codeNumber: true }).par
   paymentDueDays: zWholeNumber({ max: 365, label: 'The payment due days' }).nullable().optional(),
   airShippingRatePerKg: z.preprocess(emptyToNull, zRatePerKg().nullable().optional()),
   seaShippingRatePerKg: z.preprocess(emptyToNull, zRatePerKg().nullable().optional()),
+  landShippingRatePerKg: z.preprocess(emptyToNull, zRatePerKg().nullable().optional()),
   defaultCurrencyId: z.string().uuid().optional().nullable(),
 })
 

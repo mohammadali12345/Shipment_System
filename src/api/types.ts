@@ -94,11 +94,12 @@ export interface ApiCustomerListItem {
   area?: ApiArea | null
   defaultCurrencyId?: string | null
   defaultCurrency?: ApiCurrency | null
-  preferredShippingMethod?: 'AIR' | 'SEA' | null
+  preferredShippingMethod?: 'AIR' | 'SEA' | 'LAND' | null
   paymentTerms?: string | null
   goodsPaymentArrangement?: 'FULL_PAYMENT' | 'DEPOSIT_PARTIAL' | 'CREDIT_DEBT' | null
   airShippingRatePerKg?: string | null
   seaShippingRatePerKg?: string | null
+  landShippingRatePerKg?: string | null
   notes?: string | null
   internalNotes?: string | null
   status: CustomerStatus
@@ -319,7 +320,7 @@ export interface ApiShipmentListItem {
   shipmentNumber: string
   customerId: string
   merchantId: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   goodsTypeId: string
   description: string
   parcels: number
@@ -402,7 +403,7 @@ export interface ApiLoadListItem {
   createdAt?: string
   id: string
   loadNumber: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   origin?: string | null
   destination?: string | null
   status: string
@@ -413,6 +414,13 @@ export interface ApiLoadListItem {
   airportPort?: { id: string; name: string } | null
   arrivalProcessedAt?: string | null
   actualArrivalDate?: string | null
+  /** Carrier (airline / trucking company) and its reference: AWB, CMR, B/L or truck plate. */
+  carrierName?: string | null
+  transportReference?: string | null
+  /** Where the load actually arrived (depot, airport). */
+  arrivalLocation?: string | null
+  /** The depot finished counting every shipment of this load (separate from physical arrival). */
+  verifiedAt?: string | null
   _count?: { shipments: number; deliveries: number }
 }
 
@@ -495,8 +503,18 @@ export interface ApiDeliveryListItem {
   exceptionReason?: string | null
   /** The new planned day when Rescheduled (YYYY-MM-DD). */
   rescheduledFor?: string | null
+  /** Planned delivery day (dispatch plan; YYYY-MM-DD at noon UTC). */
+  plannedDeliveryDate?: string | null
+  /** The depot handed the goods to this driver (depot handover). */
+  goodsHandedOverAt?: string | null
+  goodsHandedOverDriverId?: string | null
+  /** What the office decided the driver collects (Finance / dispatch view). */
+  collection?: ApiCollectionView | null
+  /** Driver accounts only: the one amount to collect and how (no internal costs). */
+  driverCard?: ApiDriverCard
+  notes?: string | null
   createdAt: string
-  customer?: { id: string; code: string; name: string; phone: string }
+  customer?: { id: string; code: string; name: string; phone: string; secondaryPhone?: string | null; address?: string | null; locationNotes?: string | null }
   driver?: { id: string; code: string; name: string; phone?: string; status?: string } | null
   plannedDriver?: { id: string; name: string } | null
   area?: ApiArea | null
@@ -509,9 +527,36 @@ export interface ApiDeliveryListItem {
     parcels: number
     pieces: number
     weightKg: string
-    finalShippingCharge: string
+    finalShippingCharge?: string
     status: string
+    packageBagNumber?: string | null
+    description?: string | null
   }
+}
+
+export type CollectionInstruction = 'FULL' | 'PARTIAL_ALLOWED' | 'NONE_ON_ACCOUNT' | 'SPECIAL_AMOUNT'
+
+export interface ApiCollectionView {
+  instruction: CollectionInstruction | null
+  defaultInstruction: CollectionInstruction | null
+  shippingLeft: string
+  goodsLeft: string
+  fullAmount: string
+  toCollectNow: string
+  partialAllowed: boolean
+  mustCollectBeforeDelivered: boolean
+  reason: string | null
+  setAt: string | null
+}
+
+export interface ApiDriverCard {
+  total: string
+  alreadyPaid: string
+  toCollect: string
+  partialAllowed: boolean
+  mustCollect: boolean
+  instruction: CollectionInstruction | null
+  note: string | null
 }
 
 export type ApiDeliveryDetail = ApiDeliveryListItem & {
@@ -844,7 +889,7 @@ export interface CurrencyAmountLine {
 export interface ApiDashboardLoad {
   id: string
   loadNumber: string
-  method: 'Air' | 'Sea'
+  method: 'Air' | 'Sea' | 'Land'
   status: string
   customers: number
   shipments: number
@@ -953,7 +998,7 @@ export interface ReportParams {
 
 export interface ApiPricingRule {
   id: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   ratePerKg: string
   currencyId: string
   currency: ApiCurrency
@@ -971,7 +1016,7 @@ export interface ApiNumberSequence {
 export interface ApiAirportPort {
   id: string
   name: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   active: boolean
 }
 

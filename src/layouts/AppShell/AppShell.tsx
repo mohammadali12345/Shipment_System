@@ -26,6 +26,7 @@ import {
   Upload,
   CalendarDays,
   MessageCircleMore,
+  Warehouse,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { PageContent } from '../../components/ui/PageContent'
@@ -108,6 +109,11 @@ const pageMeta: Record<string, PageMeta> = {
     subtitle:
       'Give jobs to drivers, follow them, and take payments from customers.',
     icon: PackageCheck,
+  },
+  '/depot': {
+    title: 'Depot',
+    subtitle: 'Expected loads, carton counts and discrepancies, then goods handed to each driver.',
+    icon: Warehouse,
   },
   '/warehouse-distribution': {
     title: 'Distribution',

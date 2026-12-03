@@ -7,7 +7,7 @@ export type ResolvedShippingRate = {
 }
 
 export function resolveShippingRatePerKg(input: {
-  customer: Pick<Customer, 'airShippingRatePerKg' | 'seaShippingRatePerKg'>
+  customer: Pick<Customer, 'airShippingRatePerKg' | 'seaShippingRatePerKg'> & Partial<Pick<Customer, 'landShippingRatePerKg'>>
   method: ShipmentMethod
   defaultRatePerKg: string | null | undefined
   manualOverride?: boolean
@@ -29,7 +29,9 @@ export function resolveShippingRatePerKg(input: {
   const customerRate =
     input.method === 'AIR'
       ? input.customer.airShippingRatePerKg?.toString()
-      : input.customer.seaShippingRatePerKg?.toString()
+      : input.method === 'LAND'
+        ? input.customer.landShippingRatePerKg?.toString()
+        : input.customer.seaShippingRatePerKg?.toString()
 
   if (customerRate) {
     return { ratePerKg: money(customerRate).toFixed(4), source: 'CUSTOMER' }

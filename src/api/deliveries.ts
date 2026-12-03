@@ -11,6 +11,14 @@ export interface AssignDriverInput {
   deliveryIds: string[]
   driverId: string
   overrideReason?: string
+  /** Required when a delivery already has another driver (kept in the audit). */
+  reason?: string
+}
+
+export interface PlanOptions {
+  /** Planned delivery day (YYYY-MM-DD); null clears it; leave out to keep it. */
+  plannedDeliveryDate?: string | null
+  reason?: string
 }
 
 export interface UpdateDeliveryStatusInput {
@@ -51,10 +59,10 @@ export const deliveriesApi = {
   get: (id: string, signal?: AbortSignal) =>
     apiRequest<ApiDeliveryDetail>(`/deliveries/${id}`, { signal }),
 
-  assignDriver: (deliveryId: string, driverId: string, overrideReason?: string) =>
+  assignDriver: (deliveryId: string, driverId: string, overrideReason?: string, reason?: string) =>
     apiRequest<ApiDeliveryListItem>(`/deliveries/${deliveryId}/assign-driver`, {
       method: 'POST',
-      body: { driverId, overrideReason },
+      body: { driverId, overrideReason, reason },
     }),
 
   bulkAssignDriver: (input: AssignDriverInput) =>
@@ -64,16 +72,16 @@ export const deliveriesApi = {
     }),
 
   /** Plans a driver for shipments whose load has not arrived yet; nothing is activated. */
-  bulkPlanShipmentDriver: (shipmentIds: string[], driverId: string | null) =>
+  bulkPlanShipmentDriver: (shipmentIds: string[], driverId: string | null, options: PlanOptions = {}) =>
     apiRequest<{ data: Array<{ id: string; plannedDriverId: string | null }> }>('/deliveries/bulk-plan-shipment-driver', {
       method: 'POST',
-      body: { shipmentIds, driverId },
+      body: { shipmentIds, driverId, ...options },
     }),
 
-  bulkPlanDriver: (deliveryIds: string[], driverId: string | null) =>
+  bulkPlanDriver: (deliveryIds: string[], driverId: string | null, options: PlanOptions = {}) =>
     apiRequest<{ data: ApiDeliveryListItem[] }>('/deliveries/bulk-plan-driver', {
       method: 'POST',
-      body: { deliveryIds, driverId },
+      body: { deliveryIds, driverId, ...options },
     }),
 
   updateStatus: (deliveryId: string, input: UpdateDeliveryStatusInput) =>

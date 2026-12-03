@@ -166,6 +166,7 @@ export function EditShipmentDrawer({
             <select className={inputClassName} value={method} onChange={(e) => setMethod(e.target.value)}>
               <option value="Air">Air</option>
               <option value="Sea">Sea</option>
+              <option value="Land">Land</option>
             </select>
           </FormField>
         ) : null}

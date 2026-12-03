@@ -196,6 +196,15 @@ export function CustomerSimpleForm({
             placeholder="Default rule"
           />
         </FormField>
+        <FormField label="Land rate / kg" hint="Leave empty to use the default Land pricing rule">
+          <input
+            className={inputClassName}
+            inputMode="decimal"
+            value={form.landShippingRatePerKg}
+            onChange={(e) => setField('landShippingRatePerKg', e.target.value)}
+            placeholder="Default rule"
+          />
+        </FormField>
         <FormField label="Notes">
           <textarea
             className={textareaClassName}

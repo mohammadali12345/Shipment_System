@@ -203,6 +203,7 @@ export const ROUTE_PERMISSIONS: Record<string, Permission> = {
   // the page guard let in only Admin / Owner, so other roles met a link that then refused them.
   '/whatsapp-history': 'orders:read',
   '/warehouse-distribution': 'deliveries:read',
+  '/depot': 'arrival:read',
   '/merchant-payables': 'finance:read',
   '/cashboxes/daily': 'finance:read',
   // Department workspaces (each queue inside is also limited by the person's own read rights).

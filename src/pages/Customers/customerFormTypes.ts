@@ -15,6 +15,7 @@ export interface CustomerFormValues {
   goodsPaymentArrangement: CustomerGoodsArrangement
   airShippingRatePerKg: string
   seaShippingRatePerKg: string
+  landShippingRatePerKg: string
   notes: string
   paymentRule: PaymentRule
   creditLimit: string
@@ -76,6 +77,7 @@ export function emptyCustomerForm(): CustomerFormValues {
     goodsPaymentArrangement: '',
     airShippingRatePerKg: '',
     seaShippingRatePerKg: '',
+    landShippingRatePerKg: '',
     notes: '',
     paymentRule: 'PAY_ON_DELIVERY',
     creditLimit: '',
@@ -101,6 +103,7 @@ export function customerFormToCreateInput(form: CustomerFormValues) {
     goodsPaymentArrangement: form.goodsPaymentArrangement || undefined,
     airShippingRatePerKg: form.airShippingRatePerKg.trim() || undefined,
     seaShippingRatePerKg: form.seaShippingRatePerKg.trim() || undefined,
+    landShippingRatePerKg: form.landShippingRatePerKg.trim() || undefined,
     notes: form.notes.trim() || undefined,
     paymentRule: form.paymentRule || undefined,
     creditLimit: form.creditLimit.trim() || undefined,

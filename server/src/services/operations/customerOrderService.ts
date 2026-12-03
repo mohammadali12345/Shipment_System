@@ -1,3 +1,4 @@
+import { checkFee, postTransferFee, type FeeBorneBy } from '../finance/transferFee.js'
 import {
   type Prisma,
   type PrismaClient,
@@ -437,6 +438,9 @@ export async function recordOrderDeposit(
     cashboxAccountId?: string | null
     /** Same key twice (a double click, a retry) records the deposit once. */
     clientMutationId?: string | null
+    /** Fee taken by the money-transfer service (see transferFee.ts). */
+    transferFee?: string
+    feeBorneBy?: FeeBorneBy
   },
 ): Promise<void> {
   return financialTransaction(prisma, async (tx) => {
@@ -452,6 +456,8 @@ export async function recordOrderDeposit(
 
     const amt = money(input.amount)
     if (amt.lte(0)) throw new AppError('INVALID_AMOUNT', 'Deposit amount must be greater than zero.', 400)
+    const fee = checkFee(amt, input.transferFee, input.feeBorneBy)
+    if (fee.gt(0) && !input.cashboxAccountId) throw new AppError('CASHBOX_REQUIRED', 'Select the cashbox that received the deposit (the amount after the fee).', 422)
 
     // A deposit is money received, so it must reach the ledger: without a cashbox or a currency it was only
     // added to the order's "deposit collected" figure and never lowered the customer's balance.
@@ -495,14 +501,18 @@ export async function recordOrderDeposit(
         type: 'COLLECTION',
         referenceType: 'MANUAL',
         referenceId: customerOrderId,
-        description: `Deposit received — order ${order.orderNumber}`,
-        debit: amt,
+        description: `Deposit received — order ${order.orderNumber}${fee.gt(0) ? ` (after a ${fee.toFixed(2)} transfer fee)` : ''}`,
+        debit: money(amt.minus(fee)),
         credit: 0,
         currencyId,
         occurredAt: now,
         createdById: input.userId,
         clientMutationId: input.clientMutationId ? `${input.clientMutationId}:cashbox` : undefined,
       })
+      if (fee.gt(0)) {
+        const anchor = await tx.ledgerEntry.findFirst({ where: { accountId: customerAccount.id, referenceType: 'MANUAL', referenceId: customerOrderId, type: 'ADVANCE', occurredAt: now }, orderBy: { entryNumber: 'desc' } })
+        await postTransferFee(tx, { customerAccountId: customerAccount.id, currencyId, fee, borneBy: input.feeBorneBy!, referenceId: customerOrderId, occurredAt: now, createdById: input.userId, label: `deposit on order ${order.orderNumber}`, clientMutationId: input.clientMutationId ? `${input.clientMutationId}:transfer` : undefined, sourceType: 'DepositTransferFee', sourceId: anchor!.id })
+      }
     }
 
     await writeAudit(tx, {

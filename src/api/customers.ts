@@ -15,6 +15,7 @@ export interface CreateCustomerInput {
   goodsPaymentArrangement?: 'FULL_PAYMENT' | 'DEPOSIT_PARTIAL' | 'CREDIT_DEBT'
   airShippingRatePerKg?: string | null
   seaShippingRatePerKg?: string | null
+  landShippingRatePerKg?: string | null
   notes?: string
   paymentRule?: PaymentRule
   creditLimit?: string | null

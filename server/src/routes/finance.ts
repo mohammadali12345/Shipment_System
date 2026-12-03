@@ -171,6 +171,8 @@ export async function financeRoutes(app: FastifyInstance) {
       cashboxAccountId: z.string().uuid().optional(),
       appliesTo: z.enum(['SHIPPING', 'GOODS']).optional(),
       allowCredit: z.boolean().optional(),
+      transferFee: z.string().regex(/^\d+(\.\d{1,2})?$/, 'The transfer fee must be a positive number').optional(),
+      feeBorneBy: z.enum(['CUSTOMER', 'COMPANY']).optional(),
     }).parse(request.body)
     const target = await app.prisma.account.findUnique({ where: { id: body.accountId }, select: { type: true } })
     if (target?.type === 'CUSTOMER' && !body.appliesTo) {

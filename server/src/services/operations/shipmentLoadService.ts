@@ -123,7 +123,7 @@ export async function createShipment(
     customerId: string
     merchantId: string
     goodsTypeId: string
-    method: 'AIR' | 'SEA'
+    method: 'AIR' | 'SEA' | 'LAND'
     description: string
     parcels: number
     pieces: number
@@ -392,7 +392,7 @@ export async function unassignShipmentsFromLoad(
 export async function createLoad(
   prisma: PrismaClient,
   input: {
-    method: 'AIR' | 'SEA'
+    method: 'AIR' | 'SEA' | 'LAND'
     origin?: string
     destination?: string
     airportPortId?: string
@@ -410,8 +410,8 @@ export async function createLoad(
       if (existing) return existing
     }
 
-    const entityKey = input.method === 'AIR' ? 'air_load' : 'sea_load'
-    const prefix = input.method === 'AIR' ? 'AIR-' : 'SEA-'
+    const entityKey = input.method === 'AIR' ? 'air_load' : input.method === 'LAND' ? 'land_load' : 'sea_load'
+    const prefix = input.method === 'AIR' ? 'AIR-' : input.method === 'LAND' ? 'LAND-' : 'SEA-'
     const loadNumber = await nextNumber(tx, entityKey, prefix, 4)
 
     const load = await tx.load.create({
@@ -530,13 +530,14 @@ export async function getLoadDetail(prisma: PrismaClient, id: string) {
 }
 
 async function buildLoadSummary(prisma: PrismaClient, where: Prisma.LoadWhereInput) {
-  const [total, air, sea, active] = await Promise.all([
+  const [total, air, sea, land, active] = await Promise.all([
     prisma.load.count({ where }),
     prisma.load.count({ where: { ...where, method: 'AIR' } }),
     prisma.load.count({ where: { ...where, method: 'SEA' } }),
+    prisma.load.count({ where: { ...where, method: 'LAND' } }),
     prisma.load.count({ where: { ...where, status: { not: 'CLOSED' } } }),
   ])
-  return { total, air, sea, active }
+  return { total, air, sea, land, active }
 }
 
 export async function listLoads(
@@ -567,6 +568,8 @@ export async function listLoads(
       { loadNumber: { contains: input.search, mode: 'insensitive' } },
       { origin: { contains: input.search, mode: 'insensitive' } },
       { destination: { contains: input.search, mode: 'insensitive' } },
+      { transportReference: { contains: input.search, mode: 'insensitive' } },
+      { carrierName: { contains: input.search, mode: 'insensitive' } },
     ]
   }
 

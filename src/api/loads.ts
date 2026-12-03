@@ -18,7 +18,7 @@ export interface UpdateLoadInput {
 }
 
 export interface CreateLoadInput {
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   origin?: string
   destination?: string
   airportPortId?: string

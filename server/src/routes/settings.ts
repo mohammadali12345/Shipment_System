@@ -52,7 +52,7 @@ export async function settingsRoutes(app: FastifyInstance) {
   })
 
   app.post('/airports-ports', { preHandler: [app.authenticate, requirePermission('settings:write')] }, async (request) => {
-    const body = z.object({ name: zName(), method: z.enum(['AIR', 'SEA']) }).parse(request.body)
+    const body = z.object({ name: zName(), method: z.enum(['AIR', 'SEA', 'LAND']) }).parse(request.body)
     return serialize(await settingsService.createAirportPort(app.prisma, body, request.authUser!.id))
   })
 
@@ -74,7 +74,7 @@ export async function settingsRoutes(app: FastifyInstance) {
 
   app.post('/pricing-rules', { preHandler: [app.authenticate, requirePermission('settings:write')] }, async (request) => {
     const body = z.object({
-      method: z.enum(['AIR', 'SEA']),
+      method: z.enum(['AIR', 'SEA', 'LAND']),
       ratePerKg: zRatePerKg(),
       currencyId: z.string().uuid(),
       goodsTypeId: z.string().uuid().nullable().optional(),
@@ -97,7 +97,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     const body = z.object({
       customerId: z.string().uuid(),
       goodsTypeId: z.string().uuid(),
-      method: z.enum(['AIR', 'SEA']),
+      method: z.enum(['AIR', 'SEA', 'LAND']),
       ratePerKg: zRatePerKg(),
       currencyId: z.string().uuid(),
     }).parse(request.body)

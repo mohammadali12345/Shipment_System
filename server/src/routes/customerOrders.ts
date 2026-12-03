@@ -195,6 +195,8 @@ export async function customerOrderRoutes(app: FastifyInstance) {
     notes: zOptionalText(MAX_NOTE, 'The notes'),
     cashboxAccountId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
     clientMutationId: z.string().min(8).max(100).optional(),
+    transferFee: z.string().regex(/^\d+(\.\d{1,2})?$/, 'The transfer fee must be a positive number').optional(),
+    feeBorneBy: z.enum(['CUSTOMER', 'COMPANY']).optional(),
   })
 
   app.post('/:id/deposit', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
@@ -205,6 +207,8 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       notes: body.notes ?? null,
       cashboxAccountId: body.cashboxAccountId ?? null,
       clientMutationId: body.clientMutationId ?? null,
+      transferFee: body.transferFee,
+      feeBorneBy: body.feeBorneBy,
       userId: request.authUser!.id,
     })
     return serialize({ ok: true })

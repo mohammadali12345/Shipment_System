@@ -18,7 +18,7 @@ interface Props {
   onClose: () => void
   loadId: string
   loadNumber: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
 }
 
 /** Pick shipments that are waiting for a load (same method) and put them on this load. */

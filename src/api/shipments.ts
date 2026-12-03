@@ -15,7 +15,7 @@ export interface CreateShipmentInput {
   customerId: string
   merchantId: string
   goodsTypeId: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   description: string
   parcels: number
   pieces: number
@@ -112,7 +112,7 @@ export interface UpdateShipmentInput {
   receivedAt?: string
   merchantId?: string
   customerId?: string
-  method?: 'AIR' | 'SEA'
+  method?: 'AIR' | 'SEA' | 'LAND'
   goodsTypeId?: string
   parcels?: number
   pieces?: number

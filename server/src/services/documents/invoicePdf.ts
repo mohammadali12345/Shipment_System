@@ -135,7 +135,7 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
   y += 12
 
   // ---- customer
-  const shipMethods = [...new Set(snapshot.shipments.map((s) => (s.method === 'AIR' ? 'Air' : 'Sea')))].join(' / ')
+  const shipMethods = [...new Set(snapshot.shipments.map((s) => ((s.method === 'AIR' ? 'Air' : s.method === 'LAND' ? 'Land' : 'Sea'))))].join(' / ')
   put(doc, 'Invoice to', M, y, 100, { size: 8, color: st.muted })
   y += 11
   put(doc, snapshot.customer.name, M, y, 330, { size: 12, bold: true, color: st.text })

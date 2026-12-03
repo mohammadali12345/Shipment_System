@@ -1,3 +1,4 @@
+import { checkFee, postTransferFee, type FeeBorneBy } from './transferFee.js'
 import { SYSTEM_EXPENSE_KEYS } from '../master/settingsService.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
@@ -282,7 +283,7 @@ export async function getAccountLedger(
     : new Set<string>()
   const data = page.map((e) => ({
     ...e,
-    depositOrderId: e.referenceType === 'MANUAL' && e.referenceId && orderIds.has(e.referenceId) ? e.referenceId : null,
+    depositOrderId: e.referenceType === 'MANUAL' && (e.type === 'ADVANCE' || e.type === 'COLLECTION') && e.referenceId && orderIds.has(e.referenceId) ? e.referenceId : null,
   }))
   const balance = await getAccountBalance(prisma, accountId)
   const party = mapAccountParty(account)
@@ -324,6 +325,9 @@ export async function recordPayment(
     allowCredit?: boolean
     /** The person holds the approve right (needed above the Admin-set approval limit). */
     canApprove?: boolean
+    /** Fee taken by the money-transfer service on a customer's payment (see transferFee.ts). */
+    transferFee?: string
+    feeBorneBy?: FeeBorneBy
   },
 ) {
   return financialTransaction(prisma, async (tx) => {
@@ -351,6 +355,11 @@ export async function recordPayment(
 
     const amount = money(input.amount)
     if (amount.lte(0)) throw new AppError('INVALID_AMOUNT', 'Amount must be greater than zero.', 400)
+    const fee = customerPays ? checkFee(amount, input.transferFee, input.feeBorneBy) : money(0)
+    if (!customerPays && input.transferFee && money(input.transferFee).gt(0)) throw new AppError('FEE_NOT_SUPPORTED', 'A transfer fee applies only to money a customer sends.', 422)
+    if (fee.gt(0) && !input.cashboxAccountId) throw new AppError('CASHBOX_REQUIRED', 'Select the cashbox that received the money (the amount after the fee).', 422)
+    // A fee the customer bears is charged too, so it counts in what the customer owes before this payment.
+    const feeOwed = fee.gt(0) && input.feeBorneBy === 'CUSTOMER' ? fee : money(0)
 
     const isCash = input.paymentMethod.toLowerCase().includes('cash')
     if (isCash && !input.cashboxAccountId) {
@@ -364,8 +373,9 @@ export async function recordPayment(
     const owedNow = (await getAccountBalance(tx, account.id)).balance
     let creditPart = money(0)
     if (customerPays) {
-      if (amount.gt(owedNow.gt(0) ? owedNow : 0)) {
-        creditPart = money(amount.minus(owedNow.gt(0) ? owedNow : 0))
+      const owedWithFee = money(owedNow.plus(feeOwed))
+      if (amount.gt(owedWithFee.gt(0) ? owedWithFee : 0)) {
+        creditPart = money(amount.minus(owedWithFee.gt(0) ? owedWithFee : 0))
         if (!input.allowCredit) {
           throw new AppError(
             'CUSTOMER_OVERPAYMENT',
@@ -413,8 +423,8 @@ export async function recordPayment(
         type: 'PAYMENT',
         referenceType: 'MANUAL',
         referenceId: entry.id,
-        description: customerPays ? `Cash in — ${description}` : `Cash out — ${description}`,
-        debit: customerPays ? amount : 0,
+        description: customerPays ? `Cash in — ${description}${fee.gt(0) ? ` (after a ${fee.toFixed(2)} transfer fee)` : ''}` : `Cash out — ${description}`,
+        debit: customerPays ? money(amount.minus(fee)) : 0,
         credit: customerPays ? 0 : amount,
         currencyId: account.currencyId,
         occurredAt: input.occurredAt ?? new Date(),
@@ -428,8 +438,11 @@ export async function recordPayment(
       action: 'PAYMENT',
       entityType: 'LedgerEntry',
       entityId: entry.id,
-      afterJson: entry,
+      afterJson: { ...entry, transferFee: fee.toFixed(2), feeBorneBy: fee.gt(0) ? input.feeBorneBy : null },
     })
+    if (fee.gt(0)) {
+      await postTransferFee(tx, { customerAccountId: account.id, currencyId: account.currencyId, fee, borneBy: input.feeBorneBy!, referenceId: entry.id, occurredAt: input.occurredAt ?? new Date(), createdById: input.createdById, label: `payment ${entry.entryNumber}`, clientMutationId: input.clientMutationId, sourceType: 'PaymentTransferFee', sourceId: entry.id })
+    }
 
     // P0-2: a shipping payment at the office changes what is left at the door of this customer's deliveries.
     if (customerPays && account.customerId) await refreshDeliveryPaymentStatuses(tx, [account.customerId])

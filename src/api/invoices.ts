@@ -19,7 +19,7 @@ export interface ApiInvoiceShipmentLine {
   shipmentId: string
   shipmentNumber: string
   date: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   parcels: number
   weightKg: string
   ratePerKg: string
@@ -83,7 +83,7 @@ export interface ApiInvoiceableShipment {
   shipmentNumber: string
   createdAt: string
   status: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   parcels: number
   weightKg: string
   finalShippingCharge: string

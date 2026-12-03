@@ -23,7 +23,7 @@ export interface Merchant {
   status?: 'active' | 'inactive'
 }
 
-export type ShipmentMethod = 'Air' | 'Sea'
+export type ShipmentMethod = 'Air' | 'Sea' | 'Land'
 
 export type ShipmentStatus =
   | 'received'

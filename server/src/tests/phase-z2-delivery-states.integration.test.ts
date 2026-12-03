@@ -190,7 +190,9 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Delivery states (isolat
   it('a held delivery can be given to another driver and keeps its state', async () => {
     const d = await assigned()
     expect((await patch('lebanon', d.delivery.id, { status: 'DELAYED', reason: 'Driver is ill' })).statusCode).toBe(200)
-    await assignDriver(prisma, d.delivery.id, { driverId: otherDriverId, userId: w.lebanon })
+    // Reassigning needs a written reason (3 Dec 2026), kept in the audit.
+    await expect(assignDriver(prisma, d.delivery.id, { driverId: otherDriverId, userId: w.lebanon })).rejects.toMatchObject({ code: 'REASSIGN_REASON_REQUIRED' })
+    await assignDriver(prisma, d.delivery.id, { driverId: otherDriverId, userId: w.lebanon, reason: 'Driver is ill' })
     const row = await state(d.delivery.id)
     expect(row.deliveryStatus).toBe('DELAYED')
     expect(row.driverId).toBe(otherDriverId)

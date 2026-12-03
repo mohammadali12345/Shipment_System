@@ -1,3 +1,4 @@
+import { Truck } from 'lucide-react'
 import { Anchor, PlaneTakeoff } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -29,7 +30,7 @@ import { multiplyMoney } from '../../lib/decimalMath'
 import { goodsValueInput, parseWeightInput, weightInputError } from '../../lib/weightInput'
 import { cn } from '../../lib/cn'
 
-type ShipmentMethodUi = 'Air' | 'Sea'
+type ShipmentMethodUi = 'Air' | 'Sea' | 'Land'
 
 /** Display-only estimate (exact decimal arithmetic, same rounding as the server); the backend stores the official charge. */
 function previewMultiply(ratePerKg: string, weightKg: string): string {
@@ -161,6 +162,7 @@ export function CreateShipmentPage() {
     defaultRatePerKg: pricingRule?.ratePerKg,
     customerAirRate: selectedCustomer?.airShippingRatePerKg,
     customerSeaRate: selectedCustomer?.seaShippingRatePerKg,
+    customerLandRate: selectedCustomer?.landShippingRatePerKg,
   })
   const ratePerKg = rateResolved.ratePerKg
   const currencyCode = pricingRule?.currency?.code ?? defaultCurrency?.code ?? 'USD'
@@ -376,8 +378,8 @@ export function CreateShipmentPage() {
         <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
           <SectionHeading label="Shipment Details" accent="transport" />
           <div className="mt-4 flex gap-2">
-            {(['Air', 'Sea'] as const).map((m) => {
-              const Icon = m === 'Air' ? PlaneTakeoff : Anchor
+            {(['Air', 'Sea', 'Land'] as const).map((m) => {
+              const Icon = m === 'Air' ? PlaneTakeoff : m === 'Land' ? Truck : Anchor
               return (
                 <button
                   key={m}

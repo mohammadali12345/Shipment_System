@@ -20,7 +20,7 @@ export interface DashboardAnalytics {
   shipments: {
     perDay: Array<{ date: string; received: number; delivered: number }>
     byStatus: Array<{ status: string; count: number }>
-    byMethod: Array<{ method: 'AIR' | 'SEA'; count: number; weightKg: string }>
+    byMethod: Array<{ method: 'AIR' | 'SEA' | 'LAND'; count: number; weightKg: string }>
   } | null
   money: {
     currencies: Array<{
@@ -31,7 +31,7 @@ export interface DashboardAnalytics {
     }>
   } | null
   /** Status breakdowns for the module overview bands. Counts only; each needs its module's read permission. */
-  loads: { byStatus: Array<{ status: string; count: number }>; byMethod: Array<{ method: 'AIR' | 'SEA'; count: number }> } | null
+  loads: { byStatus: Array<{ status: string; count: number }>; byMethod: Array<{ method: 'AIR' | 'SEA' | 'LAND'; count: number }> } | null
   receivings: { byStatus: Array<{ status: string; count: number }> } | null
   deliveries: { byStatus: Array<{ status: string; count: number }> } | null
   /** Expenses dated this calendar month (business time zone), not reversed, per office and currency. */

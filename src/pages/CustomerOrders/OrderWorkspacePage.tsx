@@ -58,7 +58,7 @@ export function OrderWorkspacePage() {
   const setTab = (t: Tab) => setTabParam(t === 'goods' ? null : t)
   const [receivingId, setReceivingId] = useUrlParam('receiving')
   const [addMerchantOpen, setAddMerchantOpen] = useState(false)
-  const [loadTarget, setLoadTarget] = useState<{ shipmentIds: string[]; method: 'AIR' | 'SEA'; weightKg: string } | null>(null)
+  const [loadTarget, setLoadTarget] = useState<{ shipmentIds: string[]; method: 'AIR' | 'SEA' | 'LAND'; weightKg: string } | null>(null)
   const [driverTarget, setDriverTarget] = useState<{ deliveryIds: string[]; plannedDriverId?: string | null } | null>(null)
   const assignToLoad = useAssignShipmentsToLoad()
   const { showToast } = useApp()

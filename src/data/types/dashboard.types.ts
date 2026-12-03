@@ -23,7 +23,7 @@ export type ShippingLoadStatus = 'on-the-way' | 'loading' | 'arrived'
 
 export interface ShippingLoad {
   id: string
-  method: 'Air' | 'Sea'
+  method: 'Air' | 'Sea' | 'Land'
   customers: number
   parcels: number
   weight: string

@@ -71,13 +71,14 @@ export function mapApiStatus(
 }
 
 export function mapMethodLabel(method: string): string {
-  return method === 'AIR' ? 'Air' : method === 'SEA' ? 'Sea' : method
+  return method === 'AIR' ? 'Air' : method === 'SEA' ? 'Sea' : method === 'LAND' ? 'Land' : method
 }
 
-export function mapMethodToApi(method: string): 'AIR' | 'SEA' | undefined {
+export function mapMethodToApi(method: string): 'AIR' | 'SEA' | 'LAND' | undefined {
   if (method === 'all') return undefined
   if (method === 'Air' || method === 'AIR') return 'AIR'
   if (method === 'Sea' || method === 'SEA') return 'SEA'
+  if (method === 'Land' || method === 'LAND') return 'LAND'
   return undefined
 }
 

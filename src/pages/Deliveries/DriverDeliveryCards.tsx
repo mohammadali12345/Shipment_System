@@ -69,15 +69,21 @@ function JobCard({
   const failed = d.deliveryStatus === 'FAILED'
   const held = d.deliveryStatus === 'DELAYED' || d.deliveryStatus === 'RESCHEDULED'
   const earning = d.driverEarningAmount ?? '0'
+  // The office's collection decision: ONE amount for the driver (driverCard comes only on driver accounts).
+  const card = d.driverCard
+  const toCollect = card?.toCollect ?? atDoor
+  const mustCollectFirst = Boolean(card?.mustCollect && compareDecimalStrings(toCollect, '0') > 0)
+  const noCollect = card?.instruction === 'NONE_ON_ACCOUNT'
 
   return (
     <article className="ui-card panel-enter flex flex-col gap-3.5 p-4 shadow-[var(--shadow-card)]" aria-label={`Delivery for ${d.customer?.name ?? 'customer'}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[17px] leading-snug font-bold text-[var(--color-text-primary)]">{d.customer?.name ?? 'Customer'}</h3>
+          <h3 className="text-[17px] leading-snug font-bold text-[var(--color-text-primary)]">{d.customer?.name ?? 'Customer'}{d.customer?.code ? <span className="ml-1.5 text-[12px] font-semibold text-[var(--color-text-muted)]">{d.customer.code}</span> : null}</h3>
           <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-[var(--color-text-muted)]">
             <Package className="size-3.5 shrink-0" aria-hidden />
-            {d.shipment?.shipmentNumber ?? '—'}
+            {d.deliveryNumber ? `${d.deliveryNumber} · ` : ''}{d.shipment?.shipmentNumber ?? '—'}
+            {d.shipment?.packageBagNumber ? ` · bag ${d.shipment.packageBagNumber}` : ''}
             {d.shipment?.parcels ? ` · ${d.shipment.parcels} parcel${d.shipment.parcels === 1 ? '' : 's'}` : ''}
           </p>
         </div>
@@ -107,9 +113,22 @@ function JobCard({
 
       <p className="flex items-start gap-2 text-[13px] text-[var(--color-text-secondary)]">
         <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <span>{[d.deliveryAddressSnapshot, d.area?.name].filter(Boolean).join(' · ') || 'No address saved. Call the customer.'}</span>
+        <span>{[d.deliveryAddressSnapshot, d.area?.name].filter(Boolean).join(' · ') || 'No address saved. Call the customer.'}{d.customer?.locationNotes ? ` — ${d.customer.locationNotes}` : ''}</span>
       </p>
+      {d.notes ? <p className="rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] px-3 py-2 text-[13px]">Note: {d.notes}</p> : null}
 
+      {card ? (
+        <div className={cn('rounded-[var(--radius-md)] px-3.5 py-3', compareDecimalStrings(toCollect, '0') > 0 ? 'bg-[var(--color-warning-bg)]' : 'bg-[var(--color-success-bg)]')}>
+          <p className="text-[12px] font-semibold text-[var(--color-text-secondary)]">{noCollect ? 'Do not collect' : compareDecimalStrings(toCollect, '0') > 0 ? 'Collect now' : 'Nothing to collect'}</p>
+          <p className="text-[1.8rem] leading-tight font-bold tabular-nums text-[var(--color-text-primary)]" data-testid="driver-to-collect">{formatMoney(toCollect, code)}</p>
+          <dl className="mt-1 grid grid-cols-2 gap-x-3 text-[12px] text-[var(--color-text-secondary)]">
+            <dt>Total</dt><dd className="text-right tabular-nums">{formatMoney(card.total, code)}</dd>
+            <dt>Already paid</dt><dd className="text-right tabular-nums">{formatMoney(card.alreadyPaid, code)}</dd>
+          </dl>
+          {card.note ? <p className="mt-1 text-[12px] font-semibold text-[var(--color-text-primary)]">{card.note}</p> : null}
+          {Number.parseFloat(earning) > 0 ? <p className="mt-0.5 text-[12px] text-[var(--color-success-text)]">Your earning for this job: {formatMoney(earning, code)}</p> : null}
+        </div>
+      ) : (
       <div className={cn('rounded-[var(--radius-md)] px-3.5 py-3', left ? 'bg-[var(--color-warning-bg)]' : 'bg-[var(--color-success-bg)]')}>
         <p className="text-[12px] font-semibold text-[var(--color-text-secondary)]">{left ? 'Customer still owes' : 'Customer has paid'}</p>
         <p className="text-[1.6rem] leading-tight font-bold tabular-nums text-[var(--color-text-primary)]">
@@ -119,6 +138,7 @@ function JobCard({
         {depositPaid ? <p className="mt-0.5 text-[12px] text-[var(--color-text-secondary)]">{formatMoney(depositPaid, code)} paid from the customer's deposit. Do not collect it again.</p> : null}
         {Number.parseFloat(earning) > 0 ? <p className="mt-0.5 text-[12px] text-[var(--color-success-text)]">Your earning for this job: {formatMoney(earning, code)}</p> : null}
       </div>
+      )}
 
       {held ? (
         <p className="rounded-[var(--radius-md)] bg-[var(--color-warning-bg)] px-3 py-2 text-[13px] text-[var(--color-warning-text)]">
@@ -137,10 +157,10 @@ function JobCard({
             <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => onStatus(d.id, 'OUT_FOR_DELIVERY')}>
               <Truck className="size-5" aria-hidden /> Start delivery
             </button>
-          ) : left ? (
+          ) : (card ? compareDecimalStrings(toCollect, '0') > 0 : left) ? (
             <>
-              <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => onCollect(d)}>Collect payment</button>
-              <button type="button" className={BTN_OUTLINE} disabled={busy} onClick={() => onStatus(d.id, 'DELIVERED')}>Mark delivered</button>
+              <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => onCollect(d)}>{card?.partialAllowed ? 'Collect (full or part)' : 'Collect payment'}</button>
+              <button type="button" className={BTN_OUTLINE} disabled={busy || mustCollectFirst} title={mustCollectFirst ? 'Collect first, or call the office' : undefined} onClick={() => onStatus(d.id, 'DELIVERED')}>Mark delivered</button>
             </>
           ) : (
             <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => onStatus(d.id, 'DELIVERED')}>

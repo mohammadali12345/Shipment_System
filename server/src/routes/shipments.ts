@@ -26,7 +26,7 @@ const createShipmentDirectSchema = z.object({
   customerId: z.string().uuid(),
   merchantId: z.string().uuid(),
   goodsTypeId: z.string().uuid(),
-  method: z.enum(['AIR', 'SEA']),
+  method: z.enum(['AIR', 'SEA', 'LAND']),
   description: optionalText('Goods'),
   parcels: zWholeNumber({ min: 1, max: 100000, label: 'Parcels' }),
   pieces: zWholeNumber({ min: 1, max: 1000000, label: 'Pieces' }),
@@ -129,7 +129,7 @@ export async function shipmentRoutes(app: FastifyInstance) {
     receivedAt: z.string().datetime().optional(),
     merchantId: z.string().uuid().optional(),
     customerId: z.string().uuid().optional(),
-    method: z.enum(['AIR', 'SEA']).optional(),
+    method: z.enum(['AIR', 'SEA', 'LAND']).optional(),
     goodsTypeId: z.string().uuid().optional(),
     parcels: zWholeNumber({ min: 1, max: 100000, label: 'Parcels' }).optional(),
     pieces: zWholeNumber({ min: 1, max: 1000000, label: 'Pieces' }).optional(),
@@ -232,7 +232,7 @@ export async function shipmentRoutes(app: FastifyInstance) {
 
 export async function loadRoutes(app: FastifyInstance) {
   const createLoadSchema = z.object({
-    method: z.enum(['AIR', 'SEA']),
+    method: z.enum(['AIR', 'SEA', 'LAND']),
     origin: zOptionalText(MAX_NAME, 'The origin'),
     destination: zOptionalText(MAX_NAME, 'The destination'),
     airportPortId: z.string().uuid().optional(),

@@ -462,7 +462,7 @@ export async function createShipmentFromReceiving(
   prisma: PrismaClient,
   receivingId: string,
   input: {
-    method: 'AIR' | 'SEA'
+    method: 'AIR' | 'SEA' | 'LAND'
     shippingCurrencyId: string
     deliveryFee?: string
     additionalFees?: string

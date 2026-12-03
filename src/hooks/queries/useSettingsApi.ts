@@ -101,7 +101,7 @@ export function useUpdateExpenseCategory() {
 export function useCreateAirportPort() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { name: string; method: 'AIR' | 'SEA' }) => settingsApi.createAirportPort(input),
+    mutationFn: (input: { name: string; method: 'AIR' | 'SEA' | 'LAND' }) => settingsApi.createAirportPort(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.settings }),
   })
 }

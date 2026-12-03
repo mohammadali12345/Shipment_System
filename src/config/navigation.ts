@@ -94,6 +94,7 @@ const SIDEBAR_GROUPS: SidebarGroupDef[] = [
     label: 'Deliveries',
     icon: Truck,
     items: [
+      { label: 'Depot', path: '/depot' },
       { label: 'Warehouse Distribution', path: '/warehouse-distribution' },
       { label: 'Deliveries & Collections', path: '/deliveries' },
       { label: 'Drivers', path: '/drivers' },

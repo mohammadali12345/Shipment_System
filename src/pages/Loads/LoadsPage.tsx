@@ -1,3 +1,4 @@
+import { Truck } from 'lucide-react'
 import { Activity, Download, MoreHorizontal, Package, PlaneTakeoff, Plus, Ship } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useUrlState } from '../../hooks/useUrlState'
@@ -38,9 +39,9 @@ import { CreateLoadDrawer } from './CreateLoadDrawer'
 
 const PAGE_SIZE = 25
 
-type MethodTab = 'all' | 'Air' | 'Sea'
+type MethodTab = 'all' | 'Air' | 'Sea' | 'Land'
 
-const METHOD_ICONS = { all: Package, Air: PlaneTakeoff, Sea: Ship } as const
+const METHOD_ICONS = { all: Package, Air: PlaneTakeoff, Sea: Ship, Land: Truck } as const
 
 const STATUS_TABS: { value: LoadStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All Statuses' },
@@ -94,6 +95,7 @@ export function LoadsPage() {
       total: summary?.total ?? 0,
       air: summary?.air ?? 0,
       sea: summary?.sea ?? 0,
+      land: (summary as { land?: number } | undefined)?.land ?? 0,
       active: summary?.active ?? 0,
     }),
     [summary],
@@ -164,6 +166,7 @@ export function LoadsPage() {
             { value: 'all', label: 'All', icon: METHOD_ICONS.all, count: kpis.total },
             { value: 'Air', label: 'Air', icon: METHOD_ICONS.Air, count: kpis.air },
             { value: 'Sea', label: 'Sea', icon: METHOD_ICONS.Sea, count: kpis.sea },
+            { value: 'Land', label: 'Land', icon: METHOD_ICONS.Land, count: kpis.land },
           ]}
         />
         <div className="flex flex-wrap gap-2">

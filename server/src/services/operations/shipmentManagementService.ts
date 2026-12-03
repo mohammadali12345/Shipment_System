@@ -117,7 +117,7 @@ export async function updateShipmentManaged(
     receivedAt?: Date
     merchantId?: string
     customerId?: string
-    method?: 'AIR' | 'SEA'
+    method?: 'AIR' | 'SEA' | 'LAND'
     goodsTypeId?: string
     parcels?: number
     pieces?: number
@@ -401,5 +401,43 @@ export async function deleteShipmentSafe(prisma: PrismaClient, id: string, userI
     entityType: 'Shipment',
     entityId: id,
     beforeJson: shipment,
+  })
+}
+
+/**
+ * Weight correction (3 Dec 2026): the actual weight differs from what was recorded. Allowed until the load arrives —
+ * also on a loaded shipment — with a written reason, and re-prices the shipping at the shipment's own rate and fees.
+ * Refused once the shipping charge is posted (arrival), a delivery or collection exists, or the shipment is on a live
+ * invoice: from then on the difference is a credit note (lower) or an additional fee (higher) from Finance.
+ */
+export async function correctShipmentWeight(prisma: PrismaClient, id: string, input: { weightKg: string; reason: string; userId: string }) {
+  const reason = input.reason?.trim() ?? ''
+  if (reason.length < 3) throw new AppError('REASON_REQUIRED', 'Write why the weight is corrected (at least 3 characters).', 422)
+  const w = weight(parseWeightInput(input.weightKg))
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM shipments WHERE id = ${id}::uuid FOR UPDATE`
+    const s = await tx.shipment.findUnique({ where: { id }, include: { load: true, delivery: true, _count: { select: { collections: true } } } })
+    if (!s) throw new AppError('SHIPMENT_NOT_FOUND', 'Shipment not found.', 404)
+    if (s.archivedAt) throw new AppError('SHIPMENT_ARCHIVED', 'This shipment is archived.', 409)
+    const posted = await tx.ledgerEntry.count({ where: { referenceType: 'SHIPMENT', referenceId: id } })
+    if (s.load?.arrivalProcessedAt || posted > 0 || s.delivery || s._count.collections > 0) {
+      throw new AppError('WEIGHT_LOCKED', 'The shipping charge is already posted (the load arrived). Correct the difference with a credit note or an additional fee in Finance.', 409)
+    }
+    const invoiced = await tx.invoice.findFirst({ where: { shipmentIds: { has: id }, void: null }, select: { invoiceNumber: true } })
+    if (invoiced) throw new AppError('WEIGHT_INVOICED', `This shipment is on invoice ${invoiced.invoiceNumber}. Void the invoice first, or correct the difference in Finance.`, 409)
+    if (w.equals(s.weightKg.toString())) throw new AppError('VALIDATION_ERROR', 'The weight is unchanged.', 400)
+    const rate = money(s.shippingRatePerKg.toString())
+    const calculated = calculateShippingCharge({ weightKg: w, ratePerKg: rate, deliveryFee: money(s.deliveryFee.toString()), additionalFees: money(s.additionalFees.toString()), discount: money(s.discount.toString()) })
+    if (calculated.lt(0)) throw new AppError('CHARGE_NEGATIVE', 'With this weight the discount is larger than the charge. Ask Finance to change the discount.', 422)
+    const updated = await tx.shipment.update({
+      where: { id },
+      data: { weightKg: w.toString(), baseShippingCharge: money(w.mul(rate)).toString(), calculatedShippingCharge: calculated.toString(), finalShippingCharge: calculated.toString() },
+    })
+    await writeAudit(tx, {
+      userId: input.userId, action: 'UPDATE', entityType: 'Shipment', entityId: id,
+      beforeJson: { weightKg: s.weightKg, finalShippingCharge: s.finalShippingCharge },
+      afterJson: { weightKg: updated.weightKg, finalShippingCharge: updated.finalShippingCharge, weightCorrection: true, reason },
+    })
+    return updated
   })
 }

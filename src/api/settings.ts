@@ -30,7 +30,7 @@ export const settingsApi = {
   updateExpenseCategory: (id: string, input: { name?: string; active?: boolean }) =>
     apiRequest<ApiExpenseCategory>(`/settings/expense-categories/${id}`, { method: 'PATCH', body: input }),
 
-  createAirportPort: (input: { name: string; method: 'AIR' | 'SEA' }) =>
+  createAirportPort: (input: { name: string; method: 'AIR' | 'SEA' | 'LAND' }) =>
     apiRequest<{ id: string; name: string; method: string; active: boolean }>(
       '/settings/airports-ports',
       { method: 'POST', body: input },

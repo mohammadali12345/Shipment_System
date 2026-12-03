@@ -175,16 +175,18 @@ export async function getReport(
     }
 
     case 'air-vs-sea': {
-      const [air, sea] = await Promise.all([
+      const [air, sea, land] = await Promise.all([
         prisma.shipment.count({ where: { method: 'AIR' } }),
         prisma.shipment.count({ where: { method: 'SEA' } }),
+        prisma.shipment.count({ where: { method: 'LAND' } }),
       ])
       return {
         data: [
           { label: 'Air Shipments', value: String(air) },
           { label: 'Sea Shipments', value: String(sea) },
+          { label: 'Land Shipments', value: String(land) },
         ],
-        pagination: paginationMeta(1, 2, 2),
+        pagination: paginationMeta(1, 3, 3),
       }
     }
 

@@ -367,6 +367,7 @@ export function CustomerProfilePage() {
     goodsPaymentArrangement?: 'FULL_PAYMENT' | 'DEPOSIT_PARTIAL' | 'CREDIT_DEBT'
     airShippingRatePerKg?: string | null
     seaShippingRatePerKg?: string | null
+    landShippingRatePerKg?: string | null
     notes?: string
     status: CustomerStatus
     statusReason: string | null
@@ -496,6 +497,7 @@ export function CustomerProfilePage() {
             ['Goods arrangement', goodsArrangementLabel(customer.goodsPaymentArrangement)],
             ['Air rate / kg', customer.airShippingRatePerKg ?? 'Default rule'],
             ['Sea rate / kg', customer.seaShippingRatePerKg ?? 'Default rule'],
+            ['Land rate / kg', customer.landShippingRatePerKg ?? 'Default rule'],
             ['Notes', customer.notes ?? '—'],
             ['Created', formatDateTime(customer.createdAt)],
           ].map(([label, value]) => (

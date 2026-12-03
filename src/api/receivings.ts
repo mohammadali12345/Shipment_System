@@ -51,7 +51,7 @@ export interface CreateReceivingInput {
 
 export interface CreateShipmentFromReceivingInput {
   overrideReason?: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   shippingCurrencyId: string
   deliveryFee?: string
   additionalFees?: string

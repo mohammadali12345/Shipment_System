@@ -1,3 +1,4 @@
+import { goodsPortionAllowed } from './collectionPlan.js'
 import { guardCashboxDate } from './cashboxDayService.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { Decimal, computePaymentStatus, d, money } from '../../utils/decimal.js'
@@ -217,9 +218,15 @@ export async function recordCollection(
     // Allow overpayment: the amount applied to this delivery is capped at what's left at the door.
     // Any excess is a future-order deposit credited to the customer's account.
     const appliedToDelivery = amount.gt(remaining) ? remaining : amount
-    const futureDeposit = money(amount.minus(appliedToDelivery))
+    // Collection instruction (3 Dec 2026, collectionPlan.ts): when the office set what the driver collects, the money
+    // beyond the shipping also pays this shipment's goods still owed. It is posted as a goods payment, so the approved
+    // office-goods rule applies it (goods only, oldest goods first) and it is never counted as shipping.
+    const goodsRoom = await goodsPortionAllowed(tx, delivery.id)
+    const afterShipping = money(amount.minus(appliedToDelivery))
+    const goodsPart = afterShipping.gt(goodsRoom) ? goodsRoom : afterShipping
+    const futureDeposit = money(afterShipping.minus(goodsPart))
     if (futureDeposit.gt(0) && !input.confirmAdvance) {
-      if (remaining.lte(0)) {
+      if (remaining.lte(0) && goodsRoom.lte(0)) {
         throw new AppError(
           'DELIVERY_ALREADY_PAID',
           'Nothing is left to collect on this delivery: it is already paid (at the door, at the office or from the customer’s deposit). Do not collect again. If the customer really wants to leave money on account, confirm it as an advance.',
@@ -228,7 +235,7 @@ export async function recordCollection(
       }
       throw new AppError(
         'COLLECTION_EXCEEDS_DUE',
-        `Only ${remaining.toFixed(2)} is left to collect. The extra ${futureDeposit.toFixed(2)} is recorded only if you confirm the customer wants to keep it on account as an advance.`,
+        `Only ${money(remaining.plus(goodsRoom)).toFixed(2)} is left to collect. The extra ${futureDeposit.toFixed(2)} is recorded only if you confirm the customer wants to keep it on account as an advance.`,
         422,
       )
     }
@@ -280,6 +287,24 @@ export async function recordCollection(
         occurredAt: collection.collectedAt,
         createdById: input.createdById,
         appliesTo: 'SHIPPING',
+      })
+    }
+
+    // Goods money collected at the door with the shipping (collection instruction): a goods payment on the account.
+    if (goodsPart.gt(0)) {
+      await createLedgerEntry(tx, {
+        accountId: account.id,
+        type: 'PAYMENT',
+        referenceType: 'COLLECTION',
+        referenceId: collection.id,
+        description: `Collection ${collectionNumber} — goods payment at delivery`,
+        debit: 0,
+        credit: goodsPart,
+        currencyId: delivery.currencyId,
+        occurredAt: collection.collectedAt,
+        createdById: input.createdById,
+        appliesTo: 'GOODS',
+        clientMutationId: input.clientMutationId ? `${input.clientMutationId}-goods` : undefined,
       })
     }
 

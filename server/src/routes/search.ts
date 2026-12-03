@@ -59,7 +59,7 @@ export async function searchRoutes(app: FastifyInstance) {
             items: rows.map((s) => ({
               id: s.id,
               title: s.shipmentNumber,
-              subtitle: `${s.customerNameSnapshot ?? 'Customer'} · ${s.method === 'AIR' ? 'Air' : 'Sea'} · ${s.status.toLowerCase().replace(/_/g, ' ')}`,
+              subtitle: `${s.customerNameSnapshot ?? 'Customer'} · ${(s.method === 'AIR' ? 'Air' : s.method === 'LAND' ? 'Land' : 'Sea')} · ${s.status.toLowerCase().replace(/_/g, ' ')}`,
               to: `/shipments/${s.id}`,
             })),
           })),
@@ -69,7 +69,7 @@ export async function searchRoutes(app: FastifyInstance) {
       jobs.push(
         app.prisma.load
           .findMany({
-            where: { OR: [{ loadNumber: ci }, { origin: ci }, { destination: ci }] },
+            where: { OR: [{ loadNumber: ci }, { origin: ci }, { destination: ci }, { transportReference: ci }, { carrierName: ci }] },
             take: LIMIT,
             orderBy: { createdAt: 'desc' },
             select: { id: true, loadNumber: true, method: true, status: true },
@@ -80,7 +80,7 @@ export async function searchRoutes(app: FastifyInstance) {
             items: rows.map((l) => ({
               id: l.id,
               title: l.loadNumber,
-              subtitle: `${l.method === 'AIR' ? 'Air' : 'Sea'} · ${l.status.toLowerCase().replace(/_/g, ' ')}`,
+              subtitle: `${(l.method === 'AIR' ? 'Air' : l.method === 'LAND' ? 'Land' : 'Sea')} · ${l.status.toLowerCase().replace(/_/g, ' ')}`,
               to: `/loads/${l.id}`,
             })),
           })),
@@ -209,7 +209,7 @@ export async function searchRoutes(app: FastifyInstance) {
       if (d) return serialize({ match: { type: 'delivery', id: d.id, label: d.deliveryNumber ?? d.shipment.shipmentNumber, to: `/deliveries?q=${encodeURIComponent(d.shipment.shipmentNumber)}` } })
     }
     if (role !== 'DRIVER' && can('loads:read')) {
-      const l = await app.prisma.load.findFirst({ where: { loadNumber: eq }, select: { id: true, loadNumber: true } })
+      const l = await app.prisma.load.findFirst({ where: { OR: [{ loadNumber: eq }, { transportReference: eq }] }, select: { id: true, loadNumber: true } })
       if (l) return serialize({ match: { type: 'load', id: l.id, label: l.loadNumber, to: `/loads/${l.id}` } })
     }
     return serialize({ match: null })

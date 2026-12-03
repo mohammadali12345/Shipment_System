@@ -485,6 +485,7 @@ export async function createCustomer(
     goodsPaymentArrangement?: 'FULL_PAYMENT' | 'DEPOSIT_PARTIAL' | 'CREDIT_DEBT'
     airShippingRatePerKg?: string
     seaShippingRatePerKg?: string
+    landShippingRatePerKg?: string
     notes?: string
     paymentRule?: 'PAY_BEFORE_RELEASE' | 'PAY_ON_DELIVERY' | 'PAY_LATER' | 'PARTIAL_ALLOWED'
     creditLimit?: string | null
@@ -541,6 +542,7 @@ export async function createCustomer(
           airShippingRatePerKg: input.airShippingRatePerKg
             ? money(input.airShippingRatePerKg).toFixed(4)
             : undefined,
+          landShippingRatePerKg: input.landShippingRatePerKg ? money(input.landShippingRatePerKg).toFixed(4) : null,
           seaShippingRatePerKg: input.seaShippingRatePerKg
             ? money(input.seaShippingRatePerKg).toFixed(4)
             : undefined,
@@ -597,11 +599,12 @@ export async function updateCustomer(
     locationNotes: string | null
     areaId: string | null
     defaultCurrencyId: string | null
-    preferredShippingMethod: 'AIR' | 'SEA' | null
+    preferredShippingMethod: 'AIR' | 'SEA' | 'LAND' | null
     paymentTerms: string | null
     goodsPaymentArrangement: 'FULL_PAYMENT' | 'DEPOSIT_PARTIAL' | 'CREDIT_DEBT' | null
     airShippingRatePerKg: string | null
     seaShippingRatePerKg: string | null
+    landShippingRatePerKg?: string | null
     notes: string | null
     internalNotes: string | null
     status: 'ACTIVE' | 'INACTIVE' | 'ON_HOLD' | 'BLOCKED'
@@ -614,7 +617,7 @@ export async function updateCustomer(
   const before = await prisma.customer.findFirst({ where: { id, deletedAt: null } })
   if (!before) throw new AppError('CUSTOMER_NOT_FOUND', 'Customer not found.', 404)
 
-  const { userId, canManageRules, airShippingRatePerKg, seaShippingRatePerKg, creditLimit, ...rest } = input
+  const { userId, canManageRules, airShippingRatePerKg, seaShippingRatePerKg, landShippingRatePerKg, creditLimit, ...rest } = input
 
   // Rules that protect the business can only be changed by someone authorised to approve exceptions.
   const changesRule =
@@ -641,6 +644,9 @@ export async function updateCustomer(
   }
   if (airShippingRatePerKg !== undefined) {
     data.airShippingRatePerKg = airShippingRatePerKg == null ? null : money(airShippingRatePerKg).toFixed(4)
+  }
+  if (landShippingRatePerKg !== undefined) {
+    data.landShippingRatePerKg = landShippingRatePerKg == null ? null : money(landShippingRatePerKg).toFixed(4)
   }
   if (seaShippingRatePerKg !== undefined) {
     data.seaShippingRatePerKg = seaShippingRatePerKg == null ? null : money(seaShippingRatePerKg).toFixed(4)

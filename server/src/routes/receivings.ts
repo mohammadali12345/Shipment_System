@@ -57,7 +57,7 @@ const createReceivingSchema = z.object({
 })
 
 const createShipmentSchema = z.object({
-  method: z.enum(['AIR', 'SEA']),
+  method: z.enum(['AIR', 'SEA', 'LAND']),
   shippingCurrencyId: z.string().uuid(),
   deliveryFee: z.string().optional(),
   additionalFees: z.string().optional(),

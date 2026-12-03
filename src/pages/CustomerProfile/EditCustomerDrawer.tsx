@@ -21,6 +21,7 @@ interface EditCustomerDrawerProps {
     goodsPaymentArrangement?: 'FULL_PAYMENT' | 'DEPOSIT_PARTIAL' | 'CREDIT_DEBT'
     airShippingRatePerKg?: string | null
     seaShippingRatePerKg?: string | null
+    landShippingRatePerKg?: string | null
     notes?: string
     status: CustomerStatus
     statusReason: string | null
@@ -46,6 +47,7 @@ function customerToForm(customer: ApiCustomerDetail): CustomerFormValues {
         : '',
     airShippingRatePerKg: customer.airShippingRatePerKg ?? '',
     seaShippingRatePerKg: customer.seaShippingRatePerKg ?? '',
+    landShippingRatePerKg: customer.landShippingRatePerKg ?? '',
     notes: customer.notes ?? '',
     paymentRule: customer.paymentRule ?? 'PAY_ON_DELIVERY',
     creditLimit: customer.creditLimit ?? '',
@@ -113,6 +115,7 @@ export function EditCustomerDrawer({
       goodsPaymentArrangement: form.goodsPaymentArrangement || undefined,
       airShippingRatePerKg: form.airShippingRatePerKg.trim() || null,
       seaShippingRatePerKg: form.seaShippingRatePerKg.trim() || null,
+      landShippingRatePerKg: form.landShippingRatePerKg.trim() || null,
       notes: form.notes.trim() || undefined,
       status: customer.status === 'INACTIVE' ? 'INACTIVE' : form.status,
       statusReason: form.status === 'ON_HOLD' || form.status === 'BLOCKED' ? form.statusReason.trim() : null,

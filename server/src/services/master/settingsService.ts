@@ -117,7 +117,7 @@ export async function updateGoodsType(
 
 export async function createAirportPort(
   prisma: PrismaClient,
-  input: { name: string; method: 'AIR' | 'SEA' },
+  input: { name: string; method: 'AIR' | 'SEA' | 'LAND' },
   userId: string,
 ) {
   const row = await prisma.airportPort.create({ data: input })
@@ -156,7 +156,7 @@ export async function updatePricingRule(
 
 export async function createPricingRule(
   prisma: PrismaClient,
-  input: { method: 'AIR' | 'SEA'; ratePerKg: string; currencyId: string; goodsTypeId?: string | null; effectiveFrom?: string },
+  input: { method: 'AIR' | 'SEA' | 'LAND'; ratePerKg: string; currencyId: string; goodsTypeId?: string | null; effectiveFrom?: string },
   userId: string,
 ) {
   const row = await prisma.pricingRule.create({

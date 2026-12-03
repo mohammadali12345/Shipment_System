@@ -31,6 +31,7 @@ import { masterDataRoutes } from './routes/masterData.js'
 
 import { receivingRoutes } from './routes/receivings.js'
 
+import { operationsFlowRoutes } from './routes/operationsFlow.js'
 import { shipmentRoutes, loadRoutes } from './routes/shipments.js'
 
 import { deliveryRoutes } from './routes/deliveries.js'
@@ -389,6 +390,7 @@ export async function buildApp() {
     await api.register(importRoutes, { prefix: '/imports' })
 
     await api.register(customerOrderRoutes, { prefix: '/customer-orders' })
+    await api.register(operationsFlowRoutes)
 
     await api.register(webhookRoutes, { prefix: '/webhooks' })
     await api.register(whatsappNotificationRoutes, { prefix: '/whatsapp-notifications' })

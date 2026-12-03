@@ -1,3 +1,4 @@
+import { adjustmentEntries } from './goodsCostService.js'
 import { guardCashboxDate } from './cashboxDayService.js'
 import { voidLossExpense } from './lossExpense.js'
 import type { LedgerEntry, Prisma, PrismaClient } from '@prisma/client'
@@ -28,7 +29,7 @@ import { assertSettlementReversible, hasLiveGoodsReturns, restoreAfterSettlement
  *  - the reversal is dated when it is made, so earlier days and closed reports are never rewritten.
  */
 
-export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT', 'CREDIT_NOTE', 'GOODS_RETURN_SETTLEMENT', 'DRIVER_SHORTAGE_ACTION', 'HANDOVER_SHORTAGE'] as const
+export const REVERSAL_KINDS = ['COLLECTION', 'EXPENSE', 'TRANSFER', 'HANDOVER', 'GOODS_FUNDING', 'CASH_MOVEMENT', 'LEDGER_ENTRY', 'ORDER_DEPOSIT', 'CREDIT_NOTE', 'GOODS_RETURN_SETTLEMENT', 'DRIVER_SHORTAGE_ACTION', 'HANDOVER_SHORTAGE', 'GOODS_COST_ADJUSTMENT'] as const
 
 /** P0-6 (owner decision): only the Admin and the Owner may reverse an order deposit, always with a written reason. */
 export const ORDER_DEPOSIT_REVERSER_ROLES = ['ADMIN', 'OWNER'] as const
@@ -73,8 +74,9 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
           const delivery = await t.delivery.findUniqueOrThrow({ where: { id: collection.deliveryId } })
           // Only the part applied to the delivery comes off it. An overpayment was posted as an ADVANCE on the
           // customer account (reversed with the other entries) and never added to the delivery's collected amount.
+          // Goods money taken with the collection (a goods payment) was never part of the delivery's amount either.
           const advance = entries
-            .filter((e) => e.type === 'ADVANCE' && e.referenceType === 'COLLECTION')
+            .filter((e) => (e.type === 'ADVANCE' || (e.type === 'PAYMENT' && e.appliesTo === 'GOODS')) && e.referenceType === 'COLLECTION' && e.credit.gt(0))
             .reduce((sum, e) => sum.plus(e.credit.toString()), d(0))
           const applied = money(d(collection.amount.toString()).minus(advance))
           const newCollected = money(d(delivery.amountCollected.toString()).minus(applied))
@@ -195,7 +197,24 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
               goodsCommissionAmount: null,
             },
           })
+          // Additional goods costs were posted on the receiving and are reversed with it.
+          await t.goodsCostAdjustment.updateMany({ where: { receivingId: id, reversedAt: null }, data: { reversedAt: new Date() } })
         },
+      }
+    }
+    case 'GOODS_COST_ADJUSTMENT': {
+      const adj = await tx.goodsCostAdjustment.findUnique({ where: { id } })
+      if (!adj) throw new AppError('NOT_FOUND', 'Additional goods cost not found.', 404)
+      await lockRow(tx, 'receivings', adj.receivingId)
+      const fresh = await tx.goodsCostAdjustment.findUniqueOrThrow({ where: { id } })
+      if (fresh.reversedAt) throw alreadyReversed()
+      const entries = (await adjustmentEntries(tx, id)).filter((e) => !e.reversalId)
+      if (entries.length === 0) throw notReversible('The postings of this additional cost could not be found.')
+      return {
+        originalId: id,
+        entries,
+        describe: `additional goods cost ${fresh.adjustmentNumber}`,
+        restore: async (t) => { await t.goodsCostAdjustment.update({ where: { id }, data: { reversedAt: new Date() } }) },
       }
     }
     case 'CREDIT_NOTE': {
@@ -234,26 +253,28 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
       if (!order) throw new AppError('NOT_FOUND', 'Deposit not found (it does not belong to a customer order).', 404)
       if (leg.reversesEntryId) throw notReversible('This entry is itself a reversal. A reversal cannot be reversed; record a new entry instead.', 'REVERSAL_OF_REVERSAL')
       if (leg.reversalId) throw alreadyReversed()
-      const amount = leg.type === 'ADVANCE' ? leg.credit : leg.debit
       const customerLeg = leg.type === 'ADVANCE' ? leg : await tx.ledgerEntry.findFirst({
-        where: { referenceType: 'MANUAL', referenceId: orderId, type: 'ADVANCE', credit: amount, occurredAt: leg.occurredAt, reversalId: null, reversesEntryId: null, account: { type: 'CUSTOMER' } },
+        where: { referenceType: 'MANUAL', referenceId: orderId, type: 'ADVANCE', occurredAt: leg.occurredAt, reversalId: null, reversesEntryId: null, account: { type: 'CUSTOMER' } },
         orderBy: { entryNumber: 'asc' },
       })
+      // With a transfer fee the cashbox received less than the deposit: match the leg by order and time, not amount.
       const cashLeg = leg.type === 'COLLECTION' ? leg : await tx.ledgerEntry.findFirst({
-        where: { referenceType: 'MANUAL', referenceId: orderId, type: 'COLLECTION', debit: amount, occurredAt: leg.occurredAt, reversalId: null, reversesEntryId: null, account: { type: 'INTERNAL' } },
+        where: { referenceType: 'MANUAL', referenceId: orderId, type: 'COLLECTION', occurredAt: leg.occurredAt, reversalId: null, reversesEntryId: null, account: { type: 'INTERNAL' } },
         orderBy: { entryNumber: 'asc' },
       })
       if (!customerLeg || !cashLeg) throw notReversible('Both postings of this deposit (customer and cashbox) could not be found, so it cannot be reversed safely. Contact support.')
+      const feeLeg = await tx.ledgerEntry.findFirst({ where: { referenceType: 'MANUAL', referenceId: orderId, type: 'ADDITIONAL_FEE', occurredAt: customerLeg.occurredAt, reversalId: null, reversesEntryId: null } })
       return {
         originalId: customerLeg.id,
-        entries: [customerLeg, cashLeg],
+        entries: [customerLeg, cashLeg, ...(feeLeg ? [feeLeg] : [])],
         describe: `deposit ${customerLeg.entryNumber} on order ${order.orderNumber}`,
         restore: async (t) => {
           const fresh = await t.customerOrder.findUniqueOrThrow({ where: { id: orderId } })
           const before = money(fresh.depositCollected.toString())
-          const after = money(before.minus(amount.toString()))
+          const after = money(before.minus(customerLeg.credit.toString()))
           if (after.lt(0)) throw new AppError('REVERSAL_BLOCKED', 'The order shows less deposit than this entry, so it cannot be reversed. Contact support.', 409)
           await t.customerOrder.update({ where: { id: orderId }, data: { depositCollected: after.toString() } })
+          await voidLossExpense(t, 'DepositTransferFee', customerLeg.id)
           await refreshOrderPayments(t, [orderId])
         },
       }
@@ -266,7 +287,7 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
       const manual = primary.referenceType === 'MANUAL' && !primary.referenceId && (REVERSIBLE_MANUAL_TYPES as readonly string[]).includes(primary.type)
       if (!manual) throw notReversible('Only payments, advances, repayments and driver payouts can be reversed this way. Use the matching reversal for collections, expenses, transfers, hand overs and goods funding.')
       const legs = await loadEntries(tx, { referenceType: 'MANUAL', referenceId: id, reversalId: null })
-      return { originalId: id, entries: [primary, ...legs], describe: `entry ${primary.entryNumber}`, restore: async () => {} }
+      return { originalId: id, entries: [primary, ...legs], describe: `entry ${primary.entryNumber}`, restore: async (t) => { await voidLossExpense(t, 'PaymentTransferFee', id) } }
     }
   }
 }

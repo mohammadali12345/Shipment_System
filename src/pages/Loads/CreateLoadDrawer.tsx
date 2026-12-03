@@ -1,3 +1,4 @@
+import { Truck } from 'lucide-react'
 import { Anchor, PlaneTakeoff } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { CreateLoadInput } from '../../api/loads'
@@ -16,7 +17,7 @@ interface CreateLoadDrawerProps {
 
 export function CreateLoadDrawer({ open, onClose, onSubmit, submitting }: CreateLoadDrawerProps) {
   const { data: airportsPorts = [] } = useAirportsPorts()
-  const [method, setMethod] = useState<'AIR' | 'SEA'>('AIR')
+  const [method, setMethod] = useState<'AIR' | 'SEA' | 'LAND'>('AIR')
 
   const filteredPorts = useMemo(
     () => airportsPorts.filter((port) => port.active && port.method === method),
@@ -25,7 +26,7 @@ export function CreateLoadDrawer({ open, onClose, onSubmit, submitting }: Create
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     const { form, fd } = readSubmitForm(e)
-    const selectedMethod = fd.get('method') as 'AIR' | 'SEA'
+    const selectedMethod = fd.get('method') as 'AIR' | 'SEA' | 'LAND'
     const departureDate = String(fd.get('departure') || '')
     const estimatedArrivalDate = String(fd.get('arrival') || '')
     const airportPortId = String(fd.get('airportPortId') || '')
@@ -74,8 +75,8 @@ export function CreateLoadDrawer({ open, onClose, onSubmit, submitting }: Create
       <form id="create-load-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
         <FormField label="Shipping Method" required>
           <div className="flex gap-2">
-            {(['AIR', 'SEA'] as const).map((m) => {
-              const Icon = m === 'AIR' ? PlaneTakeoff : Anchor
+            {(['AIR', 'SEA', 'LAND'] as const).map((m) => {
+              const Icon = m === 'AIR' ? PlaneTakeoff : m === 'LAND' ? Truck : Anchor
               return (
                 <label
                   key={m}
@@ -92,7 +93,7 @@ export function CreateLoadDrawer({ open, onClose, onSubmit, submitting }: Create
                     className="sr-only"
                   />
                   <Icon className="size-4" />
-                  {m === 'AIR' ? 'Air' : 'Sea'}
+                  {(m === 'AIR' ? 'Air' : m === 'LAND' ? 'Land' : 'Sea')}
                 </label>
               )
             })}

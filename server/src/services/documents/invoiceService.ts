@@ -49,7 +49,7 @@ export interface InvoiceShipmentLine {
   shipmentId: string
   shipmentNumber: string
   date: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   parcels: number
   weightKg: string
   ratePerKg: string

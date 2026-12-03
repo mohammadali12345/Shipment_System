@@ -7,7 +7,7 @@ export interface DashboardAnalytics {
   shipments: {
     perDay: Array<{ date: string; received: number; delivered: number }>
     byStatus: Array<{ status: string; count: number }>
-    byMethod: Array<{ method: 'AIR' | 'SEA'; count: number; weightKg: string }>
+    byMethod: Array<{ method: 'AIR' | 'SEA' | 'LAND'; count: number; weightKg: string }>
   } | null
   money: {
     currencies: Array<{
@@ -17,7 +17,7 @@ export interface DashboardAnalytics {
       days: Array<{ date: string; moneyIn: string; costs: string }>
     }>
   } | null
-  loads: { byStatus: Array<{ status: string; count: number }>; byMethod: Array<{ method: 'AIR' | 'SEA'; count: number }> } | null
+  loads: { byStatus: Array<{ status: string; count: number }>; byMethod: Array<{ method: 'AIR' | 'SEA' | 'LAND'; count: number }> } | null
   receivings: { byStatus: Array<{ status: string; count: number }> } | null
   deliveries: { byStatus: Array<{ status: string; count: number }> } | null
   expensesThisMonth: Array<{ office: string; code: string; amount: string; count: number }> | null

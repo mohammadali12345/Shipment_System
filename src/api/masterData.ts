@@ -44,13 +44,13 @@ export interface ApiExpenseCategory {
 export interface ApiAirportPort {
   id: string
   name: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   active: boolean
 }
 
 export interface ApiPricingRule {
   id: string
-  method: 'AIR' | 'SEA'
+  method: 'AIR' | 'SEA' | 'LAND'
   ratePerKg: string
   currencyId: string
   currency: ApiCurrency

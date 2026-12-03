@@ -439,9 +439,9 @@ export function notifyShipmentDispatched(
   phone: string | null | undefined,
   customerName: string,
   shipmentNumber: string,
-  method: 'AIR' | 'SEA',
+  method: 'AIR' | 'SEA' | 'LAND',
 ): Promise<NotificationResult> {
-  const methodLabel = method === 'AIR' ? 'جوي' : 'بحري'
+  const methodLabel = method === 'AIR' ? 'جوي' : method === 'LAND' ? 'بري' : 'بحري'
   return sendNotification(prisma, {
     entityType: 'Shipment',
     entityId: shipmentId,

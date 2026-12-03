@@ -1,3 +1,4 @@
+import { Truck } from 'lucide-react'
 import { Anchor, PlaneTakeoff, Ship } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { cardAccentVars, type AccentFamily } from '../../lib/accents'
@@ -65,7 +66,8 @@ interface MethodChipProps {
 export function MethodChip({ method, className, showLabel = true }: MethodChipProps) {
   const isAir = /air/i.test(method)
   const isSea = /sea|ship|ocean/i.test(method)
-  const Icon = isAir ? PlaneTakeoff : isSea ? Ship : Anchor
+  const isLand = /land|road|truck/i.test(method)
+  const Icon = isAir ? PlaneTakeoff : isLand ? Truck : isSea ? Ship : Anchor
 
   return (
     <span

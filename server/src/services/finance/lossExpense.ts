@@ -10,7 +10,7 @@ import { businessDate, dbDateFromDay } from '../../utils/businessDay.js'
  */
 export async function createLossExpense(
   tx: Prisma.TransactionClient,
-  input: { category: Extract<ExpenseCategory, 'CASH_DIFFERENCE' | 'DRIVER_SHORTAGE_WRITE_OFF' | 'GOODS_REFUND_WRITE_OFF'>; amount: Decimal; currencyId: string; description: string; sourceType: 'CashCount' | 'DriverShortageAction' | 'GoodsReturnSettlement'; sourceId: string; createdById: string; driverId?: string; merchantId?: string; office?: ExpenseOffice },
+  input: { category: Extract<ExpenseCategory, 'CASH_DIFFERENCE' | 'DRIVER_SHORTAGE_WRITE_OFF' | 'GOODS_REFUND_WRITE_OFF' | 'OTHER'>; amount: Decimal; currencyId: string; description: string; sourceType: 'CashCount' | 'DriverShortageAction' | 'GoodsReturnSettlement' | 'PaymentTransferFee' | 'DepositTransferFee'; sourceId: string; createdById: string; driverId?: string; merchantId?: string; office?: ExpenseOffice },
 ) {
   if (input.amount.lte(0)) return null
   const def = await tx.expenseCategoryDef.findUnique({ where: { key: input.category } })
