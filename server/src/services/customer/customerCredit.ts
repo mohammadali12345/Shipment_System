@@ -334,9 +334,9 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
           { type: 'SHIPPING_CHARGE', referenceType: 'SHIPMENT' },
         ],
       },
-      select: { id: true, accountId: true, type: true, referenceType: true, referenceId: true, debit: true, occurredAt: true, entryNumber: true },
+      select: { id: true, accountId: true, type: true, referenceType: true, referenceId: true, debit: true, occurredAt: true, entryNumber: true, clientMutationId: true },
       orderBy: [{ occurredAt: 'asc' }, { entryNumber: 'asc' }],
-    })
+    }).then((rows) => rows.filter((e) => !e.clientMutationId?.startsWith('gca:'))) // additional goods costs count as goods funding (extraCosts), not as a fee
     // A shipment's first SHIPPING_CHARGE is its check-in charge (the delivery); any later one is a manual fee.
     const seenShipment = new Set<string>()
     const shipmentIds = [...new Set(debits.filter((e) => e.referenceType === 'SHIPMENT' && e.referenceId).map((e) => e.referenceId!))]

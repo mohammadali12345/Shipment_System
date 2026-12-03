@@ -178,7 +178,10 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
       }
       const paymentIds = own.filter((e) => e.type === 'PAYMENT').map((e) => e.id)
       const cash = paymentIds.length ? await loadEntries(tx, { referenceType: 'RECEIVING', referenceId: { in: paymentIds }, reversalId: null }) : []
-      const entries = [...own, ...cash]
+      // Live additional goods costs on this receiving are reversed with the funding.
+      const liveAdjustments = await tx.goodsCostAdjustment.findMany({ where: { receivingId: id, reversedAt: null }, select: { id: true } })
+      const extra = (await Promise.all(liveAdjustments.map((a) => adjustmentEntries(tx, a.id)))).flat().filter((e) => !e.reversalId)
+      const entries = [...own, ...cash, ...extra]
       const anchor = own.find((e) => e.type === 'GOODS_CHARGE') ?? own[0]
       return {
         originalId: anchor.id,

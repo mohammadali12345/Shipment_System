@@ -45,10 +45,11 @@ const DEFAULT_FOR_RULE: Record<PaymentRule, CollectionInstruction | null> = {
   PAY_LATER: null,
 }
 
-function goodsLeftFor(credit: CustomerCredit, receivingId: string | null, customerId: string): Decimal {
+function goodsLeftFor(credit: CustomerCredit, receivingId: string | null, customerId: string, currencyId: string): Decimal {
   if (!receivingId) return money(0)
   const g = credit.byGoods.get(`${receivingId}|${customerId}`)
-  if (!g) return money(0)
+  // Goods in another currency than the delivery are never collected with it (they stay on the account).
+  if (!g || g.currencyId !== currencyId) return money(0)
   const left = money(g.funded.plus(g.commission).minus(g.refunded ?? 0).minus(g.office).minus(g.deposit))
   return left.gt(0) ? left : money(0)
 }
@@ -60,7 +61,7 @@ export async function collectionViews(db: Db, deliveryIds: string[]): Promise<Ma
   const rows = await db.delivery.findMany({
     where: { id: { in: deliveryIds } },
     select: {
-      id: true, customerId: true, amountDue: true, amountCollected: true, deliveryStatus: true, collectionInstruction: true, collectionAmount: true, collectionReason: true, collectionSetAt: true,
+      id: true, customerId: true, currencyId: true, amountDue: true, amountCollected: true, deliveryStatus: true, collectionInstruction: true, collectionAmount: true, collectionReason: true, collectionSetAt: true,
       customer: { select: { paymentRule: true } },
       shipment: { select: { receivingId: true, receivingLine: { select: { receivingId: true } } } },
     },
@@ -70,7 +71,7 @@ export async function collectionViews(db: Db, deliveryIds: string[]): Promise<Ma
   for (const r of rows) {
     const shippingLeft = ['CANCELLED', 'RETURNED'].includes(r.deliveryStatus) ? money(0) : leftAtDoor(r, credits.byDelivery.get(r.id))
     const receivingId = r.shipment?.receivingId ?? r.shipment?.receivingLine?.receivingId ?? null
-    const goodsLeft = goodsLeftFor(credits, receivingId, r.customerId)
+    const goodsLeft = goodsLeftFor(credits, receivingId, r.customerId, r.currencyId)
     const full = money(shippingLeft.plus(goodsLeft))
     const instr = r.collectionInstruction
     let toCollect = shippingLeft

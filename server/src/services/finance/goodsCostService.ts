@@ -9,7 +9,7 @@ import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh
 
 /**
  * Additional goods cost (3 Dec 2026): the merchant's real price was higher than the goods value recorded on a carton the
- * company funds. Posted once, as two legs on the receiving (so a reversal of the goods funding takes them too):
+ * company funds. Posted once, as two legs referencing the adjustment (a reversal of the goods funding takes them too):
  *  - the line's customer is charged the extra as goods (GOODS_CHARGE, appliesTo GOODS) — no commission is added;
  *  - the merchant is owed the extra (GOODS_CHARGE on the merchant account).
  * On a shared carton the extra belongs to one customer's own line only — another customer is never charged for it.
@@ -64,7 +64,8 @@ export async function addGoodsCostAdjustment(
       },
     })
     const now = new Date()
-    const common = { referenceType: 'RECEIVING' as const, referenceId: receivingId, currencyId, occurredAt: now, createdById: input.createdById }
+    // MANUAL + the adjustment id: the receiving's own goods charge is unique per account (index ux_ledger_goods_and_commission).
+    const common = { referenceType: 'MANUAL' as const, referenceId: row.id, currencyId, occurredAt: now, createdById: input.createdById }
     await createLedgerEntry(tx, {
       ...common, accountId: customerAccount.id, type: 'GOODS_CHARGE', appliesTo: 'GOODS', clientMutationId: adjustmentKey(row.id, 'customer'),
       description: `Additional goods cost ${adjustmentNumber} — ${receiving.receivingNumber} (${merchant.name}): ${reason}`,
