@@ -1,0 +1,163 @@
+[
+  {
+    "area": "8-fee",
+    "name": "A customer-borne fee is no company expense",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  },
+  {
+    "area": "8-fee",
+    "name": "A company-borne fee is a 2.00 non-cash company expense",
+    "expected": "2.00 nonCash",
+    "actual": "2.00 nonCash",
+    "result": "PASS"
+  },
+  {
+    "area": "8-fee",
+    "name": "A company-borne fee charges the customer nothing",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  },
+  {
+    "area": "8-fee",
+    "name": "A fee without saying who bore it is refused",
+    "expected": "422 FEE_BEARER_REQUIRED",
+    "actual": "422 FEE_BEARER_REQUIRED",
+    "result": "PASS"
+  },
+  {
+    "area": "8-fee",
+    "name": "A fee equal to the amount is refused",
+    "expected": "422 INVALID_FEE",
+    "actual": "422 INVALID_FEE",
+    "result": "PASS"
+  },
+  {
+    "area": "8-fee",
+    "name": "Reversing the payment voids the company fee expense",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "8-fee",
+    "name": "The deposit fee the company bore is a 1.50 company expense",
+    "expected": "1.50",
+    "actual": "1.50",
+    "result": "PASS"
+  },
+  {
+    "area": "8-fee",
+    "name": "Reversing the deposit voids its company fee expense",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "8-fee",
+    "name": "The order deposit is back to 50.00",
+    "expected": "50.00",
+    "actual": "50.00",
+    "result": "PASS"
+  },
+  {
+    "area": "8-gca",
+    "name": "A double-click records the extra cost once",
+    "expected": "1",
+    "actual": "1",
+    "result": "PASS"
+  },
+  {
+    "area": "8-gca",
+    "name": "An extra cost needs a reason",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "8-gca",
+    "name": "Finance sees amounts; Turkey sees the payment status only",
+    "expected": "true false",
+    "actual": "true false",
+    "result": "PASS"
+  },
+  {
+    "area": "8-gca",
+    "name": "Turkey's view carries no amount",
+    "expected": "[]",
+    "actual": "[]",
+    "result": "PASS"
+  },
+  {
+    "area": "8-gca",
+    "name": "On a shared carton the line must be chosen (no cross-charging)",
+    "expected": "422 LINE_REQUIRED",
+    "actual": "422 LINE_REQUIRED",
+    "result": "PASS"
+  },
+  {
+    "area": "8-gca",
+    "name": "The other customer of the shared carton is not charged",
+    "expected": "24",
+    "actual": "24",
+    "result": "PASS"
+  },
+  {
+    "area": "8-collect",
+    "name": "Lebanon staff cannot waive the collection (needs customers:override)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "8-collect",
+    "name": "The driver sees one amount: nothing to collect, stays on account",
+    "expected": "0.00 NONE_ON_ACCOUNT",
+    "actual": "0.00 NONE_ON_ACCOUNT",
+    "result": "PASS"
+  },
+  {
+    "area": "8-collect",
+    "name": "The driver view carries no internal money fields",
+    "expected": "[]",
+    "actual": "[]",
+    "result": "PASS"
+  },
+  {
+    "area": "8-collect",
+    "name": "A driver cannot change what is collected",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  },
+  {
+    "area": "8-collect",
+    "name": "The instruction moved no money",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  },
+  {
+    "area": "8-depot",
+    "name": "Depot counts never show more verified than expected, and VERIFIED means nothing left or open",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  },
+  {
+    "area": "8-depot",
+    "name": "Turkey staff cannot complete a depot verification",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "8-weight",
+    "name": "The weight of an arrived shipment cannot be changed (credit note or fee instead)",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  }
+]

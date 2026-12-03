@@ -66,6 +66,11 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
     ? await prisma.collection.findMany({ where: { shipmentId: { in: shipmentIds } }, select: { id: true, shipmentId: true } })
     : []
   for (const c of collections) orderOf.set(c.id, orderOf.get(c.shipmentId!)!)
+  // Additional goods costs (posted against the adjustment) belong to the order of their receiving.
+  const adjustments = receivingIds.length
+    ? await prisma.goodsCostAdjustment.findMany({ where: { receivingId: { in: receivingIds } }, select: { id: true, receivingId: true } })
+    : []
+  for (const a of adjustments) orderOf.set(a.id, orderOf.get(a.receivingId)!)
 
   const base = await prisma.ledgerEntry.findMany({
     where: {
@@ -73,6 +78,7 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
       reversesEntryId: null,
       OR: [
         { referenceType: 'RECEIVING', referenceId: { in: receivingIds }, type: { in: ['GOODS_CHARGE', 'COMMISSION'] } },
+        { referenceType: 'MANUAL', referenceId: { in: adjustments.map((a) => a.id) }, type: 'GOODS_CHARGE' },
         { referenceType: 'SHIPMENT', referenceId: { in: shipmentIds }, type: { in: ['SHIPPING_CHARGE', 'ADDITIONAL_FEE'] } },
         // Only the applied part (type COLLECTION); an overpayment is posted separately as ADVANCE and belongs to no order.
         { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, type: 'COLLECTION' },

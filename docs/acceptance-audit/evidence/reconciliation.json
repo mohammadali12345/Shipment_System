@@ -1,5 +1,57 @@
 {
-  "auditStart": "2026-11-27T07:52:55.810Z",
+  "auditStart": "2026-12-03T17:50:18.986Z",
+  "operations": [
+    {
+      "check": "PaymentTransferFee LED-00193",
+      "amount": "3.00",
+      "borneBy": "CUSTOMER",
+      "ok": true,
+      "problems": ""
+    },
+    {
+      "check": "DepositTransferFee LED-00200",
+      "amount": "2.00",
+      "borneBy": "CUSTOMER",
+      "ok": true,
+      "problems": ""
+    },
+    {
+      "check": "PaymentTransferFee LED-00196",
+      "amount": "2.00",
+      "borneBy": "COMPANY",
+      "ok": true,
+      "problems": ""
+    },
+    {
+      "check": "DepositTransferFee LED-00203",
+      "amount": "1.50",
+      "borneBy": "COMPANY",
+      "ok": true,
+      "problems": ""
+    },
+    {
+      "check": "goods cost GCA-0001",
+      "amount": "25.00",
+      "borneBy": "customer",
+      "ok": true,
+      "problems": ""
+    },
+    {
+      "check": "goods cost GCA-0002",
+      "amount": "7.00",
+      "borneBy": "customer",
+      "ok": true,
+      "problems": ""
+    },
+    {
+      "check": "door collections",
+      "amount": "-",
+      "borneBy": "-",
+      "ok": true,
+      "problems": ""
+    }
+  ],
+  "opsProblems": 0,
   "financial": [
     {
       "expense": "EXP-0015",
@@ -37,7 +89,21 @@
       "problems": ""
     },
     {
-      "expense": "day close 2026-11-27 (reopened)",
+      "expense": "EXP-0021",
+      "category": "OTHER",
+      "amount": "2.00",
+      "ok": true,
+      "problems": ""
+    },
+    {
+      "expense": "EXP-0022",
+      "category": "OTHER",
+      "amount": "1.50",
+      "ok": true,
+      "problems": ""
+    },
+    {
+      "expense": "day close 2026-12-03 (reopened)",
       "amount": "1951.95",
       "ok": true,
       "problems": ""
@@ -90,15 +156,15 @@
   "orders": [
     {
       "order": "CO-0002",
-      "remaining": "457.50",
-      "openOnCharges": "457.50",
+      "remaining": "482.50",
+      "openOnCharges": "482.50",
       "cancelledOrReturned": 0,
       "ok": true
     },
     {
       "order": "CO-0004",
-      "remaining": "353.00",
-      "openOnCharges": "353.00",
+      "remaining": "203.00",
+      "openOnCharges": "203.00",
       "cancelledOrReturned": 0,
       "ok": true
     },
@@ -129,20 +195,27 @@
       "openOnCharges": "30.00",
       "cancelledOrReturned": 0,
       "ok": true
+    },
+    {
+      "order": "CO-0008",
+      "remaining": "0.00",
+      "openOnCharges": "0.00",
+      "cancelledOrReturned": 0,
+      "ok": true
     }
   ],
   "orderProblems": 0,
   "statements": [
     {
       "customer": "c1",
-      "statementClosing": "106.40",
-      "ledger": "106.40",
+      "statementClosing": "113.40",
+      "ledger": "113.40",
       "ok": true
     },
     {
       "customer": "c2",
-      "statementClosing": "457.50",
-      "ledger": "457.50",
+      "statementClosing": "482.50",
+      "ledger": "482.50",
       "ok": true
     },
     {
@@ -153,8 +226,8 @@
     },
     {
       "customer": "c4",
-      "statementClosing": "353.00",
-      "ledger": "353.00",
+      "statementClosing": "208.00",
+      "ledger": "208.00",
       "ok": true
     },
     {
@@ -198,8 +271,8 @@
     },
     {
       "customer": "c4",
-      "creditInForce": "0.00",
-      "applied": "0.00",
+      "creditInForce": "90.00",
+      "applied": "90.00",
       "unused": "0.00",
       "overCovered": 0,
       "ok": true
@@ -226,46 +299,46 @@
     {
       "account": "cashbox Turkey (USD)",
       "opening": "-1000.00",
-      "expectedMovement": "1754.50",
-      "actualMovement": "1754.50",
-      "expectedBalance": "754.50",
-      "actualBalance": "754.50",
+      "expectedMovement": "1802.50",
+      "actualMovement": "1802.50",
+      "expectedBalance": "802.50",
+      "actualBalance": "802.50",
       "difference": "0.00",
-      "entries": 18,
-      "expectedEntries": 18
+      "entries": 21,
+      "expectedEntries": 21
     },
     {
       "account": "cashbox Lebanon (USD)",
       "opening": "1000.00",
-      "expectedMovement": "953.95",
-      "actualMovement": "953.95",
-      "expectedBalance": "1953.95",
-      "actualBalance": "1953.95",
+      "expectedMovement": "1050.95",
+      "actualMovement": "1050.95",
+      "expectedBalance": "2050.95",
+      "actualBalance": "2050.95",
       "difference": "0.00",
-      "entries": 24,
-      "expectedEntries": 24
+      "entries": 27,
+      "expectedEntries": 27
     },
     {
       "account": "customer c2 Omar Khalil (USD)",
       "opening": "0.00",
-      "expectedMovement": "457.50",
-      "actualMovement": "457.50",
-      "expectedBalance": "457.50",
-      "actualBalance": "457.50",
+      "expectedMovement": "482.50",
+      "actualMovement": "482.50",
+      "expectedBalance": "482.50",
+      "actualBalance": "482.50",
       "difference": "0.00",
-      "entries": 11,
-      "expectedEntries": 11
+      "entries": 12,
+      "expectedEntries": 12
     },
     {
       "account": "merchant m1 Istanbul Textiles",
       "opening": "0.00",
-      "expectedMovement": "45.00",
-      "actualMovement": "45.00",
-      "expectedBalance": "45.00",
-      "actualBalance": "45.00",
+      "expectedMovement": "77.00",
+      "actualMovement": "77.00",
+      "expectedBalance": "77.00",
+      "actualBalance": "77.00",
       "difference": "0.00",
-      "entries": 8,
-      "expectedEntries": 8
+      "entries": 10,
+      "expectedEntries": 10
     },
     {
       "account": "merchant m2 Bursa Electronics",
@@ -281,24 +354,24 @@
     {
       "account": "customer c4 Tarek Nassar (USD)",
       "opening": "0.00",
-      "expectedMovement": "353.00",
-      "actualMovement": "353.00",
-      "expectedBalance": "353.00",
-      "actualBalance": "353.00",
+      "expectedMovement": "208.00",
+      "actualMovement": "208.00",
+      "expectedBalance": "208.00",
+      "actualBalance": "208.00",
       "difference": "0.00",
-      "entries": 16,
-      "expectedEntries": 16
+      "entries": 24,
+      "expectedEntries": 24
     },
     {
       "account": "customer c1 Layla Haddad (USD)",
       "opening": "0.00",
-      "expectedMovement": "106.40",
-      "actualMovement": "106.40",
-      "expectedBalance": "106.40",
-      "actualBalance": "106.40",
+      "expectedMovement": "113.40",
+      "actualMovement": "113.40",
+      "expectedBalance": "113.40",
+      "actualBalance": "113.40",
       "difference": "0.00",
-      "entries": 17,
-      "expectedEntries": 17
+      "entries": 18,
+      "expectedEntries": 18
     },
     {
       "account": "customer c3 Rima Saad (USD)",
@@ -556,7 +629,7 @@
       "expectedDue": "60.00",
       "collectedOnDelivery": "0.00",
       "collectedPerLedger": "0.00",
-      "paymentStatus": "UNPAID",
+      "paymentStatus": "PAID",
       "ok": true
     },
     {
@@ -575,7 +648,7 @@
       "shipment": "s6",
       "delivery": "DEL-0020",
       "customer": "c6",
-      "status": "READY",
+      "status": "ASSIGNED",
       "due": "50.00",
       "expectedDue": "50.00",
       "collectedOnDelivery": "0.00",
@@ -588,8 +661,8 @@
     {
       "type": "CUSTOMER",
       "code": "USD",
-      "debit": "2639.05",
-      "credit": "1459.75"
+      "debit": "2766.05",
+      "credit": "1699.75"
     },
     {
       "type": "DRIVER",
@@ -600,13 +673,13 @@
     {
       "type": "INTERNAL",
       "code": "USD",
-      "debit": "5101.33",
-      "credit": "2392.88"
+      "debit": "5332.83",
+      "credit": "2479.38"
     },
     {
       "type": "MERCHANT",
       "code": "USD",
-      "debit": "2500.00",
+      "debit": "2532.00",
       "credit": "1760.00"
     }
   ],
@@ -614,24 +687,24 @@
     {
       "account": "cashbox Turkey (USD)",
       "opening": "-1000.00",
-      "expectedMovement": "1754.50",
-      "actualMovement": "1754.50",
-      "expectedBalance": "754.50",
-      "actualBalance": "754.50",
+      "expectedMovement": "1802.50",
+      "actualMovement": "1802.50",
+      "expectedBalance": "802.50",
+      "actualBalance": "802.50",
       "difference": "0.00",
-      "entries": 18,
-      "expectedEntries": 18
+      "entries": 21,
+      "expectedEntries": 21
     },
     {
       "account": "cashbox Lebanon (USD)",
       "opening": "1000.00",
-      "expectedMovement": "953.95",
-      "actualMovement": "953.95",
-      "expectedBalance": "1953.95",
-      "actualBalance": "1953.95",
+      "expectedMovement": "1050.95",
+      "actualMovement": "1050.95",
+      "expectedBalance": "2050.95",
+      "actualBalance": "2050.95",
       "difference": "0.00",
-      "entries": 24,
-      "expectedEntries": 24
+      "entries": 27,
+      "expectedEntries": 27
     }
   ]
 }

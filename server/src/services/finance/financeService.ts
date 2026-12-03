@@ -427,7 +427,7 @@ export async function recordPayment(
         debit: customerPays ? money(amount.minus(fee)) : 0,
         credit: customerPays ? 0 : amount,
         currencyId: account.currencyId,
-        occurredAt: input.occurredAt ?? new Date(),
+        occurredAt: entry.occurredAt,
         createdById: input.createdById,
         clientMutationId: input.clientMutationId ? `${input.clientMutationId}-cashbox` : undefined,
       })
@@ -441,7 +441,7 @@ export async function recordPayment(
       afterJson: { ...entry, transferFee: fee.toFixed(2), feeBorneBy: fee.gt(0) ? input.feeBorneBy : null },
     })
     if (fee.gt(0)) {
-      await postTransferFee(tx, { customerAccountId: account.id, currencyId: account.currencyId, fee, borneBy: input.feeBorneBy!, referenceId: entry.id, occurredAt: input.occurredAt ?? new Date(), createdById: input.createdById, label: `payment ${entry.entryNumber}`, clientMutationId: input.clientMutationId, sourceType: 'PaymentTransferFee', sourceId: entry.id })
+      await postTransferFee(tx, { customerAccountId: account.id, currencyId: account.currencyId, fee, borneBy: input.feeBorneBy!, referenceId: entry.id, occurredAt: entry.occurredAt, createdById: input.createdById, label: `payment ${entry.entryNumber}`, clientMutationId: input.clientMutationId, sourceType: 'PaymentTransferFee', sourceId: entry.id })
     }
 
     // P0-2: a shipping payment at the office changes what is left at the door of this customer's deliveries.

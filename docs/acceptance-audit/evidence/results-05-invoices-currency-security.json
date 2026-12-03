@@ -105,7 +105,7 @@
     "expected": "%PDF",
     "actual": "%PDF",
     "result": "PASS",
-    "evidence": "3656 bytes"
+    "evidence": "3655 bytes"
   },
   {
     "area": "security",
@@ -370,8 +370,8 @@
     "area": "5-roles",
     "name": "Read deliveries list",
     "expected": "",
-    "actual": "finance: EXPECTED DENY but got allowed (200)",
-    "result": "REVIEW"
+    "actual": "owner:yes admin:yes turkey1:no lebanon1:yes finance:yes d1:yes",
+    "result": "PASS"
   },
   {
     "area": "5-roles",

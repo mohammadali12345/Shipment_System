@@ -219,6 +219,20 @@ const goodsReturnProblems = goodsReturnRows.filter((r) => !r.ok).length
 //  - every approved count with a shortage has exactly one loss expense; no loss expense posts to the ledger;
 //  - every day-close snapshot equals the ledger: opening = balance before the day, closing = opening + in − out, and
 //    closing = the counted amount of its count.
+// Transfer fee of one payment / deposit, recomputed from its own legs: customer credit − cashbox debit.
+async function transferGap(kind, customerLegId) {
+  const leg = await db.ledgerEntry.findUnique({ where: { id: customerLegId }, include: { reversedByEntry: true } })
+  if (!leg) return null
+  if (kind === 'PaymentTransferFee') {
+    const cash = await db.ledgerEntry.findMany({ where: { referenceType: 'MANUAL', referenceId: leg.id, type: 'PAYMENT', account: { type: 'INTERNAL' }, reversesEntryId: null } })
+    return { cashLegs: cash.length, gap: D(leg.credit).minus(cash.reduce((t, x) => t.plus(x.debit), D(0))), reversed: Boolean(leg.reversedByEntry), feeRef: leg.id, accountId: leg.accountId, occurredAt: leg.occurredAt }
+  }
+  const same = { referenceType: 'MANUAL', referenceId: leg.referenceId, occurredAt: leg.occurredAt, reversesEntryId: null }
+  const cust = await db.ledgerEntry.findMany({ where: { ...same, account: { type: 'CUSTOMER' }, type: { in: ['ADVANCE', 'COLLECTION'] } } })
+  const cash = await db.ledgerEntry.findMany({ where: { ...same, account: { type: 'INTERNAL' }, type: 'COLLECTION' } })
+  return { cashLegs: cash.length, gap: cust.reduce((t, x) => t.plus(x.credit), D(0)).minus(cash.reduce((t, x) => t.plus(x.debit), D(0))), reversed: Boolean(leg.reversedByEntry), feeRef: leg.referenceId, accountId: leg.accountId, occurredAt: leg.occurredAt }
+}
+
 const lossRows = []
 {
   const losses = await db.expense.findMany({ where: { nonCash: true } })
@@ -234,6 +248,10 @@ const lossRows = []
     } else if (e.sourceType === 'GoodsReturnSettlement') {
       const st = await db.goodsReturnSettlement.findUnique({ where: { id: e.sourceId } })
       expected = st ? D(st.goodsAmount) : null; sourceReversed = Boolean(st?.reversedAt)
+    } else if (e.sourceType === 'PaymentTransferFee' || e.sourceType === 'DepositTransferFee') {
+      // The fee the company absorbed = what the customer was credited − what reached the cashbox.
+      const f = await transferGap(e.sourceType, e.sourceId)
+      expected = f ? f.gap : null; sourceReversed = Boolean(f?.reversed)
     }
     if (expected === null) problems.push('source missing')
     else if (!expected.equals(D(e.amount))) problems.push(`amount ${D(e.amount).toFixed(2)} ≠ source ${expected.toFixed(2)}`)
@@ -268,7 +286,51 @@ const lossRows = []
 }
 const financialProblems = lossRows.filter((r) => !r.ok).length
 
-const out = { auditStart, financial: lossRows, financialProblems, goodsReturns: goodsReturnRows, goodsReturnProblems, orders: orderRows, orderProblems, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
+// Operations workflow (3 Dec 2026), recomputed independently from the rows and the ledger table:
+//  - transfer fees: every customer payment / deposit whose cashbox received less than the customer was credited has
+//    the gap exactly once — either a customer ADDITIONAL_FEE "Transfer fee" or a company loss expense, never both;
+//  - additional goods costs: each one in force has exactly two legs of its amount (its line's customer, as goods, and
+//    one of the carton's merchants); a reversed one is fully mirrored; no customer of a shared carton is charged
+//    another customer's extra;
+//  - door collections: no collection is zero or negative, and no delivery collected more than its amount due.
+const opsRows = []
+{
+  const custLegs = await db.ledgerEntry.findMany({ where: { createdAt: { gte: auditStart }, account: { type: 'CUSTOMER' }, referenceType: 'MANUAL', reversesEntryId: null, credit: { gt: 0 }, OR: [{ type: 'PAYMENT', referenceId: null }, { type: 'ADVANCE', referenceId: { not: null } }] } })
+  const seenDeposit = new Set()
+  for (const leg of custLegs) {
+    const kind = leg.type === 'PAYMENT' ? 'PaymentTransferFee' : 'DepositTransferFee'
+    if (kind === 'DepositTransferFee') { const k = `${leg.referenceId}|${leg.occurredAt.toISOString()}`; if (seenDeposit.has(k)) continue; seenDeposit.add(k) }
+    const f = await transferGap(kind, leg.id)
+    if (!f || f.cashLegs === 0 || f.gap.isZero()) continue // credited without a cashbox (e.g. by bank) or no fee
+    const fees = await db.ledgerEntry.findMany({ where: { accountId: f.accountId, type: 'ADDITIONAL_FEE', referenceType: 'MANUAL', referenceId: f.feeRef, ...(kind === 'DepositTransferFee' ? { occurredAt: f.occurredAt } : {}), reversesEntryId: null } })
+    const losses = await db.expense.findMany({ where: { nonCash: true, sourceType: kind, sourceId: leg.id } })
+    const feeAmt = fees.reduce((t, x) => t.plus(x.debit), D(0)); const lossAmt = losses.reduce((t, x) => t.plus(x.amount), D(0))
+    const problems = []
+    if (fees.length && losses.length) problems.push('fee counted twice (customer fee and company expense)')
+    if (!feeAmt.plus(lossAmt).equals(f.gap)) problems.push(`gap ${f.gap.toFixed(2)} ≠ fee ${feeAmt.toFixed(2)} + company ${lossAmt.toFixed(2)}`)
+    opsRows.push({ check: `${kind} ${leg.entryNumber}`, amount: f.gap.toFixed(2), borneBy: fees.length ? 'CUSTOMER' : 'COMPANY', ok: problems.length === 0, problems: problems.join('; ') })
+  }
+  for (const a0 of await db.goodsCostAdjustment.findMany({ where: { createdAt: { gte: auditStart } } })) {
+    const a = { ...a0, receiving: await db.receiving.findUnique({ where: { id: a0.receivingId }, include: { lines: true } }) }
+    const legs = await db.ledgerEntry.findMany({ where: { referenceType: 'MANUAL', referenceId: a.id, type: 'GOODS_CHARGE', reversesEntryId: null }, include: { account: true } })
+    const mirrors = await db.ledgerEntry.count({ where: { reversesEntryId: { in: legs.map((x) => x.id) } } })
+    const cust = legs.filter((x) => x.account.type === 'CUSTOMER'); const merch = legs.filter((x) => x.account.type === 'MERCHANT')
+    const merchants = new Set([a.receiving.merchantId, ...a.receiving.lines.map((l) => l.merchantId).filter(Boolean)])
+    const lineCustomer = a.receivingLineId ? a.receiving.lines.find((l) => l.id === a.receivingLineId)?.customerId : a.receiving.customerId
+    const problems = []
+    if (cust.length !== 1 || merch.length !== 1) problems.push(`legs ${cust.length} customer / ${merch.length} merchant`)
+    if (cust[0] && (cust[0].account.customerId !== lineCustomer || !D(cust[0].debit).equals(a.amount) || cust[0].appliesTo !== 'GOODS')) problems.push('customer leg wrong (customer, amount or goods)')
+    if (merch[0] && (!merchants.has(merch[0].account.merchantId) || !D(merch[0].debit).equals(a.amount))) problems.push('merchant leg wrong')
+    if (a.reversedAt ? mirrors !== legs.length : mirrors !== 0) problems.push(`reversal mirrors ${mirrors}/${legs.length}`)
+    opsRows.push({ check: `goods cost ${a.adjustmentNumber}`, amount: D(a.amount).toFixed(2), borneBy: a.reversedAt ? 'reversed' : 'customer', ok: problems.length === 0, problems: problems.join('; ') })
+  }
+  const [badCol] = await db.$queryRaw`select count(*)::int n from collections where amount <= 0`
+  const [overCol] = await db.$queryRaw`select count(*)::int n from deliveries where amount_collected > amount_due or amount_collected < 0`
+  opsRows.push({ check: 'door collections', amount: '-', borneBy: '-', ok: badCol.n === 0 && overCol.n === 0, problems: badCol.n || overCol.n ? `${badCol.n} non-positive collections, ${overCol.n} deliveries over-collected` : '' })
+}
+const opsProblems = opsRows.filter((r) => !r.ok).length
+
+const out = { auditStart, operations: opsRows, opsProblems, financial: lossRows, financialProblems, goodsReturns: goodsReturnRows, goodsReturnProblems, orders: orderRows, orderProblems, statements: statementRows, statementProblems, credit: creditRows, creditProblems, accounts: rows, typeMismatches: typeRows, unexplainedAccounts: unexplained, precisionViolations: prec.n, currencyMismatches: curMix.n, badReversals: revBad.n, deliveries: dels, totals, cash: cashRows }
 writeFileSync(join(EVIDENCE, 'reconciliation.json'), JSON.stringify(out, null, 2))
 console.table(rows.map((r) => ({ account: r.account, expBal: r.expectedBalance, actBal: r.actualBalance, diff: r.difference })))
 if (typeRows.length) console.table(typeRows)
@@ -277,5 +339,6 @@ console.table(statementRows)
 console.table(orderRows)
 if (goodsReturnRows.length) console.table(goodsReturnRows)
 if (lossRows.length) console.table(lossRows)
-console.log({ financialProblems, goodsReturnProblems, orderProblems, statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
+if (opsRows.length) console.table(opsRows)
+console.log({ opsProblems, financialProblems, goodsReturnProblems, orderProblems, statementProblems, creditProblems, unexplained, precision: prec.n, currencyMismatch: curMix.n, badReversals: revBad.n, deliveriesOk: dels.filter((d) => d.ok).length + '/' + dels.length })
 await db.$disconnect()
