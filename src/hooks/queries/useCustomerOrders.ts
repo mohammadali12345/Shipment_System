@@ -117,7 +117,7 @@ export function useIssueOrderInvoice(customerOrderId: string) {
 export function useRecordOrderDeposit(customerOrderId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { amount: string; notes?: string; cashboxAccountId: string; clientMutationId: string }) =>
+    mutationFn: (input: { amount: string; notes?: string; cashboxAccountId: string; clientMutationId: string; transferFee?: string; feeBorneBy?: 'CUSTOMER' | 'COMPANY' }) =>
       customerOrdersApi.recordDeposit(customerOrderId, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: customerOrderKeys.detail(customerOrderId) })

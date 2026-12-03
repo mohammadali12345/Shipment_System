@@ -219,6 +219,8 @@ export function AccountsPage() {
     cashboxAccountId?: string
     appliesTo?: 'SHIPPING' | 'GOODS'
     allowCredit?: boolean
+    transferFee?: string
+    feeBorneBy?: 'CUSTOMER' | 'COMPANY'
   }) => {
     if (!actionTarget) return
     try {
@@ -230,6 +232,8 @@ export function AccountsPage() {
         cashboxAccountId: data.cashboxAccountId,
         appliesTo: data.appliesTo,
         allowCredit: data.allowCredit,
+        transferFee: data.transferFee,
+        feeBorneBy: data.feeBorneBy,
       })
       showToast(
         `Payment of ${formatMoney(data.amount, actionTarget.currency.code)} recorded.`,

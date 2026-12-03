@@ -238,7 +238,7 @@ export const customerOrdersApi = {
   confirmMerchantWhatsapp: (id: string) =>
     apiRequest<{ ok: boolean }>(`/customer-orders/merchant-orders/${id}/confirm-whatsapp`, { method: 'POST', body: {} }),
 
-  recordDeposit: (id: string, input: { amount: string; notes?: string; cashboxAccountId: string; clientMutationId: string }) =>
+  recordDeposit: (id: string, input: { amount: string; notes?: string; cashboxAccountId: string; clientMutationId: string; transferFee?: string; feeBorneBy?: 'CUSTOMER' | 'COMPANY' }) =>
     apiRequest<{ ok: boolean }>(`/customer-orders/${id}/deposit`, { method: 'POST', body: input }),
 
   /** Order Workspace (preview): the whole chain for one order, read only. */

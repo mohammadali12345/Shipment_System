@@ -1,3 +1,4 @@
+import { LoadTransportCard } from './LoadTransportCard'
 import { EntityLink } from '../../components/shared/EntityLink'
 import {
   Anchor,
@@ -475,6 +476,11 @@ export function LoadDetailPage() {
             icon={load.method === 'AIR' ? PlaneTakeoff : Anchor}
           />
         </Card>
+      </section>
+
+      <section>
+        <SectionHeading label="Transport and arrival" accent="transport" />
+        <LoadTransportCard load={load} />
       </section>
 
       {/* Key metrics ---------------------------------------------------- */}

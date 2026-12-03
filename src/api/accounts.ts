@@ -20,6 +20,10 @@ export interface RecordPaymentInput {
   appliesTo?: 'SHIPPING' | 'GOODS'
   /** The customer pays more than they owe and the extra is kept as a clearly recorded credit. */
   allowCredit?: boolean
+  /** Fee the money-transfer service kept (customer payments only). The cashbox receives amount − fee. */
+  transferFee?: string
+  /** Who bore the fee: the customer (charged as a separate fee) or the company (an expense). */
+  feeBorneBy?: 'CUSTOMER' | 'COMPANY'
 }
 
 export interface CreateTransferInput {

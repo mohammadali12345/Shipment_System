@@ -17,6 +17,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ActionMenu } from '../../components/ui/ActionMenu'
+import { CollectionInstructionModal } from '../../components/shared/CollectionInstructionModal'
 import { BulkActionBar } from '../../components/ui/BulkActionBar'
 import { DataTable } from '../../components/ui/DataTable'
 import { FilterSelect } from '../../components/ui/FilterSelect'
@@ -125,6 +126,7 @@ export function DeliveriesCollectionsPage() {
   const [menuId, setMenuId] = useState<string | null>(null)
   const [confirmDeliveredId, setConfirmDeliveredId] = useState<string | null>(null)
   const [earningTarget, setEarningTarget] = useState<ApiDeliveryListItem | null>(null)
+  const [instructionTarget, setInstructionTarget] = useState<ApiDeliveryListItem | null>(null)
   const [earningAmount, setEarningAmount] = useState('')
   const { run: runDoc, loading: docLoading } = useAsyncAction()
 
@@ -469,6 +471,9 @@ export function DeliveriesCollectionsPage() {
             setAssignOpen(true)
           },
         })
+      }
+      if ((canAssign || can('finance:write')) && !['DELIVERED', 'CANCELLED', 'RETURNED'].includes(d.deliveryStatus)) {
+        items.push({ label: 'What the driver collects…', onClick: () => setInstructionTarget(d) })
       }
       if (d.deliveryStatus !== 'DELIVERED') {
         items.push({
@@ -891,6 +896,7 @@ export function DeliveriesCollectionsPage() {
       )}
 
       <ReverseModal target={reverseTarget} onClose={() => setReverseTarget(null)} />
+      {instructionTarget ? <CollectionInstructionModal delivery={instructionTarget} onClose={() => setInstructionTarget(null)} /> : null}
 
       {canWriteDeliveries && !isDriver && (
         <AssignDriverModal

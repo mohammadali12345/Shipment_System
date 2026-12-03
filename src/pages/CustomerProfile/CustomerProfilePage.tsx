@@ -331,12 +331,15 @@ export function CustomerProfilePage() {
     cashboxAccountId?: string
     appliesTo?: 'SHIPPING' | 'GOODS'
     allowCredit?: boolean
+    transferFee?: string
+    feeBorneBy?: 'CUSTOMER' | 'COMPANY'
   }) => {
     if (!customer.account?.id) {
       showToast('This customer has no money account yet.', 'error')
       return
     }
-    if (compareDecimalStrings(data.amount, primaryBalance) > 0 && !data.allowCredit) {
+    const owedWithFee = data.feeBorneBy === 'CUSTOMER' && data.transferFee ? (Number(primaryBalance) + Number(data.transferFee)).toFixed(2) : primaryBalance
+    if (compareDecimalStrings(data.amount, owedWithFee) > 0 && !data.allowCredit) {
       showToast('Amount is more than the amount left to pay.', 'error')
       return
     }
@@ -349,6 +352,8 @@ export function CustomerProfilePage() {
         cashboxAccountId: data.cashboxAccountId,
         appliesTo: data.appliesTo,
         allowCredit: data.allowCredit,
+        transferFee: data.transferFee,
+        feeBorneBy: data.feeBorneBy,
       })
       showToast(`Payment of ${formatMoney(data.amount, primaryCurrencyCode)} recorded.`, 'success')
       setPaymentOpen(false)

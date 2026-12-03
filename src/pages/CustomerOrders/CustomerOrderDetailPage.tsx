@@ -121,6 +121,8 @@ export function CustomerOrderDetailPage() {
   const [depositAmount, setDepositAmount] = useState('')
   const [depositNotes, setDepositNotes] = useState('')
   const [depositCashbox, setDepositCashbox] = useState('')
+  const [depositFee, setDepositFee] = useState('')
+  const [depositFeeBy, setDepositFeeBy] = useState<'' | 'CUSTOMER' | 'COMPANY'>('')
   // One key per deposit being entered: a double click or a retry after a network error records it once.
   const [depositKey, setDepositKey] = useState(() => newClientMutationId())
   const [expandedMOs, setExpandedMOs] = useState<Set<string>>(new Set())
@@ -508,10 +510,16 @@ export function CustomerOrderDetailPage() {
                   return
                 }
                 try {
-                  await recordDeposit.mutateAsync({ amount: depositAmount, notes: depositNotes || undefined, cashboxAccountId: depositCashbox, clientMutationId: depositKey })
+                  if (Number(depositFee) > 0 && !depositFeeBy) {
+                    showToast('Choose who bore the transfer fee.', 'error')
+                    return
+                  }
+                  await recordDeposit.mutateAsync({ amount: depositAmount, notes: depositNotes || undefined, cashboxAccountId: depositCashbox, clientMutationId: depositKey, ...(Number(depositFee) > 0 ? { transferFee: Number(depositFee).toFixed(2), feeBorneBy: depositFeeBy as 'CUSTOMER' | 'COMPANY' } : {}) })
                   showToast('Deposit recorded and added to the customer statement.', 'success')
                   setDepositAmount('')
                   setDepositNotes('')
+                  setDepositFee('')
+                  setDepositFeeBy('')
                   setDepositKey(newClientMutationId())
                 } catch (err) {
                   showToast(apiErrorMessage(err, 'Failed to record deposit.'), 'error')
@@ -540,6 +548,29 @@ export function CustomerOrderDetailPage() {
                   onChange={(e) => setDepositNotes(e.target.value)}
                 />
               </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-[var(--color-text-muted)]">Transfer fee (if any)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  aria-label="Transfer fee"
+                  className="h-8 w-24 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 text-[13px] text-[var(--color-text)]"
+                  value={depositFee}
+                  onChange={(e) => { setDepositFee(e.target.value); setDepositKey(newClientMutationId()) }}
+                />
+              </div>
+              {Number(depositFee) > 0 ? (
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-medium text-[var(--color-text-muted)]">Fee borne by</label>
+                  <select aria-label="Fee borne by" className="h-8 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 text-[13px]" value={depositFeeBy} onChange={(e) => setDepositFeeBy(e.target.value as '' | 'CUSTOMER' | 'COMPANY')}>
+                    <option value="">Choose…</option>
+                    <option value="CUSTOMER">Customer (charged)</option>
+                    <option value="COMPANY">Company (expense)</option>
+                  </select>
+                </div>
+              ) : null}
               <div className="min-w-[180px]">
                 <CashboxSelect
                   label="Paid into"

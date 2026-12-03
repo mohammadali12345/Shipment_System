@@ -20,6 +20,8 @@ interface RecordPaymentModalProps {
     cashboxAccountId?: string
     appliesTo?: 'SHIPPING' | 'GOODS'
     allowCredit?: boolean
+    transferFee?: string
+    feeBorneBy?: 'CUSTOMER' | 'COMPANY'
   }) => Promise<void>
 }
 
@@ -30,6 +32,8 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
   const [appliesTo, setAppliesTo] = useState<'SHIPPING' | 'GOODS' | ''>('')
   const [needCredit, setNeedCredit] = useState(false)
   const [keepCredit, setKeepCredit] = useState(false)
+  const [fee, setFee] = useState('')
+  const [feeBorneBy, setFeeBorneBy] = useState<'CUSTOMER' | 'COMPANY' | ''>('')
   const { data: cashboxList } = useCashboxes()
   const cashboxes = cashboxList?.data
   const customerPays = account?.type !== 'MERCHANT'
@@ -62,7 +66,19 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
     }
     const amount = parseMoneyInput(amountRaw)!
     // Money limits: a merchant is never paid more than we owe; a customer pays more only as confirmed credit.
-    const owed = account && isPositiveDecimal(account.balance) ? account.balance : '0.00'
+    const isTransfer = method === 'Money Transfer'
+    const feeAmount = customerPays && isTransfer && fee.trim() ? parseMoneyInput(fee.trim()) : null
+    if (customerPays && isTransfer && fee.trim() && (!feeAmount || compareDecimalStrings(feeAmount, amount) >= 0)) {
+      setError('The transfer fee must be a positive amount, less than the amount sent.')
+      return
+    }
+    if (feeAmount && compareDecimalStrings(feeAmount, '0') > 0 && !feeBorneBy) {
+      setError('Choose who bore the transfer fee.')
+      return
+    }
+    // A fee the customer bears is charged too, so it counts in what they owe.
+    const baseOwed = account && isPositiveDecimal(account.balance) ? account.balance : '0.00'
+    const owed = feeAmount && feeBorneBy === 'CUSTOMER' ? (Number(baseOwed) + Number(feeAmount)).toFixed(2) : baseOwed
     const over = compareDecimalStrings(amount, owed) > 0
     if (over && !customerPays) {
       setError(`We owe this merchant ${formatMoney(owed, currencyCode)}. A payment cannot be more than that.`)
@@ -80,7 +96,8 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
     try {
       const payMethod = String(fd.get('method') ?? 'Cash')
       const cashboxAccountId = String(fd.get('cashboxAccountId') ?? cashboxId)
-      if (payMethod.toLowerCase().includes('cash') && !cashboxAccountId) {
+      const needsCashbox = payMethod.toLowerCase().includes('cash') || payMethod === 'Money Transfer'
+      if (needsCashbox && !cashboxAccountId) {
         setError('Choose the cashbox for this payment.')
         return
       }
@@ -88,9 +105,10 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
         amount,
         method: payMethod,
         notes: String(fd.get('notes') ?? '').trim(),
-        cashboxAccountId: payMethod.toLowerCase().includes('cash') ? cashboxAccountId : undefined,
+        cashboxAccountId: needsCashbox ? cashboxAccountId : undefined,
         appliesTo: customerPays ? (appliesTo as 'SHIPPING' | 'GOODS') : undefined,
         allowCredit: customerPays && over ? true : undefined,
+        ...(feeAmount && compareDecimalStrings(feeAmount, '0') > 0 ? { transferFee: feeAmount, feeBorneBy: feeBorneBy as 'CUSTOMER' | 'COMPANY' } : {}),
       })
       resetFormIfMounted(form)
     } catch (err) {
@@ -184,11 +202,26 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
           >
             <option value="Cash">Cash</option>
             <option value="Bank Transfer">Bank Transfer</option>
+            {customerPays ? <option value="Money Transfer">Money transfer (with fee)</option> : null}
             <option value="Check">Check</option>
             <option value="Card">Card</option>
           </select>
         </FormField>
-        {method.toLowerCase().includes('cash') && (
+        {customerPays && method === 'Money Transfer' ? (
+          <div className="grid gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] p-3 sm:grid-cols-2">
+            <FormField label={`Transfer fee (${currencyCode})`} hint="What the transfer service kept. The cashbox receives the amount minus the fee.">
+              <input type="text" inputMode="decimal" className={inputClassName} value={fee} onChange={(e) => setFee(e.target.value)} disabled={submitting} />
+            </FormField>
+            <FormField label="Who bore the fee?" hint="From what really happened. Counted once only.">
+              <select className={inputClassName} value={feeBorneBy} onChange={(e) => setFeeBorneBy(e.target.value as 'CUSTOMER' | 'COMPANY' | '')} disabled={submitting}>
+                <option value="">Choose…</option>
+                <option value="CUSTOMER">The customer (charged as a transfer fee)</option>
+                <option value="COMPANY">The company (recorded as an expense)</option>
+              </select>
+            </FormField>
+          </div>
+        ) : null}
+        {(method.toLowerCase().includes('cash') || method === 'Money Transfer') && (
           <CashboxSelect
             currencyId={account?.currency.id}
             value={cashboxId}

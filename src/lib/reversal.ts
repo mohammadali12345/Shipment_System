@@ -10,6 +10,8 @@ export interface ReversibleLine {
   reversesEntryId?: string | null
   /** Set by the server on both legs of an order deposit (P0-6). */
   depositOrderId?: string | null
+  /** Idempotency key; `gca:<id>:…` marks a leg of an additional goods cost. */
+  clientMutationId?: string | null
 }
 
 const MANUAL_TYPES = new Set(['PAYMENT', 'ADVANCE', 'REPAYMENT', 'DRIVER_EARNING'])
@@ -27,6 +29,7 @@ export const REVERSAL_KIND_LABEL: Record<ReversalKind, string> = {
   GOODS_RETURN_SETTLEMENT: 'goods refund',
   DRIVER_SHORTAGE_ACTION: 'driver shortage action',
   HANDOVER_SHORTAGE: 'hand-over shortage',
+  GOODS_COST_ADJUSTMENT: 'additional goods cost',
 }
 
 /**
@@ -37,6 +40,9 @@ export function reversalTarget(line: ReversibleLine): { kind: ReversalKind; id: 
   if (line.reversalId || line.reversesEntryId) return null
   // An order deposit is reversed as one event (customer and cashbox legs together), by the Admin or Owner only.
   if (line.depositOrderId) return { kind: 'ORDER_DEPOSIT', id: line.id }
+  // An additional goods cost is reversed on its own (both legs), not with the whole goods funding.
+  const gca = line.clientMutationId?.match(/^gca:([0-9a-f-]{36}):/)
+  if (gca) return { kind: 'GOODS_COST_ADJUSTMENT', id: gca[1]! }
   const ref = line.referenceId ?? null
   switch (line.referenceType) {
     case 'COLLECTION': return ref ? { kind: 'COLLECTION', id: ref } : null

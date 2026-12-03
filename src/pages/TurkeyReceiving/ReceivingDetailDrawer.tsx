@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { EntityLink } from '../../components/shared/EntityLink'
 import { GoodsReturnsPanel } from './GoodsReturnsPanel'
+import { GoodsCostPanel } from './GoodsCostPanel'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -394,6 +395,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
               </div>
             ) : null}
           </div>
+          <GoodsCostPanel receiving={receiving} />
           <GoodsReturnsPanel receiving={receiving} />
           <Row label="Package / bag #" value={receiving.packageBagNumber || '—'} />
           <Row label="Received" value={formatDate(receiving.receivedAt)} />

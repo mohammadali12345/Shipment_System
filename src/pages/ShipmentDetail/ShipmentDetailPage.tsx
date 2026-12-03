@@ -33,6 +33,7 @@ import {
 import { apiShipmentStatusMap, mapApiStatus, mapMethodLabel } from '../../lib/apiStatusMaps'
 import { formatDate, formatDateTime, formatWeightKg } from '../../lib/formatters'
 import { EditShipmentDrawer } from './EditShipmentDrawer'
+import { CorrectWeightModal } from './CorrectWeightModal'
 import { CreditNotesPanel } from './CreditNotesPanel'
 
 function InfoBlock({ title, children }: { title: string; children: React.ReactNode }) {
@@ -58,6 +59,7 @@ export function ShipmentDetailPage() {
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  const [weightOpen, setWeightOpen] = useState(false)
   useOpenEditFromNavigation(useCallback(() => setEditOpen(true), []))
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -129,6 +131,7 @@ export function ShipmentDetailPage() {
             }
             items={gateRecordItems([
               ...(!archived ? [{ label: 'Edit', onClick: () => setEditOpen(true) }] : []),
+              ...(!archived && can('shipments:write') && !delivery ? [{ label: 'Correct weight…', onClick: () => setWeightOpen(true) }] : []),
               ...(archived
                 ? [{ label: 'Restore', onClick: () => setRestoreOpen(true) }]
                 : [{ label: 'Archive', onClick: () => setArchiveOpen(true) }]),
@@ -276,6 +279,7 @@ export function ShipmentDetailPage() {
         delivery={delivery ? { id: delivery.id, deliveryStatus: delivery.deliveryStatus, amountDue: delivery.amountDue, driverId: delivery.driver?.id ?? null } : null}
       />
 
+      {weightOpen && shipment ? <CorrectWeightModal shipment={shipment} onClose={() => setWeightOpen(false)} /> : null}
       <EditShipmentDrawer
         open={editOpen}
         onClose={() => setEditOpen(false)}

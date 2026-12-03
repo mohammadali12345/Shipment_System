@@ -188,7 +188,7 @@ function AccountsQueue({ type, search, page, setPage, onChanged }: { type: strin
         onSubmit={async (data) => {
           if (!paying) return
           try {
-            await recordPayment.mutateAsync({ accountId: paying.id, amount: data.amount, paymentMethod: data.method, notes: data.notes || undefined, cashboxAccountId: data.cashboxAccountId, appliesTo: data.appliesTo, allowCredit: data.allowCredit })
+            await recordPayment.mutateAsync({ accountId: paying.id, amount: data.amount, paymentMethod: data.method, notes: data.notes || undefined, cashboxAccountId: data.cashboxAccountId, appliesTo: data.appliesTo, allowCredit: data.allowCredit, transferFee: data.transferFee, feeBorneBy: data.feeBorneBy })
             showToast(`Payment of ${formatMoney(data.amount, paying.currency.code)} recorded.`, 'success')
             setPaying(null)
             void query.refetch()

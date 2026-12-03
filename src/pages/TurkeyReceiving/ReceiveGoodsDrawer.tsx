@@ -1,3 +1,4 @@
+import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -492,6 +493,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
                 ]}
               />
             ) : null}
+            {form.customerId ? <CustomerMoneyStrip customerId={form.customerId} /> : null}
           </>
         ) : (
           /* Multi-customer: per-line customer/goods entries */
