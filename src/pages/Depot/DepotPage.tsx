@@ -133,7 +133,7 @@ function LoadCard({ load, active, onClick }: { load: DepotLoadSummary; active: b
 }
 
 function LoadVerification({ loadId }: { loadId: string }) {
-  const { can, user } = useAuth()
+  const { can } = useAuth()
   const refresh = useRefresh()
   const { run, loading } = useAsyncAction()
   const { data: load, isLoading } = useQuery({ queryKey: ['depot', 'load', loadId], queryFn: ({ signal }) => opsApi.depotLoad(loadId, signal) })
@@ -142,7 +142,8 @@ function LoadVerification({ loadId }: { loadId: string }) {
   const [reopenOpen, setReopenOpen] = useState(false)
   const [resolve, setResolve] = useState<DepotIssue | null>(null)
   const canWrite = can('arrival:write')
-  const supervisor = user?.role === 'ADMIN' || user?.role === 'OWNER'
+  const canVerify = can('depot:verify')
+  const canResolve = can('depot:resolve')
   if (isLoading || !load) return <TableSkeleton rows={6} />
   const c = load.counts
   const arrived = load.verificationState !== 'NOT_ARRIVED'
@@ -162,14 +163,14 @@ function LoadVerification({ loadId }: { loadId: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {canWrite && arrived && !load.verifiedAt ? <Button size="sm" variant="secondary" icon={<AlertTriangle className="size-4" />} onClick={() => setIssueOpen(true)}>Report discrepancy</Button> : null}
-          {canWrite && arrived && !load.verifiedAt ? (
+          {canVerify && arrived && !load.verifiedAt ? (
             <Button size="sm" icon={<CheckCircle2 className="size-4" />} disabled={loading || c.checkedShipments < c.shipments || unresolved.length > 0}
               onClick={() => act(() => opsApi.completeVerification(load.id), `${load.loadNumber} verified.`)}
               title={c.checkedShipments < c.shipments ? 'Count every shipment first' : unresolved.length ? 'Escalate or resolve the open discrepancies first' : undefined}>
               Complete verification
             </Button>
           ) : null}
-          {load.verifiedAt && supervisor ? <Button size="sm" variant="secondary" onClick={() => setReopenOpen(true)}>Reopen</Button> : null}
+          {load.verifiedAt && canVerify ? <Button size="sm" variant="secondary" onClick={() => setReopenOpen(true)}>Reopen</Button> : null}
         </div>
       </header>
 
@@ -224,7 +225,7 @@ function LoadVerification({ loadId }: { loadId: string }) {
                 <div className="flex items-center gap-2">
                   <StatusBadge label={i.status === 'OPEN' ? 'Open' : i.status === 'ESCALATED' ? 'With supervisor' : 'Resolved'} variant={i.status === 'OPEN' ? 'danger' : i.status === 'ESCALATED' ? 'warning' : 'success'} />
                   {canWrite && i.status === 'OPEN' ? <Button size="sm" variant="ghost" onClick={() => act(() => opsApi.updateIssue(i.id, { action: 'ESCALATE' }), `${i.issueNumber} sent to a supervisor.`)}>Escalate</Button> : null}
-                  {supervisor && i.status !== 'RESOLVED' ? <Button size="sm" variant="ghost" onClick={() => setResolve(i)}>Resolve</Button> : null}
+                  {canResolve && i.status !== 'RESOLVED' ? <Button size="sm" variant="ghost" onClick={() => setResolve(i)}>Resolve</Button> : null}
                 </div>
               </li>
             ))}

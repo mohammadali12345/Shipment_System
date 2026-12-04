@@ -1,16 +1,16 @@
 {
-  "auditStart": "2026-12-03T17:50:18.986Z",
+  "auditStart": "2026-12-04T12:19:18.478Z",
   "operations": [
     {
-      "check": "PaymentTransferFee LED-00193",
-      "amount": "3.00",
-      "borneBy": "CUSTOMER",
+      "check": "DepositTransferFee LED-00203",
+      "amount": "1.50",
+      "borneBy": "COMPANY",
       "ok": true,
       "problems": ""
     },
     {
-      "check": "DepositTransferFee LED-00200",
-      "amount": "2.00",
+      "check": "PaymentTransferFee LED-00193",
+      "amount": "3.00",
       "borneBy": "CUSTOMER",
       "ok": true,
       "problems": ""
@@ -23,9 +23,9 @@
       "problems": ""
     },
     {
-      "check": "DepositTransferFee LED-00203",
-      "amount": "1.50",
-      "borneBy": "COMPANY",
+      "check": "DepositTransferFee LED-00200",
+      "amount": "2.00",
+      "borneBy": "CUSTOMER",
       "ok": true,
       "problems": ""
     },
@@ -103,7 +103,7 @@
       "problems": ""
     },
     {
-      "expense": "day close 2026-12-03 (reopened)",
+      "expense": "day close 2026-12-04 (reopened)",
       "amount": "1951.95",
       "ok": true,
       "problems": ""

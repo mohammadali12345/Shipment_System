@@ -31,6 +31,10 @@ export type Permission =
   | 'loads:write'
   | 'arrival:read'
   | 'arrival:write'
+  /** Depot supervisor (owner decision 4 Dec 2026): completes or reopens a load's depot verification. */
+  | 'depot:verify'
+  /** Depot supervisor: resolves a depot discrepancy (missing, damaged, extra or wrong goods). */
+  | 'depot:resolve'
   | 'drivers:read'
   | 'drivers:write'
   | 'deliveries:read'
@@ -80,7 +84,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   'receiving:read', 'receiving:write',
   'shipments:read', 'shipments:write',
   'loads:read', 'loads:write',
-  'arrival:read', 'arrival:write',
+  'arrival:read', 'arrival:write', 'depot:verify', 'depot:resolve',
   'drivers:read', 'drivers:write',
   'deliveries:read', 'deliveries:write', 'deliveries:assign',
   'collections:read', 'collections:write',
@@ -135,7 +139,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'receiving:read', 'receiving:write',
     'shipments:read', 'shipments:write',
     'loads:read', 'loads:write',
-    'arrival:read', 'arrival:write',
+    'arrival:read', 'arrival:write', 'depot:verify', 'depot:resolve',
     'drivers:read', 'drivers:write',
     'deliveries:read', 'deliveries:write', 'deliveries:assign',
     'collections:read', 'collections:write',

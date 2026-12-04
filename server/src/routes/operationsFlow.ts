@@ -15,7 +15,7 @@ import { correctShipmentWeight } from '../services/operations/shipmentManagement
  * receiving staff, and weight correction before arrival.
  */
 export async function operationsFlowRoutes(app: FastifyInstance) {
-  const actor = (request: { authUser?: { id: string; role: string } }) => request.authUser!
+  const actor = (request: { authUser?: { id: string; role: string; permissions: readonly string[] } }) => request.authUser!
 
   // ─── Depot ───
   app.get('/depot/loads', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize({ data: await depot.listDepotLoads(app.prisma) }))
@@ -36,16 +36,16 @@ export async function operationsFlowRoutes(app: FastifyInstance) {
   app.post('/depot/issues/:issueId', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
     const { issueId } = request.params as { issueId: string }
     const body = z.object({ action: z.enum(['ESCALATE', 'RESOLVE']), resolution: z.string().max(1000).optional() }).parse(request.body)
-    return serialize(await depot.updateDepotIssue(app.prisma, { issueId, ...body, actorId: actor(request).id, actorRole: actor(request).role }))
+    return serialize(await depot.updateDepotIssue(app.prisma, { issueId, ...body, actorId: actor(request).id, actorPermissions: actor(request).permissions }))
   })
-  app.post('/depot/loads/:loadId/complete', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
+  app.post('/depot/loads/:loadId/complete', { preHandler: [app.authenticate, requirePermission('depot:verify')] }, async (request) => {
     const { loadId } = request.params as { loadId: string }
-    return serialize(await depot.completeLoadVerification(app.prisma, { loadId, actorId: actor(request).id }))
+    return serialize(await depot.completeLoadVerification(app.prisma, { loadId, actorId: actor(request).id, actorPermissions: actor(request).permissions }))
   })
-  app.post('/depot/loads/:loadId/reopen', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
+  app.post('/depot/loads/:loadId/reopen', { preHandler: [app.authenticate, requirePermission('depot:verify')] }, async (request) => {
     const { loadId } = request.params as { loadId: string }
     const body = z.object({ reason: z.string().max(1000) }).parse(request.body)
-    return serialize(await depot.reopenLoadVerification(app.prisma, { loadId, reason: body.reason, actorId: actor(request).id, actorRole: actor(request).role }))
+    return serialize(await depot.reopenLoadVerification(app.prisma, { loadId, reason: body.reason, actorId: actor(request).id, actorPermissions: actor(request).permissions }))
   })
   app.get('/depot/driver-board', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize({ data: await depot.depotDriverBoard(app.prisma) }))
   app.post('/depot/handover', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {

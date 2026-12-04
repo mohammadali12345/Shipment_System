@@ -95,6 +95,7 @@ describe.skipIf(!runIntegration)('Shipping credit notes (isolated database)', ()
       ships.push(s); S[k] = { ship: s, del: '' }
     }
     const load = (await ok('turkey', 'POST', '/loads', { method: 'SEA', origin: 'Mersin', destination: 'Beirut', clientMutationId: uid('l') })).id
+    await prisma.load.update({ where: { id: load }, data: { depotHandoverRequired: false } }) // a pre-4-Dec-2026 load: no mandatory depot handover (rule tested in operations-workflow)
     await ok('turkey', 'POST', '/shipments/assign-load', { shipmentIds: ships, loadId: load })
     await ok('turkey', 'PATCH', `/loads/${load}/status`, { status: 'ON_THE_WAY' })
     await ok('lebanon', 'POST', `/loads/${load}/process-arrival`, { clientMutationId: uid('a') })

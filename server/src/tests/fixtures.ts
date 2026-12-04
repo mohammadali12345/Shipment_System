@@ -37,6 +37,8 @@ export async function makeWorld(prisma: PrismaClient, uid: (label: string) => st
       createdById: turkey, clientMutationId: uid('s'),
     })
     const load = await createLoad(prisma, { method: 'SEA', origin: 'a', destination: 'b', createdById: turkey, clientMutationId: uid('l') })
+    // Fixture loads behave like loads created before 4 Dec 2026 (no mandatory depot handover); the handover rule has its own test.
+    await prisma.load.update({ where: { id: load.id }, data: { depotHandoverRequired: false } })
     await assignShipmentsToLoad(prisma, { shipmentIds: [shipment.id], loadId: load.id, userId: turkey })
     for (const s of ['LOADING', 'ON_THE_WAY', 'ARRIVED'] as const) await updateLoadStatus(prisma, load.id, s, turkey)
     return { customer, merchant, receiving, shipment, load }

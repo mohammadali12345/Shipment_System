@@ -14,6 +14,8 @@ export type Permission =
   | 'loads:write'
   | 'arrival:read'
   | 'arrival:write'
+  | 'depot:verify'
+  | 'depot:resolve'
   | 'drivers:read'
   | 'drivers:write'
   | 'deliveries:read'
@@ -73,7 +75,7 @@ const ALL: Permission[] = [
   'receiving:read', 'receiving:write',
   'shipments:read', 'shipments:write',
   'loads:read', 'loads:write',
-  'arrival:read', 'arrival:write',
+  'arrival:read', 'arrival:write', 'depot:verify', 'depot:resolve',
   'drivers:read', 'drivers:write',
   'deliveries:read', 'deliveries:write', 'deliveries:assign',
   'collections:read', 'collections:write',
@@ -106,7 +108,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'receiving:read', 'receiving:write',
     'shipments:read', 'shipments:write',
     'loads:read', 'loads:write',
-    'arrival:read', 'arrival:write',
+    'arrival:read', 'arrival:write', 'depot:verify', 'depot:resolve',
     'drivers:read', 'drivers:write',
     'deliveries:read', 'deliveries:write', 'deliveries:assign',
     'collections:read', 'collections:write',

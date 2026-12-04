@@ -5,8 +5,9 @@ databases. Commits: `40bc851` (server), `eb21d32` (screens), `a576f42` (goods-co
 and documentation commit that adds this file.
 
 Two new migrations must go to production with `prisma migrate deploy`, following the hosted release procedure:
-`20261203100000_operations_enums` and `20261203100100_operations_depot_collection`. Both only add things (enum
-values, tables, nullable columns). They change no existing rows.
+`20261203100000_operations_enums`, `20261203100100_operations_depot_collection` and
+`20261204100000_depot_handover_required`. All three only add things: an enum value, tables, and columns that are nullable or default to
+`false`. They change no existing rows.
 
 ## 1. What each role does now
 
@@ -43,15 +44,22 @@ values, tables, nullable columns). They change no existing rows.
 - **Status changes never post money.** Assignment, planning, handover, depot counts and issues are operational only.
 - **Concurrency.** Row locks are taken on the receiving, the delivery and the load. Postings use idempotency keys. The handover works once: a second handover is ignored and no second record is written.
 
-## 3. Business decisions to confirm (recommendation first)
+## 3. Owner decisions (4 December 2026)
 
-1. **Should Turkey staff see amounts?** Today they see only the payment status. *Recommendation:* keep status only, and give `finance:sensitive` to named senior staff if needed.
-2. **Default collection instruction.** Today it is shipping only, and goods money is collected only when someone sets FULL. *Recommendation:* keep that. Set FULL per customer through the payment rule if a customer must always pay everything at the door.
-3. **Who bears transfer fees.** Today it is chosen per payment. *Recommendation:* keep per payment. If the company has a fixed policy (for example "customer always pays fees"), it can become a default.
-4. **Additional goods cost carries no commission.** *Recommendation:* keep that. If commission should apply, it has to be a percentage decided by the owner.
-5. **Weight changes after arrival** use a credit note or an additional fee, never a silent re-price. *Recommendation:* keep that.
-6. **Depot handover** is required only on loads where the depot has started counting. Older loads keep working without it. *Recommendation:* make it mandatory for every new load from a chosen date.
-7. **Depot supervisors** are Admin and Owner. *Recommendation:* add a "Depot supervisor" permission if a Lebanon lead should resolve issues.
+1. **Turkey staff** see the customer's payment status, not the amounts. Amounts need `finance:sensitive`.
+2. **Shipping only** is the default collection instruction. Authorized staff can override it (FULL, PARTIAL, NONE or SPECIAL, with a reason).
+3. **Who bears a transfer fee** is chosen for each payment.
+4. **Additional goods costs** carry no commission.
+5. **After arrival**, weight-related money corrections use a credit note or an additional charge. The weight itself is locked.
+6. **Depot handover is mandatory** before any new load is dispatched.
+   - Every load created from this release on is flagged `depot_handover_required`. The driver cannot start until the depot has counted the cartons and handed them over.
+   - Drivers can still be pre-assigned before arrival.
+   - Loads that existed before the release keep their earlier rule: a handover is needed only once the depot starts counting them.
+7. **Depot Supervisor permissions** are new:
+   - `depot:verify` completes or reopens a load verification;
+   - `depot:resolve` resolves a discrepancy.
+
+   Admin and Owner have both by default. The Admin can grant them to a named depot lead under *Users → permissions*. Lebanon staff count cartons, report and escalate discrepancies, and hand goods over.
 
 ## 4. Tests and reconciliation
 

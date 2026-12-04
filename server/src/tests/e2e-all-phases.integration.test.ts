@@ -180,6 +180,7 @@ describe.skipIf(!runIntegration)('E2E all phases (isolated PostgreSQL schema)', 
       createdById: turkey.id,
       clientMutationId: `${suffix}-load`,
     })
+    await prisma.load.update({ where: { id: load.id }, data: { depotHandoverRequired: false } }) // a pre-4-Dec-2026 load: no mandatory depot handover (rule tested in operations-workflow)
     await assignShipmentsToLoad(prisma, { shipmentIds: [shipment.id], loadId: load.id, userId: turkey.id })
     await updateLoadStatus(prisma, load.id, 'LOADING', turkey.id)
     await updateLoadStatus(prisma, load.id, 'ON_THE_WAY', turkey.id)

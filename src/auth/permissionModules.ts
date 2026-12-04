@@ -67,6 +67,8 @@ export const FINANCIAL_EXTRA: { id: string; label: string; permission: Permissio
 
   { id: 'customer-override', label: 'Approve exceptions for On Hold / Blocked customers and credit limits', permission: 'customers:override' },
   { id: 'handover-net', label: 'Keep earnings or advances back from a driver hand over', permission: 'handovers:net' },
+  { id: 'depot-verify', label: 'Depot supervisor: complete or reopen a load verification', permission: 'depot:verify' },
+  { id: 'depot-resolve', label: 'Depot supervisor: resolve depot discrepancies (missing, damaged, extra goods)', permission: 'depot:resolve' },
   { id: 'reports-profit', label: 'Company profit report', permission: 'reports:profit' },
 
   { id: 'records-archive', label: 'Archive and restore customers, merchants, employees and drivers', permission: 'records:archive' },

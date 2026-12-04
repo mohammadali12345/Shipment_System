@@ -109,6 +109,7 @@ async function makeDelivery(customerId: string) {
     createdById: ctx.turkey.id,
     clientMutationId: uid('load'),
   })
+  await prisma.load.update({ where: { id: load.id }, data: { depotHandoverRequired: false } }) // a pre-4-Dec-2026 load: no mandatory depot handover (rule tested in operations-workflow)
   await assignShipmentsToLoad(prisma, { shipmentIds: [shipment.id], loadId: load.id, userId: ctx.turkey.id })
   await updateLoadStatus(prisma, load.id, 'LOADING', ctx.turkey.id)
   await updateLoadStatus(prisma, load.id, 'ON_THE_WAY', ctx.turkey.id)

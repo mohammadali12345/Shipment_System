@@ -888,6 +888,9 @@ model Load {
   /// Depot verification of the cartons (separate from physical arrival): set when every shipment is checked.
   verifiedAt          DateTime?      @map("verified_at") @db.Timestamptz
   verifiedById        String?        @map("verified_by_id") @db.Uuid
+  /// Owner decision 4 Dec 2026: goods leave the depot only through a recorded handover. True on every load created
+  /// from that release on; older loads keep false (handover required only once the depot starts counting them).
+  depotHandoverRequired Boolean      @default(false) @map("depot_handover_required")
   clientMutationId    String?        @unique @map("client_mutation_id")
   version             Int            @default(1)
   depotChecks         DepotCheck[]

@@ -10,7 +10,17 @@ const drvAcc = async (k, purpose = 'MAIN') => (await db.account.findFirst({ wher
 const dget = (id) => ok('lebanon1', 'GET', `/deliveries/${id}`)
 const EARN = '3.00'
 
-const assign = async (keys, driver, as = 'lebanon1') => ok(as, 'POST', '/deliveries/bulk-assign-driver', { deliveryIds: keys.map((k) => S[k].deliveryId), driverId: DR[driver].id })
+// Owner decision 4 Dec 2026: goods of a new load leave the depot only through a handover, so the depot counts the
+// cartons and hands them to the assigned driver (operational steps only: no money moves).
+const assign = async (keys, driver, as = 'lebanon1') => {
+  const res = await ok(as, 'POST', '/deliveries/bulk-assign-driver', { deliveryIds: keys.map((k) => S[k].deliveryId), driverId: DR[driver].id })
+  for (const k of keys) {
+    const sh = await db.shipment.findUnique({ where: { id: S[k].id } })
+    if (!(await db.depotCheck.findUnique({ where: { shipmentId: sh.id } }))) await ok('lebanon1', 'POST', `/depot/shipments/${sh.id}/check`, { receivedParcels: sh.parcels })
+  }
+  await ok('lebanon1', 'POST', '/depot/handover', { deliveryIds: keys.map((k) => S[k].deliveryId) })
+  return res
+}
 const status = (k, st, extra = {}, as = 'lebanon1') => ok(as, 'PATCH', `/deliveries/${S[k].deliveryId}/status`, { status: st, ...extra })
 /** Driver collects at the door; the driver holds the cash until hand-over. */
 async function collect(k, driver, amount, { why, cmid } = {}) {

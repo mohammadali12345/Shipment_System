@@ -426,6 +426,7 @@ export async function createLoad(
         capacityKg: input.capacityKg,
         notes: input.notes,
         status: 'PREPARING',
+        depotHandoverRequired: true, // owner decision 4 Dec 2026: every new load is dispatched through a depot handover
         createdById: input.createdById,
         clientMutationId: input.clientMutationId,
       },

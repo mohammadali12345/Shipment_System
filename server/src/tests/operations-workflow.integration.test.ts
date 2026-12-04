@@ -244,7 +244,9 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Operations workflow (is
     const open = await prisma.depotIssue.findMany({ where: { loadId, status: { not: 'RESOLVED' } } })
     expect(open.length).toBe(2)
     for (const i of open) await ok('owner', 'POST', `/depot/issues/${i.id}`, { action: 'RESOLVE', resolution: 'Found behind the pallet' })
-    await ok('lebanon', 'POST', `/depot/loads/${loadId}/complete`)
+    // Depot supervisor rights (owner decision 4 Dec 2026): Lebanon staff count and escalate; the supervisor verifies.
+    expect((await call('lebanon', 'POST', `/depot/loads/${loadId}/complete`)).status).toBe(403)
+    await ok('owner', 'POST', `/depot/loads/${loadId}/complete`)
     expect((await ok('lebanon', 'GET', `/depot/loads/${loadId}`)).verificationState).toBe('VERIFIED')
     // Start is refused before the handover (the depot is in use on this load).
     expect((await call('driver', 'PATCH', `/deliveries/${d.delivery.id}/status`, { status: 'OUT_FOR_DELIVERY' })).status).toBeGreaterThanOrEqual(400)
@@ -290,5 +292,35 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Operations workflow (is
     expect((await call('lebanon', 'PATCH', `/load-arrival-details/${land.id}`, { arrivalLocation: 'Beirut depot' })).code).toBe('LOAD_NOT_ARRIVED')
     const found = await ok('owner', 'GET', `/search?q=${encodeURIComponent(ref)}`)
     expect(JSON.stringify(found)).toContain(land.loadNumber)
+  }, 60_000)
+
+  // ─── Owner decisions 4 Dec 2026 ──────────────────────────────────────────────
+  it('every new load needs a depot handover before dispatch; depot supervisor rights can be granted to a depot lead', async () => {
+    // A load created by the application requires the handover; an older load (flag false) keeps its rules.
+    const fresh = await createLoad(prisma, { method: 'AIR', origin: 'Istanbul', destination: 'Beirut', createdById: w.turkey, clientMutationId: uid('newload') })
+    expect(fresh.depotHandoverRequired).toBe(true)
+    const d = await w.readyDelivery()
+    expect((await prisma.load.findUniqueOrThrow({ where: { id: d.load.id } })).depotHandoverRequired).toBe(false)
+    await prisma.load.update({ where: { id: d.load.id }, data: { depotHandoverRequired: true } }) // as if created from this release on
+    await assignDriver(prisma, d.delivery.id, { driverId, userId: w.lebanon }) // pre-assignment stays allowed
+    // Nothing counted yet: the driver cannot start, and the goods cannot be handed over.
+    expect((await call('driver', 'PATCH', `/deliveries/${d.delivery.id}/status`, { status: 'OUT_FOR_DELIVERY' })).status).toBeGreaterThanOrEqual(400)
+    expect((await call('lebanon', 'POST', '/depot/handover', { deliveryIds: [d.delivery.id] })).code).toBe('HANDOVER_BLOCKED')
+    await ok('lebanon', 'POST', `/depot/shipments/${d.shipment.id}/check`, { receivedParcels: 1 })
+    await ok('lebanon', 'POST', '/depot/handover', { deliveryIds: [d.delivery.id] })
+    await ok('driver', 'PATCH', `/deliveries/${d.delivery.id}/status`, { status: 'OUT_FOR_DELIVERY' })
+    // Depot supervisor rights: Lebanon staff cannot verify or resolve until the Admin grants them.
+    const issue = await ok('lebanon', 'POST', `/depot/loads/${d.load.id}/issues`, { kind: 'DAMAGED', parcels: 1, shipmentId: d.shipment.id, description: 'Corner crushed' })
+    expect((await call('lebanon', 'POST', `/depot/issues/${issue.id}`, { action: 'RESOLVE', resolution: 'Customer accepted' })).code).toBe('FORBIDDEN')
+    expect((await call('lebanon', 'POST', `/depot/loads/${d.load.id}/complete`)).status).toBe(403)
+    const lead = await prisma.user.findUniqueOrThrow({ where: { email: 'lebanon@dev.shiperp.local' } })
+    await prisma.user.update({ where: { id: lead.id }, data: { permissionGrants: { set: [...new Set([...lead.permissionGrants, 'depot:verify', 'depot:resolve'])] } } })
+    try {
+      await ok('lebanon', 'POST', `/depot/issues/${issue.id}`, { action: 'RESOLVE', resolution: 'Customer accepted the box' })
+      await ok('lebanon', 'POST', `/depot/loads/${d.load.id}/complete`)
+      expect((await prisma.load.findUniqueOrThrow({ where: { id: d.load.id } })).verifiedAt).not.toBeNull()
+    } finally {
+      await prisma.user.update({ where: { id: lead.id }, data: { permissionGrants: { set: lead.permissionGrants } } })
+    }
   }, 60_000)
 })

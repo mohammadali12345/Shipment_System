@@ -86,6 +86,7 @@ describe.skipIf(!runIntegration)('Connected workflow end to end (isolated databa
     shipmentId = (await ok('turkey', 'POST', `/receivings/${r1}/create-shipment`, { method: 'SEA', shippingCurrencyId: usd, clientMutationId: uid('s') })).id
     for (const r of [r2, r3]) await ok('turkey', 'POST', `/receivings/${r}/create-shipment`, { method: 'SEA', shippingCurrencyId: usd, clientMutationId: uid('s') })
     loadId = (await ok('turkey', 'POST', '/loads', { method: 'SEA', origin: 'Istanbul', destination: 'Beirut', clientMutationId: uid('l') })).id
+    await prisma.load.update({ where: { id: loadId }, data: { depotHandoverRequired: false } }) // a pre-4-Dec-2026 load: no mandatory depot handover (rule tested in operations-workflow)
     const shipments = (await ok('turkey', 'GET', `/shipments?customerId=${customerId}&pageSize=10`)).data as Array<{ id: string }>
     await ok('turkey', 'POST', '/shipments/assign-load', { shipmentIds: shipments.map((s) => s.id), loadId })
     expect((await ok('turkey', 'GET', `/shipments?queue=no-load&customerId=${customerId}&pageSize=1`)).pagination.total).toBe(0)

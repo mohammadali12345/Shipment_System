@@ -19,7 +19,9 @@ import { lockRow, lockRows } from '../finance/concurrency.js'
 type Tx = Prisma.TransactionClient
 type Db = Tx | PrismaClient
 
-const SUPERVISOR_ROLES = ['ADMIN', 'OWNER'] as const
+/** Depot supervisor rights (owner decision 4 Dec 2026): Admin and Owner by default; the Admin may grant them to a depot lead. */
+const canResolve = (permissions: readonly string[]) => permissions.includes('depot:resolve')
+const canVerify = (permissions: readonly string[]) => permissions.includes('depot:verify')
 const ARRIVED_STATES = ['ARRIVED', 'UNLOADING', 'READY_FOR_DELIVERY'] as const
 
 function statusOf(expected: number, received: number, damaged: number): DepotCheckStatus {
@@ -153,7 +155,7 @@ export async function reportDepotIssue(prisma: PrismaClient, input: { loadId: st
 }
 
 /** Escalate to a supervisor (depot staff), or resolve with what was decided (supervisor: Admin/Owner). */
-export async function updateDepotIssue(prisma: PrismaClient, input: { issueId: string; action: 'ESCALATE' | 'RESOLVE'; resolution?: string; actorId: string; actorRole: string }) {
+export async function updateDepotIssue(prisma: PrismaClient, input: { issueId: string; action: 'ESCALATE' | 'RESOLVE'; resolution?: string; actorId: string; actorPermissions: readonly string[] }) {
   return prisma.$transaction(async (tx) => {
     const issue = await tx.depotIssue.findUnique({ where: { id: input.issueId } })
     if (!issue) throw new AppError('NOT_FOUND', 'Discrepancy not found.', 404)
@@ -164,7 +166,7 @@ export async function updateDepotIssue(prisma: PrismaClient, input: { issueId: s
       if (issue.status === 'ESCALATED') return issue
       data = { status: 'ESCALATED' }
     } else {
-      if (!(SUPERVISOR_ROLES as readonly string[]).includes(input.actorRole)) throw new AppError('FORBIDDEN', 'Only a supervisor (Admin or Owner) resolves a discrepancy.', 403)
+      if (!canResolve(input.actorPermissions)) throw new AppError('FORBIDDEN', 'Only a depot supervisor resolves a discrepancy. Escalate it instead.', 403)
       const resolution = (input.resolution ?? '').trim()
       if (resolution.length < 5) throw new AppError('RESOLUTION_REQUIRED', 'Write what was decided (at least 5 characters).', 422)
       data = { status: 'RESOLVED', resolution, resolvedById: input.actorId, resolvedAt: new Date() }
@@ -176,7 +178,8 @@ export async function updateDepotIssue(prisma: PrismaClient, input: { issueId: s
 }
 
 /** Marks the load verified only when every shipment is counted and no discrepancy is still open. */
-export async function completeLoadVerification(prisma: PrismaClient, input: { loadId: string; actorId: string }) {
+export async function completeLoadVerification(prisma: PrismaClient, input: { loadId: string; actorId: string; actorPermissions: readonly string[] }) {
+  if (!canVerify(input.actorPermissions)) throw new AppError('FORBIDDEN', 'Only a depot supervisor completes a load verification.', 403)
   return prisma.$transaction(async (tx) => {
     await lockRow(tx, 'loads', input.loadId)
     const load = await assertArrived(tx, input.loadId)
@@ -196,8 +199,8 @@ export async function completeLoadVerification(prisma: PrismaClient, input: { lo
 }
 
 /** Supervisor reopens a verified load (counts can change again). */
-export async function reopenLoadVerification(prisma: PrismaClient, input: { loadId: string; reason: string; actorId: string; actorRole: string }) {
-  if (!(SUPERVISOR_ROLES as readonly string[]).includes(input.actorRole)) throw new AppError('FORBIDDEN', 'Only a supervisor (Admin or Owner) reopens a verified load.', 403)
+export async function reopenLoadVerification(prisma: PrismaClient, input: { loadId: string; reason: string; actorId: string; actorPermissions: readonly string[] }) {
+  if (!canVerify(input.actorPermissions)) throw new AppError('FORBIDDEN', 'Only a depot supervisor reopens a verified load.', 403)
   if (input.reason.trim().length < 5) throw new AppError('REASON_REQUIRED', 'Write why the verification is reopened.', 422)
   return prisma.$transaction(async (tx) => {
     await lockRow(tx, 'loads', input.loadId)
@@ -207,11 +210,14 @@ export async function reopenLoadVerification(prisma: PrismaClient, input: { load
   })
 }
 
-/** True when the depot verifies this delivery's load (any carton counted or the load verified): handover is then required. */
+/**
+ * True when the goods of this load leave the depot only through a handover: every load created from 4 Dec 2026 on
+ * (owner decision), and an older load once the depot counted any carton or verified it.
+ */
 export async function depotInUse(db: Db, loadId: string | null) {
   if (!loadId) return false
-  const load = await db.load.findUnique({ where: { id: loadId }, select: { verifiedAt: true, _count: { select: { depotChecks: true } } } })
-  return Boolean(load && (load.verifiedAt || load._count.depotChecks > 0))
+  const load = await db.load.findUnique({ where: { id: loadId }, select: { verifiedAt: true, depotHandoverRequired: true, _count: { select: { depotChecks: true } } } })
+  return Boolean(load && (load.depotHandoverRequired || load.verifiedAt || load._count.depotChecks > 0))
 }
 
 /** Why the goods of a delivery cannot be handed over now (null = they can). */

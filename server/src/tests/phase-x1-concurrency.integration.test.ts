@@ -55,6 +55,7 @@ describe('Phase 1: simultaneous money requests (isolated database)', () => {
       createdById: turkey, clientMutationId: uid('s'),
     })
     const load = await createLoad(prisma, { method: 'SEA', origin: 'a', destination: 'b', createdById: turkey, clientMutationId: uid('l') })
+    await prisma.load.update({ where: { id: load.id }, data: { depotHandoverRequired: false } }) // a pre-4-Dec-2026 load: no mandatory depot handover (rule tested in operations-workflow)
     await assignShipmentsToLoad(prisma, { shipmentIds: [shipment.id], loadId: load.id, userId: turkey })
     for (const s of ['LOADING', 'ON_THE_WAY', 'ARRIVED'] as const) await updateLoadStatus(prisma, load.id, s, turkey)
     return { customer, merchant, receiving, shipment, load }
