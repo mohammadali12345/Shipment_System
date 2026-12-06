@@ -7,7 +7,7 @@ import { apiErrorMessage } from '../../api/client'
 import { SectionHeading } from '../../components/ui/Card'
 import { FormField, inputClassName } from '../../components/ui/FormField'
 import { EntitySearchSelect } from '../../components/forms/EntitySearchSelect'
-import { useCustomer, useCustomers } from '../../hooks/queries/useCustomers'
+import { useCustomer } from '../../hooks/queries/useCustomers'
 import { RemotePicker } from '../../components/forms/RemotePicker'
 import { useOpenLoadPicker } from '../../hooks/queries/usePickerOptions'
 import {
@@ -17,10 +17,10 @@ import {
   usePricingRules,
 } from '../../hooks/queries/useMasterData'
 import { BusinessDateInput } from '../../components/forms/BusinessDateInput'
-import { SelectedEntityPreview } from '../../components/forms/SelectedEntityPreview'
 import { useCreateShipmentFromReceiving, useReceiving } from '../../hooks/queries/useReceivings'
 import { useAssignShipmentsToLoad, useCreateShipment } from '../../hooks/queries/useShipments'
 import { isRuleCancelled, useCustomerRuleGuard } from '../../components/customers/useCustomerRuleGuard'
+import { CustomerCombobox, type CustomerPick } from '../../components/customers/CustomerCombobox'
 import { todayIsoDateLocal } from '../../lib/businessDates'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { mapMethodToApi } from '../../lib/apiStatusMaps'
@@ -62,7 +62,7 @@ export function CreateShipmentPage() {
   const { data: pricingRules = [] } = usePricingRules()
   const [selectedReceivingId, setSelectedReceivingId] = useState<string | null>(null)
 
-  const [customerSearch, setCustomerSearch] = useState('')
+  const [customerPick, setCustomerPick] = useState<CustomerPick | null>(null)
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null)
   const [method, setMethod] = useState<ShipmentMethodUi>('Air')
   const [goodsTypeId, setGoodsTypeId] = useState('')
@@ -76,13 +76,6 @@ export function CreateShipmentPage() {
   const [description, setDescription] = useState('')
   const [businessDateIso, setBusinessDateIso] = useState(todayIsoDateLocal())
 
-  const debouncedCustomerSearch = useDebouncedValue(customerSearch, 300)
-  const customersQuery = useCustomers({
-    page: 1,
-    pageSize: 20,
-    search: debouncedCustomerSearch || undefined,
-    activeOnly: true,
-  })
 
   const [merchantSearch, setMerchantSearch] = useState('')
   const debouncedMerchantSearch = useDebouncedValue(merchantSearch, 300)
@@ -92,7 +85,6 @@ export function CreateShipmentPage() {
     search: debouncedMerchantSearch || undefined,
   })
   const searchMerchants = merchantsQuery.data?.data ?? []
-  const searchCustomers = customersQuery.data?.data ?? []
 
   const defaultCurrency = useMemo(
     () => currencies.find((c) => c.code === 'USD') ?? currencies[0],
@@ -109,7 +101,6 @@ export function CreateShipmentPage() {
   useEffect(() => {
     if (prefilledCustomer && !selectedCustomerId) {
       setSelectedCustomerId(prefilledCustomer.id)
-      setCustomerSearch(prefilledCustomer.name)
     }
   }, [prefilledCustomer, selectedCustomerId])
 
@@ -117,7 +108,7 @@ export function CreateShipmentPage() {
     if (!prefilledReceiving) return
     setSelectedReceivingId(prefilledReceiving.id)
     setSelectedCustomerId(prefilledReceiving.customerId)
-    setCustomerSearch(prefilledReceiving.customer?.name ?? '')
+    if (prefilledReceiving.customer) setCustomerPick({ id: prefilledReceiving.customerId, name: prefilledReceiving.customer.name })
     if (prefilledReceiving.merchantId) {
       setMerchantId(prefilledReceiving.merchantId)
       setMerchantSearch(prefilledReceiving.merchant?.name ?? '')
@@ -143,8 +134,12 @@ export function CreateShipmentPage() {
     selectedCustomerDetail ??
     (prefilledCustomer?.id === selectedCustomerId
       ? prefilledCustomer
-      : searchCustomers.find((c) => c.id === selectedCustomerId) ??
-        (customersQuery.data?.data ?? []).find((c) => c.id === selectedCustomerId))
+      : undefined)
+  const customerValue: CustomerPick | null = selectedCustomerId
+    ? selectedCustomer
+      ? { id: selectedCustomer.id, name: selectedCustomer.name, code: selectedCustomer.code, phone: selectedCustomer.phone, area: selectedCustomer.area?.name ?? null, status: selectedCustomer.status }
+      : customerPick?.id === selectedCustomerId ? customerPick : { id: selectedCustomerId, name: 'Loading customer…' }
+    : null
 
   const selectedGoodsType = activeGoodsTypes.find((g) => g.id === goodsTypeId)
 
@@ -168,17 +163,6 @@ export function CreateShipmentPage() {
   const currencyCode = pricingRule?.currency?.code ?? defaultCurrency?.code ?? 'USD'
   const shippingPreview = previewMultiply(ratePerKg, weightKg)
   const fromReceiving = Boolean(selectedReceivingId)
-
-  const customerOptions = useMemo(
-    () =>
-      searchCustomers.map((c) => ({
-        id: c.id,
-        primary: c.name,
-        secondary: c.code,
-        meta: [c.phone, c.area?.name].filter(Boolean).join(' · '),
-      })),
-    [searchCustomers],
-  )
 
   const merchantOptions = useMemo(
     () =>
@@ -307,31 +291,12 @@ export function CreateShipmentPage() {
             Search by name, code, or phone. Rates and area fill from the customer profile.
           </p>
           <div className="mt-4">
-            <EntitySearchSelect
-              placeholder="Search customer…"
-              valueId={selectedCustomerId}
-              displayValue={customerSearch}
-              onDisplayChange={setCustomerSearch}
-              onSelect={(opt) => {
-                setSelectedCustomerId(opt.id)
-                setCustomerSearch(opt.primary)
-              }}
-              onClear={() => setSelectedCustomerId(null)}
-              options={customerOptions}
-              loading={customersQuery.isFetching}
+            <CustomerCombobox
+              value={customerValue}
+              onChange={(c) => { setCustomerPick(c); setSelectedCustomerId(c?.id ?? null) }}
               disabled={fromReceiving}
+              data-testid="shipment-customer"
             />
-            {selectedCustomer ? (
-              <SelectedEntityPreview
-                className="mt-3"
-                title="Selected customer"
-                lines={[
-                  `${selectedCustomer.code} · ${selectedCustomer.name}`,
-                  selectedCustomer.area?.name ?? '',
-                  selectedCustomer.phone,
-                ]}
-              />
-            ) : null}
             {pendingReceivings.length > 0 ? (
               <div className="mt-4">
                 <p className="text-[12px] font-semibold text-[var(--color-text-secondary)]">Pending Turkey receivings</p>

@@ -11,6 +11,8 @@ export const queryKeys = {
     timeline: (id: string) => ['customer', id, 'timeline'] as const,
     creditNotes: (id: string) => ['customer', id, 'credit-notes'] as const,
     goodsReturns: (id: string) => ['customer', id, 'goods-returns'] as const,
+    lookup: (filters: Record<string, unknown>) => ['customers', 'lookup', filters] as const,
+    receivingContext: (id: string) => ['customer', id, 'receiving-context'] as const,
   },
   master: {
     areas: ['areas'] as const,

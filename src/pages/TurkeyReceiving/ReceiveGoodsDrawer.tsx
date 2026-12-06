@@ -7,7 +7,10 @@ import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { FormField, inputClassName, textareaClassName } from '../../components/ui/FormField'
 import { RightDrawer } from '../../components/ui/RightDrawer'
-import { useCustomer, useCustomers } from '../../hooks/queries/useCustomers'
+import { useCustomer, useCustomerReceivingContext } from '../../hooks/queries/useCustomers'
+import { CustomerCombobox, type CustomerPick } from '../../components/customers/CustomerCombobox'
+import { StatusBadge } from '../../components/ui/StatusBadge'
+import { CustomerGoodsContext, MO_STAGE, type LinkedMerchantOrder } from './CustomerGoodsContext'
 import { useCreateReceiving } from '../../hooks/queries/useReceivings'
 import { useCurrencies, useGoodsTypes, useMerchants } from '../../hooks/queries/useMasterData'
 import { useOpenMerchantOrders } from '../../hooks/queries/useCustomerOrders'
@@ -32,7 +35,7 @@ function newLineId() { return `line-${++_lineCounter}` }
 interface ReceivingLineDraft {
   _id: string
   customerId: string
-  customerSearch: string
+  customerPick: CustomerPick | null
   merchantId: string
   goodsTypeId: string
   description: string
@@ -47,7 +50,7 @@ function emptyLine(defaultCurrencyId: string): ReceivingLineDraft {
   return {
     _id: newLineId(),
     customerId: '',
-    customerSearch: '',
+    customerPick: null,
     merchantId: '',
     goodsTypeId: '',
     description: '',
@@ -132,18 +135,12 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const formRef = useRef<HTMLFormElement>(null)
 
-  const [customerSearch, setCustomerSearch] = useState('')
+  const [customerPick, setCustomerPick] = useState<CustomerPick | null>(null)
+  const [linkedInfo, setLinkedInfo] = useState<LinkedMerchantOrder | null>(null)
   const [merchantSearch, setMerchantSearch] = useState('')
   const [addMerchantOpen, setAddMerchantOpen] = useState(false)
-  const debouncedCustomerSearch = useDebouncedValue(customerSearch, 300)
   const debouncedMerchantSearch = useDebouncedValue(merchantSearch, 300)
 
-  const customersQuery = useCustomers({
-    page: 1,
-    pageSize: 20,
-    search: debouncedCustomerSearch || undefined,
-    activeOnly: true,
-  })
   const merchantsQuery = useMerchants({
     page: 1,
     pageSize: 20,
@@ -152,19 +149,51 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
   const { data: goodsTypes = [] } = useGoodsTypes()
   const { data: currencies = [] } = useCurrencies()
 
-  const customers = customersQuery.data?.data ?? []
   const merchants = merchantsQuery.data?.data ?? []
 
-  const { data: customerDetail } = useCustomer(form.customerId || undefined)
-  const selectedCustomer = customerDetail ?? customers.find((c) => c.id === form.customerId)
+  // The picker keeps what it showed; a restored draft or a deep link only has the id, so the detail fills it in.
+  const { data: customerDetail } = useCustomer(form.customerId && customerPick?.id !== form.customerId ? form.customerId : undefined)
+  const selectedCustomer: CustomerPick | null = form.customerId
+    ? (customerPick?.id === form.customerId
+        ? customerPick
+        : customerDetail
+          ? { id: customerDetail.id, name: customerDetail.name, code: customerDetail.code, phone: customerDetail.phone, area: customerDetail.area?.name ?? null, status: customerDetail.status }
+          : { id: form.customerId, name: 'Loading customer…' })
+    : null
   const selectedMerchant = merchants.find((m) => m.id === form.merchantId) ?? undefined
   const { data: openMerchantOrders = [] } = useOpenMerchantOrders(form.merchantId || undefined)
+  const { data: receivingContext } = useCustomerReceivingContext(!multiCustomer && form.customerId ? form.customerId : undefined)
 
-  const customerOptions = customers.map((c) => ({
-    id: c.id,
-    primary: c.code,
-    secondary: `${c.name}${c.phone ? ` • ${c.phone}` : ''}`,
-  }))
+  // What the receiving is linked to: chosen in the panel, or found again from the customer's orders / the merchant's open orders.
+  const linked = useMemo((): (LinkedMerchantOrder & { otherCustomer?: string }) | null => {
+    if (!form.merchantOrderId) return null
+    if (linkedInfo?.id === form.merchantOrderId) return linkedInfo
+    for (const o of receivingContext?.orders ?? []) {
+      const mo = o.merchantOrders.find((m) => m.id === form.merchantOrderId)
+      if (mo) return { id: mo.id, merchantOrderNumber: mo.merchantOrderNumber, orderNumber: o.orderNumber, stage: mo.stage, merchant: mo.merchant }
+    }
+    const open = openMerchantOrders.find((m) => m.id === form.merchantOrderId)
+    if (open) {
+      return {
+        id: open.id, merchantOrderNumber: open.merchantOrderNumber, orderNumber: open.customerOrder.orderNumber,
+        stage: open.status === 'PARTIALLY_RECEIVED' ? 'PARTIALLY_RECEIVED' : open.status === 'PENDING' ? 'PENDING' : open.status === 'SHIPPED' ? 'SHIPPED' : 'RECEIVED',
+        merchant: { id: form.merchantId, code: '', name: selectedMerchant?.name ?? '' },
+        otherCustomer: open.customer.id !== form.customerId ? open.customer.name : undefined,
+      }
+    }
+    return null
+  }, [form.merchantOrderId, form.merchantId, form.customerId, linkedInfo, receivingContext, openMerchantOrders, selectedMerchant])
+
+  const linkMerchantOrder = (mo: LinkedMerchantOrder) => {
+    setLinkedInfo(mo)
+    setForm((f) => ({ ...f, merchantOrderId: mo.id, merchantId: mo.merchant.id }))
+    setMerchantSearch(`${mo.merchant.code} · ${mo.merchant.name}`)
+    setFormErrors((prev) => { const next = { ...prev }; delete next.merchantId; return next })
+  }
+  const unlinkMerchantOrder = () => {
+    setLinkedInfo(null)
+    setField('merchantOrderId', '')
+  }
 
   const merchantOptions = merchants.map((m) => ({
     id: m.id,
@@ -186,6 +215,8 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
   useEffect(() => {
     if (!open) {
       appliedRestore.current = false
+      setCustomerPick(null)
+      setLinkedInfo(null)
       return
     }
     if (appliedRestore.current) return
@@ -390,6 +421,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
       onClose={onClose}
       title="Receive Goods"
       subtitle="Record goods received in Turkey before shipment creation."
+      width="wide"
       footer={
         <>
           <button
@@ -454,58 +486,41 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
         {!multiCustomer ? (
           <>
             <div data-field-error={formErrors.customerId || undefined}>
-              <EntitySearchSelect
+              <CustomerCombobox
                 label="Customer"
-                placeholder="Search code, name, or phone…"
-                valueId={form.customerId || null}
-                displayValue={
-                  form.customerId && !customerSearch
-                    ? selectedCustomer
-                      ? `${selectedCustomer.code} · ${selectedCustomer.name}`
-                      : customerSearch
-                    : customerSearch
-                }
-                onDisplayChange={(v) => { setCustomerSearch(v); setFormErrors((p) => { const n = { ...p }; delete n.customerId; return n }) }}
-                onSelect={(opt) => {
-                  setField('customerId', opt.id)
-                  setCustomerSearch(`${opt.primary} · ${opt.secondary ?? ''}`)
+                required
+                autoFocus={!form.customerId}
+                value={selectedCustomer}
+                error={formErrors.customerId}
+                data-testid="receiving-customer"
+                onChange={(c) => {
+                  setCustomerPick(c)
+                  setFormErrors((p) => { const n = { ...p }; delete n.customerId; return n })
+                  setForm((f) => {
+                    const changed = (c?.id ?? '') !== f.customerId
+                    // A merchant order of the previous customer must not stay linked to another customer's goods.
+                    return { ...f, customerId: c?.id ?? '', merchantOrderId: changed ? '' : f.merchantOrderId }
+                  })
+                  if ((c?.id ?? '') !== form.customerId) setLinkedInfo(null)
                 }}
-                onClear={() => {
-                  setField('customerId', '')
-                  setCustomerSearch('')
-                }}
-                options={customerOptions}
-                loading={customersQuery.isFetching}
               />
-              {formErrors.customerId && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[var(--color-danger)]">
-                  <span aria-hidden>⚠</span> {formErrors.customerId}
-                </p>
-              )}
             </div>
-            {selectedCustomer ? (
-              <SelectedEntityPreview
-                title="Selected customer"
-                lines={[
-                  `${selectedCustomer.code} · ${selectedCustomer.name}`,
-                  selectedCustomer.phone,
-                  selectedCustomer.area?.name ?? selectedCustomer.address ?? '',
-                ]}
+            {form.customerId ? <CustomerMoneyStrip customerId={form.customerId} /> : null}
+            {form.customerId ? (
+              <CustomerGoodsContext
+                customerId={form.customerId}
+                linkedMerchantOrderId={form.merchantOrderId}
+                onLink={linkMerchantOrder}
+                onUnlink={unlinkMerchantOrder}
+                canConfirmWeight={can('receiving:write')}
               />
             ) : null}
-            {form.customerId ? <CustomerMoneyStrip customerId={form.customerId} /> : null}
           </>
         ) : (
           /* Multi-customer: per-line customer/goods entries */
           <div className="flex flex-col gap-2">
             <p className="section-eyebrow" style={{ '--section-accent': 'var(--accent-ops-solid)' } as React.CSSProperties}>Customer lines</p>
             {lines.map((line, idx) => {
-              const lineCustomers = customers
-              const lineCustomerOptions = lineCustomers.map((c) => ({
-                id: c.id,
-                primary: c.code,
-                secondary: `${c.name}${c.phone ? ` • ${c.phone}` : ''}`,
-              }))
               return (
                 <div key={line._id} className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3 flex flex-col gap-2">
                   <div className="flex items-center justify-between">
@@ -520,23 +535,16 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
                       </button>
                     )}
                   </div>
-                  <EntitySearchSelect
+                  <CustomerCombobox
                     label="Customer"
-                    placeholder="Search code, name, or phone…"
-                    valueId={line.customerId || null}
-                    displayValue={line.customerSearch}
-                    onDisplayChange={(v) => {
-                      setCustomerSearch(v)
-                      setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, customerSearch: v } : l))
+                    required
+                    value={line.customerPick}
+                    error={formErrors[`line_${idx}_customerId`]}
+                    data-testid={`receiving-line-${idx}-customer`}
+                    onChange={(c) => {
+                      setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, customerId: c?.id ?? '', customerPick: c } : l))
+                      setFormErrors((p) => { const n = { ...p }; delete n[`line_${idx}_customerId`]; return n })
                     }}
-                    onSelect={(opt) => {
-                      setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, customerId: opt.id, customerSearch: `${opt.primary} · ${opt.secondary ?? ''}` } : l))
-                    }}
-                    onClear={() => {
-                      setLines((ls) => ls.map((l) => l._id === line._id ? { ...l, customerId: '', customerSearch: '' } : l))
-                    }}
-                    options={lineCustomerOptions}
-                    loading={customersQuery.isFetching}
                   />
                   {/* Searchable on the server: before, this list only held whatever the header search last returned. */}
                   <RemotePicker
@@ -661,12 +669,29 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
         >
           + Add new merchant
         </button>
-        {form.merchantId && (
+        {linked ? (
+          <div
+            data-testid="linked-merchant-order"
+            className={`flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border px-3 py-2 ${linked.stage === 'RECEIVED' || linked.stage === 'SHIPPED' || linked.otherCustomer ? 'border-[var(--color-warning-border)] bg-[var(--color-warning-bg)]' : 'border-[var(--accent-ops-border)] bg-[var(--accent-ops-bg)]'}`}
+          >
+            <span className="text-[12px] font-semibold text-[var(--color-text-secondary)]">Linked to</span>
+            <span className="font-[var(--font-mono)] text-[12.5px] font-bold">{linked.merchantOrderNumber}</span>
+            <span className="text-[12px] text-[var(--color-text-secondary)]">order {linked.orderNumber}</span>
+            <StatusBadge label={MO_STAGE[linked.stage].label} variant={MO_STAGE[linked.stage].variant} />
+            <button type="button" onClick={unlinkMerchantOrder} className="ml-auto rounded-[var(--radius-sm)] px-2 py-1 text-[12px] font-semibold text-[var(--color-brand-link)] hover:bg-[var(--color-surface)]">Unlink</button>
+            {linked.stage === 'RECEIVED' || linked.stage === 'SHIPPED' ? (
+              <p className="w-full text-[11.5px] font-medium text-[var(--color-warning-text)]">This order is already {linked.stage === 'SHIPPED' ? 'shipped' : 'fully received'}. Save only if these goods are an extra delivery, so nothing is counted twice.</p>
+            ) : null}
+            {linked.otherCustomer ? (
+              <p className="w-full text-[11.5px] font-medium text-[var(--color-warning-text)]">This merchant order belongs to {linked.otherCustomer}, not the selected customer.</p>
+            ) : null}
+          </div>
+        ) : form.merchantId && (
           <FormField label="Link to Merchant Order" hint="Optional — links this receiving to an existing open merchant order.">
             <select
               className={inputClassName}
               value={form.merchantOrderId}
-              onChange={(e) => setField('merchantOrderId', e.target.value)}
+              onChange={(e) => { setLinkedInfo(null); setField('merchantOrderId', e.target.value) }}
             >
               <option value="">No link (standalone receiving)</option>
               {/* Scenario 2: the selected customer's own orders first, so another customer's order is not linked by mistake. */}

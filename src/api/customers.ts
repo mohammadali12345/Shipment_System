@@ -41,7 +41,87 @@ export interface CustomerDeleteEligibility {
   suggestArchive: boolean
 }
 
+/** One row of the customer picker. No money: the picker is used by Turkey staff too. */
+export interface CustomerLookupRow {
+  id: string
+  code: string
+  name: string
+  phone: string
+  secondaryPhone: string | null
+  area: string | null
+  address: string | null
+  status: CustomerStatus
+  openOrders: number
+  goodsWaiting: number
+}
+
+export type MerchantOrderStage = 'PENDING' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'SHIPPED'
+export type GoodsStage = 'INCOMPLETE' | 'WAITING' | 'IN_SHIPMENT' | 'SHIPPED'
+
+export interface ReceivingContextShipmentRef { id: string; shipmentNumber: string; status: string; loadNumber: string | null }
+
+export interface ReceivingContextGoods {
+  id: string
+  receivingNumber: string
+  status: string
+  stage: GoodsStage
+  shared: boolean
+  description: string | null
+  merchant: { id: string; code: string; name: string } | null
+  goodsType: string | null
+  parcels: number | null
+  pieces: number
+  weightKg: string | null
+  packageBagNumber: string | null
+  externalDocumentNumber: string | null
+  receivedAt: string
+  merchantOrderId: string | null
+  shipments: ReceivingContextShipmentRef[]
+  canConfirmWeight: boolean
+}
+
+export interface ReceivingContextMerchantOrder {
+  id: string
+  merchantOrderNumber: string
+  description: string | null
+  status: string
+  stage: MerchantOrderStage
+  merchant: { id: string; code: string; name: string }
+  expectedArrivalDate: string | null
+  actualArrivalDate: string | null
+  received: { receivings: number; parcels: number; pieces: number; weightKg: string | null; missingWeight: number; notShipped: number }
+  receivingNumbers: string[]
+}
+
+export interface ReceivingContextOrder {
+  id: string
+  orderNumber: string
+  description: string | null
+  status: string
+  expectedCompletionDate: string | null
+  createdAt: string
+  closed: boolean
+  merchantOrders: ReceivingContextMerchantOrder[]
+}
+
+export interface CustomerReceivingContext {
+  customer: { id: string; code: string; name: string; phone: string; secondaryPhone: string | null; address: string | null; locationNotes: string | null; status: CustomerStatus; statusReason: string | null; area: string | null }
+  summary: { openOrders: number; pendingMerchantOrders: number; partiallyReceived: number; goodsWaiting: number; missingWeight: number; inShipment: number; shipped: number }
+  orders: ReceivingContextOrder[]
+  goods: ReceivingContextGoods[]
+  shipments: Array<{ id: string; shipmentNumber: string; status: string; method: string; parcels: number; weightKg: string | null; packageBagNumber: string | null; createdAt: string; loadNumber: string | null }>
+}
+
 export const customersApi = {
+  /** Ranked search by name, code or either phone (digits only also match). */
+  lookup: (params: { q?: string; activeOnly?: boolean; limit?: number }, signal?: AbortSignal) =>
+    apiRequest<{ data: CustomerLookupRow[] }>(
+      `/customers/lookup${buildQuery({ q: params.q || undefined, activeOnly: params.activeOnly === false ? 'false' : undefined, limit: params.limit })}`,
+      { signal },
+    ),
+
+  receivingContext: (id: string, signal?: AbortSignal) =>
+    apiRequest<CustomerReceivingContext>(`/customers/${id}/receiving-context`, { signal }),
   list: (params: ListParams = {}) =>
     apiRequest<CustomerListResponse>(
       `/customers${buildQuery({

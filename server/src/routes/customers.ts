@@ -7,6 +7,7 @@ import { archivedWhenInactive, assertArchiveRight } from '../utils/recordRights.
 import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import * as customerService from '../services/master/customerService.js'
+import { customerReceivingContext, lookupCustomers } from '../services/master/customerLookupService.js'
 import { canViewFinancialSensitive } from '../auth/resolvePermissions.js'
 import { MAX_ADDRESS, MAX_NOTE, MAX_REFERENCE, emptyToNull, emptyToUndefined, zMoney, zName, zOptionalPhone, zOptionalText, zPhone, zRatePerKg, zText, zValidDateString, zWholeNumber } from '../utils/inputRules.js'
 
@@ -70,6 +71,19 @@ function stripFinancialDetail<T extends Record<string, unknown>>(detail: T): T {
 }
 
 export async function customerRoutes(app: FastifyInstance) {
+  // Customer selection (6 Dec 2026): ranked lookup by name, code or either phone (digits match "70 123" and "70123").
+  // No money in the answer: it is used by Turkey staff too.
+  app.get('/lookup', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
+    const q = z.object({ q: z.string().max(100).optional(), activeOnly: z.enum(['true', 'false']).optional(), limit: z.coerce.number().int().min(1).max(30).optional() }).parse(request.query)
+    return serialize({ data: await lookupCustomers(app.prisma, { q: q.q, activeOnly: q.activeOnly !== 'false', limit: q.limit }) })
+  })
+
+  // Add Goods: everything already recorded for the chosen customer (orders, merchant orders, goods, shipments), without money.
+  app.get('/:id/receiving-context', { preHandler: [app.authenticate, requirePermission('customers:read'), requirePermission('receiving:read')] }, async (request) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
+    return serialize(await customerReceivingContext(app.prisma, id))
+  })
+
   app.get('/code-preview', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async () => {
     return serialize({ preview: await customerService.previewCustomerCode(app.prisma) })
   })

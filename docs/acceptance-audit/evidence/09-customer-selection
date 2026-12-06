@@ -1,0 +1,72 @@
+[
+  {
+    "area": "S-lookup",
+    "name": "Exact name ranks first among similar names",
+    "expected": "e48af633-8a3d-495c-a04d-b8c6c4135780",
+    "actual": "e48af633-8a3d-495c-a04d-b8c6c4135780",
+    "result": "PASS"
+  },
+  {
+    "area": "S-lookup",
+    "name": "Similar names all listed",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "S-lookup",
+    "name": "Phone typed with spaces finds the customer",
+    "expected": "27913d66-794c-4bb8-89ac-b3363d2494af",
+    "actual": "27913d66-794c-4bb8-89ac-b3363d2494af",
+    "result": "PASS"
+  },
+  {
+    "area": "S-lookup",
+    "name": "Code finds the customer first",
+    "expected": "4deb77d9-4121-4263-8c17-39407c6153c5",
+    "actual": "4deb77d9-4121-4263-8c17-39407c6153c5",
+    "result": "PASS"
+  },
+  {
+    "area": "S-lookup",
+    "name": "No match returns an empty list",
+    "expected": "0",
+    "actual": "0",
+    "result": "PASS"
+  },
+  {
+    "area": "S-context",
+    "name": "Turkey reads the receiving context",
+    "expected": "200",
+    "actual": "200",
+    "result": "PASS"
+  },
+  {
+    "area": "S-context",
+    "name": "All 9 orders listed",
+    "expected": "9",
+    "actual": "9",
+    "result": "PASS"
+  },
+  {
+    "area": "S-context",
+    "name": "No money in the context",
+    "expected": "false",
+    "actual": "false",
+    "result": "PASS"
+  },
+  {
+    "area": "S-context",
+    "name": "Shared carton shows only Zaher’s line",
+    "expected": "true",
+    "actual": "true",
+    "result": "PASS"
+  },
+  {
+    "area": "security",
+    "name": "Lebanon cannot read the receiving context",
+    "expected": "403",
+    "actual": "403",
+    "result": "PASS"
+  }
+]

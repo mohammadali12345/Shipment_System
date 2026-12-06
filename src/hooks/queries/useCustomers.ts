@@ -19,6 +19,31 @@ export function useCustomers(filters: ListParams = {}) {
   })
 }
 
+/** The customer picker's search. Kept for a minute so reopening the list is instant. */
+export function useCustomerLookup(q: string, opts: { activeOnly?: boolean; limit?: number; enabled?: boolean } = {}) {
+  const params = { q: q.trim(), activeOnly: opts.activeOnly ?? true, limit: opts.limit ?? 12 }
+  return useQuery({
+    queryKey: queryKeys.customers.lookup(params),
+    queryFn: ({ signal }) => customersApi.lookup(params, signal),
+    enabled: opts.enabled ?? true,
+    staleTime: 60_000,
+    // A picker must answer fast: one quick retry, then the error and a Try again button.
+    retry: 1,
+    retryDelay: 400,
+    placeholderData: (prev) => prev,
+  })
+}
+
+/** Everything already recorded for one customer, for the Add Goods form (no money). */
+export function useCustomerReceivingContext(id: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.customers.receivingContext(id ?? ''),
+    queryFn: ({ signal }) => customersApi.receivingContext(id!, signal),
+    enabled: Boolean(id),
+    staleTime: 15_000,
+  })
+}
+
 export function useCustomer(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.customers.detail(id ?? ''),

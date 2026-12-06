@@ -5,8 +5,7 @@ import { FormField, inputClassName, textareaClassName } from '../../components/u
 import { readSubmitForm, resetFormIfMounted } from '../../lib/formSubmit'
 import { useCreateCustomerOrder } from '../../hooks/queries/useCustomerOrders'
 import { useState } from 'react'
-import { RemotePicker } from '../../components/forms/RemotePicker'
-import { useCustomerPicker } from '../../hooks/queries/usePickerOptions'
+import { CustomerCombobox, type CustomerPick } from '../../components/customers/CustomerCombobox'
 import { useCurrencies } from '../../hooks/queries/useMasterData'
 
 interface Props {
@@ -21,14 +20,14 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
   const { showToast } = useApp()
   const createOrder = useCreateCustomerOrder()
   // Searchable on the server (name, code or phone): before, only the first 100 customers could be chosen.
-  const [pickedCustomerId, setPickedCustomerId] = useState('')
+  const [pickedCustomer, setPickedCustomer] = useState<CustomerPick | null>(null)
   const [customerError, setCustomerError] = useState<string | null>(null)
   const currenciesQuery = useCurrencies()
   const currencies = currenciesQuery.data ?? []
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     const { form, fd } = readSubmitForm(e)
-    const selectedCustomerId = customerId || pickedCustomerId
+    const selectedCustomerId = customerId || pickedCustomer?.id || ''
     const description = String(fd.get('description') ?? '').trim()
     const estimatedGoodsValue = String(fd.get('estimatedGoodsValue') ?? '').trim()
     const goodsCurrencyId = String(fd.get('goodsCurrencyId') ?? '').trim()
@@ -56,7 +55,7 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
       })
       showToast(`Order ${order.orderNumber} created.`, 'success')
       resetFormIfMounted(form)
-      setPickedCustomerId('')
+      setPickedCustomer(null)
       onSuccess?.(order.id)
       onClose()
     } catch (error) {
@@ -82,16 +81,14 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
     >
       <form id="new-customer-order-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
         {!customerId && (
-          <RemotePicker
+          <CustomerCombobox
             label="Customer"
             required
             autoFocus
-            placeholder="Type a name, phone or customer code…"
-            value={pickedCustomerId}
-            onChange={(id) => { setPickedCustomerId(id); setCustomerError(null) }}
-            useOptions={useCustomerPicker}
-            filters={{ activeOnly: true }}
-            error={customerError ?? undefined}
+            value={pickedCustomer}
+            onChange={(c) => { setPickedCustomer(c); setCustomerError(null) }}
+            error={customerError}
+            data-testid="order-customer"
           />
         )}
 
