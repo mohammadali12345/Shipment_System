@@ -2,6 +2,8 @@ import type { PrismaClient } from '@prisma/client'
 import { money } from '../../utils/decimal.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { listDriverMoneyOverview } from '../finance/driverFinance.js'
+import { customerTransferFees, startOfBusinessMonth } from './transferFees.js'
+import { businessDate, dbDateFromDay } from '../../utils/businessDay.js'
 
 type Line = { code: string; amount: string }
 type Sum = Map<string, ReturnType<typeof money>>
@@ -82,15 +84,16 @@ export async function getMoneyOverview(prisma: PrismaClient) {
 
   // This month: money in from shipping vs costs. Goods money is shown apart and is never income.
   const now = new Date()
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-  const [ledgerRows, expenseRows, currencies] = await Promise.all([
+  const from = startOfBusinessMonth(now)
+  const [ledgerRows, expenseRows, currencies, fees] = await Promise.all([
     prisma.ledgerEntry.groupBy({
       by: ['currencyId', 'type', 'appliesTo'],
       where: { account: { type: 'CUSTOMER' }, type: { in: ['COLLECTION', 'PAYMENT'] }, occurredAt: { gte: from } },
       _sum: { credit: true, debit: true },
     }),
-    prisma.expense.groupBy({ by: ['currencyId'], where: { expenseDate: { gte: from }, reversedAt: null }, _sum: { amount: true } }),
+    prisma.expense.groupBy({ by: ['currencyId'], where: { expenseDate: { gte: dbDateFromDay(businessDate(from)) }, reversedAt: null }, _sum: { amount: true } }),
     prisma.currency.findMany(),
+    customerTransferFees(prisma, { gte: from }),
   ])
   const code = new Map(currencies.map((c) => [c.id, c.code]))
   const moneyIn: Sum = new Map()
@@ -102,6 +105,7 @@ export async function getMoneyOverview(prisma: PrismaClient) {
     if (r.type === 'COLLECTION' || r.appliesTo === 'SHIPPING') add(moneyIn, c, amount)
     else if (r.appliesTo === 'GOODS') add(goodsIn, c, amount)
   }
+  for (const f of fees) add(moneyIn, code.get(f.currencyId) ?? '?', f.amount.negated().toString())
   for (const r of expenseRows) add(costs, code.get(r.currencyId) ?? '?', r._sum.amount?.toString() ?? '0')
   const profit: Sum = new Map()
   for (const c of new Set([...moneyIn.keys(), ...costs.keys()])) {

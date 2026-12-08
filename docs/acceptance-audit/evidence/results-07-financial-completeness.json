@@ -58,8 +58,8 @@
   {
     "area": "7-close",
     "name": "Lebanon day closed at the counted balance",
-    "expected": "1951.95",
-    "actual": "1951.95",
+    "expected": "1971.95",
+    "actual": "1971.95",
     "result": "PASS"
   },
   {
@@ -79,8 +79,8 @@
   {
     "area": "7-close",
     "name": "Admin reopens with a reason; the close stays in history",
-    "expected": "2026-12-04 1",
-    "actual": "2026-12-04 1",
+    "expected": "2026-12-08 1",
+    "actual": "2026-12-08 1",
     "result": "PASS"
   },
   {

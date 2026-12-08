@@ -51,6 +51,17 @@ export function planHandover(input: HandoverInput): HandoverPlan {
   const advanceApplied = nonNegative(input.advanceApplied, 'Advance repaid')
   const shortage = nonNegative(input.shortage, 'Shortage')
 
+  // Finance review 8 Dec 2026: keeping customer cash back "as advance repayment" took the cash off the driver AND
+  // cleared his advance, with no cash reaching any cashbox (two credits, no debit): the company lost the amount twice.
+  // An advance is repaid only with cash that really reaches a cashbox (Advance repayment on the driver's page).
+  if (advanceApplied.gt(0)) {
+    throw new AppError(
+      'ADVANCE_NOT_FROM_HANDOVER',
+      'An advance cannot be repaid by keeping cash back at hand-over. Hand over all the cash, then record the advance repayment on the driver’s page.',
+      422,
+    )
+  }
+
   if (earningsApplied.gt(0) || advanceApplied.gt(0)) {
     if (!input.canApplyDeductions) {
       throw new AppError('FORBIDDEN', 'You are not allowed to keep earnings or advances back from a handover.', 403)

@@ -2,6 +2,8 @@ import type { Prisma, PrismaClient } from '@prisma/client'
 import type { Permission } from '../../auth/permissions.js'
 import { AppError } from '../../utils/errors.js'
 import { money } from '../../utils/decimal.js'
+import { businessDate, expenseDayFilter } from '../../utils/businessDay.js'
+import { customerTransferFees } from './transferFees.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 
@@ -11,7 +13,11 @@ import { paginationMeta, type PaginationParams } from '../../utils/pagination.js
  * written off — are Expense records, so they are already in expenses.) Rows per currency and, for the monthly report,
  * per business month.
  */
+/** The business month (Asia/Beirut) of an instant, "YYYY-MM". */
+const businessMonth = (at: Date) => businessDate(at).slice(0, 7)
+
 async function profitAdjustments(prisma: PrismaClient, occurredAt: Prisma.DateTimeFilter | undefined, currencyId: string | undefined) {
+  const customerFees = (await customerTransferFees(prisma, occurredAt)).filter((f) => !currencyId || f.currencyId === currencyId)
   const [refunds, overages] = await Promise.all([
     prisma.goodsReturnSettlement.findMany({
       where: { reversedAt: null, commissionAmount: { gt: 0 }, ...(occurredAt ? { occurredAt } : {}), ...(currencyId ? { goodsReturn: { currencyId } } : {}) },
@@ -25,6 +31,7 @@ async function profitAdjustments(prisma: PrismaClient, occurredAt: Prisma.DateTi
   return {
     commissionRefunds: refunds.map((r) => ({ at: r.occurredAt, currencyId: r.goodsReturn.currencyId, amount: money(r.commissionAmount.toString()) })),
     otherIncome: overages.map((o) => ({ at: o.occurredAt, currencyId: o.currencyId, amount: money(o.debit.toString()) })),
+    customerTransferFees: customerFees,
   }
 }
 
@@ -139,9 +146,7 @@ export async function getReport(
     case 'expenses': {
       const where: Prisma.ExpenseWhereInput = { reversedAt: null }
       if (filters.dateFrom || filters.dateTo) {
-        where.expenseDate = {}
-        if (filters.dateFrom) where.expenseDate.gte = filters.dateFrom
-        if (filters.dateTo) where.expenseDate.lte = filters.dateTo
+        where.expenseDate = expenseDayFilter({ gte: filters.dateFrom, lte: filters.dateTo })
       }
       if (filters.category) where.category = filters.category as Prisma.EnumExpenseCategoryFilter['equals']
       if (filters.currencyId) where.currencyId = filters.currencyId
@@ -245,7 +250,7 @@ export async function getReport(
           : undefined
 
       const expWhere: Prisma.ExpenseWhereInput = { reversedAt: null }
-      if (occurredAt) expWhere.expenseDate = occurredAt
+      if (occurredAt) expWhere.expenseDate = expenseDayFilter(occurredAt as { gte?: Date; lte?: Date })
       if (filters.currencyId) expWhere.currencyId = filters.currencyId
 
       const [ledgerRows, expenseRows, currencies] = await Promise.all([
@@ -296,6 +301,7 @@ export async function getReport(
       const otherIncome = new Map<string, ReturnType<typeof money>>()
       for (const r of adj.commissionRefunds) add(commissionRefunds, r.currencyId, r.amount.toString())
       for (const o of adj.otherIncome) add(otherIncome, o.currencyId, o.amount.toString())
+      for (const f of adj.customerTransferFees) add(shippingCollected, f.currencyId, f.amount.negated().toString())
 
       const turkeyByCurrency = new Map<string, ReturnType<typeof money>>()
       const lebanonByCurrency = new Map<string, ReturnType<typeof money>>()
@@ -350,9 +356,7 @@ export async function getReport(
     case 'regional-expenses': {
       const where: Prisma.ExpenseWhereInput = { reversedAt: null }
       if (filters.dateFrom || filters.dateTo) {
-        where.expenseDate = {}
-        if (filters.dateFrom) where.expenseDate.gte = filters.dateFrom
-        if (filters.dateTo) where.expenseDate.lte = filters.dateTo
+        where.expenseDate = expenseDayFilter({ gte: filters.dateFrom, lte: filters.dateTo })
       }
       const rows = await prisma.expense.groupBy({
         by: ['office', 'currencyId', 'expenseType'],
@@ -379,7 +383,7 @@ export async function getReport(
           : undefined
 
       const expWhere: Prisma.ExpenseWhereInput = { reversedAt: null }
-      if (occurredAt) expWhere.expenseDate = occurredAt
+      if (occurredAt) expWhere.expenseDate = expenseDayFilter(occurredAt as { gte?: Date; lte?: Date })
       if (filters.currencyId) expWhere.currencyId = filters.currencyId
 
       // Monthly shipping collected + commission (aggregated per month per currency)
@@ -415,7 +419,7 @@ export async function getReport(
       }
 
       for (const row of ledgerRows) {
-        const month = row.occurredAt.toISOString().slice(0, 7)
+        const month = businessMonth(row.occurredAt)
         const k = key(month, row.currencyId)
         const credit = row.credit?.toString() ?? '0'
         const debit = row.debit?.toString() ?? '0'
@@ -427,8 +431,9 @@ export async function getReport(
       const adj = await profitAdjustments(prisma, occurredAt, filters.currencyId)
       const refundMap = new Map<string, ReturnType<typeof money>>()
       const otherMap = new Map<string, ReturnType<typeof money>>()
-      for (const r of adj.commissionRefunds) add(refundMap, key(r.at.toISOString().slice(0, 7), r.currencyId), r.amount.toString())
-      for (const o of adj.otherIncome) add(otherMap, key(o.at.toISOString().slice(0, 7), o.currencyId), o.amount.toString())
+      for (const r of adj.commissionRefunds) add(refundMap, key(businessMonth(r.at), r.currencyId), r.amount.toString())
+      for (const o of adj.otherIncome) add(otherMap, key(businessMonth(o.at), o.currencyId), o.amount.toString())
+      for (const f of adj.customerTransferFees) add(shippingMap, key(businessMonth(f.at), f.currencyId), f.amount.negated().toString())
 
       for (const row of expenseRows) {
         const month = row.expenseDate.toISOString().slice(0, 7)

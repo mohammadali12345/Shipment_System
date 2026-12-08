@@ -4,6 +4,8 @@ import type { Permission } from '../../auth/permissions.js'
 import { money } from '../../utils/decimal.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { getDriverMoney } from '../finance/driverMoney.js'
+import { customerTransferFees, startOfBusinessMonth } from './transferFees.js'
+import { businessDate, dbDateFromDay } from '../../utils/businessDay.js'
 
 type CurrencyAmount = { code: string; amount: string }
 
@@ -44,13 +46,23 @@ export async function getMoneyTrend(prisma: PrismaClient) {
 
   const [inRows, costRows] = await Promise.all([
     prisma.$queryRaw<Array<{ day: string; code: string; amount: string }>>`
-      SELECT to_char((le.occurred_at AT TIME ZONE 'Asia/Beirut')::date, 'YYYY-MM-DD') AS day, c.code, SUM(le.credit - le.debit)::text AS amount
-      FROM ledger_entries le
-      JOIN accounts a ON a.id = le.account_id AND a.type = 'CUSTOMER'
-      JOIN currencies c ON c.id = le.currency_id
-      WHERE le.occurred_at >= now() - interval '8 days'
-        AND (le.type = 'COLLECTION' OR (le.type = 'PAYMENT' AND le.applies_to = 'SHIPPING'))
-      GROUP BY 1, 2`,
+      SELECT day, code, SUM(amount)::text AS amount FROM (
+        SELECT to_char((le.occurred_at AT TIME ZONE 'Asia/Beirut')::date, 'YYYY-MM-DD') AS day, c.code, le.credit - le.debit AS amount
+        FROM ledger_entries le
+        JOIN accounts a ON a.id = le.account_id AND a.type = 'CUSTOMER'
+        JOIN currencies c ON c.id = le.currency_id
+        WHERE le.occurred_at >= now() - interval '8 days'
+          AND (le.type = 'COLLECTION' OR (le.type = 'PAYMENT' AND le.applies_to = 'SHIPPING'))
+        UNION ALL
+        -- A transfer fee the customer bore is charged back and counted when paid: take it off (review 8 Dec 2026).
+        SELECT to_char((fee.occurred_at AT TIME ZONE 'Asia/Beirut')::date, 'YYYY-MM-DD'), c.code, -fee.debit
+        FROM ledger_entries fee
+        JOIN accounts a ON a.id = fee.account_id AND a.type = 'CUSTOMER'
+        JOIN ledger_entries p ON p.id = fee.reference_id AND p.type = 'PAYMENT' AND p.applies_to = 'SHIPPING'
+        JOIN currencies c ON c.id = fee.currency_id
+        WHERE fee.occurred_at >= now() - interval '8 days' AND fee.type = 'ADDITIONAL_FEE' AND fee.reference_type = 'MANUAL'
+          AND fee.reversal_id IS NULL AND fee.reverses_entry_id IS NULL
+      ) x GROUP BY 1, 2`,
     prisma.$queryRaw<Array<{ day: string; code: string; amount: string }>>`
       SELECT to_char(e.expense_date, 'YYYY-MM-DD') AS day, c.code, SUM(e.amount)::text AS amount
       FROM expenses e JOIN currencies c ON c.id = e.currency_id
@@ -194,12 +206,11 @@ export async function getTodayOverview(
   // Costs this month. Each office sees its own; owner, admin and finance see both.
   const costsP = can('expenses:read')
     ? (async () => {
-        const now = new Date()
-        const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+        const from = startOfBusinessMonth()
         const rows = await prisma.expense.groupBy({
           by: ['office', 'currencyId'],
           where: {
-            expenseDate: { gte: from },
+            expenseDate: { gte: dbDateFromDay(businessDate(from)) },
             reversedAt: null,
             ...(role === 'TURKEY_OPERATIONS' ? { office: 'TURKEY' as const } : {}),
             ...(role === 'LEBANON_OPERATIONS' ? { office: 'LEBANON' as const } : {}),
@@ -221,29 +232,35 @@ export async function getTodayOverview(
   const todayFinanceP = can('expenses:read')
     ? (async () => {
         const todayStart = startOfBusinessDay()
-        const [collectionRows, expenseRows] = await Promise.all([
-          // Income: collections received today
-          prisma.collection.groupBy({
-            by: ['currencyId'],
-            where: { collectedAt: { gte: todayStart }, reversedAt: null },
-            _sum: { amount: true },
+        const [incomeRows, expenseRows, fees] = await Promise.all([
+          // Income: shipping money received today (delivery collections net of reversals, plus shipping payments).
+          // Goods money and driver advances are not income (finance review 8 Dec 2026).
+          prisma.ledgerEntry.groupBy({
+            by: ['currencyId', 'type', 'appliesTo'],
+            where: { account: { type: 'CUSTOMER' }, type: { in: ['COLLECTION', 'PAYMENT'] }, occurredAt: { gte: todayStart } },
+            _sum: { credit: true, debit: true },
           }),
           // Expenses recorded today
           prisma.expense.groupBy({
             by: ['currencyId'],
             where: {
-              expenseDate: { gte: todayStart },
+              expenseDate: dbDateFromDay(businessDate(todayStart)),
               reversedAt: null,
               ...(role === 'TURKEY_OPERATIONS' ? { office: 'TURKEY' as const } : {}),
               ...(role === 'LEBANON_OPERATIONS' ? { office: 'LEBANON' as const } : {}),
             },
             _sum: { amount: true },
           }),
+          customerTransferFees(prisma, { gte: todayStart }),
         ])
         const codeOf = await currencyCodeMap(prisma)
         const income = new Map<string, ReturnType<typeof money>>()
         const expenses = new Map<string, ReturnType<typeof money>>()
-        for (const r of collectionRows) addTo(income, codeOf.get(r.currencyId) ?? '?', r._sum.amount?.toString() ?? '0')
+        for (const r of incomeRows) {
+          if (r.type === 'PAYMENT' && r.appliesTo !== 'SHIPPING') continue
+          addTo(income, codeOf.get(r.currencyId) ?? '?', money(r._sum.credit?.toString() ?? '0').minus(r._sum.debit?.toString() ?? '0').toString())
+        }
+        for (const f of fees) addTo(income, codeOf.get(f.currencyId) ?? '?', f.amount.negated().toString())
         for (const r of expenseRows) addTo(expenses, codeOf.get(r.currencyId) ?? '?', r._sum.amount?.toString() ?? '0')
         // Net per currency: income − expenses (can be negative)
         const allCodes = new Set([...income.keys(), ...expenses.keys()])

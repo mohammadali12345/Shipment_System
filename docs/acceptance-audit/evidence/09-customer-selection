@@ -2,8 +2,8 @@
   {
     "area": "S-lookup",
     "name": "Exact name ranks first among similar names",
-    "expected": "e48af633-8a3d-495c-a04d-b8c6c4135780",
-    "actual": "e48af633-8a3d-495c-a04d-b8c6c4135780",
+    "expected": "8f5d6600-461b-430d-9b4b-e7f0d61d7486",
+    "actual": "8f5d6600-461b-430d-9b4b-e7f0d61d7486",
     "result": "PASS"
   },
   {
@@ -16,15 +16,15 @@
   {
     "area": "S-lookup",
     "name": "Phone typed with spaces finds the customer",
-    "expected": "27913d66-794c-4bb8-89ac-b3363d2494af",
-    "actual": "27913d66-794c-4bb8-89ac-b3363d2494af",
+    "expected": "c8e5b091-368b-4762-90af-ff36aa6bf1be",
+    "actual": "c8e5b091-368b-4762-90af-ff36aa6bf1be",
     "result": "PASS"
   },
   {
     "area": "S-lookup",
     "name": "Code finds the customer first",
-    "expected": "4deb77d9-4121-4263-8c17-39407c6153c5",
-    "actual": "4deb77d9-4121-4263-8c17-39407c6153c5",
+    "expected": "3c05619d-5efb-44a1-818a-f3954f72431d",
+    "actual": "3c05619d-5efb-44a1-818a-f3954f72431d",
     "result": "PASS"
   },
   {

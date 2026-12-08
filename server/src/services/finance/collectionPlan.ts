@@ -45,13 +45,35 @@ const DEFAULT_FOR_RULE: Record<PaymentRule, CollectionInstruction | null> = {
   PAY_LATER: null,
 }
 
-function goodsLeftFor(credit: CustomerCredit, receivingId: string | null, customerId: string, currencyId: string): Decimal {
+function goodsLeftFor(credit: CustomerCredit, receivingId: string | null, customerId: string, currencyId: string, paidAtThisDoor: Decimal): Decimal {
   if (!receivingId) return money(0)
   const g = credit.byGoods.get(`${receivingId}|${customerId}`)
   // Goods in another currency than the delivery are never collected with it (they stay on the account).
   if (!g || g.currencyId !== currencyId) return money(0)
-  const left = money(g.funded.plus(g.commission).minus(g.refunded ?? 0).minus(g.office).minus(g.deposit))
+  const own = money(g.funded.plus(g.commission).minus(g.refunded ?? 0))
+  let left = money(own.minus(g.office).minus(g.deposit))
+  // Goods money already taken at this delivery's door is never asked again, even when the account gave it to older
+  // goods first (finance review 8 Dec 2026): the customer paid these goods' amount to the driver.
+  const notYetPaidHere = money(own.minus(paidAtThisDoor))
+  if (notYetPaidHere.lt(left)) left = notYetPaidHere
   return left.gt(0) ? left : money(0)
+}
+
+/** Goods money collected at each delivery's door (collections not reversed). */
+async function goodsPaidAtDoor(db: Db, deliveryIds: string[]): Promise<Map<string, Decimal>> {
+  const out = new Map<string, Decimal>()
+  const collections = await db.collection.findMany({ where: { deliveryId: { in: deliveryIds }, reversedAt: null }, select: { id: true, deliveryId: true } })
+  if (!collections.length) return out
+  const deliveryOf = new Map(collections.map((c) => [c.id, c.deliveryId]))
+  const legs = await db.ledgerEntry.findMany({
+    where: { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, type: 'PAYMENT', appliesTo: 'GOODS', reversalId: null, reversesEntryId: null },
+    select: { referenceId: true, credit: true },
+  })
+  for (const l of legs) {
+    const dl = deliveryOf.get(l.referenceId!)
+    if (dl) out.set(dl, money((out.get(dl) ?? money(0)).plus(l.credit.toString())))
+  }
+  return out
 }
 
 /** Collection views for deliveries (any customers). Read-only; one allocation per customer. */
@@ -68,10 +90,11 @@ export async function collectionViews(db: Db, deliveryIds: string[]): Promise<Ma
   })
   const credits = await allocateCustomerCredit(db, [...new Set(rows.map((r) => r.customerId))])
   const collectedSince = await collectedAfterInstruction(db, rows)
+  const doorGoods = await goodsPaidAtDoor(db, rows.map((r) => r.id))
   for (const r of rows) {
     const shippingLeft = ['CANCELLED', 'RETURNED'].includes(r.deliveryStatus) ? money(0) : leftAtDoor(r, credits.byDelivery.get(r.id))
     const receivingId = r.shipment?.receivingId ?? r.shipment?.receivingLine?.receivingId ?? null
-    const goodsLeft = goodsLeftFor(credits, receivingId, r.customerId, r.currencyId)
+    const goodsLeft = goodsLeftFor(credits, receivingId, r.customerId, r.currencyId, doorGoods.get(r.id) ?? money(0))
     const full = money(shippingLeft.plus(goodsLeft))
     const instr = r.collectionInstruction
     let toCollect = shippingLeft

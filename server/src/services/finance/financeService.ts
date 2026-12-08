@@ -5,6 +5,7 @@ import { nextNumber } from '../numberSequence.js'
 import { createLedgerEntry, getAccountBalance, ensureCustomerAccount } from './ledger.js'
 import { buildLedgerWithRunningBalance, getLatestLedgerActivityBatch } from './accountLedger.js'
 import { getAccountBalancesBatch, getOutstandingAccountIdsPaginated } from './accountBalance.js'
+import { businessDate, dbDateFromDay, expenseDayFilter } from '../../utils/businessDay.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { money } from '../../utils/decimal.js'
@@ -650,9 +651,7 @@ export async function listExpenses(
   if (input.loadLinked === true) where.loadId = { not: null }
   if (input.loadLinked === false) where.loadId = null
   if (input.from || input.to) {
-    where.expenseDate = {}
-    if (input.from) where.expenseDate.gte = input.from
-    if (input.to) where.expenseDate.lte = input.to
+    where.expenseDate = expenseDayFilter({ gte: input.from, lte: input.to })
   }
   if (input.search) {
     where.OR = [
@@ -1030,6 +1029,15 @@ export async function createTransfer(
     if (from.currencyId !== to.currencyId) {
       throw new AppError('TRANSFER_CURRENCY_MISMATCH', 'Transfer requires same currency on both accounts.', 422)
     }
+    // Finance review 8 Dec 2026: a transfer moved money out of a driver's cash or a customer's account into a cashbox,
+    // creating cash that never arrived (and bypassing the hand-over). Cash moves only between cashboxes; balances move
+    // only between two accounts of the same non-cash kind; driver money moves only by hand-over, advance or payout.
+    if (from.type === 'DRIVER' || to.type === 'DRIVER') {
+      throw new AppError('TRANSFER_ACCOUNT_TYPE', 'Driver money moves only by hand over, advance or payout, not by transfer.', 422)
+    }
+    if ((from.type === 'INTERNAL') !== (to.type === 'INTERNAL') || from.type !== to.type) {
+      throw new AppError('TRANSFER_ACCOUNT_TYPE', 'A transfer moves cash between two cashboxes, or a balance between two accounts of the same kind. Record a payment, expense or refund instead.', 422)
+    }
 
     const amount = money(input.amount)
     const fee = input.feeAmount ? money(input.feeAmount) : money(0)
@@ -1093,6 +1101,8 @@ export async function createTransfer(
 
     // When a fee applies, record it as an expense on the sending account (stays in the sender's office)
     if (fee.gt(0)) {
+      // The fee left the cashbox inside the transfer legs, so the expense posts no ledger line of its own (nonCash) and
+      // is linked to the transfer: reversing the transfer voids it (finance review 8 Dec 2026).
       const expenseNumber = await nextNumber(tx, 'expense', 'EXP-', 4)
       await tx.expense.create({
         data: {
@@ -1102,10 +1112,13 @@ export async function createTransfer(
           expenseType: 'VARIABLE',
           amount: fee.toString(),
           currencyId: from.currencyId,
-          expenseDate: transfer.transferredAt,
+          expenseDate: dbDateFromDay(businessDate(transfer.transferredAt)),
           description: input.feeDescription ?? `Transfer fee for ${transferNumber}`,
           reference: transferNumber,
           createdById: input.createdById,
+          nonCash: true,
+          sourceType: 'Transfer',
+          sourceId: transfer.id,
         },
       })
     }
@@ -1493,9 +1506,7 @@ export async function getOfficeExpenseReport(
   if (opts.expenseType) where.expenseType = opts.expenseType
 
   if (opts.from || opts.to) {
-    where.expenseDate = {}
-    if (opts.from) where.expenseDate.gte = opts.from
-    if (opts.to) where.expenseDate.lte = opts.to
+    where.expenseDate = expenseDayFilter({ gte: opts.from, lte: opts.to })
   }
 
   const expenses = await prisma.expense.findMany({

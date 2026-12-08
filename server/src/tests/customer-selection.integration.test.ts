@@ -80,7 +80,7 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Customer selection: loo
     const bySecondPhone = await get('turkey', `/customers/lookup?q=${encodeURIComponent(`555${p4}`)}`)
     expect(bySecondPhone.body.data.map((r: { id: string }) => r.id)).toContain(other.id)
 
-    const none = await get('turkey', `/customers/lookup?q=${encodeURIComponent(`${TAG}-nobody-xyz`)}`)
+    const none = await get('turkey', `/customers/lookup?q=${encodeURIComponent("qwzx nobody vbkj")}`)
     expect(none.status).toBe(200)
     expect(none.body.data).toEqual([])
   })

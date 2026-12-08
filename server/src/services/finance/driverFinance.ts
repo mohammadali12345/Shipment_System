@@ -8,7 +8,7 @@ import { assertInternalCashboxAccount } from './cashbox.js'
 import { driverMoneyToStrings, getDriverMoney, summarizeDriverMoney } from './driverMoney.js'
 import { planHandover } from './handoverPlan.js'
 import { createLedgerEntry, ensureDriverAccount, getAccountBalance } from './ledger.js'
-import { financialTransaction } from './concurrency.js'
+import { financialTransaction, lockRows } from './concurrency.js'
 import { assertCashAvailable, enforceApprovalThreshold } from './limits.js'
 
 async function lockAccount(tx: Prisma.TransactionClient, accountId: string) {
@@ -65,6 +65,9 @@ export async function recordHandover(
     await assertInternalCashboxAccount(tx, input.cashboxAccountId, main.currencyId)
 
     const accounts = await tx.account.findMany({ where: { driverId: input.driverId } })
+    // Finance review 8 Dec 2026: lock every account of the driver (after MAIN, in id order) before reading balances,
+    // so a payout of earnings at the same moment cannot pay the same earnings twice.
+    await lockRows(tx, 'accounts', accounts.filter((a) => a.id !== main.id).map((a) => a.id))
     const idFor = (purpose: AccountPurpose) => accounts.find((a) => a.purpose === purpose)?.id
     const money_ = summarizeDriverMoney({
       MAIN: await balanceOf(tx, main.id),
@@ -234,6 +237,8 @@ async function driverCashLeg(
       if (existing) return existing
     }
     const { main } = await driverMainAccount(tx, input.driverId)
+    // Same lock order as the hand-over (driver MAIN first), so the two serialize and cannot deadlock.
+    await lockAccount(tx, main.id)
     const amount = money(input.amount)
     if (amount.lte(0)) throw new AppError('INVALID_AMOUNT', 'Amount must be greater than zero.', 400)
     await assertInternalCashboxAccount(tx, input.cashboxAccountId, main.currencyId)

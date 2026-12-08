@@ -105,7 +105,7 @@
     "expected": "%PDF",
     "actual": "%PDF",
     "result": "PASS",
-    "evidence": "3655 bytes"
+    "evidence": "3656 bytes"
   },
   {
     "area": "security",
@@ -684,8 +684,8 @@
   {
     "area": "CN",
     "name": "Credit notes move no cash (Lebanon cashbox unchanged)",
-    "expected": "1954.95",
-    "actual": "1954.95",
+    "expected": "1974.95",
+    "actual": "1974.95",
     "result": "PASS"
   },
   {

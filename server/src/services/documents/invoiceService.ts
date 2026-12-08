@@ -169,7 +169,9 @@ export async function buildInvoiceDraft(
     const charged = Boolean(s.delivery)
     const recorded = recordedByShipment.get(s.id) ?? money(0)
     const doorCredit = s.delivery ? credit.byDelivery.get(s.delivery.id) : undefined
-    const estimated = doorCredit?.office ?? money(0)
+    // Office money that settled shipping on a cancelled / returned delivery is paid money too (review 8 Dec 2026).
+    const closedSettled = s.delivery ? credit.closedSettled.get(s.delivery.id) : undefined
+    const estimated = money((doorCredit?.office ?? money(0)).plus(closedSettled ?? 0))
     const fromDeposit = doorCredit?.deposit ?? money(0)
     paidDeposit = paidDeposit.plus(fromDeposit)
     creditNotes = creditNotes.plus(doorCredit?.credited ?? 0)

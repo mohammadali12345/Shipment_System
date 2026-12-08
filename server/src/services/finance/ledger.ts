@@ -91,6 +91,7 @@ export async function assertCustomerCanBeChargedIn(
   tx: Prisma.TransactionClient,
   customerId: string,
   currencyId: string,
+  excludeShipmentId?: string,
 ) {
   const account = await tx.account.findUnique({ where: { customerId }, include: { currency: true } })
   if (account && account.currencyId !== currencyId) {
@@ -99,6 +100,21 @@ export async function assertCustomerCanBeChargedIn(
       `This customer's account is in ${account.currency.code}. Price the shipment in ${account.currency.code}.`,
       422,
     )
+  }
+  // A new customer has no account yet: their first check-in opens it in the currency of the first shipment. A second
+  // waiting shipment in another currency would then fail the whole load's check-in (finance review 8 Dec 2026).
+  if (!account) {
+    const other = await tx.shipment.findFirst({
+      where: { customerId, archivedAt: null, delivery: { is: null }, shippingCurrencyId: { not: currencyId }, ...(excludeShipmentId ? { id: { not: excludeShipmentId } } : {}) },
+      select: { shippingCurrency: { select: { code: true } } },
+    })
+    if (other) {
+      throw new AppError(
+        'SHIPPING_CURRENCY_NOT_SUPPORTED',
+        `This customer already has a shipment priced in ${other.shippingCurrency.code}. A customer's account has one currency: price the shipment in ${other.shippingCurrency.code}.`,
+        422,
+      )
+    }
   }
 }
 

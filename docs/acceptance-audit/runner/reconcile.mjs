@@ -248,6 +248,11 @@ const lossRows = []
     } else if (e.sourceType === 'GoodsReturnSettlement') {
       const st = await db.goodsReturnSettlement.findUnique({ where: { id: e.sourceId } })
       expected = st ? D(st.goodsAmount) : null; sourceReversed = Boolean(st?.reversedAt)
+    } else if (e.sourceType === 'Transfer') {
+      // Cashbox-to-cashbox transfer fee (8 Dec 2026): sent − received is the fee; cancelled with the transfer.
+      const t = await db.transfer.findUnique({ where: { id: e.sourceId } })
+      expected = t ? D(t.feeAmount) : null
+      sourceReversed = (await db.ledgerEntry.count({ where: { referenceType: 'TRANSFER', referenceId: e.sourceId, reversalId: { not: null } } })) > 0
     } else if (e.sourceType === 'PaymentTransferFee' || e.sourceType === 'DepositTransferFee') {
       // The fee the company absorbed = what the customer was credited − what reached the cashbox.
       const f = await transferGap(e.sourceType, e.sourceId)

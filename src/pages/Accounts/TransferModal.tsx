@@ -239,12 +239,12 @@ export function TransferModal({
             label="To account"
             required
             placeholder={fromAccountId ? 'Type a name, code or phone…' : 'Choose the source account first'}
-            hint={fromAccount ? `Only accounts in ${fromAccount.currency.code}.` : undefined}
+            hint={fromAccount ? `Only ${fromAccount.type === 'INTERNAL' ? 'cashboxes' : 'accounts of the same kind'} in ${fromAccount.currency.code}.` : undefined}
             value={toAccountId}
             valueLabel={toAccount ? accountLabel(toAccount) : undefined}
             disabled={submitting || !fromAccountId}
             useOptions={useAccountSearchIn}
-            filters={{ currencyId: fromAccount?.currency.id }}
+            filters={{ currencyId: fromAccount?.currency.id, type: fromAccount?.type }}
             onChange={(id, option) => {
               setToAccountId(id)
               setToAccount(option?.data as ApiAccountListItem | undefined)

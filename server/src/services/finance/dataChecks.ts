@@ -78,10 +78,13 @@ export async function runDataChecks(prisma: PrismaClient) {
       explanation: 'A collection that was not reversed has no matching credit on the customer account.',
     }, prisma.$queryRaw<Row[]>`
       SELECT c.id, c.collection_number FROM collections c
-      WHERE c.reversed_at IS NULL AND (
-        SELECT COALESCE(SUM(le.credit), 0) FROM ledger_entries le
-        WHERE le.reference_type = 'COLLECTION' AND le.reference_id = c.id AND le.type IN ('COLLECTION', 'ADVANCE')
-      ) <> c.amount`,
+      LEFT JOIN (
+        -- Door goods money is posted as a goods PAYMENT under the collection (review 8 Dec 2026).
+        SELECT le.reference_id, SUM(le.credit) AS credited FROM ledger_entries le
+        WHERE le.reference_type = 'COLLECTION' AND le.type IN ('COLLECTION', 'ADVANCE', 'PAYMENT')
+        GROUP BY le.reference_id
+      ) posted ON posted.reference_id = c.id
+      WHERE c.reversed_at IS NULL AND COALESCE(posted.credited, 0) <> c.amount`,
       (r) => ({ collection: str(r.collection_number) })),
 
     check(prisma, {

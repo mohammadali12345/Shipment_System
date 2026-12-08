@@ -5,6 +5,7 @@ import { calculateShippingCharge, money, weight } from '../../utils/decimal.js'
 import { parseWeightInput, resolveGoodsValue } from '../../utils/validation.js'
 import { resolveShippingRatePerKg, resolveDefaultRateFromDb, resolveCustomerExceptionRate } from './shippingRate.js'
 import { getShipmentDetail } from './shipmentLoadService.js'
+import { assertCustomerCanBeChargedIn } from '../finance/ledger.js'
 
 export type ShipmentEditableField =
   | 'description'
@@ -239,6 +240,8 @@ export async function updateShipmentManaged(
   let customerNameSnapshot = existing.customerNameSnapshot
   let customerCodeSnapshot = existing.customerCodeSnapshot
   if (input.customerId && input.customerId !== existing.customerId) {
+    // The new customer must be chargeable in this shipment's currency (finance review 8 Dec 2026).
+    await assertCustomerCanBeChargedIn(prisma, input.customerId, existing.shippingCurrencyId, id)
     const customer = await prisma.customer.findUniqueOrThrow({ where: { id: input.customerId } })
     customerNameSnapshot = customer.name
     customerCodeSnapshot = customer.code

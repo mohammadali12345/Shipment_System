@@ -1062,6 +1062,7 @@ model LedgerEntry {
 
   @@index([accountId, occurredAt])
   @@index([reversalId])
+  @@index([referenceType, referenceId])
   @@map("ledger_entries")
 }
 

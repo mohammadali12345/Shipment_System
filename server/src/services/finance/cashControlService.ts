@@ -147,6 +147,13 @@ export async function recordCashCount(
     const account = await tx.account.findUnique({ where: { id: input.accountId } })
     if (!account) throw new AppError('ACCOUNT_NOT_FOUND', 'Cashbox not found.', 404)
     await assertInternalCashboxAccount(tx, account.id, account.currencyId)
+    // Finance review 8 Dec 2026: a second count while one waits for approval measured against the same system figure,
+    // so approving both booked the same shortage twice. Decide the waiting count first.
+    await expireStaleCounts(tx)
+    const waiting = await tx.cashCount.findFirst({ where: { accountId: account.id, status: 'PENDING_APPROVAL' }, select: { countNumber: true } })
+    if (waiting) {
+      throw new AppError('CASH_COUNT_PENDING', `Count ${waiting.countNumber} on this cashbox is waiting for approval. Approve or reject it before counting again.`, 409)
+    }
     const counted = money(input.countedAmount)
     if (counted.lt(0)) throw new AppError('INVALID_AMOUNT', 'The counted amount cannot be negative.', 422)
     const system = await cashBalance(tx, account.id)

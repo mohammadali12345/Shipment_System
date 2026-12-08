@@ -34,6 +34,19 @@ export function endOfBusinessDay(day: string): Date {
   return startOfBusinessDay(next)
 }
 
+
+/**
+ * Expense dates are calendar days (a DATE column). Report bounds are Beirut-midnight instants (e.g. 30 Nov 22:00Z for
+ * 1 Dec), which the database would read as 30 Nov: turn each bound into its business day first (finance review 8 Dec 2026).
+ */
+export function expenseDayFilter(f: { gte?: Date; lte?: Date } | undefined): { gte?: Date; lte?: Date } | undefined {
+  if (!f || (!f.gte && !f.lte)) return undefined
+  return {
+    ...(f.gte ? { gte: dbDateFromDay(businessDate(f.gte)) } : {}),
+    ...(f.lte ? { lte: dbDateFromDay(businessDate(f.lte)) } : {}),
+  }
+}
+
 /** A `YYYY-MM-DD` business day stored in a DATE column (Prisma gives it back at 00:00 UTC). */
 export const dayFromDbDate = (d: Date) => d.toISOString().slice(0, 10)
 export const dbDateFromDay = (day: string) => new Date(`${day}T00:00:00.000Z`)

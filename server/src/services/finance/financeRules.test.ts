@@ -39,13 +39,15 @@ describe('driver handover', () => {
   })
 
   it('never nets earnings or advances unless authorised, explicit and reasoned', () => {
-    const owed = { held: d('300'), earningsOwed: d('40'), advanceOutstanding: d('60'), advanceApplied: d('60'), earningsApplied: d('40') }
+    const owed = { held: d('300'), earningsOwed: d('40'), advanceOutstanding: d('60'), earningsApplied: d('40') }
     expect(code(() => planHandover({ ...owed, canApplyDeductions: false, deductionReason: 'agreed' }))).toBe('FORBIDDEN')
     expect(code(() => planHandover({ ...owed, canApplyDeductions: true }))).toBe('REASON_REQUIRED')
-    const plan = planHandover({ ...owed, canApplyDeductions: true, deductionReason: 'Agreed with owner', received: d('200') })
+    const plan = planHandover({ ...owed, canApplyDeductions: true, deductionReason: 'Agreed with owner', received: d('260') })
     expect(plan.earningsApplied.toFixed(2)).toBe('40.00')
-    expect(plan.advanceApplied.toFixed(2)).toBe('60.00')
+    expect(plan.advanceApplied.toFixed(2)).toBe('0.00')
     expect(plan.stillHolding.toFixed(2)).toBe('0.00')
+    // An advance is never cleared by keeping cash back: no cash would reach a cashbox.
+    expect(code(() => planHandover({ ...owed, advanceApplied: d('60'), canApplyDeductions: true, deductionReason: 'Agreed', received: d('200') }))).toBe('ADVANCE_NOT_FROM_HANDOVER')
   })
 
   it('rejects amounts above what the driver holds, earnings owed or advances outstanding', () => {
@@ -55,7 +57,7 @@ describe('driver handover', () => {
     ).toBe('EARNINGS_EXCEEDED')
     expect(
       code(() => planHandover({ ...base, held: d('100'), canApplyDeductions: true, deductionReason: 'x y z', advanceApplied: d('5'), received: d('50') })),
-    ).toBe('ADVANCE_EXCEEDED')
+    ).toBe('ADVANCE_NOT_FROM_HANDOVER')
   })
 
   it('rejects a handover when the driver holds nothing, or when nothing is recorded', () => {

@@ -93,7 +93,7 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
       const expense = await tx.expense.findUnique({ where: { id } })
       if (!expense) throw new AppError('NOT_FOUND', 'Expense not found.', 404)
       if (expense.reversedAt) throw alreadyReversed()
-      if (expense.nonCash) throw notReversible('This expense records a company loss from another record (a cash count, a driver shortage write-off or a goods-refund write-off). Reverse that record instead; this expense follows it.', 'LINKED_LOSS')
+      if (expense.nonCash) throw notReversible('This expense records a company loss from another record (a cash count, a driver shortage write-off, a goods-refund write-off or a transfer fee). Reverse that record instead; this expense follows it.', 'LINKED_LOSS')
       const earning = await tx.delivery.findFirst({ where: { driverEarningExpenseId: id }, select: { deliveryNumber: true } })
       if (earning) throw notReversible('This expense is the driver earning of a delivered shipment. Correct it from the delivery, not here.', 'LINKED_TO_DELIVERY')
       const entries = await loadEntries(tx, { referenceType: 'EXPENSE', referenceId: id })
@@ -110,7 +110,8 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
       const transfer = await tx.transfer.findUnique({ where: { id } })
       if (!transfer) throw new AppError('NOT_FOUND', 'Transfer not found.', 404)
       const entries = await loadEntries(tx, { referenceType: 'TRANSFER', referenceId: id })
-      return { originalId: id, entries, describe: `transfer ${transfer.transferNumber}`, restore: async () => {} }
+      // Its fee expense follows the transfer (finance review 8 Dec 2026).
+      return { originalId: id, entries, describe: `transfer ${transfer.transferNumber}`, restore: async (t) => { await voidLossExpense(t, 'Transfer', id) } }
     }
     case 'HANDOVER': {
       const handover = await tx.handover.findUnique({ where: { id } })

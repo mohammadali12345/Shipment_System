@@ -1,10 +1,10 @@
 {
-  "auditStart": "2026-12-04T12:19:18.478Z",
+  "auditStart": "2026-12-08T16:22:59.599Z",
   "operations": [
     {
-      "check": "DepositTransferFee LED-00203",
-      "amount": "1.50",
-      "borneBy": "COMPANY",
+      "check": "DepositTransferFee LED-00200",
+      "amount": "2.00",
+      "borneBy": "CUSTOMER",
       "ok": true,
       "problems": ""
     },
@@ -16,16 +16,16 @@
       "problems": ""
     },
     {
-      "check": "PaymentTransferFee LED-00196",
-      "amount": "2.00",
+      "check": "DepositTransferFee LED-00203",
+      "amount": "1.50",
       "borneBy": "COMPANY",
       "ok": true,
       "problems": ""
     },
     {
-      "check": "DepositTransferFee LED-00200",
+      "check": "PaymentTransferFee LED-00196",
       "amount": "2.00",
-      "borneBy": "CUSTOMER",
+      "borneBy": "COMPANY",
       "ok": true,
       "problems": ""
     },
@@ -53,6 +53,13 @@
   ],
   "opsProblems": 0,
   "financial": [
+    {
+      "expense": "EXP-0014",
+      "category": "OTHER",
+      "amount": "2.00",
+      "ok": true,
+      "problems": ""
+    },
     {
       "expense": "EXP-0015",
       "category": "CASH_DIFFERENCE",
@@ -103,8 +110,8 @@
       "problems": ""
     },
     {
-      "expense": "day close 2026-12-04 (reopened)",
-      "amount": "1951.95",
+      "expense": "day close 2026-12-08 (reopened)",
+      "amount": "1971.95",
       "ok": true,
       "problems": ""
     }
@@ -310,13 +317,13 @@
     {
       "account": "cashbox Lebanon (USD)",
       "opening": "1000.00",
-      "expectedMovement": "1050.95",
-      "actualMovement": "1050.95",
-      "expectedBalance": "2050.95",
-      "actualBalance": "2050.95",
+      "expectedMovement": "1070.95",
+      "actualMovement": "1070.95",
+      "expectedBalance": "2070.95",
+      "actualBalance": "2070.95",
       "difference": "0.00",
-      "entries": 27,
-      "expectedEntries": 27
+      "entries": 28,
+      "expectedEntries": 28
     },
     {
       "account": "customer c2 Omar Khalil (USD)",
@@ -469,8 +476,8 @@
       "expectedBalance": "0.00",
       "actualBalance": "0.00",
       "difference": "0.00",
-      "entries": 5,
-      "expectedEntries": 5
+      "entries": 4,
+      "expectedEntries": 4
     },
     {
       "account": "driver d1 DRIVER_SHORTAGE",
@@ -574,7 +581,7 @@
     },
     {
       "shipment": "s3",
-      "delivery": "DEL-0013",
+      "delivery": "DEL-0012",
       "customer": "c3",
       "status": "DELIVERED",
       "due": "21.00",
@@ -610,7 +617,7 @@
     },
     {
       "shipment": "s5c",
-      "delivery": "DEL-0012",
+      "delivery": "DEL-0013",
       "customer": "c5",
       "status": "CANCELLED",
       "due": "11.00",
@@ -673,7 +680,7 @@
     {
       "type": "INTERNAL",
       "code": "USD",
-      "debit": "5332.83",
+      "debit": "5352.83",
       "credit": "2479.38"
     },
     {
@@ -698,13 +705,13 @@
     {
       "account": "cashbox Lebanon (USD)",
       "opening": "1000.00",
-      "expectedMovement": "1050.95",
-      "actualMovement": "1050.95",
-      "expectedBalance": "2050.95",
-      "actualBalance": "2050.95",
+      "expectedMovement": "1070.95",
+      "actualMovement": "1070.95",
+      "expectedBalance": "2070.95",
+      "actualBalance": "2070.95",
       "difference": "0.00",
-      "entries": 27,
-      "expectedEntries": 27
+      "entries": 28,
+      "expectedEntries": 28
     }
   ]
 }

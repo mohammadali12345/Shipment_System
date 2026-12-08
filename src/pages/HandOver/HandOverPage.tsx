@@ -404,7 +404,6 @@ function HandOverModal({
   const [cashboxId, setCashboxId] = useState('')
   const [keepBackOpen, setKeepBackOpen] = useState(false)
   const [earnings, setEarnings] = useState('')
-  const [advance, setAdvance] = useState('')
   const [reason, setReason] = useState('')
   const [missingOpen, setMissingOpen] = useState(false)
   const [missing, setMissing] = useState('')
@@ -420,7 +419,6 @@ function HandOverModal({
     setCashboxId('')
     setKeepBackOpen(false)
     setEarnings('')
-    setAdvance('')
     setReason('')
     setMissingOpen(false)
     setMissing('')
@@ -434,7 +432,7 @@ function HandOverModal({
   const code = row.money.currency?.code ?? 'USD'
   const held = row.money.cashHeld
   const num = (v: string) => Number.parseFloat(parseMoneyInput(v) ?? '0') || 0
-  const stillHolding = (num(held) - num(received) - num(earnings) - num(advance) - num(missing)).toFixed(2)
+  const stillHolding = (num(held) - num(received) - num(earnings) - num(missing)).toFixed(2)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -451,7 +449,6 @@ function HandOverModal({
         cashboxAccountId: cashboxId,
         amountReceived: received.trim() ? (parseMoneyInput(received) ?? undefined) : '0.00',
         earningsApplied: earnings.trim() ? (parseMoneyInput(earnings) ?? undefined) : undefined,
-        advanceApplied: advance.trim() ? (parseMoneyInput(advance) ?? undefined) : undefined,
         deductionReason: reason.trim() || undefined,
         shortage: missing.trim() ? (parseMoneyInput(missing) ?? undefined) : undefined,
         shortageReason: missingReason.trim() || undefined,
@@ -511,17 +508,19 @@ function HandOverModal({
         {canKeepBack ? (
           <div className="flex flex-col gap-2 border-t border-[var(--color-border-soft)] pt-3">
             <button type="button" className="w-fit text-[13px] font-semibold text-[var(--color-brand-link)] hover:underline" onClick={() => setKeepBackOpen((v) => !v)}>
-              {keepBackOpen ? 'Hide' : 'Keep earnings or an advance back (manager)'}
+              {keepBackOpen ? 'Hide' : 'Keep earnings back (manager)'}
             </button>
             {keepBackOpen ? (
               <div className="flex flex-col gap-3">
                 <FormField label={`Earnings kept back (${code})`} hint={`The driver is owed ${formatMoney(row.money.earningsOwed, code)}.`}>
                   <input className={inputClassName} inputMode="decimal" value={earnings} onChange={(e) => setEarnings(e.target.value)} />
                 </FormField>
-                <FormField label={`Advance paid back from this cash (${code})`} hint={`The driver owes ${formatMoney(row.money.advanceOutstanding, code)} in advances.`}>
-                  <input className={inputClassName} inputMode="decimal" value={advance} onChange={(e) => setAdvance(e.target.value)} />
-                </FormField>
-                <FormField label="Reason" required={Boolean(earnings.trim() || advance.trim())} hint="Saved with your name.">
+                {compareDecimalStrings(row.money.advanceOutstanding, '0') > 0 ? (
+                  <p className="text-[12px] text-[var(--color-text-muted)]">
+                    The driver owes {formatMoney(row.money.advanceOutstanding, code)} in advances. An advance is paid back with cash into a cashbox: use “Advance Paid Back” after this hand over.
+                  </p>
+                ) : null}
+                <FormField label="Reason" required={Boolean(earnings.trim())} hint="Saved with your name.">
                   <input className={inputClassName} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </FormField>
               </div>

@@ -2,18 +2,18 @@
   "returns": {
     "g1": [
       {
-        "id": "0f926f5b-7419-448f-bb48-0edf173ca750",
+        "id": "eb76ef91-f7a5-48c6-8575-bd216b2e9be8",
         "returnNumber": "GR-0001",
-        "receivingId": "037e7746-93f2-4026-bbd8-d71fc5fec6ba",
+        "receivingId": "83ecc1c9-8260-4c83-a85a-b7984ccbc875",
         "receivingNumber": "RCV-0042",
         "receivingLineId": null,
         "customer": {
-          "id": "6822b199-fee5-4d0d-8c1b-2ff5953502ed",
+          "id": "5d6e0f8c-81c5-4ba8-bd53-2793bb650477",
           "code": "C-028",
           "name": "Acc Customer Deposit Example"
         },
         "merchant": {
-          "id": "8daabcfd-3774-44d5-ac05-68db9e494578",
+          "id": "307b20cc-0b38-4896-b6ed-e12bed922c95",
           "code": "M-011",
           "name": "Acc Merchant Izmir Home"
         },
@@ -34,35 +34,35 @@
         "outstandingGoods": "0.00",
         "decisionNote": "Two jackets damaged by the customer, not refunded",
         "closeReason": null,
-        "createdAt": "2026-12-04T12:19:41.693Z",
+        "createdAt": "2026-12-08T16:23:57.739Z",
         "settlements": [
           {
-            "id": "6dcfff90-4fb9-4e52-adf3-2d6f7e9eff18",
+            "id": "5f918f4b-47e7-4bb5-b976-9045159f8531",
             "number": "GRS-0001",
             "method": "MERCHANT_DEDUCTION",
             "goods": "60.00",
             "commission": "1.20",
-            "at": "2026-12-04T12:19:41.826Z",
+            "at": "2026-12-08T16:23:57.914Z",
             "reversed": false,
             "note": null
           },
           {
-            "id": "7c244db1-bf35-4e7a-b907-e3fbfcf49fcf",
+            "id": "ca8eee5b-dbc6-4d78-860f-d164759bb4eb",
             "number": "GRS-0002",
             "method": "MERCHANT_CASH",
             "goods": "40.00",
             "commission": "0.80",
-            "at": "2026-12-04T12:19:41.928Z",
+            "at": "2026-12-08T16:23:58.057Z",
             "reversed": true,
             "note": null
           },
           {
-            "id": "cc944acb-1f4c-4962-966e-50e25554aa3b",
+            "id": "8b10458a-8f9c-435b-922b-e2df86bc2be8",
             "number": "GRS-0003",
             "method": "MERCHANT_CASH",
             "goods": "40.00",
             "commission": "0.80",
-            "at": "2026-12-04T12:19:42.147Z",
+            "at": "2026-12-08T16:23:58.383Z",
             "reversed": false,
             "note": null
           }
@@ -71,18 +71,18 @@
     ],
     "g2": [
       {
-        "id": "f80170a9-fad6-4822-b97e-46639aa0a5dc",
+        "id": "fe1ed27d-ae84-4082-b605-16093461ae50",
         "returnNumber": "GR-0002",
-        "receivingId": "f9e69fe9-b2df-4f0e-ad9d-9389d3459be8",
+        "receivingId": "23c17cbb-1d7a-4d5c-96ef-f99f7a709ddf",
         "receivingNumber": "RCV-0043",
         "receivingLineId": null,
         "customer": {
-          "id": "6822b199-fee5-4d0d-8c1b-2ff5953502ed",
+          "id": "5d6e0f8c-81c5-4ba8-bd53-2793bb650477",
           "code": "C-028",
           "name": "Acc Customer Deposit Example"
         },
         "merchant": {
-          "id": "8daabcfd-3774-44d5-ac05-68db9e494578",
+          "id": "307b20cc-0b38-4896-b6ed-e12bed922c95",
           "code": "M-011",
           "name": "Acc Merchant Izmir Home"
         },
@@ -103,15 +103,15 @@
         "outstandingGoods": "0.00",
         "decisionNote": "Faulty goods confirmed",
         "closeReason": "Merchant answered: no further refund",
-        "createdAt": "2026-12-04T12:19:42.316Z",
+        "createdAt": "2026-12-08T16:23:58.654Z",
         "settlements": [
           {
-            "id": "c7f5c9d5-9200-4b02-b310-c3fa4d3b407b",
+            "id": "09f8c579-a28f-4325-9c50-d8fcf399e2dc",
             "number": "GRS-0004",
             "method": "MERCHANT_CASH",
             "goods": "20.00",
             "commission": "0.40",
-            "at": "2026-12-04T12:19:42.360Z",
+            "at": "2026-12-08T16:23:58.727Z",
             "reversed": false,
             "note": "Merchant paid 20.00 upfront before the goods arrived"
           }
@@ -120,18 +120,18 @@
     ],
     "g3": [
       {
-        "id": "3e4cf1e6-e224-4761-9edd-36149d905d68",
+        "id": "d6dd3488-b8c9-4fae-b5c4-38009e37c220",
         "returnNumber": "GR-0003",
-        "receivingId": "e9e9e669-b440-4ebb-95bc-bd9242f96013",
+        "receivingId": "afbe4037-c42d-45c3-b3a7-2eda62c7e9d0",
         "receivingNumber": "RCV-0044",
-        "receivingLineId": "398978ae-3dd5-4751-a657-de7b5b5bb876",
+        "receivingLineId": "33779acd-3fa5-4786-9f8e-b681f81614f1",
         "customer": {
-          "id": "fabe0e27-2d1d-473e-a88b-513a2d9439ae",
+          "id": "a22156c8-2527-4b9e-968a-2ce20a79dcf8",
           "code": "C-024",
           "name": "Acc Customer Tarek Nassar"
         },
         "merchant": {
-          "id": "ba643714-c75c-4bea-84e3-ae035df5c05c",
+          "id": "6a7aebf6-7a78-4966-99fe-d9b58e2e85b2",
           "code": "M-010",
           "name": "Acc Merchant Bursa Electronics"
         },
@@ -152,15 +152,15 @@
         "outstandingGoods": "0.00",
         "decisionNote": "Goods back in the warehouse",
         "closeReason": "Merchant closed down; company goodwill",
-        "createdAt": "2026-12-04T12:19:42.668Z",
+        "createdAt": "2026-12-08T16:23:59.306Z",
         "settlements": [
           {
-            "id": "5eb83ad5-0394-4d8e-92e8-f848a7119f06",
+            "id": "43d0b7e0-7141-4e47-9393-a4ba65e77e0d",
             "number": "GRS-0005",
             "method": "COMPANY_WRITE_OFF",
             "goods": "55.00",
             "commission": "1.10",
-            "at": "2026-12-04T12:19:42.706Z",
+            "at": "2026-12-08T16:23:59.369Z",
             "reversed": false,
             "note": "Merchant closed down; company goodwill"
           }
@@ -169,18 +169,18 @@
     ],
     "g4": [
       {
-        "id": "19f26c50-b12f-4caa-a614-bdb488779505",
+        "id": "be7fd24a-8c68-4c22-918e-b5d9f903acc6",
         "returnNumber": "GR-0004",
-        "receivingId": "e9374a1b-db5b-4a8a-afa2-79c9be3febe2",
+        "receivingId": "69dde932-cdf7-459f-b3ba-bb33ffd41dd4",
         "receivingNumber": "RCV-0045",
         "receivingLineId": null,
         "customer": {
-          "id": "98a6879b-c32c-439b-be1a-74ee0ad92158",
+          "id": "e7a008ff-4a77-428b-ac82-1990d6d4b294",
           "code": "C-021",
           "name": "Acc Customer Layla Haddad"
         },
         "merchant": {
-          "id": "7b0a77a4-f549-4356-a5e0-f58be525a3d9",
+          "id": "27c6c86a-64f3-46f1-91c3-09ed0eb6246d",
           "code": "M-009",
           "name": "Acc Merchant Istanbul Textiles"
         },
@@ -201,7 +201,7 @@
         "outstandingGoods": "0.00",
         "decisionNote": null,
         "closeReason": null,
-        "createdAt": "2026-12-04T12:19:42.824Z",
+        "createdAt": "2026-12-08T16:23:59.605Z",
         "settlements": []
       }
     ]

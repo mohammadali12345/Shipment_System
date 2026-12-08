@@ -427,6 +427,13 @@
   },
   {
     "area": "3C-driver",
+    "name": "An advance cannot be cleared by keeping cash back at hand-over",
+    "expected": "ADVANCE_NOT_FROM_HANDOVER",
+    "actual": "ADVANCE_NOT_FROM_HANDOVER",
+    "result": "PASS"
+  },
+  {
+    "area": "3C-driver",
     "name": "d3 after hand-over: holds 0.00, advance left 5.00, earnings 0.00",
     "expected": "0.00/5.00/0.00",
     "actual": "0.00/5.00/0.00",
@@ -480,15 +487,15 @@
   {
     "area": "3D-cashbox",
     "name": "Approved count: book balance now equals counted cash",
-    "expected": "1985.95",
-    "actual": "1985.95",
+    "expected": "2005.95",
+    "actual": "2005.95",
     "result": "PASS"
   },
   {
     "area": "3D-cashbox",
     "name": "A rejected count does not change the ledger",
-    "expected": "1985.95",
-    "actual": "1985.95",
+    "expected": "2005.95",
+    "actual": "2005.95",
     "result": "PASS"
   },
   {
@@ -503,7 +510,7 @@
     "area": "3D-cashbox",
     "name": "Approving a count after cash moved",
     "expected": "",
-    "actual": "applied the stale −1.00; balance 2024.95 (= counted 1984.95 + 40.00 moved since). Correct in this case, but the count is not re-checked.",
+    "actual": "applied the stale −1.00; balance 2044.95 (= counted 2004.95 + 40.00 moved since). Correct in this case, but the count is not re-checked.",
     "result": "OBSERVATION"
   },
   {

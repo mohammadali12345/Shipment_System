@@ -1,6 +1,7 @@
 import type { PrismaClient, UserRole } from '@prisma/client'
 import { d, money } from '../../utils/decimal.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
+import { customerTransferFees } from './transferFees.js'
 
 function toCurrencyArray(rows: Array<{ code: string; amount: string }>) {
   return rows.sort((a, b) => a.code.localeCompare(b.code))
@@ -42,6 +43,11 @@ async function shippingCollectedByCurrency(prisma: PrismaClient) {
     const c = code.get(r.currencyId) ?? '?'
     // Net of reversals: a reversed payment comes back as a debit of the same kind.
     totals.set(c, (totals.get(c) ?? money(0)).plus(r._sum.credit?.toString() ?? '0').minus(r._sum.debit?.toString() ?? '0'))
+  }
+  // A transfer fee the customer bore is charged back and counted when paid: take it off the payment (review 8 Dec 2026).
+  for (const f of await customerTransferFees(prisma)) {
+    const c = code.get(f.currencyId) ?? (await prisma.currency.findUnique({ where: { id: f.currencyId } }))?.code ?? '?'
+    totals.set(c, (totals.get(c) ?? money(0)).minus(f.amount))
   }
   return toCurrencyArray([...totals.entries()].map(([c, amount]) => ({ code: c, amount: amount.toFixed(2) })))
 }
