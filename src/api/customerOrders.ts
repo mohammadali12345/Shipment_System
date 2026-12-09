@@ -101,6 +101,8 @@ export interface ApiMerchantOrderWithFinancials {
 
 export type ApiCustomerOrderDetail = Omit<ApiCustomerOrderListItem, 'merchantOrders'> & {
   merchantOrders: ApiMerchantOrderWithFinancials[]
+  /** Goods received for the order directly, without a merchant order. */
+  receivings?: Array<ApiReceivingFinancial & { receivedAt: string; status: string; description: string; pieces: number; customerParcelSeq: number; merchant: { id: string; name: string }; shipment: (NonNullable<ApiReceivingFinancial['shipment']> & { shipmentNumber: string }) | null }>
 }
 
 export interface ApiOpenMerchantOrder {
@@ -138,7 +140,8 @@ export interface ApiMerchantOrderDetail {
 
 export interface CreateCustomerOrderInput {
   customerId: string
-  description: string
+  /** Optional: an order can be opened before the goods are known. */
+  description?: string | null
   estimatedGoodsValue?: string | null
   goodsCurrencyId?: string | null
   expectedCompletionDate?: string | null
@@ -213,6 +216,10 @@ export const customerOrdersApi = {
 
   update: (id: string, input: UpdateCustomerOrderInput) =>
     apiRequest<ApiCustomerOrderListItem>(`/customer-orders/${id}`, { method: 'PATCH', body: input }),
+
+  /** Only an order with no goods, shipments or money; the server refuses the others (cancel them instead). */
+  remove: (id: string) =>
+    apiRequest<{ ok: true; orderNumber: string }>(`/customer-orders/${id}`, { method: 'DELETE' }),
 
   createMerchantOrder: (input: CreateMerchantOrderInput) =>
     apiRequest<ApiMerchantOrderDetail>('/customer-orders/merchant-orders', { method: 'POST', body: input }),

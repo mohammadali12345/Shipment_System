@@ -76,14 +76,16 @@ describe.skipIf(!runIntegration)('seed invariants (PostgreSQL)', () => {
   })
 
   it('validates ledger account references and currencies', async () => {
-    const entries = await prisma.ledgerEntry.findMany({ include: { account: true } })
-    for (const entry of entries) {
-      expect(entry.account).toBeTruthy()
-      expect(entry.currencyId).toBe(entry.account.currencyId)
-      expect(money(entry.debit).gte(0)).toBe(true)
-      expect(money(entry.credit).gte(0)).toBe(true)
-      expect(money(entry.debit).gt(0) || money(entry.credit).gt(0)).toBe(true)
-    }
+    // One query over the whole ledger (the shared test database holds tens of thousands of entries): every entry has
+    // its account, the account's currency, no negative side, and money on at least one side.
+    const [bad] = await prisma.$queryRaw<Array<{ orphan: number; currency: number; negative: number; empty: number }>>`
+      SELECT
+        count(*) FILTER (WHERE a.id IS NULL)::int AS orphan,
+        count(*) FILTER (WHERE a.id IS NOT NULL AND e.currency_id <> a.currency_id)::int AS currency,
+        count(*) FILTER (WHERE e.debit < 0 OR e.credit < 0)::int AS negative,
+        count(*) FILTER (WHERE e.debit = 0 AND e.credit = 0)::int AS empty
+      FROM ledger_entries e LEFT JOIN accounts a ON a.id = e.account_id`
+    expect(bad).toEqual({ orphan: 0, currency: 0, negative: 0, empty: 0 })
   })
 
   it('has no orphan collections referencing missing deliveries', async () => {

@@ -223,6 +223,8 @@ export async function createReceiving(
     clientMutationId?: string
     /** Pre-arrival order fulfilment: links this receiving to one merchant order. */
     merchantOrderId?: string | null
+    /** The customer order these goods belong to, when there is no merchant order (owner request 9 Dec 2026). */
+    customerOrderId?: string | null
     /** Multi-customer lines. When provided the header fields still apply to the overall batch,
      *  but each customer's portion is captured here. The first line's customerId is the header customer. */
     lines?: ReceivingLineInput[]
@@ -289,22 +291,35 @@ export async function createReceiving(
     }
 
     // Acceptance audit D1: goods can only fill a merchant order of the same merchant.
+    let customerOrderId: string | null = input.customerOrderId ?? null
     if (input.merchantOrderId) {
-      const merchantOrder = await tx.merchantOrder.findUnique({ where: { id: input.merchantOrderId }, select: { merchantId: true } })
+      const merchantOrder = await tx.merchantOrder.findUnique({ where: { id: input.merchantOrderId }, select: { merchantId: true, customerOrderId: true } })
       if (!merchantOrder) throw new AppError('MERCHANT_ORDER_NOT_FOUND', 'The merchant order was not found.', 404)
       if (merchantOrder.merchantId !== input.merchantId) {
         throw new AppError('MERCHANT_ORDER_MISMATCH', 'This merchant order belongs to another merchant. Choose a merchant order of the merchant who sent the goods.', 422)
+      }
+      if (customerOrderId && customerOrderId !== merchantOrder.customerOrderId) {
+        throw new AppError('ORDER_MISMATCH', 'This merchant order belongs to another customer order.', 422)
+      }
+      customerOrderId = merchantOrder.customerOrderId
+    } else if (customerOrderId) {
+      // A customer order without merchant orders: the goods must be this customer's and the order still open.
+      const order = await tx.customerOrder.findUnique({ where: { id: customerOrderId }, select: { customerId: true, status: true, orderNumber: true } })
+      if (!order) throw new AppError('CUSTOMER_ORDER_NOT_FOUND', 'The customer order was not found.', 404)
+      if (order.customerId !== headerCustomerId) {
+        throw new AppError('CUSTOMER_ORDER_MISMATCH', `Order ${order.orderNumber} belongs to another customer. Choose one of this customer's orders.`, 422)
+      }
+      if (order.status === 'CANCELLED' || order.status === 'COMPLETED') {
+        throw new AppError('CUSTOMER_ORDER_CLOSED', `Order ${order.orderNumber} is ${order.status === 'CANCELLED' ? 'cancelled' : 'completed'}. Choose an open order.`, 422)
       }
     }
 
     // Lock the customer row so concurrent receivings for the same customer serialize here.
     await lockRow(tx, 'customers', headerCustomerId)
 
-    // Assign next per-customer parcel sequence number.
-    const seqResult = await tx.$queryRaw<Array<{ max: number | null }>>`
-      SELECT MAX(customer_parcel_seq) AS max FROM receivings WHERE customer_id = ${headerCustomerId}::uuid
-    `
-    const customerParcelSeq = (seqResult[0]?.max ?? 0) + 1
+    // Per-customer parcel numbers run on: a receiving of 3 parcels takes numbers #1–#3, the next one starts at #4
+    // (owner request 9 Dec 2026). customerParcelSeq is the first number of the receiving's range.
+    const customerParcelSeq = await nextCustomerParcelNumber(tx, headerCustomerId)
 
     const receivingNumber = await nextNumber(tx, 'receiving', 'RCV-', 4)
     const receiving = await tx.receiving.create({
@@ -333,6 +348,7 @@ export async function createReceiving(
         createdById: input.createdById,
         clientMutationId: input.clientMutationId,
         merchantOrderId: input.merchantOrderId ?? null,
+        customerOrderId,
       },
     })
 
@@ -728,4 +744,12 @@ export async function addReceivingLines(
       },
     })
   })
+}
+
+/** The next free per-customer parcel number: one past the last number of the customer's latest range. */
+export async function nextCustomerParcelNumber(db: Prisma.TransactionClient | PrismaClient, customerId: string): Promise<number> {
+  const rows = await db.$queryRaw<Array<{ next: number | null }>>`
+    SELECT MAX(customer_parcel_seq + GREATEST(parcels, 1))::int AS next FROM receivings WHERE customer_id = ${customerId}::uuid
+  `
+  return rows[0]?.next ?? 1
 }

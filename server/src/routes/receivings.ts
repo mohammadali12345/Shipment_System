@@ -5,7 +5,7 @@ import { requirePermission } from '../middleware/auth.js'
 import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import * as receivingService from '../services/operations/receivingService.js'
-import { syncMerchantOrderStatus } from '../services/operations/customerOrderService.js'
+import { syncOrdersOfReceiving } from '../services/operations/customerOrderService.js'
 import { notifyGoodsReceived } from '../services/notifications/whatsapp.js'
 import { confirmGoodsPayment } from '../services/finance/goodsService.js'
 import { GOODS_REFUND_ROLES, closeGoodsRefund, createGoodsReturn, decideGoodsRefund, listGoodsReturns, reopenGoodsRefund, settleGoodsRefund, updateGoodsReturnPhysical } from '../services/finance/goodsReturnService.js'
@@ -41,6 +41,8 @@ const createReceivingSchema = z.object({
   clientMutationId: z.string().max(128).optional(),
   /** Link this receiving to an open merchant order (pre-arrival order fulfilment). */
   merchantOrderId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+  /** Link to a customer order directly (an order does not need a merchant order). */
+  customerOrderId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   /** Multi-customer lines. When present, each customer's portion is described here. */
   lines: z.array(z.object({
     customerId: z.string().uuid(),
@@ -177,13 +179,12 @@ export async function receivingRoutes(app: FastifyInstance) {
     const receiving = await receivingService.createReceiving(app.prisma, {
       ...body,
       merchantOrderId: body.merchantOrderId ?? null,
+      customerOrderId: body.customerOrderId ?? null,
       receivedAt: body.receivedAt ? new Date(body.receivedAt) : undefined,
       createdById: request.authUser!.id,
     })
     // After creating, cascade status up through the merchant order hierarchy
-    if (receiving.merchantOrderId) {
-      await syncMerchantOrderStatus(app.prisma, receiving.merchantOrderId)
-    }
+    await syncOrdersOfReceiving(app.prisma, receiving)
     return serialize(receiving)
   })
 
@@ -199,11 +200,9 @@ export async function receivingRoutes(app: FastifyInstance) {
     // After shipment creation, cascade status through the merchant/customer order hierarchy
     const receiving = await app.prisma.receiving.findUnique({
       where: { id },
-      select: { merchantOrderId: true },
+      select: { merchantOrderId: true, customerOrderId: true },
     })
-    if (receiving?.merchantOrderId) {
-      await syncMerchantOrderStatus(app.prisma, receiving.merchantOrderId)
-    }
+    if (receiving) await syncOrdersOfReceiving(app.prisma, receiving)
     return serialize(shipment)
   })
 
@@ -223,7 +222,7 @@ export async function receivingRoutes(app: FastifyInstance) {
     }).parse(request.body)
     const updated = await receivingService.confirmReceivingWeight(app.prisma, id, body.weightKg, request.authUser!.id, body.lineWeights)
     // Completing the goods moves the merchant order and the customer order forward, like the other receiving routes do.
-    if (updated.merchantOrderId) await syncMerchantOrderStatus(app.prisma, updated.merchantOrderId)
+    await syncOrdersOfReceiving(app.prisma, updated)
     return serialize(updated)
   })
 
@@ -292,7 +291,7 @@ export async function receivingRoutes(app: FastifyInstance) {
     const weightOf = new Map(body.items.map((i) => [i.id, i.weightKg]))
     return perEntry(ids, async (id) => {
       const updated = await receivingService.confirmReceivingWeight(app.prisma, id, weightOf.get(id)!, request.authUser!.id)
-      if (updated.merchantOrderId) await syncMerchantOrderStatus(app.prisma, updated.merchantOrderId)
+      await syncOrdersOfReceiving(app.prisma, updated)
     })
   })
 

@@ -47,10 +47,16 @@ const fmtKg = (v: string | null) => (v == null ? null : `${Number(v).toLocaleStr
 const fmtDate = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : null)
 const has = (q: string, ...parts: Array<string | null | undefined>) => parts.some((p) => p && p.toLowerCase().includes(q))
 
+/** A customer order the goods are linked to directly, without a merchant order. */
+export interface LinkedCustomerOrder { id: string; orderNumber: string }
+
 interface Props {
   customerId: string
   linkedMerchantOrderId: string
+  /** The customer order linked directly (no merchant order); empty when none. */
+  linkedOrderId: string
   onLink: (mo: LinkedMerchantOrder) => void
+  onLinkOrder: (order: LinkedCustomerOrder) => void
   onUnlink: () => void
   canConfirmWeight: boolean
 }
@@ -60,7 +66,7 @@ interface Props {
  * received, the goods in Turkey and their shipments. The employee links the new receiving to the exact merchant
  * order from here. No money is shown, so Turkey staff can use it.
  */
-export function CustomerGoodsContext({ customerId, linkedMerchantOrderId, onLink, onUnlink, canConfirmWeight }: Props) {
+export function CustomerGoodsContext({ customerId, linkedMerchantOrderId, linkedOrderId, onLink, onLinkOrder, onUnlink, canConfirmWeight }: Props) {
   const ctx = useCustomerReceivingContext(customerId)
   const [tab, setTab] = useState<Tab>('orders')
   const [search, setSearch] = useState('')
@@ -81,7 +87,8 @@ export function CustomerGoodsContext({ customerId, linkedMerchantOrderId, onLink
           (moStage === 'ALL' || (moStage === 'OPEN' ? !o.closed && mo.stage !== 'SHIPPED' : mo.stage === moStage))
           && (!q || has(q, o.orderNumber, o.description, mo.merchantOrderNumber, mo.description, mo.merchant.name, mo.merchant.code, ...mo.receivingNumbers))),
       }))
-      .filter((o) => o.rows.length > 0 || (moStage === 'ALL' && o.merchantOrders.length === 0 && (!q || has(q, o.orderNumber, o.description))))
+      // An order needs no merchant order: open orders always show (the goods can be linked to the order itself).
+      .filter((o) => o.rows.length > 0 || ((moStage === 'ALL' || (moStage === 'OPEN' && !o.closed)) && (!q || has(q, o.orderNumber, o.description, ...o.direct.receivingNumbers))))
   }, [data, moStage, q])
   const moCount = orders.reduce((t, o) => t + Math.max(o.rows.length, 1), 0)
 
@@ -150,7 +157,7 @@ export function CustomerGoodsContext({ customerId, linkedMerchantOrderId, onLink
 
           <div className="mt-2.5 flex flex-wrap items-center gap-2 border-y border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
             <div role="tablist" aria-label="Customer records" className="flex rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] p-0.5">
-              {([['orders', 'Orders', data.orders.reduce((t, o) => t + o.merchantOrders.length, 0)], ['goods', 'Goods', data.goods.length], ['shipments', 'Shipments', data.shipments.length]] as const).map(([k, label, n]) => (
+              {([['orders', 'Orders', data.orders.filter((o) => !o.closed).length], ['goods', 'Goods', data.goods.length], ['shipments', 'Shipments', data.shipments.length]] as const).map(([k, label, n]) => (
                 <button
                   key={k}
                   role="tab"
@@ -204,7 +211,7 @@ export function CustomerGoodsContext({ customerId, linkedMerchantOrderId, onLink
               ) : (
                 <>
                   {orders.slice(0, limit).map((o) => (
-                    <OrderGroup key={o.id} order={o} linkedId={linkedMerchantOrderId} onLink={onLink} onUnlink={onUnlink} query={q} />
+                    <OrderGroup key={o.id} order={o} linkedId={linkedMerchantOrderId} linkedOrderId={linkedOrderId} onLink={onLink} onLinkOrder={onLinkOrder} onUnlink={onUnlink} query={q} />
                   ))}
                   <More shown={Math.min(limit, orders.length)} total={orders.length} noun="orders" onMore={() => setLimit((l) => l + PAGE)} />
                 </>
@@ -214,7 +221,7 @@ export function CustomerGoodsContext({ customerId, linkedMerchantOrderId, onLink
                 <Empty icon={<PackageCheck className="size-5" />} title={q || goodsStage !== 'ALL' ? 'No goods match this filter' : 'No goods received yet'} text={q || goodsStage !== 'ALL' ? 'Clear the search or choose another stage.' : 'Goods you save now will appear here.'} />
               ) : (
                 <>
-                  {goods.slice(0, limit).map((g) => <GoodsRow key={g.id} g={g} customerId={customerId} canConfirmWeight={canConfirmWeight} linked={Boolean(linkedMerchantOrderId) && g.merchantOrderId === linkedMerchantOrderId} />)}
+                  {goods.slice(0, limit).map((g) => <GoodsRow key={g.id} g={g} customerId={customerId} canConfirmWeight={canConfirmWeight} linked={(Boolean(linkedMerchantOrderId) && g.merchantOrderId === linkedMerchantOrderId) || (Boolean(linkedOrderId) && g.customerOrderId === linkedOrderId)} />)}
                   <More shown={Math.min(limit, goods.length)} total={goods.length} noun="goods" onMore={() => setLimit((l) => l + PAGE)} />
                 </>
               )
@@ -260,23 +267,53 @@ function More({ shown, total, noun, onMore }: { shown: number; total: number; no
   )
 }
 
-function OrderGroup({ order, linkedId, onLink, onUnlink, query }: {
+function OrderGroup({ order, linkedId, linkedOrderId, onLink, onLinkOrder, onUnlink, query }: {
   order: ReceivingContextOrder & { rows: ReceivingContextMerchantOrder[] }
   linkedId: string
+  linkedOrderId: string
   onLink: Props['onLink']
+  onLinkOrder: Props['onLinkOrder']
   onUnlink: () => void
   query: string
 }) {
+  const linked = linkedOrderId === order.id
+  const d = order.direct
   return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-[var(--color-border)] px-3 py-1.5">
+    <div className={cn('rounded-[var(--radius-md)] border bg-[var(--color-surface)]', linked ? 'border-[var(--color-brand-primary)]' : 'border-[var(--color-border)]')} data-testid={`order-${order.orderNumber}`}>
+      <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--color-border)] px-3 py-1.5', linked && 'bg-[var(--accent-ops-bg)]')}>
         <span className="font-[var(--font-mono)] text-[12px] font-bold">{order.orderNumber}</span>
         {order.closed ? <StatusBadge label={order.status === 'CANCELLED' ? 'Cancelled' : 'Completed'} variant="neutral" /> : null}
         {order.description ? <span className="min-w-0 truncate text-[12px] text-[var(--color-text-secondary)]">{order.description}</span> : null}
-        {order.expectedCompletionDate ? <span className="ml-auto text-[11px] text-[var(--color-text-muted)]">Due {fmtDate(order.expectedCompletionDate)}</span> : null}
+        {order.expectedCompletionDate ? <span className="text-[11px] text-[var(--color-text-muted)]">Due {fmtDate(order.expectedCompletionDate)}</span> : null}
+        {order.closed ? null : (
+          <span className="ml-auto flex items-center gap-1.5">
+            {linked ? (
+              <>
+                <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--color-brand-link)]"><Check className="size-3.5" aria-hidden />Linked to this order</span>
+                <button type="button" onClick={onUnlink} className="rounded-[var(--radius-sm)] px-2 py-1 text-[12px] font-semibold text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)]">Unlink</button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onLinkOrder({ id: order.id, orderNumber: order.orderNumber })}
+                data-testid={`link-order-${order.orderNumber}`}
+                className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--accent-ops-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--color-brand-link)] transition-[background-color,transform] hover:bg-[var(--accent-ops-bg)] active:scale-[0.97]"
+              >
+                <Link2 className="size-3.5" aria-hidden /> Use this order
+              </button>
+            )}
+          </span>
+        )}
       </div>
+      {d.receivings > 0 ? (
+        <p className="px-3 py-1.5 text-[11.5px] tabular-nums text-[var(--color-text-secondary)]">
+          Received for this order: {d.receivings} {d.receivings === 1 ? 'entry' : 'entries'} · {d.parcels} {d.parcels === 1 ? 'parcel' : 'parcels'} · {d.pieces} pcs{d.weightKg ? ` · ${fmtKg(d.weightKg)}` : ''}
+          {d.missingWeight > 0 ? <b className="text-[var(--color-warning-text)]"> · {d.missingWeight} without weight</b> : null}
+          <span className="ml-2 font-[var(--font-mono)] text-[var(--color-text-muted)]">{d.receivingNumbers.slice(0, 3).join(', ')}{d.receivingNumbers.length > 3 ? ` +${d.receivingNumbers.length - 3}` : ''}</span>
+        </p>
+      ) : null}
       {order.rows.length === 0 ? (
-        <p className="px-3 py-2 text-[12px] text-[var(--color-text-muted)]">No merchant order on this order yet.</p>
+        d.receivings > 0 ? null : <p className="px-3 py-2 text-[12px] text-[var(--color-text-muted)]">Nothing received yet. A merchant is not needed: use this order for the goods.</p>
       ) : (
         <ul className="divide-y divide-[var(--color-border)]">
           {order.rows.map((mo) => <MerchantOrderRow key={mo.id} mo={mo} orderNumber={order.orderNumber} closed={order.closed} linked={mo.id === linkedId} onLink={onLink} onUnlink={onUnlink} query={query} />)}
@@ -396,6 +433,7 @@ function GoodsRow({ g, customerId, canConfirmWeight, linked }: { g: ReceivingCon
         {g.description ? <span className="min-w-0 truncate">{g.description}</span> : null}
         {g.goodsType ? <span>{g.goodsType}</span> : null}
         <span className="tabular-nums">{g.parcels != null ? `${g.parcels} ${g.parcels === 1 ? 'carton' : 'cartons'} · ` : ''}{g.pieces} pcs</span>
+        {g.parcelNumbers ? <span className="font-semibold tabular-nums">Parcel {g.parcelNumbers.from === g.parcelNumbers.to ? `#${g.parcelNumbers.from}` : `#${g.parcelNumbers.from}–#${g.parcelNumbers.to}`}</span> : null}
         {g.weightKg ? <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-[var(--color-text-primary)]"><Scale className="size-3" aria-hidden />{fmtKg(g.weightKg)}</span> : <span className="font-semibold text-[var(--color-warning-text)]">No weight yet</span>}
         {g.packageBagNumber ? <span>Bag {g.packageBagNumber}</span> : null}
         {g.externalDocumentNumber ? <span>Doc {g.externalDocumentNumber}</span> : null}

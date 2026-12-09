@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
+import { nextCustomerParcelNumber } from '../operations/receivingService.js'
 import { AppError } from '../../utils/errors.js'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -122,7 +123,7 @@ export async function customerReceivingContext(db: Db, customerId: string) {
     take: 200,
     select: {
       id: true, receivingNumber: true, customerId: true, status: true, description: true, parcels: true, pieces: true, weightKg: true,
-      packageBagNumber: true, externalDocumentNumber: true, receivedAt: true, merchantOrderId: true,
+      packageBagNumber: true, externalDocumentNumber: true, receivedAt: true, merchantOrderId: true, customerOrderId: true, customerParcelSeq: true,
       merchant: { select: { id: true, code: true, name: true } },
       goodsType: { select: { name: true } },
       shipment: { select: { id: true, shipmentNumber: true, status: true, load: { select: { loadNumber: true } } } },
@@ -147,7 +148,9 @@ export async function customerReceivingContext(db: Db, customerId: string) {
       pieces: shared ? own.reduce((t, l) => t + l.pieces, 0) : r.pieces,
       weightKg: weight,
       packageBagNumber: r.packageBagNumber, externalDocumentNumber: r.externalDocumentNumber,
-      receivedAt: r.receivedAt.toISOString(), merchantOrderId: r.merchantOrderId,
+      receivedAt: r.receivedAt.toISOString(), merchantOrderId: r.merchantOrderId, customerOrderId: r.customerOrderId,
+      /** Per-customer parcel numbers of this receiving (#first–#last); null on another customer's shared carton. */
+      parcelNumbers: r.customerId === customerId ? { from: r.customerParcelSeq, to: r.customerParcelSeq + Math.max(r.parcels, 1) - 1 } : null,
       shipments: shipments.map((s) => ({ id: s.id, shipmentNumber: s.shipmentNumber, status: s.status, loadNumber: s.load?.loadNumber ?? null })),
       /** Weight can be confirmed here only on the customer's own (not shared) carton still missing it. */
       canConfirmWeight: !shared && r.status === 'INCOMPLETE' && r.customerId === customerId,
@@ -169,10 +172,26 @@ export async function customerReceivingContext(db: Db, customerId: string) {
   const byMerchantOrder = new Map<string, typeof goods>()
   for (const g of goods) if (g.merchantOrderId) byMerchantOrder.set(g.merchantOrderId, [...(byMerchantOrder.get(g.merchantOrderId) ?? []), g])
 
+  const summarize = (got: typeof goods) => {
+    const weighed = got.filter((g) => g.weightKg != null)
+    return {
+      receivings: got.length,
+      parcels: got.reduce((t, g) => t + (g.parcels ?? 0), 0),
+      pieces: got.reduce((t, g) => t + g.pieces, 0),
+      weightKg: weighed.length ? weighed.reduce((t, g) => t + Number(g.weightKg), 0).toFixed(3) : null,
+      missingWeight: got.length - weighed.length,
+      notShipped: got.filter((g) => g.stage === 'INCOMPLETE' || g.stage === 'WAITING').length,
+    }
+  }
   const orderRows = orders.map((o) => ({
     id: o.id, orderNumber: o.orderNumber, description: o.description, status: o.status,
     expectedCompletionDate: o.expectedCompletionDate?.toISOString().slice(0, 10) ?? null, createdAt: o.createdAt.toISOString(),
     closed: o.status === 'COMPLETED' || o.status === 'CANCELLED',
+    /** Goods received for the order directly (no merchant order). An order needs no merchant order to receive goods. */
+    direct: (() => {
+      const got = goods.filter((g) => g.customerOrderId === o.id && !g.merchantOrderId)
+      return { ...summarize(got), receivingNumbers: got.map((g) => g.receivingNumber) }
+    })(),
     merchantOrders: o.merchantOrders.map((mo) => {
       const got = byMerchantOrder.get(mo.id) ?? []
       const weighed = got.filter((g) => g.weightKg != null)
@@ -214,6 +233,8 @@ export async function customerReceivingContext(db: Db, customerId: string) {
       shipped: goods.filter((g) => g.stage === 'SHIPPED').length,
     },
     orders: orderRows,
+    /** The first per-customer parcel number the next receiving will take (#1, #2, … run on per customer). */
+    nextParcelNumber: await nextCustomerParcelNumber(db, customerId),
     goods,
     shipments: shipments.map((s) => ({ id: s.id, shipmentNumber: s.shipmentNumber, status: s.status, method: s.method, parcels: s.parcels, weightKg: num(s.weightKg), packageBagNumber: s.packageBagNumber, createdAt: s.createdAt.toISOString(), loadNumber: s.load?.loadNumber ?? null })),
   }

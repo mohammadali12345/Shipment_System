@@ -10,6 +10,7 @@ import {
   Package,
   Plus,
   Store,
+  Trash2,
   User,
   Wallet,
 } from 'lucide-react'
@@ -20,6 +21,7 @@ import { CashboxSelect } from '../../components/finance/CashboxSelect'
 import { paymentStatusLabel, type ApiReceivingFinancial } from '../../api/customerOrders'
 import { OrderDepositsList } from '../../components/orders/OrderDepositsList'
 import { Button } from '../../components/ui/Button'
+import { ConfirmModal } from '../../components/ui/ConfirmModal'
 import { DataTable } from '../../components/ui/DataTable'
 import { PageSkeleton } from '../../components/ui/Skeleton'
 import { useApp } from '../../app/providers/AppProvider'
@@ -27,6 +29,7 @@ import {
   useConfirmCustomerOrderWhatsapp,
   useConfirmMerchantOrderWhatsapp,
   useCustomerOrder,
+  useDeleteCustomerOrder,
   useIssueOrderInvoice,
   useRecordOrderDeposit,
 } from '../../hooks/queries/useCustomerOrders'
@@ -126,6 +129,8 @@ export function CustomerOrderDetailPage() {
   // One key per deposit being entered: a double click or a retry after a network error records it once.
   const [depositKey, setDepositKey] = useState(() => newClientMutationId())
   const [expandedMOs, setExpandedMOs] = useState<Set<string>>(new Set())
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const deleteOrder = useDeleteCustomerOrder()
 
   const confirmWhatsapp = useConfirmCustomerOrderWhatsapp(id ?? '')
   const confirmMerchantWhatsapp = useConfirmMerchantOrderWhatsapp(id ?? '')
@@ -193,7 +198,7 @@ export function CustomerOrderDetailPage() {
               {paymentStatusLabel[order.paymentStatus] ?? order.paymentStatus}
             </span>
           </div>
-          <h1 className="mt-1 text-xl font-bold text-[var(--color-text)] leading-snug">{order.description}</h1>
+          <h1 className="mt-1 text-xl font-bold text-[var(--color-text)] leading-snug">{order.description || `Order for ${order.customer.name}`}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-[var(--color-text-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <User className="w-3.5 h-3.5" />
@@ -220,7 +225,17 @@ export function CustomerOrderDetailPage() {
           </Link>
         </div>
         {canWrite && (
-          <div className="shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Trash2 className="size-3.5" />}
+              disabled={deleteOrder.isPending}
+              onClick={() => setDeleteOpen(true)}
+              data-testid="delete-order"
+            >
+              Delete order
+            </Button>
             <Button
               size="sm"
               variant="ghost"
@@ -242,6 +257,55 @@ export function CustomerOrderDetailPage() {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title={`Delete order ${order.orderNumber}?`}
+        description="The order and its merchant orders are removed. This is only possible while nothing has been received, shipped or paid on it; otherwise cancel the order instead."
+        confirmLabel="Delete order"
+        confirmVariant="danger"
+        onConfirm={async () => {
+          try {
+            await deleteOrder.mutateAsync(order.id)
+            showToast(`Order ${order.orderNumber} deleted.`, 'success')
+            navigate('/customer-orders')
+          } catch (err) {
+            showToast(apiErrorMessage(err, 'The order could not be deleted.'), 'error')
+          }
+        }}
+      />
+
+      {(order.receivings?.length ?? 0) > 0 && (
+        <div className="ui-card overflow-hidden" data-testid="order-direct-goods">
+          <div className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface-header)] px-4 py-3">
+            <h2 className="text-base font-semibold text-[var(--color-text)] flex items-center gap-2">
+              <Package className="w-4 h-4 text-[var(--color-text-muted)]" />
+              Goods received for this order
+              <span className="text-xs font-normal text-[var(--color-text-muted)]">({order.receivings!.length}, no merchant order)</span>
+            </h2>
+          </div>
+          <DataTable>
+            <table className="ui-table w-full min-w-[640px] text-left text-[13px]">
+              <thead>
+                <tr><th>Receiving</th><th>Merchant</th><th>Parcels</th><th>Weight</th><th>Received</th><th>Shipment</th></tr>
+              </thead>
+              <tbody>
+                {order.receivings!.map((r) => (
+                  <tr key={r.id}>
+                    <td className="font-mono font-semibold">{r.receivingNumber}</td>
+                    <td>{r.merchant.name}</td>
+                    <td className="tabular-nums">{r.parcels} {r.parcels > 1 ? `(#${r.customerParcelSeq}–#${r.customerParcelSeq + r.parcels - 1})` : `(#${r.customerParcelSeq})`}</td>
+                    <td className="tabular-nums">{r.weightKg ? `${r.weightKg} kg` : '—'}</td>
+                    <td>{formatDate(r.receivedAt)}</td>
+                    <td>{r.shipment ? <Link className="font-mono text-[var(--color-brand-link)] hover:underline" to={`/shipments/${r.shipment.id}`}>{r.shipment.shipmentNumber}</Link> : <span className="text-[var(--color-text-muted)]">Not shipped</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DataTable>
+        </div>
+      )}
 
       {/* Notes */}
       {order.notes && (
@@ -275,7 +339,7 @@ export function CustomerOrderDetailPage() {
         {order.merchantOrders.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-8 text-[var(--color-text-muted)]">
             <Store className="w-7 h-7 opacity-30" />
-            <p className="text-sm">No merchant orders yet.</p>
+            <p className="text-sm">No merchant orders. None are needed: goods can be received for this order directly in Receiving Goods.</p>
             {canWrite && (
               <Button
                 size="sm"

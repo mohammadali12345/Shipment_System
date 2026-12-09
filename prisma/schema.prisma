@@ -355,14 +355,14 @@ enum ImportPreviewClassification {
 // ─── Auth ────────────────────────────────────────────────────────────────────
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  name         String
-  email        String    @unique
-  phone        String?
-  passwordHash String    @map("password_hash")
-  role         UserRole
-  active       Boolean   @default(true)
-  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz
+  id                 String    @id @default(uuid()) @db.Uuid
+  name               String
+  email              String    @unique
+  phone              String?
+  passwordHash       String    @map("password_hash")
+  role               UserRole
+  active             Boolean   @default(true)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz
   /// True after an Admin sets or resets a temporary password: the person must choose their own before doing anything else.
   mustChangePassword Boolean   @default(false) @map("must_change_password")
   /// Consecutive wrong passwords since the last good sign in.
@@ -370,8 +370,8 @@ model User {
   /// While in the future the account refuses sign in (too many wrong passwords).
   lockedUntil        DateTime? @map("locked_until") @db.Timestamptz
   passwordChangedAt  DateTime? @map("password_changed_at") @db.Timestamptz
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   driverId String? @unique @map("driver_id") @db.Uuid
   driver   Driver? @relation(fields: [driverId], references: [id])
@@ -381,30 +381,29 @@ model User {
   /// Permissions removed from role defaults (deny wins over grant).
   permissionDenies String[] @default([]) @map("permission_denies")
 
-  receivingsCreated Receiving[]  @relation("ReceivingCreatedBy")
-  shipmentsCreated  Shipment[]   @relation("ShipmentCreatedBy")
-  loadsCreated      Load[]       @relation("LoadCreatedBy")
-  collectionsCreated Collection[] @relation("CollectionCreatedBy")
-  expensesCreated   Expense[]    @relation("ExpenseCreatedBy")
-  settlementsCreated Settlement[] @relation("SettlementCreatedBy")
-  transfersCreated  Transfer[]   @relation("TransferCreatedBy")
-  handoversCreated  Handover[]   @relation("HandoverCreatedBy")
-  customerExceptionsGranted CustomerException[] @relation("CustomerExceptionGrantedBy")
-  ledgerEntriesCreated LedgerEntry[] @relation("LedgerCreatedBy")
-  auditLogs         AuditLog[]
-  sessions          UserSession[]
-  importJobsUploaded ImportJob[] @relation("ImportUploadedBy")
-  importMappingTemplates ImportMappingTemplate[] @relation("ImportMappingCreatedBy")
-  customersCreated     Customer[]              @relation("CustomerCreatedBy")
-  customerOrdersCreated CustomerOrder[]       @relation("CustomerOrderCreatedBy")
-  merchantOrdersCreated MerchantOrder[]       @relation("MerchantOrderCreatedBy")
-  invoicesIssued   Invoice[] @relation("InvoiceIssuedBy")
-  invoicesVoided   InvoiceVoid[] @relation("InvoiceVoidedBy")
-  reversalsCreated FinancialReversal[] @relation("ReversalCreatedBy")
-  cashMovementsCreated CashMovement[] @relation("CashMovementCreatedBy")
-  cashCountsCreated CashCount[] @relation("CashCountCreatedBy")
-  cashCountsDecided CashCount[] @relation("CashCountDecidedBy")
-
+  receivingsCreated         Receiving[]             @relation("ReceivingCreatedBy")
+  shipmentsCreated          Shipment[]              @relation("ShipmentCreatedBy")
+  loadsCreated              Load[]                  @relation("LoadCreatedBy")
+  collectionsCreated        Collection[]            @relation("CollectionCreatedBy")
+  expensesCreated           Expense[]               @relation("ExpenseCreatedBy")
+  settlementsCreated        Settlement[]            @relation("SettlementCreatedBy")
+  transfersCreated          Transfer[]              @relation("TransferCreatedBy")
+  handoversCreated          Handover[]              @relation("HandoverCreatedBy")
+  customerExceptionsGranted CustomerException[]     @relation("CustomerExceptionGrantedBy")
+  ledgerEntriesCreated      LedgerEntry[]           @relation("LedgerCreatedBy")
+  auditLogs                 AuditLog[]
+  sessions                  UserSession[]
+  importJobsUploaded        ImportJob[]             @relation("ImportUploadedBy")
+  importMappingTemplates    ImportMappingTemplate[] @relation("ImportMappingCreatedBy")
+  customersCreated          Customer[]              @relation("CustomerCreatedBy")
+  customerOrdersCreated     CustomerOrder[]         @relation("CustomerOrderCreatedBy")
+  merchantOrdersCreated     MerchantOrder[]         @relation("MerchantOrderCreatedBy")
+  invoicesIssued            Invoice[]               @relation("InvoiceIssuedBy")
+  invoicesVoided            InvoiceVoid[]           @relation("InvoiceVoidedBy")
+  reversalsCreated          FinancialReversal[]     @relation("ReversalCreatedBy")
+  cashMovementsCreated      CashMovement[]          @relation("CashMovementCreatedBy")
+  cashCountsCreated         CashCount[]             @relation("CashCountCreatedBy")
+  cashCountsDecided         CashCount[]             @relation("CashCountDecidedBy")
 
   @@map("users")
 }
@@ -419,25 +418,25 @@ model Currency {
   active    Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  customersDefault     Customer[]     @relation("CustomerDefaultCurrency")
-  receivingsGoods      Receiving[]    @relation("ReceivingGoodsCurrency")
-  shipmentsGoods       Shipment[]     @relation("ShipmentGoodsCurrency")
-  shipmentsShipping    Shipment[]     @relation("ShipmentShippingCurrency")
-  deliveries           Delivery[]     @relation("DeliveryCurrency")
-  collections          Collection[]
-  expenses             Expense[]
-  settlements          Settlement[]
-  handovers            Handover[]
-  transfers            Transfer[]
-  ledgerEntries        LedgerEntry[]
-  accounts             Account[]
-  pricingRules         PricingRule[]
-  pricingExceptions    CustomerPricingException[]
-  receivingLines       ReceivingLine[] @relation("ReceivingLineGoodsCurrency")
-  cashMovements        CashMovement[] @relation("CashMovementCurrency")
-  cashCounts           CashCount[]    @relation("CashCountCurrency")
-  customerOrders       CustomerOrder[] @relation("CustomerOrderCurrency")
-  merchantOrders       MerchantOrder[] @relation("MerchantOrderCurrency")
+  customersDefault  Customer[]                 @relation("CustomerDefaultCurrency")
+  receivingsGoods   Receiving[]                @relation("ReceivingGoodsCurrency")
+  shipmentsGoods    Shipment[]                 @relation("ShipmentGoodsCurrency")
+  shipmentsShipping Shipment[]                 @relation("ShipmentShippingCurrency")
+  deliveries        Delivery[]                 @relation("DeliveryCurrency")
+  collections       Collection[]
+  expenses          Expense[]
+  settlements       Settlement[]
+  handovers         Handover[]
+  transfers         Transfer[]
+  ledgerEntries     LedgerEntry[]
+  accounts          Account[]
+  pricingRules      PricingRule[]
+  pricingExceptions CustomerPricingException[]
+  receivingLines    ReceivingLine[]            @relation("ReceivingLineGoodsCurrency")
+  cashMovements     CashMovement[]             @relation("CashMovementCurrency")
+  cashCounts        CashCount[]                @relation("CashCountCurrency")
+  customerOrders    CustomerOrder[]            @relation("CustomerOrderCurrency")
+  merchantOrders    MerchantOrder[]            @relation("MerchantOrderCurrency")
 
   @@map("currencies")
 }
@@ -449,8 +448,8 @@ model Area {
   sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  customers Customer[]
-  drivers   DriverArea[]
+  customers  Customer[]
+  drivers    DriverArea[]
   deliveries Delivery[]
 
   @@map("areas")
@@ -463,7 +462,7 @@ model GoodsType {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   receivings        Receiving[]
-  receivingLines    ReceivingLine[] @relation("ReceivingLineGoodsType")
+  receivingLines    ReceivingLine[]            @relation("ReceivingLineGoodsType")
   shipments         Shipment[]
   pricingRules      PricingRule[]
   pricingExceptions CustomerPricingException[]
@@ -485,18 +484,18 @@ model AirportPort {
 }
 
 model PricingRule {
-  id          String         @id @default(uuid()) @db.Uuid
-  method      ShipmentMethod
-  ratePerKg   Decimal        @map("rate_per_kg") @db.Decimal(18, 4)
-  currencyId  String         @map("currency_id") @db.Uuid
-  currency    Currency       @relation(fields: [currencyId], references: [id])
+  id            String         @id @default(uuid()) @db.Uuid
+  method        ShipmentMethod
+  ratePerKg     Decimal        @map("rate_per_kg") @db.Decimal(18, 4)
+  currencyId    String         @map("currency_id") @db.Uuid
+  currency      Currency       @relation(fields: [currencyId], references: [id])
   /// When set, this rule applies only to this goods type. Null = default rate for all goods types.
-  goodsTypeId String?        @map("goods_type_id") @db.Uuid
-  goodsType   GoodsType?     @relation(fields: [goodsTypeId], references: [id])
-  active      Boolean        @default(true)
-  effectiveFrom DateTime?    @map("effective_from") @db.Date
-  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  goodsTypeId   String?        @map("goods_type_id") @db.Uuid
+  goodsType     GoodsType?     @relation(fields: [goodsTypeId], references: [id])
+  active        Boolean        @default(true)
+  effectiveFrom DateTime?      @map("effective_from") @db.Date
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("pricing_rules")
 }
@@ -544,60 +543,59 @@ model NumberSequence {
 // ─── Parties ─────────────────────────────────────────────────────────────────
 
 model Customer {
-  id               String         @id @default(uuid()) @db.Uuid
-  code             String         @unique
-  name             String
-  companyName      String?        @map("company_name")
-  phone            String
-  secondaryPhone   String?        @map("secondary_phone")
-  whatsApp         String?        @map("whatsapp")
-  email            String?
-  address          String?
-  city             String?
-  country          String?
-  locationNotes    String?        @map("location_notes")
-  areaId           String?        @map("area_id") @db.Uuid
-  area             Area?          @relation(fields: [areaId], references: [id])
-  defaultCurrencyId String?       @map("default_currency_id") @db.Uuid
-  defaultCurrency  Currency?      @relation("CustomerDefaultCurrency", fields: [defaultCurrencyId], references: [id])
-  preferredShippingMethod ShipmentMethod? @map("preferred_shipping_method")
-  paymentTerms     String?        @map("payment_terms")
+  id                      String                   @id @default(uuid()) @db.Uuid
+  code                    String                   @unique
+  name                    String
+  companyName             String?                  @map("company_name")
+  phone                   String
+  secondaryPhone          String?                  @map("secondary_phone")
+  whatsApp                String?                  @map("whatsapp")
+  email                   String?
+  address                 String?
+  city                    String?
+  country                 String?
+  locationNotes           String?                  @map("location_notes")
+  areaId                  String?                  @map("area_id") @db.Uuid
+  area                    Area?                    @relation(fields: [areaId], references: [id])
+  defaultCurrencyId       String?                  @map("default_currency_id") @db.Uuid
+  defaultCurrency         Currency?                @relation("CustomerDefaultCurrency", fields: [defaultCurrencyId], references: [id])
+  preferredShippingMethod ShipmentMethod?          @map("preferred_shipping_method")
+  paymentTerms            String?                  @map("payment_terms")
   goodsPaymentArrangement GoodsPaymentArrangement? @map("goods_payment_arrangement")
-  paymentRule      PaymentRule    @default(PAY_ON_DELIVERY) @map("payment_rule")
+  paymentRule             PaymentRule              @default(PAY_ON_DELIVERY) @map("payment_rule")
   /// Maximum unpaid balance allowed (in the customer account currency). Null = no limit.
-  creditLimit      Decimal?       @map("credit_limit") @db.Decimal(18, 2)
+  creditLimit             Decimal?                 @map("credit_limit") @db.Decimal(18, 2)
   /// Days after arrival that a PAY_LATER customer should pay by. Informational.
-  paymentDueDays   Int?           @map("payment_due_days")
-  statusReason     String?        @map("status_reason")
-  airShippingRatePerKg Decimal?   @map("air_shipping_rate_per_kg") @db.Decimal(18, 4)
-  seaShippingRatePerKg Decimal?   @map("sea_shipping_rate_per_kg") @db.Decimal(18, 4)
-  landShippingRatePerKg Decimal?  @map("land_shipping_rate_per_kg") @db.Decimal(18, 4)
-  notes            String?
-  internalNotes    String?        @map("internal_notes")
-  status           CustomerStatus @default(ACTIVE)
-  createdById      String?        @map("created_by_id") @db.Uuid
-  createdBy        User?          @relation("CustomerCreatedBy", fields: [createdById], references: [id])
-  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz
-  clientMutationId String?        @unique @map("client_mutation_id")
+  paymentDueDays          Int?                     @map("payment_due_days")
+  statusReason            String?                  @map("status_reason")
+  airShippingRatePerKg    Decimal?                 @map("air_shipping_rate_per_kg") @db.Decimal(18, 4)
+  seaShippingRatePerKg    Decimal?                 @map("sea_shipping_rate_per_kg") @db.Decimal(18, 4)
+  landShippingRatePerKg   Decimal?                 @map("land_shipping_rate_per_kg") @db.Decimal(18, 4)
+  notes                   String?
+  internalNotes           String?                  @map("internal_notes")
+  status                  CustomerStatus           @default(ACTIVE)
+  createdById             String?                  @map("created_by_id") @db.Uuid
+  createdBy               User?                    @relation("CustomerCreatedBy", fields: [createdById], references: [id])
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt               DateTime?                @map("deleted_at") @db.Timestamptz
+  clientMutationId        String?                  @unique @map("client_mutation_id")
 
-  account    Account?
-  receivings Receiving[]
-  goodsReturns GoodsReturn[]
-  receivingLines ReceivingLine[] @relation("ReceivingLineCustomer")
-  shipments  Shipment[]
-  deliveries Delivery[]
-  collections Collection[]
-  exceptions CustomerException[]
+  account           Account?
+  receivings        Receiving[]
+  goodsReturns      GoodsReturn[]
+  receivingLines    ReceivingLine[]            @relation("ReceivingLineCustomer")
+  shipments         Shipment[]
+  deliveries        Delivery[]
+  collections       Collection[]
+  exceptions        CustomerException[]
   pricingExceptions CustomerPricingException[]
-  customerOrders CustomerOrder[]
-  merchantOrders MerchantOrder[]
+  customerOrders    CustomerOrder[]
+  merchantOrders    MerchantOrder[]
+  invoices          Invoice[]
 
   @@index([phone])
   @@index([status])
-  invoices         Invoice[]
-
   @@map("customers")
 }
 
@@ -613,37 +611,37 @@ model Merchant {
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  account    Account?
-  receivings Receiving[]
-  goodsReturns GoodsReturn[]
+  account        Account?
+  receivings     Receiving[]
+  goodsReturns   GoodsReturn[]
   receivingLines ReceivingLine[] @relation("ReceivingLineMerchant")
-  shipments  Shipment[]
-  expenses   Expense[]
+  shipments      Shipment[]
+  expenses       Expense[]
   merchantOrders MerchantOrder[]
 
   @@map("merchants")
 }
 
 model Driver {
-  id        String       @id @default(uuid()) @db.Uuid
-  code      String       @unique
-  name      String
-  phone     String
-  defaultDeliveryEarning Decimal? @map("default_delivery_earning") @db.Decimal(18, 2)
-  status    DriverStatus @default(ACTIVE)
-  notes     String?
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  id                     String       @id @default(uuid()) @db.Uuid
+  code                   String       @unique
+  name                   String
+  phone                  String
+  defaultDeliveryEarning Decimal?     @map("default_delivery_earning") @db.Decimal(18, 2)
+  status                 DriverStatus @default(ACTIVE)
+  notes                  String?
+  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
-  user         User?
-  accounts     Account[]
-  handovers    Handover[]
-  areas        DriverArea[]
-  deliveries         Delivery[] @relation("DeliveryDriver")
-  plannedDeliveries  Delivery[] @relation("DeliveryPlannedDriver")
-  plannedShipments   Shipment[] @relation("ShipmentPlannedDriver")
-  collections  Collection[]
-  expenses     Expense[]
+  user              User?
+  accounts          Account[]
+  handovers         Handover[]
+  areas             DriverArea[]
+  deliveries        Delivery[]   @relation("DeliveryDriver")
+  plannedDeliveries Delivery[]   @relation("DeliveryPlannedDriver")
+  plannedShipments  Shipment[]   @relation("ShipmentPlannedDriver")
+  collections       Collection[]
+  expenses          Expense[]
 
   @@map("drivers")
 }
@@ -701,7 +699,7 @@ model ReceivingLine {
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
-  shipment          Shipment?
+  shipment Shipment?
 
   @@index([receivingId])
   @@index([customerId])
@@ -709,58 +707,62 @@ model ReceivingLine {
 }
 
 model Receiving {
-  id                    String             @id @default(uuid()) @db.Uuid
-  receivingNumber       String             @unique @map("receiving_number")
-  customerId            String             @map("customer_id") @db.Uuid
-  customer              Customer           @relation(fields: [customerId], references: [id])
-  merchantId            String             @map("merchant_id") @db.Uuid
-  merchant              Merchant           @relation(fields: [merchantId], references: [id])
-  goodsTypeId           String             @map("goods_type_id") @db.Uuid
-  goodsType             GoodsType          @relation(fields: [goodsTypeId], references: [id])
-  description           String
-  parcels               Int
-  pieces                Int
-  weightKg              Decimal?           @map("weight_kg") @db.Decimal(12, 3)
-  packageBagNumber      String?            @map("package_bag_number")
-  referenceAirportNumber String?           @map("reference_airport_number")
-  goodsInvoiceValue     Decimal            @map("goods_invoice_value") @db.Decimal(18, 2)
+  id                      String                   @id @default(uuid()) @db.Uuid
+  receivingNumber         String                   @unique @map("receiving_number")
+  customerId              String                   @map("customer_id") @db.Uuid
+  customer                Customer                 @relation(fields: [customerId], references: [id])
+  merchantId              String                   @map("merchant_id") @db.Uuid
+  merchant                Merchant                 @relation(fields: [merchantId], references: [id])
+  goodsTypeId             String                   @map("goods_type_id") @db.Uuid
+  goodsType               GoodsType                @relation(fields: [goodsTypeId], references: [id])
+  description             String
+  parcels                 Int
+  pieces                  Int
+  weightKg                Decimal?                 @map("weight_kg") @db.Decimal(12, 3)
+  packageBagNumber        String?                  @map("package_bag_number")
+  referenceAirportNumber  String?                  @map("reference_airport_number")
+  goodsInvoiceValue       Decimal                  @map("goods_invoice_value") @db.Decimal(18, 2)
   /// True only when the person chose "No goods value" on purpose. Then the value is exactly 0. Otherwise it is above 0.
-  noGoodsValue          Boolean            @default(false) @map("no_goods_value")
-  goodsCurrencyId       String             @map("goods_currency_id") @db.Uuid
-  goodsCurrency         Currency           @relation("ReceivingGoodsCurrency", fields: [goodsCurrencyId], references: [id])
-  goodsPaymentStatus    GoodsPaymentStatus @default(UNCONFIRMED) @map("goods_payment_status")
+  noGoodsValue            Boolean                  @default(false) @map("no_goods_value")
+  goodsCurrencyId         String                   @map("goods_currency_id") @db.Uuid
+  goodsCurrency           Currency                 @relation("ReceivingGoodsCurrency", fields: [goodsCurrencyId], references: [id])
+  goodsPaymentStatus      GoodsPaymentStatus       @default(UNCONFIRMED) @map("goods_payment_status")
   goodsPaymentArrangement GoodsPaymentArrangement? @map("goods_payment_arrangement")
-  goodsAmountPaid       Decimal            @default(0) @map("goods_amount_paid") @db.Decimal(18, 2)
+  goodsAmountPaid         Decimal                  @default(0) @map("goods_amount_paid") @db.Decimal(18, 2)
   /// Set once, when goods money is confirmed. Null on older records = nothing was posted.
-  goodsResponsibility   GoodsResponsibility? @map("goods_responsibility")
-  goodsPostedAt         DateTime?          @map("goods_posted_at") @db.Timestamptz
+  goodsResponsibility     GoodsResponsibility?     @map("goods_responsibility")
+  goodsPostedAt           DateTime?                @map("goods_posted_at") @db.Timestamptz
   /// Part of the goods value the company funded (the rest the customer paid the merchant directly). Null on older records = whole value.
-  goodsFundedAmount     Decimal?           @map("goods_funded_amount") @db.Decimal(18, 2)
+  goodsFundedAmount       Decimal?                 @map("goods_funded_amount") @db.Decimal(18, 2)
   /// Commission percent used when the funding was posted (e.g. 1 = 1%). Null on older records = no commission.
-  goodsCommissionRate   Decimal?           @map("goods_commission_rate") @db.Decimal(7, 3)
+  goodsCommissionRate     Decimal?                 @map("goods_commission_rate") @db.Decimal(7, 3)
   /// Commission amount posted to the customer (earned when the funding is posted).
-  goodsCommissionAmount Decimal?           @map("goods_commission_amount") @db.Decimal(18, 2)
-  externalDocumentNumber String?           @map("external_document_number")
-  receivedAt            DateTime           @map("received_at") @db.Timestamptz
+  goodsCommissionAmount   Decimal?                 @map("goods_commission_amount") @db.Decimal(18, 2)
+  externalDocumentNumber  String?                  @map("external_document_number")
+  receivedAt              DateTime                 @map("received_at") @db.Timestamptz
   /// Set when Turkey staff confirms WhatsApp notification was sent to the customer.
-  whatsappNotifiedAt    DateTime?          @map("whatsapp_notified_at") @db.Timestamptz
-  notes                 String?
-  status                ReceivingStatus    @default(RECEIVED)
-  createdById           String             @map("created_by_id") @db.Uuid
-  createdBy             User               @relation("ReceivingCreatedBy", fields: [createdById], references: [id])
-  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz
-  clientMutationId      String?            @unique @map("client_mutation_id")
-  version               Int                @default(1)
+  whatsappNotifiedAt      DateTime?                @map("whatsapp_notified_at") @db.Timestamptz
+  notes                   String?
+  status                  ReceivingStatus          @default(RECEIVED)
+  createdById             String                   @map("created_by_id") @db.Uuid
+  createdBy               User                     @relation("ReceivingCreatedBy", fields: [createdById], references: [id])
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+  clientMutationId        String?                  @unique @map("client_mutation_id")
+  version                 Int                      @default(1)
   /// Per-customer sequential parcel number (1, 2, 3 …). Unique within a customer.
-  customerParcelSeq     Int                @map("customer_parcel_seq")
+  customerParcelSeq       Int                      @map("customer_parcel_seq")
 
   /// Linked merchant order, when this receiving was created to fulfil a pre-arrival order.
-  merchantOrderId       String?            @map("merchant_order_id") @db.Uuid
-  merchantOrder         MerchantOrder?     @relation("ReceivingMerchantOrder", fields: [merchantOrderId], references: [id])
+  merchantOrderId String?        @map("merchant_order_id") @db.Uuid
+  merchantOrder   MerchantOrder? @relation("ReceivingMerchantOrder", fields: [merchantOrderId], references: [id])
+  /// The customer order these goods belong to. Set directly (an order needs no merchant order) or from the merchant
+  /// order. The one place that says which order a receiving counts for.
+  customerOrderId String?        @map("customer_order_id") @db.Uuid
+  customerOrder   CustomerOrder? @relation("ReceivingCustomerOrder", fields: [customerOrderId], references: [id])
 
-  shipment Shipment?
-  lines    ReceivingLine[]
+  shipment     Shipment?
+  lines        ReceivingLine[]
   goodsReturns GoodsReturn[]
 
   @@unique([customerId, customerParcelSeq])
@@ -768,6 +770,7 @@ model Receiving {
   @@index([customerId])
   @@index([merchantId])
   @@index([merchantOrderId])
+  @@index([customerOrderId])
   @@index([status])
   @@index([receivedAt])
   @@index([externalDocumentNumber])
@@ -775,73 +778,73 @@ model Receiving {
 }
 
 model Shipment {
-  id                       String         @id @default(uuid()) @db.Uuid
-  shipmentNumber           String         @unique @map("shipment_number")
+  id                       String             @id @default(uuid()) @db.Uuid
+  shipmentNumber           String             @unique @map("shipment_number")
   /// Set for single-customer receivings (backward compat). Null for multi-customer line shipments.
-  receivingId              String?        @unique @map("receiving_id") @db.Uuid
-  receiving                Receiving?     @relation(fields: [receivingId], references: [id])
+  receivingId              String?            @unique @map("receiving_id") @db.Uuid
+  receiving                Receiving?         @relation(fields: [receivingId], references: [id])
   /// Set for every shipment created from a receiving line (backfilled for legacy single-customer shipments).
-  receivingLineId          String?        @unique @map("receiving_line_id") @db.Uuid
-  receivingLine            ReceivingLine? @relation(fields: [receivingLineId], references: [id])
-  customerId               String         @map("customer_id") @db.Uuid
-  customer                 Customer       @relation(fields: [customerId], references: [id])
-  merchantId               String         @map("merchant_id") @db.Uuid
-  merchant                 Merchant       @relation(fields: [merchantId], references: [id])
+  receivingLineId          String?            @unique @map("receiving_line_id") @db.Uuid
+  receivingLine            ReceivingLine?     @relation(fields: [receivingLineId], references: [id])
+  customerId               String             @map("customer_id") @db.Uuid
+  customer                 Customer           @relation(fields: [customerId], references: [id])
+  merchantId               String             @map("merchant_id") @db.Uuid
+  merchant                 Merchant           @relation(fields: [merchantId], references: [id])
   method                   ShipmentMethod
-  goodsTypeId              String         @map("goods_type_id") @db.Uuid
-  goodsType                GoodsType      @relation(fields: [goodsTypeId], references: [id])
+  goodsTypeId              String             @map("goods_type_id") @db.Uuid
+  goodsType                GoodsType          @relation(fields: [goodsTypeId], references: [id])
   description              String
   parcels                  Int
   pieces                   Int
-  weightKg                 Decimal        @map("weight_kg") @db.Decimal(12, 3)
-  packageBagNumber         String?        @map("package_bag_number")
-  airportReference         String?        @map("airport_reference")
-  goodsValue               Decimal        @map("goods_value") @db.Decimal(18, 2)
+  weightKg                 Decimal            @map("weight_kg") @db.Decimal(12, 3)
+  packageBagNumber         String?            @map("package_bag_number")
+  airportReference         String?            @map("airport_reference")
+  goodsValue               Decimal            @map("goods_value") @db.Decimal(18, 2)
   /// True only when "No goods value" was chosen on purpose (value is then exactly 0).
-  noGoodsValue             Boolean        @default(false) @map("no_goods_value")
-  goodsCurrencyId          String         @map("goods_currency_id") @db.Uuid
-  goodsCurrency            Currency       @relation("ShipmentGoodsCurrency", fields: [goodsCurrencyId], references: [id])
-  shippingRatePerKg        Decimal        @map("shipping_rate_per_kg") @db.Decimal(18, 4)
+  noGoodsValue             Boolean            @default(false) @map("no_goods_value")
+  goodsCurrencyId          String             @map("goods_currency_id") @db.Uuid
+  goodsCurrency            Currency           @relation("ShipmentGoodsCurrency", fields: [goodsCurrencyId], references: [id])
+  shippingRatePerKg        Decimal            @map("shipping_rate_per_kg") @db.Decimal(18, 4)
   shippingRateSource       ShippingRateSource @default(DEFAULT) @map("shipping_rate_source")
-  externalDocumentNumber   String?        @map("external_document_number")
-  baseShippingCharge       Decimal        @map("base_shipping_charge") @db.Decimal(18, 2)
-  deliveryFee              Decimal        @default(0) @map("delivery_fee") @db.Decimal(18, 2)
-  additionalFees           Decimal        @default(0) @map("additional_fees") @db.Decimal(18, 2)
-  discount                 Decimal        @default(0) @db.Decimal(18, 2)
-  finalShippingCharge      Decimal        @map("final_shipping_charge") @db.Decimal(18, 2)
-  shippingCurrencyId       String         @map("shipping_currency_id") @db.Uuid
-  shippingCurrency         Currency       @relation("ShipmentShippingCurrency", fields: [shippingCurrencyId], references: [id])
-  manualRateOverride       Boolean        @default(false) @map("manual_rate_override")
-  manualRateOverrideReason String?        @map("manual_rate_override_reason")
-  calculatedShippingCharge Decimal?       @map("calculated_shipping_charge") @db.Decimal(18, 2)
-  loadId                   String?        @map("load_id") @db.Uuid
-  load                     Load?          @relation(fields: [loadId], references: [id])
-  status                   ShipmentStatus @default(RECEIVED)
-  receivedAt               DateTime       @map("received_at") @db.Timestamptz
-  createdById              String         @map("created_by_id") @db.Uuid
-  createdBy                User           @relation("ShipmentCreatedBy", fields: [createdById], references: [id])
-  createdAt                DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                DateTime       @updatedAt @map("updated_at") @db.Timestamptz
-  clientMutationId         String?        @unique @map("client_mutation_id")
-  version                  Int            @default(1)
-  archivedAt               DateTime?      @map("archived_at") @db.Timestamptz
+  externalDocumentNumber   String?            @map("external_document_number")
+  baseShippingCharge       Decimal            @map("base_shipping_charge") @db.Decimal(18, 2)
+  deliveryFee              Decimal            @default(0) @map("delivery_fee") @db.Decimal(18, 2)
+  additionalFees           Decimal            @default(0) @map("additional_fees") @db.Decimal(18, 2)
+  discount                 Decimal            @default(0) @db.Decimal(18, 2)
+  finalShippingCharge      Decimal            @map("final_shipping_charge") @db.Decimal(18, 2)
+  shippingCurrencyId       String             @map("shipping_currency_id") @db.Uuid
+  shippingCurrency         Currency           @relation("ShipmentShippingCurrency", fields: [shippingCurrencyId], references: [id])
+  manualRateOverride       Boolean            @default(false) @map("manual_rate_override")
+  manualRateOverrideReason String?            @map("manual_rate_override_reason")
+  calculatedShippingCharge Decimal?           @map("calculated_shipping_charge") @db.Decimal(18, 2)
+  loadId                   String?            @map("load_id") @db.Uuid
+  load                     Load?              @relation(fields: [loadId], references: [id])
+  status                   ShipmentStatus     @default(RECEIVED)
+  receivedAt               DateTime           @map("received_at") @db.Timestamptz
+  createdById              String             @map("created_by_id") @db.Uuid
+  createdBy                User               @relation("ShipmentCreatedBy", fields: [createdById], references: [id])
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  clientMutationId         String?            @unique @map("client_mutation_id")
+  version                  Int                @default(1)
+  archivedAt               DateTime?          @map("archived_at") @db.Timestamptz
   /// Set when staff confirms WhatsApp dispatch notification was sent to the customer.
-  whatsappNotifiedAt       DateTime?      @map("whatsapp_notified_at") @db.Timestamptz
+  whatsappNotifiedAt       DateTime?          @map("whatsapp_notified_at") @db.Timestamptz
 
   // Snapshot fields for historical preservation
   customerNameSnapshot String? @map("customer_name_snapshot")
   customerCodeSnapshot String? @map("customer_code_snapshot")
 
   /// Driver planned before the load arrives. Copied to the delivery when it is created; never activates anything.
-  plannedDriverId      String?        @map("planned_driver_id") @db.Uuid
-  plannedDriver        Driver?        @relation("ShipmentPlannedDriver", fields: [plannedDriverId], references: [id], onDelete: SetNull)
+  plannedDriverId     String?     @map("planned_driver_id") @db.Uuid
+  plannedDriver       Driver?     @relation("ShipmentPlannedDriver", fields: [plannedDriverId], references: [id], onDelete: SetNull)
   /// Day the delivery is planned for (planning only; copied to the delivery at arrival).
-  plannedDeliveryDate  DateTime?      @map("planned_delivery_date") @db.Date
-  depotCheck           DepotCheck?
+  plannedDeliveryDate DateTime?   @map("planned_delivery_date") @db.Date
+  depotCheck          DepotCheck?
 
   /// Linked customer order, when this shipment fulfils part of a pre-arrival order.
-  customerOrderId      String?        @map("customer_order_id") @db.Uuid
-  customerOrder        CustomerOrder? @relation("ShipmentCustomerOrder", fields: [customerOrderId], references: [id])
+  customerOrderId String?        @map("customer_order_id") @db.Uuid
+  customerOrder   CustomerOrder? @relation("ShipmentCustomerOrder", fields: [customerOrderId], references: [id])
 
   delivery    Delivery?
   collections Collection[]
@@ -858,46 +861,46 @@ model Shipment {
 }
 
 model Load {
-  id                  String         @id @default(uuid()) @db.Uuid
-  loadNumber          String         @unique @map("load_number")
-  method              ShipmentMethod
-  origin              String?
-  destination         String?
-  airportPortId       String?        @map("airport_port_id") @db.Uuid
-  airportPort         AirportPort?   @relation(fields: [airportPortId], references: [id])
-  departureDate       DateTime?      @map("departure_date") @db.Date
-  estimatedArrivalDate DateTime?     @map("estimated_arrival_date") @db.Date
-  actualArrivalDate   DateTime?      @map("actual_arrival_date") @db.Date
-  status              LoadStatus     @default(PREPARING)
-  notes               String?
-  capacityKg          Decimal?       @map("capacity_kg") @db.Decimal(12, 3)
-  createdById         String         @map("created_by_id") @db.Uuid
-  createdBy           User           @relation("LoadCreatedBy", fields: [createdById], references: [id])
-  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz
-  closedAt            DateTime?      @map("closed_at") @db.Timestamptz
-  arrivalProcessedAt  DateTime?      @map("arrival_processed_at") @db.Timestamptz
-  unloadingStartedAt  DateTime?      @map("unloading_started_at") @db.Timestamptz
-  readyForDeliveryAt  DateTime?      @map("ready_for_delivery_at") @db.Timestamptz
+  id                    String         @id @default(uuid()) @db.Uuid
+  loadNumber            String         @unique @map("load_number")
+  method                ShipmentMethod
+  origin                String?
+  destination           String?
+  airportPortId         String?        @map("airport_port_id") @db.Uuid
+  airportPort           AirportPort?   @relation(fields: [airportPortId], references: [id])
+  departureDate         DateTime?      @map("departure_date") @db.Date
+  estimatedArrivalDate  DateTime?      @map("estimated_arrival_date") @db.Date
+  actualArrivalDate     DateTime?      @map("actual_arrival_date") @db.Date
+  status                LoadStatus     @default(PREPARING)
+  notes                 String?
+  capacityKg            Decimal?       @map("capacity_kg") @db.Decimal(12, 3)
+  createdById           String         @map("created_by_id") @db.Uuid
+  createdBy             User           @relation("LoadCreatedBy", fields: [createdById], references: [id])
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  closedAt              DateTime?      @map("closed_at") @db.Timestamptz
+  arrivalProcessedAt    DateTime?      @map("arrival_processed_at") @db.Timestamptz
+  unloadingStartedAt    DateTime?      @map("unloading_started_at") @db.Timestamptz
+  readyForDeliveryAt    DateTime?      @map("ready_for_delivery_at") @db.Timestamptz
   /// The carrier (airline, trucking company, shipping line) and its own reference: AWB for air, CMR / truck plate for
   /// land, B/L or container for sea. The authoritative cargo reference, entered by the company.
-  carrierName         String?        @map("carrier_name")
-  transportReference  String?        @map("transport_reference")
+  carrierName           String?        @map("carrier_name")
+  transportReference    String?        @map("transport_reference")
   /// Where the load actually arrived (airport, port, border crossing, depot).
-  arrivalLocation     String?        @map("arrival_location")
+  arrivalLocation       String?        @map("arrival_location")
   /// Depot verification of the cartons (separate from physical arrival): set when every shipment is checked.
-  verifiedAt          DateTime?      @map("verified_at") @db.Timestamptz
-  verifiedById        String?        @map("verified_by_id") @db.Uuid
+  verifiedAt            DateTime?      @map("verified_at") @db.Timestamptz
+  verifiedById          String?        @map("verified_by_id") @db.Uuid
   /// Owner decision 4 Dec 2026: goods leave the depot only through a recorded handover. True on every load created
   /// from that release on; older loads keep false (handover required only once the depot starts counting them).
-  depotHandoverRequired Boolean      @default(false) @map("depot_handover_required")
-  clientMutationId    String?        @unique @map("client_mutation_id")
-  version             Int            @default(1)
-  depotChecks         DepotCheck[]
-  depotIssues         DepotIssue[]
+  depotHandoverRequired Boolean        @default(false) @map("depot_handover_required")
+  clientMutationId      String?        @unique @map("client_mutation_id")
+  version               Int            @default(1)
+  depotChecks           DepotCheck[]
+  depotIssues           DepotIssue[]
 
-  shipments Shipment[]
-  expenses  Expense[]
+  shipments  Shipment[]
+  expenses   Expense[]
   deliveries Delivery[]
 
   @@index([status])
@@ -905,59 +908,59 @@ model Load {
 }
 
 model Delivery {
-  id                     String         @id @default(uuid()) @db.Uuid
-  deliveryNumber         String?        @unique @map("delivery_number")
-  shipmentId             String         @unique @map("shipment_id") @db.Uuid
-  shipment               Shipment       @relation(fields: [shipmentId], references: [id])
-  customerId             String         @map("customer_id") @db.Uuid
-  customer               Customer       @relation(fields: [customerId], references: [id])
-  loadId                 String?        @map("load_id") @db.Uuid
-  load                   Load?          @relation(fields: [loadId], references: [id])
-  driverId               String?        @map("driver_id") @db.Uuid
-  driver                 Driver?        @relation("DeliveryDriver", fields: [driverId], references: [id])
-  plannedDriverId        String?        @map("planned_driver_id") @db.Uuid
-  plannedDriver          Driver?        @relation("DeliveryPlannedDriver", fields: [plannedDriverId], references: [id])
-  plannedDeliveryDate    DateTime?      @map("planned_delivery_date") @db.Date
+  id                      String                 @id @default(uuid()) @db.Uuid
+  deliveryNumber          String?                @unique @map("delivery_number")
+  shipmentId              String                 @unique @map("shipment_id") @db.Uuid
+  shipment                Shipment               @relation(fields: [shipmentId], references: [id])
+  customerId              String                 @map("customer_id") @db.Uuid
+  customer                Customer               @relation(fields: [customerId], references: [id])
+  loadId                  String?                @map("load_id") @db.Uuid
+  load                    Load?                  @relation(fields: [loadId], references: [id])
+  driverId                String?                @map("driver_id") @db.Uuid
+  driver                  Driver?                @relation("DeliveryDriver", fields: [driverId], references: [id])
+  plannedDriverId         String?                @map("planned_driver_id") @db.Uuid
+  plannedDriver           Driver?                @relation("DeliveryPlannedDriver", fields: [plannedDriverId], references: [id])
+  plannedDeliveryDate     DateTime?              @map("planned_delivery_date") @db.Date
   /// Goods physically handed to the driver by the depot (separate from assignment and from delivery).
-  goodsHandedOverAt      DateTime?      @map("goods_handed_over_at") @db.Timestamptz
-  goodsHandedOverById    String?        @map("goods_handed_over_by_id") @db.Uuid
-  goodsHandedOverDriverId String?       @map("goods_handed_over_driver_id") @db.Uuid
+  goodsHandedOverAt       DateTime?              @map("goods_handed_over_at") @db.Timestamptz
+  goodsHandedOverById     String?                @map("goods_handed_over_by_id") @db.Uuid
+  goodsHandedOverDriverId String?                @map("goods_handed_over_driver_id") @db.Uuid
   /// What the driver must collect now (set at dispatch preparation). Null = follow the customer's payment rule.
-  collectionInstruction  CollectionInstruction? @map("collection_instruction")
+  collectionInstruction   CollectionInstruction? @map("collection_instruction")
   /// For SPECIAL_AMOUNT: the approved amount to collect now.
-  collectionAmount       Decimal?       @map("collection_amount") @db.Decimal(18, 2)
-  collectionReason       String?        @map("collection_reason")
-  collectionSetById      String?        @map("collection_set_by_id") @db.Uuid
-  collectionSetAt        DateTime?      @map("collection_set_at") @db.Timestamptz
-  areaId                 String?        @map("area_id") @db.Uuid
-  area                   Area?          @relation(fields: [areaId], references: [id])
-  deliveryAddressSnapshot String?       @map("delivery_address_snapshot")
-  customerPhoneSnapshot  String?        @map("customer_phone_snapshot")
-  amountDue              Decimal        @map("amount_due") @db.Decimal(18, 2)
-  amountCollected        Decimal        @default(0) @map("amount_collected") @db.Decimal(18, 2)
-  currencyId             String         @map("currency_id") @db.Uuid
-  currency               Currency       @relation("DeliveryCurrency", fields: [currencyId], references: [id])
-  deliveryStatus         DeliveryStatus @default(READY) @map("delivery_status")
-  paymentStatus          PaymentStatus  @default(UNPAID) @map("payment_status")
-  assignedAt             DateTime?      @map("assigned_at") @db.Timestamptz
-  outForDeliveryAt       DateTime?      @map("out_for_delivery_at") @db.Timestamptz
-  deliveredAt            DateTime?      @map("delivered_at") @db.Timestamptz
-  failedAt               DateTime?      @map("failed_at") @db.Timestamptz
-  failureReason          String?        @map("failure_reason")
+  collectionAmount        Decimal?               @map("collection_amount") @db.Decimal(18, 2)
+  collectionReason        String?                @map("collection_reason")
+  collectionSetById       String?                @map("collection_set_by_id") @db.Uuid
+  collectionSetAt         DateTime?              @map("collection_set_at") @db.Timestamptz
+  areaId                  String?                @map("area_id") @db.Uuid
+  area                    Area?                  @relation(fields: [areaId], references: [id])
+  deliveryAddressSnapshot String?                @map("delivery_address_snapshot")
+  customerPhoneSnapshot   String?                @map("customer_phone_snapshot")
+  amountDue               Decimal                @map("amount_due") @db.Decimal(18, 2)
+  amountCollected         Decimal                @default(0) @map("amount_collected") @db.Decimal(18, 2)
+  currencyId              String                 @map("currency_id") @db.Uuid
+  currency                Currency               @relation("DeliveryCurrency", fields: [currencyId], references: [id])
+  deliveryStatus          DeliveryStatus         @default(READY) @map("delivery_status")
+  paymentStatus           PaymentStatus          @default(UNPAID) @map("payment_status")
+  assignedAt              DateTime?              @map("assigned_at") @db.Timestamptz
+  outForDeliveryAt        DateTime?              @map("out_for_delivery_at") @db.Timestamptz
+  deliveredAt             DateTime?              @map("delivered_at") @db.Timestamptz
+  failedAt                DateTime?              @map("failed_at") @db.Timestamptz
+  failureReason           String?                @map("failure_reason")
   /// Why the delivery is Delayed, Rescheduled, Cancelled or Returned (the latest reason; every change is in the audit log).
-  exceptionReason        String?        @map("exception_reason")
-  exceptionAt            DateTime?      @map("exception_at") @db.Timestamptz
+  exceptionReason         String?                @map("exception_reason")
+  exceptionAt             DateTime?              @map("exception_at") @db.Timestamptz
   /// The new planned day when Rescheduled.
-  rescheduledFor         DateTime?      @map("rescheduled_for") @db.Date
-  driverEarningAmount    Decimal?       @map("driver_earning_amount") @db.Decimal(18, 2)
-  driverEarningExpenseId String?        @unique @map("driver_earning_expense_id") @db.Uuid
-  notes                  String?
+  rescheduledFor          DateTime?              @map("rescheduled_for") @db.Date
+  driverEarningAmount     Decimal?               @map("driver_earning_amount") @db.Decimal(18, 2)
+  driverEarningExpenseId  String?                @unique @map("driver_earning_expense_id") @db.Uuid
+  notes                   String?
   /// Set when Lebanon staff confirms WhatsApp arrival notification was sent to the customer.
-  whatsappNotifiedAt     DateTime?      @map("whatsapp_notified_at") @db.Timestamptz
-  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt              DateTime       @updatedAt @map("updated_at") @db.Timestamptz
-  clientMutationId       String?        @unique @map("client_mutation_id")
-  version                Int            @default(1)
+  whatsappNotifiedAt      DateTime?              @map("whatsapp_notified_at") @db.Timestamptz
+  createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+  clientMutationId        String?                @unique @map("client_mutation_id")
+  version                 Int                    @default(1)
 
   collections Collection[]
 
@@ -969,27 +972,27 @@ model Delivery {
 }
 
 model Collection {
-  id               String   @id @default(uuid()) @db.Uuid
-  collectionNumber String   @unique @map("collection_number")
-  deliveryId       String   @map("delivery_id") @db.Uuid
-  delivery         Delivery @relation(fields: [deliveryId], references: [id])
-  shipmentId       String   @map("shipment_id") @db.Uuid
-  shipment         Shipment @relation(fields: [shipmentId], references: [id])
-  customerId       String   @map("customer_id") @db.Uuid
-  customer         Customer @relation(fields: [customerId], references: [id])
-  driverId         String?  @map("driver_id") @db.Uuid
-  driver           Driver?  @relation(fields: [driverId], references: [id])
-  amount           Decimal  @db.Decimal(18, 2)
-  currencyId       String   @map("currency_id") @db.Uuid
-  currency         Currency @relation(fields: [currencyId], references: [id])
-  paymentMethod    String   @map("payment_method")
+  id               String    @id @default(uuid()) @db.Uuid
+  collectionNumber String    @unique @map("collection_number")
+  deliveryId       String    @map("delivery_id") @db.Uuid
+  delivery         Delivery  @relation(fields: [deliveryId], references: [id])
+  shipmentId       String    @map("shipment_id") @db.Uuid
+  shipment         Shipment  @relation(fields: [shipmentId], references: [id])
+  customerId       String    @map("customer_id") @db.Uuid
+  customer         Customer  @relation(fields: [customerId], references: [id])
+  driverId         String?   @map("driver_id") @db.Uuid
+  driver           Driver?   @relation(fields: [driverId], references: [id])
+  amount           Decimal   @db.Decimal(18, 2)
+  currencyId       String    @map("currency_id") @db.Uuid
+  currency         Currency  @relation(fields: [currencyId], references: [id])
+  paymentMethod    String    @map("payment_method")
   reference        String?
   notes            String?
-  collectedAt      DateTime @map("collected_at") @db.Timestamptz
-  createdById      String   @map("created_by_id") @db.Uuid
-  createdBy        User     @relation("CollectionCreatedBy", fields: [createdById], references: [id])
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
-  clientMutationId String?  @unique @map("client_mutation_id")
+  collectedAt      DateTime  @map("collected_at") @db.Timestamptz
+  createdById      String    @map("created_by_id") @db.Uuid
+  createdBy        User      @relation("CollectionCreatedBy", fields: [createdById], references: [id])
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  clientMutationId String?   @unique @map("client_mutation_id")
   /// Set when the collection was reversed. Reversed collections are shown but never counted.
   reversedAt       DateTime? @map("reversed_at") @db.Timestamptz
 
@@ -1001,31 +1004,31 @@ model Collection {
 // ─── Finance ─────────────────────────────────────────────────────────────────
 
 model Account {
-  id         String        @id @default(uuid()) @db.Uuid
+  id         String         @id @default(uuid()) @db.Uuid
   type       AccountType
   /// MAIN is the party's normal account. Drivers also get earnings, advance and shortage accounts.
   purpose    AccountPurpose @default(MAIN)
-  customerId String?       @unique @map("customer_id") @db.Uuid
-  customer   Customer?     @relation(fields: [customerId], references: [id])
-  merchantId String?       @unique @map("merchant_id") @db.Uuid
-  merchant   Merchant?     @relation(fields: [merchantId], references: [id])
-  driverId   String?       @map("driver_id") @db.Uuid
-  driver     Driver?       @relation(fields: [driverId], references: [id])
-  employeeId String?       @unique @map("employee_id") @db.Uuid
-  employee   Employee?     @relation(fields: [employeeId], references: [id])
-  currencyId String        @map("currency_id") @db.Uuid
-  currency   Currency      @relation(fields: [currencyId], references: [id])
-  status     AccountStatus @default(ACTIVE)
+  customerId String?        @unique @map("customer_id") @db.Uuid
+  customer   Customer?      @relation(fields: [customerId], references: [id])
+  merchantId String?        @unique @map("merchant_id") @db.Uuid
+  merchant   Merchant?      @relation(fields: [merchantId], references: [id])
+  driverId   String?        @map("driver_id") @db.Uuid
+  driver     Driver?        @relation(fields: [driverId], references: [id])
+  employeeId String?        @unique @map("employee_id") @db.Uuid
+  employee   Employee?      @relation(fields: [employeeId], references: [id])
+  currencyId String         @map("currency_id") @db.Uuid
+  currency   Currency       @relation(fields: [currencyId], references: [id])
+  status     AccountStatus  @default(ACTIVE)
   label      String?
-  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
 
   ledgerEntries LedgerEntry[]
   settlements   Settlement[]
-  transfersFrom Transfer[]    @relation("TransferFrom")
-  transfersTo   Transfer[]    @relation("TransferTo")
-  handovers     Handover[]    @relation("HandoverCashHeld")
+  transfersFrom Transfer[]     @relation("TransferFrom")
+  transfersTo   Transfer[]     @relation("TransferTo")
+  handovers     Handover[]     @relation("HandoverCashHeld")
   cashMovements CashMovement[] @relation("CashMovementAccount")
-  cashCounts    CashCount[]   @relation("CashCountAccount")
+  cashCounts    CashCount[]    @relation("CashCountAccount")
 
   @@unique([driverId, purpose])
   @@index([type])
@@ -1033,32 +1036,32 @@ model Account {
 }
 
 model LedgerEntry {
-  id            String              @id @default(uuid()) @db.Uuid
-  accountId     String              @map("account_id") @db.Uuid
-  account       Account             @relation(fields: [accountId], references: [id])
-  entryNumber   String              @unique @map("entry_number")
-  type          LedgerEntryType
-  referenceType LedgerReferenceType @map("reference_type")
-  referenceId   String?             @map("reference_id") @db.Uuid
-  description   String
-  debit         Decimal             @default(0) @db.Decimal(18, 2)
-  credit        Decimal             @default(0) @db.Decimal(18, 2)
-  currencyId    String              @map("currency_id") @db.Uuid
-  currency      Currency            @relation(fields: [currencyId], references: [id])
-  occurredAt    DateTime            @map("occurred_at") @db.Timestamptz
+  id               String              @id @default(uuid()) @db.Uuid
+  accountId        String              @map("account_id") @db.Uuid
+  account          Account             @relation(fields: [accountId], references: [id])
+  entryNumber      String              @unique @map("entry_number")
+  type             LedgerEntryType
+  referenceType    LedgerReferenceType @map("reference_type")
+  referenceId      String?             @map("reference_id") @db.Uuid
+  description      String
+  debit            Decimal             @default(0) @db.Decimal(18, 2)
+  credit           Decimal             @default(0) @db.Decimal(18, 2)
+  currencyId       String              @map("currency_id") @db.Uuid
+  currency         Currency            @relation(fields: [currencyId], references: [id])
+  occurredAt       DateTime            @map("occurred_at") @db.Timestamptz
   /// What a customer payment or collection paid for. Null on older entries.
-  appliesTo     LedgerAppliesTo?    @map("applies_to")
-  createdById   String              @map("created_by_id") @db.Uuid
-  createdBy     User                @relation("LedgerCreatedBy", fields: [createdById], references: [id])
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  clientMutationId String?          @unique @map("client_mutation_id")
+  appliesTo        LedgerAppliesTo?    @map("applies_to")
+  createdById      String              @map("created_by_id") @db.Uuid
+  createdBy        User                @relation("LedgerCreatedBy", fields: [createdById], references: [id])
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  clientMutationId String?             @unique @map("client_mutation_id")
   /// Set on a reversal entry: the earlier entry it cancels. At most one reversal per entry.
-  reversesEntryId String?           @unique @map("reverses_entry_id") @db.Uuid
+  reversesEntryId  String?             @unique @map("reverses_entry_id") @db.Uuid
   /// Set on both the original entries and their reversal entries once a reversal has been posted.
-  reversalId    String?             @map("reversal_id") @db.Uuid
-  reversal      FinancialReversal?  @relation(fields: [reversalId], references: [id])
-  reversesEntry   LedgerEntry?      @relation("EntryReversal", fields: [reversesEntryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  reversedByEntry LedgerEntry?      @relation("EntryReversal")
+  reversalId       String?             @map("reversal_id") @db.Uuid
+  reversal         FinancialReversal?  @relation(fields: [reversalId], references: [id])
+  reversesEntry    LedgerEntry?        @relation("EntryReversal", fields: [reversesEntryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversedByEntry  LedgerEntry?        @relation("EntryReversal")
 
   @@index([accountId, occurredAt])
   @@index([reversalId])
@@ -1067,47 +1070,47 @@ model LedgerEntry {
 }
 
 model Expense {
-  id            String          @id @default(uuid()) @db.Uuid
-  expenseNumber String          @unique @map("expense_number")
-  category      ExpenseCategory
+  id               String              @id @default(uuid()) @db.Uuid
+  expenseNumber    String              @unique @map("expense_number")
+  category         ExpenseCategory
   /// The Admin-managed category the person picked. Built-in categories keep their `category` value too.
-  categoryId    String?         @map("category_id") @db.Uuid
-  categoryDef   ExpenseCategoryDef? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  office        ExpenseOffice   @default(COMPANY) @map("office")
+  categoryId       String?             @map("category_id") @db.Uuid
+  categoryDef      ExpenseCategoryDef? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  office           ExpenseOffice       @default(COMPANY) @map("office")
   /// Whether this is a fixed recurring cost (rent, salary) or a variable one.
-  expenseType   ExpenseType     @default(VARIABLE) @map("expense_type")
+  expenseType      ExpenseType         @default(VARIABLE) @map("expense_type")
   /// True for fixed costs that recur every month (e.g. rent). Used to detect duplicate postings.
-  isRecurring   Boolean         @default(false) @map("is_recurring")
+  isRecurring      Boolean             @default(false) @map("is_recurring")
   /// Day of month this recurring expense is expected (1–31). Informational; used for duplicate detection.
-  recurrenceDay Int?            @map("recurrence_day")
-  loadId        String?         @map("load_id") @db.Uuid
-  load          Load?           @relation(fields: [loadId], references: [id])
-  amount        Decimal         @db.Decimal(18, 2)
-  currencyId    String          @map("currency_id") @db.Uuid
-  currency      Currency        @relation(fields: [currencyId], references: [id])
-  expenseDate   DateTime        @map("expense_date") @db.Date
-  merchantId    String?         @map("merchant_id") @db.Uuid
-  merchant      Merchant?       @relation(fields: [merchantId], references: [id])
-  driverId      String?         @map("driver_id") @db.Uuid
-  driver        Driver?         @relation(fields: [driverId], references: [id])
-  employeeId    String?         @map("employee_id") @db.Uuid
-  employee      Employee?       @relation(fields: [employeeId], references: [id])
-  description   String
-  reference     String?
-  notes         String?
-  createdById   String          @map("created_by_id") @db.Uuid
-  createdBy     User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
-  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz
-  clientMutationId String?      @unique @map("client_mutation_id")
+  recurrenceDay    Int?                @map("recurrence_day")
+  loadId           String?             @map("load_id") @db.Uuid
+  load             Load?               @relation(fields: [loadId], references: [id])
+  amount           Decimal             @db.Decimal(18, 2)
+  currencyId       String              @map("currency_id") @db.Uuid
+  currency         Currency            @relation(fields: [currencyId], references: [id])
+  expenseDate      DateTime            @map("expense_date") @db.Date
+  merchantId       String?             @map("merchant_id") @db.Uuid
+  merchant         Merchant?           @relation(fields: [merchantId], references: [id])
+  driverId         String?             @map("driver_id") @db.Uuid
+  driver           Driver?             @relation(fields: [driverId], references: [id])
+  employeeId       String?             @map("employee_id") @db.Uuid
+  employee         Employee?           @relation(fields: [employeeId], references: [id])
+  description      String
+  reference        String?
+  notes            String?
+  createdById      String              @map("created_by_id") @db.Uuid
+  createdBy        User                @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  clientMutationId String?             @unique @map("client_mutation_id")
   /// Set when the expense was reversed. Reversed expenses are shown but never counted.
-  reversedAt    DateTime?       @map("reversed_at") @db.Timestamptz
+  reversedAt       DateTime?           @map("reversed_at") @db.Timestamptz
   /// A company loss recorded for reporting only (X1a): no cash moved through this record — its money effect is the
   /// source's own posting (cash-count adjustment, driver shortage write-off, goods-refund write-off).
-  nonCash       Boolean         @default(false) @map("non_cash")
+  nonCash          Boolean             @default(false) @map("non_cash")
   /// The record this loss comes from (CashCount, DriverShortageAction, GoodsReturnSettlement). Reversed with it.
-  sourceType    String?         @map("source_type")
-  sourceId      String?         @map("source_id") @db.Uuid
+  sourceType       String?             @map("source_type")
+  sourceId         String?             @map("source_id") @db.Uuid
 
   @@index([loadId, expenseDate])
   @@index([sourceType, sourceId])
@@ -1133,24 +1136,24 @@ model ExpenseCategoryDef {
 /// A saved customer invoice. The snapshot is the exact content that was shown; it is never edited or deleted
 /// (a database rule enforces this), so a reprint is always identical. Issuing an invoice posts no money.
 model Invoice {
-  id               String   @id @default(uuid()) @db.Uuid
-  invoiceNumber    String   @unique @map("invoice_number")
-  customerId       String   @map("customer_id") @db.Uuid
-  customer         Customer @relation(fields: [customerId], references: [id])
-  shipmentIds      String[] @map("shipment_ids") @db.Uuid
-  currencyCode     String   @map("currency_code")
-  totalAmount      Decimal  @map("total_amount") @db.Decimal(18, 2)
-  remainingAmount  Decimal  @map("remaining_amount") @db.Decimal(18, 2)
-  snapshot         Json
-  issuedAt         DateTime @default(now()) @map("issued_at") @db.Timestamptz
-  issuedById       String   @map("issued_by_id") @db.Uuid
-  issuedBy         User     @relation("InvoiceIssuedBy", fields: [issuedById], references: [id])
-  clientMutationId String?  @unique @map("client_mutation_id")
+  id                String       @id @default(uuid()) @db.Uuid
+  invoiceNumber     String       @unique @map("invoice_number")
+  customerId        String       @map("customer_id") @db.Uuid
+  customer          Customer     @relation(fields: [customerId], references: [id])
+  shipmentIds       String[]     @map("shipment_ids") @db.Uuid
+  currencyCode      String       @map("currency_code")
+  totalAmount       Decimal      @map("total_amount") @db.Decimal(18, 2)
+  remainingAmount   Decimal      @map("remaining_amount") @db.Decimal(18, 2)
+  snapshot          Json
+  issuedAt          DateTime     @default(now()) @map("issued_at") @db.Timestamptz
+  issuedById        String       @map("issued_by_id") @db.Uuid
+  issuedBy          User         @relation("InvoiceIssuedBy", fields: [issuedById], references: [id])
+  clientMutationId  String?      @unique @map("client_mutation_id")
   /// Set when this invoice was issued to replace an invoice that was voided.
-  replacesInvoiceId String? @unique @map("replaces_invoice_id") @db.Uuid
-  replaces         Invoice? @relation("InvoiceReplacement", fields: [replacesInvoiceId], references: [id])
-  replacedBy       Invoice? @relation("InvoiceReplacement")
-  void             InvoiceVoid?
+  replacesInvoiceId String?      @unique @map("replaces_invoice_id") @db.Uuid
+  replaces          Invoice?     @relation("InvoiceReplacement", fields: [replacesInvoiceId], references: [id])
+  replacedBy        Invoice?     @relation("InvoiceReplacement")
+  void              InvoiceVoid?
 
   @@index([customerId])
   @@map("invoices")
@@ -1159,16 +1162,16 @@ model Invoice {
 /// One row per sign in. The token carries the session id, so a sign out, a password change or an Admin action
 /// can end a session on the server immediately, and idle sessions expire.
 model UserSession {
-  id          String    @id @default(uuid()) @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
-  expiresAt   DateTime  @map("expires_at") @db.Timestamptz
-  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz
-  revokedReason String? @map("revoked_reason")
-  ip          String?
-  userAgent   String?   @map("user_agent")
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz
+  revokedReason String?   @map("revoked_reason")
+  ip            String?
+  userAgent     String?   @map("user_agent")
 
   @@index([userId, revokedAt])
   @@map("user_sessions")
@@ -1196,27 +1199,27 @@ model Settlement {
 }
 
 model Transfer {
-  id             String   @id @default(uuid()) @db.Uuid
-  transferNumber String   @unique @map("transfer_number")
-  fromAccountId  String   @map("from_account_id") @db.Uuid
-  fromAccount    Account  @relation("TransferFrom", fields: [fromAccountId], references: [id])
-  toAccountId    String   @map("to_account_id") @db.Uuid
-  toAccount      Account  @relation("TransferTo", fields: [toAccountId], references: [id])
-  amount         Decimal  @db.Decimal(18, 2)
+  id               String   @id @default(uuid()) @db.Uuid
+  transferNumber   String   @unique @map("transfer_number")
+  fromAccountId    String   @map("from_account_id") @db.Uuid
+  fromAccount      Account  @relation("TransferFrom", fields: [fromAccountId], references: [id])
+  toAccountId      String   @map("to_account_id") @db.Uuid
+  toAccount        Account  @relation("TransferTo", fields: [toAccountId], references: [id])
+  amount           Decimal  @db.Decimal(18, 2)
   /// Amount actually received by the destination account (amount minus fee, when a fee applies).
-  receivedAmount Decimal  @map("received_amount") @db.Decimal(18, 2)
+  receivedAmount   Decimal  @map("received_amount") @db.Decimal(18, 2)
   /// Transfer fee / commission charged (deducted from the sending side only).
-  feeAmount      Decimal  @default(0) @map("fee_amount") @db.Decimal(18, 2)
-  feeDescription String?  @map("fee_description")
-  currencyId     String   @map("currency_id") @db.Uuid
-  currency       Currency @relation(fields: [currencyId], references: [id])
-  reference      String?
-  notes          String?
-  transferredAt  DateTime @map("transferred_at") @db.Timestamptz
-  createdById    String   @map("created_by_id") @db.Uuid
-  createdBy      User     @relation("TransferCreatedBy", fields: [createdById], references: [id])
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  clientMutationId String? @unique @map("client_mutation_id")
+  feeAmount        Decimal  @default(0) @map("fee_amount") @db.Decimal(18, 2)
+  feeDescription   String?  @map("fee_description")
+  currencyId       String   @map("currency_id") @db.Uuid
+  currency         Currency @relation(fields: [currencyId], references: [id])
+  reference        String?
+  notes            String?
+  transferredAt    DateTime @map("transferred_at") @db.Timestamptz
+  createdById      String   @map("created_by_id") @db.Uuid
+  createdBy        User     @relation("TransferCreatedBy", fields: [createdById], references: [id])
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  clientMutationId String?  @unique @map("client_mutation_id")
 
   @@map("transfers")
 }
@@ -1225,34 +1228,34 @@ model Transfer {
 /// it is either still being held (stays in cash held) or a confirmed shortage (own balance).
 /// Applying earnings or advances is explicit, needs a reason, and is never automatic.
 model Handover {
-  id                   String   @id @default(uuid()) @db.Uuid
-  handoverNumber       String   @unique @map("handover_number")
-  driverId             String   @map("driver_id") @db.Uuid
-  driver               Driver   @relation(fields: [driverId], references: [id])
-  cashHeldAccountId    String   @map("cash_held_account_id") @db.Uuid
-  cashHeldAccount      Account  @relation("HandoverCashHeld", fields: [cashHeldAccountId], references: [id])
-  cashboxAccountId     String   @map("cashbox_account_id") @db.Uuid
-  currencyId           String   @map("currency_id") @db.Uuid
-  currency             Currency @relation(fields: [currencyId], references: [id])
+  id                String   @id @default(uuid()) @db.Uuid
+  handoverNumber    String   @unique @map("handover_number")
+  driverId          String   @map("driver_id") @db.Uuid
+  driver            Driver   @relation(fields: [driverId], references: [id])
+  cashHeldAccountId String   @map("cash_held_account_id") @db.Uuid
+  cashHeldAccount   Account  @relation("HandoverCashHeld", fields: [cashHeldAccountId], references: [id])
+  cashboxAccountId  String   @map("cashbox_account_id") @db.Uuid
+  currencyId        String   @map("currency_id") @db.Uuid
+  currency          Currency @relation(fields: [currencyId], references: [id])
   /// Cash the driver was holding when this handover was recorded.
-  heldBefore           Decimal  @map("held_before") @db.Decimal(18, 2)
-  amountReceived       Decimal  @map("amount_received") @db.Decimal(18, 2)
+  heldBefore        Decimal  @map("held_before") @db.Decimal(18, 2)
+  amountReceived    Decimal  @map("amount_received") @db.Decimal(18, 2)
   /// Earnings the office agreed to keep back from this handover (explicit, needs a reason).
-  earningsApplied      Decimal  @default(0) @map("earnings_applied") @db.Decimal(18, 2)
+  earningsApplied   Decimal  @default(0) @map("earnings_applied") @db.Decimal(18, 2)
   /// Advance repaid out of this handover (explicit, needs a reason).
-  advanceApplied       Decimal  @default(0) @map("advance_applied") @db.Decimal(18, 2)
+  advanceApplied    Decimal  @default(0) @map("advance_applied") @db.Decimal(18, 2)
   /// Confirmed missing money. Stays outstanding on the driver until repaid or formally written off.
-  shortageRecorded     Decimal  @default(0) @map("shortage_recorded") @db.Decimal(18, 2)
+  shortageRecorded  Decimal  @default(0) @map("shortage_recorded") @db.Decimal(18, 2)
   /// Money the driver is still legitimately holding after this handover.
-  stillHolding         Decimal  @map("still_holding") @db.Decimal(18, 2)
-  deductionReason      String?  @map("deduction_reason")
-  shortageReason       String?  @map("shortage_reason")
-  notes                String?
-  handedOverAt         DateTime @map("handed_over_at") @db.Timestamptz
-  createdById          String   @map("created_by_id") @db.Uuid
-  createdBy            User     @relation("HandoverCreatedBy", fields: [createdById], references: [id])
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
-  clientMutationId     String?  @unique @map("client_mutation_id")
+  stillHolding      Decimal  @map("still_holding") @db.Decimal(18, 2)
+  deductionReason   String?  @map("deduction_reason")
+  shortageReason    String?  @map("shortage_reason")
+  notes             String?
+  handedOverAt      DateTime @map("handed_over_at") @db.Timestamptz
+  createdById       String   @map("created_by_id") @db.Uuid
+  createdBy         User     @relation("HandoverCreatedBy", fields: [createdById], references: [id])
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  clientMutationId  String?  @unique @map("client_mutation_id")
 
   @@index([driverId, handedOverAt])
   @@map("handovers")
@@ -1260,16 +1263,16 @@ model Handover {
 
 /// A logged, authorised exception to a customer rule (blocked, on hold, credit limit, release).
 model CustomerException {
-  id           String                @id @default(uuid()) @db.Uuid
-  customerId   String                @map("customer_id") @db.Uuid
-  customer     Customer              @relation(fields: [customerId], references: [id])
-  kind         CustomerExceptionKind
-  reason       String
+  id          String                @id @default(uuid()) @db.Uuid
+  customerId  String                @map("customer_id") @db.Uuid
+  customer    Customer              @relation(fields: [customerId], references: [id])
+  kind        CustomerExceptionKind
+  reason      String
   /// What the exception was used for (a shipment or delivery id), when known.
-  referenceId  String?               @map("reference_id") @db.Uuid
-  grantedById  String                @map("granted_by_id") @db.Uuid
-  grantedBy    User                  @relation("CustomerExceptionGrantedBy", fields: [grantedById], references: [id])
-  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  referenceId String?               @map("reference_id") @db.Uuid
+  grantedById String                @map("granted_by_id") @db.Uuid
+  grantedBy   User                  @relation("CustomerExceptionGrantedBy", fields: [grantedById], references: [id])
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([customerId, createdAt])
   @@map("customer_exceptions")
@@ -1280,35 +1283,36 @@ model CustomerException {
 /// A customer order created before goods arrive — groups purchases from multiple Turkish merchants
 /// under one trackable record with estimated values, deadlines, and deposit tracking.
 model CustomerOrder {
-  id                      String              @id @default(uuid()) @db.Uuid
-  orderNumber             String              @unique @map("order_number")
-  customerId              String              @map("customer_id") @db.Uuid
-  customer                Customer            @relation(fields: [customerId], references: [id])
-  description             String
+  id                     String              @id @default(uuid()) @db.Uuid
+  orderNumber            String              @unique @map("order_number")
+  customerId             String              @map("customer_id") @db.Uuid
+  customer               Customer            @relation(fields: [customerId], references: [id])
+  description            String
   /// Estimated total goods value at order creation. Null = not provided.
-  estimatedGoodsValue     Decimal?            @map("estimated_goods_value") @db.Decimal(18, 2)
+  estimatedGoodsValue    Decimal?            @map("estimated_goods_value") @db.Decimal(18, 2)
   /// Confirmed goods value once all merchants have provided invoices.
-  confirmedGoodsValue     Decimal?            @map("confirmed_goods_value") @db.Decimal(18, 2)
-  goodsCurrencyId         String?             @map("goods_currency_id") @db.Uuid
-  goodsCurrency           Currency?           @relation("CustomerOrderCurrency", fields: [goodsCurrencyId], references: [id])
+  confirmedGoodsValue    Decimal?            @map("confirmed_goods_value") @db.Decimal(18, 2)
+  goodsCurrencyId        String?             @map("goods_currency_id") @db.Uuid
+  goodsCurrency          Currency?           @relation("CustomerOrderCurrency", fields: [goodsCurrencyId], references: [id])
   /// Expected date by which all goods should be received and shipped.
-  expectedCompletionDate  DateTime?           @map("expected_completion_date") @db.Date
-  notes                   String?
-  internalNotes           String?             @map("internal_notes")
-  status                  CustomerOrderStatus @default(OPEN)
-  paymentStatus           PaymentStatus       @default(UNPAID)
+  expectedCompletionDate DateTime?           @map("expected_completion_date") @db.Date
+  notes                  String?
+  internalNotes          String?             @map("internal_notes")
+  status                 CustomerOrderStatus @default(OPEN)
+  paymentStatus          PaymentStatus       @default(UNPAID)
   /// Total deposit amount collected before goods arrive (sum of pre-arrival payments).
-  depositCollected        Decimal             @default(0) @map("deposit_collected") @db.Decimal(18, 2)
+  depositCollected       Decimal             @default(0) @map("deposit_collected") @db.Decimal(18, 2)
   /// Set when Turkey staff confirms WhatsApp order-ready notification was sent to the customer.
-  whatsappNotifiedAt      DateTime?           @map("whatsapp_notified_at") @db.Timestamptz
-  createdById             String              @map("created_by_id") @db.Uuid
-  createdBy               User                @relation("CustomerOrderCreatedBy", fields: [createdById], references: [id])
-  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt               DateTime            @updatedAt @map("updated_at") @db.Timestamptz
-  clientMutationId        String?             @unique @map("client_mutation_id")
+  whatsappNotifiedAt     DateTime?           @map("whatsapp_notified_at") @db.Timestamptz
+  createdById            String              @map("created_by_id") @db.Uuid
+  createdBy              User                @relation("CustomerOrderCreatedBy", fields: [createdById], references: [id])
+  createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  clientMutationId       String?             @unique @map("client_mutation_id")
 
-  merchantOrders          MerchantOrder[]
-  shipments               Shipment[]          @relation("ShipmentCustomerOrder")
+  merchantOrders MerchantOrder[]
+  receivings     Receiving[]     @relation("ReceivingCustomerOrder")
+  shipments      Shipment[]      @relation("ShipmentCustomerOrder")
 
   @@index([customerId])
   @@index([status])
@@ -1319,36 +1323,36 @@ model CustomerOrder {
 /// One merchant's portion of a customer order — tracks expected/actual arrival, partial receiving,
 /// confirmed values, and links to the actual receiving record(s) when goods arrive.
 model MerchantOrder {
-  id                    String              @id @default(uuid()) @db.Uuid
-  merchantOrderNumber   String              @unique @map("merchant_order_number")
-  customerOrderId       String              @map("customer_order_id") @db.Uuid
-  customerOrder         CustomerOrder       @relation(fields: [customerOrderId], references: [id])
-  customerId            String              @map("customer_id") @db.Uuid
-  customer              Customer            @relation(fields: [customerId], references: [id])
-  merchantId            String              @map("merchant_id") @db.Uuid
-  merchant              Merchant            @relation(fields: [merchantId], references: [id])
+  id                  String              @id @default(uuid()) @db.Uuid
+  merchantOrderNumber String              @unique @map("merchant_order_number")
+  customerOrderId     String              @map("customer_order_id") @db.Uuid
+  customerOrder       CustomerOrder       @relation(fields: [customerOrderId], references: [id])
+  customerId          String              @map("customer_id") @db.Uuid
+  customer            Customer            @relation(fields: [customerId], references: [id])
+  merchantId          String              @map("merchant_id") @db.Uuid
+  merchant            Merchant            @relation(fields: [merchantId], references: [id])
   /// Brief description of the goods from this merchant.
-  description           String?
+  description         String?
   /// Estimated goods value from this merchant. Null = unknown.
-  estimatedGoodsValue   Decimal?            @map("estimated_goods_value") @db.Decimal(18, 2)
+  estimatedGoodsValue Decimal?            @map("estimated_goods_value") @db.Decimal(18, 2)
   /// Confirmed goods value once received. Null = not yet confirmed.
-  confirmedGoodsValue   Decimal?            @map("confirmed_goods_value") @db.Decimal(18, 2)
-  goodsCurrencyId       String?             @map("goods_currency_id") @db.Uuid
-  goodsCurrency         Currency?           @relation("MerchantOrderCurrency", fields: [goodsCurrencyId], references: [id])
+  confirmedGoodsValue Decimal?            @map("confirmed_goods_value") @db.Decimal(18, 2)
+  goodsCurrencyId     String?             @map("goods_currency_id") @db.Uuid
+  goodsCurrency       Currency?           @relation("MerchantOrderCurrency", fields: [goodsCurrencyId], references: [id])
   /// Date the merchant is expected to deliver goods to the Turkey warehouse.
-  expectedArrivalDate   DateTime?           @map("expected_arrival_date") @db.Date
+  expectedArrivalDate DateTime?           @map("expected_arrival_date") @db.Date
   /// Date goods actually arrived at the Turkey warehouse.
-  actualArrivalDate     DateTime?           @map("actual_arrival_date") @db.Date
-  status                MerchantOrderStatus @default(PENDING)
-  notes                 String?
+  actualArrivalDate   DateTime?           @map("actual_arrival_date") @db.Date
+  status              MerchantOrderStatus @default(PENDING)
+  notes               String?
   /// Set when Turkey staff confirms WhatsApp arrival notification was sent to the customer.
-  whatsappNotifiedAt    DateTime?           @map("whatsapp_notified_at") @db.Timestamptz
-  createdById           String              @map("created_by_id") @db.Uuid
-  createdBy             User                @relation("MerchantOrderCreatedBy", fields: [createdById], references: [id])
-  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt             DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  whatsappNotifiedAt  DateTime?           @map("whatsapp_notified_at") @db.Timestamptz
+  createdById         String              @map("created_by_id") @db.Uuid
+  createdBy           User                @relation("MerchantOrderCreatedBy", fields: [createdById], references: [id])
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  receivings            Receiving[]         @relation("ReceivingMerchantOrder")
+  receivings Receiving[] @relation("ReceivingMerchantOrder")
 
   @@index([customerOrderId])
   @@index([customerId])
@@ -1408,30 +1412,30 @@ enum WhatsappStatus {
 // ─── Import pipeline ─────────────────────────────────────────────────────────
 
 model ImportJob {
-  id             String             @id @default(uuid()) @db.Uuid
-  entityType     ImportEntityType   @map("entity_type")
-  fileName       String             @map("file_name")
-  fileHash       String             @map("file_hash") @db.VarChar(64)
-  fileSize       Int                @map("file_size")
-  sourceFormat   ImportSourceFormat @map("source_format")
-  status         ImportJobStatus    @default(UPLOADED)
-  uploadedById   String             @map("uploaded_by_id") @db.Uuid
-  uploadedBy     User               @relation("ImportUploadedBy", fields: [uploadedById], references: [id])
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  validatedAt    DateTime?          @map("validated_at") @db.Timestamptz
-  committedAt    DateTime?          @map("committed_at") @db.Timestamptz
-  totalRows      Int                @default(0) @map("total_rows")
-  validRows      Int                @default(0) @map("valid_rows")
-  warningRows    Int                @default(0) @map("warning_rows")
-  invalidRows    Int                @default(0) @map("invalid_rows")
-  insertedRows   Int                @default(0) @map("inserted_rows")
-  updatedRows    Int                @default(0) @map("updated_rows")
-  skippedRows    Int                @default(0) @map("skipped_rows")
-  duplicateRows  Int                @default(0) @map("duplicate_rows")
-  metadata       Json               @default("{}")
-  errorSummary   String?            @map("error_summary")
-  commitToken    String?            @unique @map("commit_token") @db.Uuid
-  issues         ImportIssue[]
+  id            String             @id @default(uuid()) @db.Uuid
+  entityType    ImportEntityType   @map("entity_type")
+  fileName      String             @map("file_name")
+  fileHash      String             @map("file_hash") @db.VarChar(64)
+  fileSize      Int                @map("file_size")
+  sourceFormat  ImportSourceFormat @map("source_format")
+  status        ImportJobStatus    @default(UPLOADED)
+  uploadedById  String             @map("uploaded_by_id") @db.Uuid
+  uploadedBy    User               @relation("ImportUploadedBy", fields: [uploadedById], references: [id])
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  validatedAt   DateTime?          @map("validated_at") @db.Timestamptz
+  committedAt   DateTime?          @map("committed_at") @db.Timestamptz
+  totalRows     Int                @default(0) @map("total_rows")
+  validRows     Int                @default(0) @map("valid_rows")
+  warningRows   Int                @default(0) @map("warning_rows")
+  invalidRows   Int                @default(0) @map("invalid_rows")
+  insertedRows  Int                @default(0) @map("inserted_rows")
+  updatedRows   Int                @default(0) @map("updated_rows")
+  skippedRows   Int                @default(0) @map("skipped_rows")
+  duplicateRows Int                @default(0) @map("duplicate_rows")
+  metadata      Json               @default("{}")
+  errorSummary  String?            @map("error_summary")
+  commitToken   String?            @unique @map("commit_token") @db.Uuid
+  issues        ImportIssue[]
 
   @@index([fileHash])
   @@index([status, createdAt])
@@ -1439,17 +1443,17 @@ model ImportJob {
 }
 
 model ImportIssue {
-  id           String                   @id @default(uuid()) @db.Uuid
-  importJobId  String                   @map("import_job_id") @db.Uuid
-  importJob    ImportJob                @relation(fields: [importJobId], references: [id], onDelete: Cascade)
-  rowNumber    Int                      @map("row_number")
-  severity     ImportIssueSeverity
-  columnName   String?                  @map("column_name")
-  fieldKey     String?                  @map("field_key")
-  message      String
-  sourceValue  String?                  @map("source_value")
+  id             String                       @id @default(uuid()) @db.Uuid
+  importJobId    String                       @map("import_job_id") @db.Uuid
+  importJob      ImportJob                    @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+  rowNumber      Int                          @map("row_number")
+  severity       ImportIssueSeverity
+  columnName     String?                      @map("column_name")
+  fieldKey       String?                      @map("field_key")
+  message        String
+  sourceValue    String?                      @map("source_value")
   classification ImportPreviewClassification? @map("classification")
-  createdAt    DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  createdAt      DateTime                     @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([importJobId, rowNumber])
   @@map("import_issues")
@@ -1494,15 +1498,15 @@ model AuditLog {
 /// A completed, audited reversal of one earlier business event. The original stays untouched; reversal entries
 /// cancel its effect. One reversal per original (unique), and a reversal itself can never be reversed.
 model FinancialReversal {
-  id             String   @id @default(uuid()) @db.Uuid
-  reversalNumber String   @unique @map("reversal_number")
+  id             String        @id @default(uuid()) @db.Uuid
+  reversalNumber String        @unique @map("reversal_number")
   /// COLLECTION, EXPENSE, TRANSFER, HANDOVER, GOODS_FUNDING, CASH_MOVEMENT or LEDGER_ENTRY (payment, advance, repayment, payout).
-  originalType   String   @map("original_type")
-  originalId     String   @map("original_id") @db.Uuid
+  originalType   String        @map("original_type")
+  originalId     String        @map("original_id") @db.Uuid
   reason         String
-  createdById    String   @map("created_by_id") @db.Uuid
-  createdBy      User     @relation("ReversalCreatedBy", fields: [createdById], references: [id])
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdById    String        @map("created_by_id") @db.Uuid
+  createdBy      User          @relation("ReversalCreatedBy", fields: [createdById], references: [id])
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
   entries        LedgerEntry[]
 
   @@unique([originalType, originalId])
@@ -1583,13 +1587,13 @@ model CashCount {
 /// A voided invoice. The invoice row and its snapshot are never touched (the database forbids it): voiding only adds
 /// this record. The PDF shows VOID; payments are not changed.
 model InvoiceVoid {
-  id          String   @id @default(uuid()) @db.Uuid
-  invoiceId   String   @unique @map("invoice_id") @db.Uuid
-  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
-  reason      String
-  voidedById  String   @map("voided_by_id") @db.Uuid
-  voidedBy    User     @relation("InvoiceVoidedBy", fields: [voidedById], references: [id])
-  voidedAt    DateTime @default(now()) @map("voided_at") @db.Timestamptz
+  id         String   @id @default(uuid()) @db.Uuid
+  invoiceId  String   @unique @map("invoice_id") @db.Uuid
+  invoice    Invoice  @relation(fields: [invoiceId], references: [id])
+  reason     String
+  voidedById String   @map("voided_by_id") @db.Uuid
+  voidedBy   User     @relation("InvoiceVoidedBy", fields: [voidedById], references: [id])
+  voidedAt   DateTime @default(now()) @map("voided_at") @db.Timestamptz
 
   @@map("invoice_voids")
 }
@@ -1778,18 +1782,18 @@ enum DepotCheckStatus {
 
 /// The depot's check of one shipment's cartons on an arrived load. One per shipment (re-checks update it; history in the audit log).
 model DepotCheck {
-  id             String           @id @default(uuid()) @db.Uuid
-  shipmentId     String           @unique @map("shipment_id") @db.Uuid
-  shipment       Shipment         @relation(fields: [shipmentId], references: [id])
-  loadId         String           @map("load_id") @db.Uuid
-  load           Load             @relation(fields: [loadId], references: [id])
-  expectedParcels Int             @map("expected_parcels")
-  receivedParcels Int             @map("received_parcels")
-  damagedParcels Int              @default(0) @map("damaged_parcels")
-  status         DepotCheckStatus
-  note           String?
-  checkedById    String           @map("checked_by_id") @db.Uuid
-  checkedAt      DateTime         @default(now()) @map("checked_at") @db.Timestamptz
+  id              String           @id @default(uuid()) @db.Uuid
+  shipmentId      String           @unique @map("shipment_id") @db.Uuid
+  shipment        Shipment         @relation(fields: [shipmentId], references: [id])
+  loadId          String           @map("load_id") @db.Uuid
+  load            Load             @relation(fields: [loadId], references: [id])
+  expectedParcels Int              @map("expected_parcels")
+  receivedParcels Int              @map("received_parcels")
+  damagedParcels  Int              @default(0) @map("damaged_parcels")
+  status          DepotCheckStatus
+  note            String?
+  checkedById     String           @map("checked_by_id") @db.Uuid
+  checkedAt       DateTime         @default(now()) @map("checked_at") @db.Timestamptz
 
   @@index([loadId])
   @@map("depot_checks")

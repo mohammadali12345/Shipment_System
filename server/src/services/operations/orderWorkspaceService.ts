@@ -42,13 +42,35 @@ export async function getOrderWorkspace(prisma: Db, orderId: string, permissions
           },
         },
       },
+      // Goods linked to the order without a merchant order (owner request 9 Dec 2026).
+      receivings: {
+        where: { merchantOrderId: null },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          merchant: { select: { id: true, code: true, name: true } },
+          id: true, receivingNumber: true, status: true, receivedAt: true, weightKg: true, parcels: true,
+          goodsPaymentStatus: true, goodsResponsibility: true, goodsPostedAt: true, noGoodsValue: true,
+          customerId: true,
+          shipment: { select: { id: true } },
+          lines: {
+            orderBy: { sortOrder: 'asc' },
+            select: { id: true, customerId: true, pieces: true, weightKg: true, shipment: { select: { id: true } } },
+          },
+        },
+      },
     },
   })
   if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
 
   // Shipments of this order: from its receivings (single-customer link or this customer's line) or linked directly.
-  const receivingIds = order.merchantOrders.flatMap((mo) => mo.receivings.map((r) => r.id))
-  const lineIds = order.merchantOrders.flatMap((mo) => mo.receivings.flatMap((r) => r.lines.filter((l) => l.customerId === order.customerId).map((l) => l.id)))
+  // Goods without a merchant order are shown as one group per merchant, next to the merchant orders.
+  const directGroups = [...new Map(order.receivings.map((r) => [r.merchant.id, r.merchant])).values()].map((merchant) => ({
+    id: `direct:${merchant.id}`, merchantOrderNumber: 'No merchant order', status: 'RECEIVED' as const,
+    createdAt: order.createdAt, merchant, receivings: order.receivings.filter((r) => r.merchant.id === merchant.id),
+  }))
+  const groups = [...order.merchantOrders, ...directGroups]
+  const receivingIds = groups.flatMap((mo) => mo.receivings.map((r) => r.id))
+  const lineIds = groups.flatMap((mo) => mo.receivings.flatMap((r) => r.lines.filter((l) => l.customerId === order.customerId).map((l) => l.id)))
 
   const canShipments = may('shipments:read')
   const canLoads = may('loads:read')
@@ -99,7 +121,7 @@ export async function getOrderWorkspace(prisma: Db, orderId: string, permissions
       id: order.id, orderNumber: order.orderNumber, status: order.status, paymentStatus: order.paymentStatus,
       createdAt: order.createdAt, customer: order.customer,
     },
-    merchantOrders: order.merchantOrders.map((mo) => ({
+    merchantOrders: groups.map((mo) => ({
       id: mo.id, merchantOrderNumber: mo.merchantOrderNumber, status: mo.status, createdAt: mo.createdAt, merchant: mo.merchant,
       receivings: mo.receivings.map((r) => {
         const ownLines = r.lines.filter((l) => l.customerId === order.customerId)

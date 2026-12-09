@@ -32,7 +32,7 @@ export async function processLoadArrival(
 
 ) {
 
-  return financialTransaction(prisma, async (tx) => {
+  const result = await financialTransaction(prisma, async (tx) => {
     await lockRow(tx, 'loads', loadId)
 
 
@@ -109,6 +109,8 @@ export async function processLoadArrival(
 
 
     const createdDeliveries = []
+    // One customer often has several shipments on a load: look the account up once.
+    const accounts = new Map<string, Awaited<ReturnType<typeof ensureCustomerAccount>>>()
 
 
 
@@ -174,7 +176,9 @@ export async function processLoadArrival(
 
 
 
-      const account = await ensureCustomerAccount(tx, shipment.customerId, shipment.shippingCurrencyId)
+      const accountKey = `${shipment.customerId}:${shipment.shippingCurrencyId}`
+      const account = accounts.get(accountKey) ?? await ensureCustomerAccount(tx, shipment.customerId, shipment.shippingCurrencyId)
+      accounts.set(accountKey, account)
 
       const chargeAmount = money(shipment.finalShippingCharge.toString())
 
@@ -228,11 +232,16 @@ export async function processLoadArrival(
 
 
 
-    // New deliveries may be paid at once by office payments or deposits already on the customers' accounts.
-    await refreshDeliveryPaymentStatuses(tx, [...new Set(createdDeliveries.map((dl) => dl.customerId))])
     return { load: updatedLoad, deliveries: createdDeliveries, created: createdDeliveries, idempotent: false }
 
-  })
+  }, undefined, { timeoutMs: 180_000 })
+  // New deliveries may be paid at once by office payments or deposits already on the customers' accounts. This only
+  // refreshes the stored payment status (always recomputed from the ledger), so it runs after the check-in is saved:
+  // inside the transaction it made a large load run past the time limit and the whole arrival failed.
+  if (result.created.length) {
+    await refreshDeliveryPaymentStatuses(prisma, [...new Set(result.created.map((dl) => dl.customerId))])
+  }
+  return result
 
 }
 

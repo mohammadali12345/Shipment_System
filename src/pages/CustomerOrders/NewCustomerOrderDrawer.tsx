@@ -6,7 +6,6 @@ import { readSubmitForm, resetFormIfMounted } from '../../lib/formSubmit'
 import { useCreateCustomerOrder } from '../../hooks/queries/useCustomerOrders'
 import { useState } from 'react'
 import { CustomerCombobox, type CustomerPick } from '../../components/customers/CustomerCombobox'
-import { useCurrencies } from '../../hooks/queries/useMasterData'
 
 interface Props {
   open: boolean
@@ -22,35 +21,26 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
   // Searchable on the server (name, code or phone): before, only the first 100 customers could be chosen.
   const [pickedCustomer, setPickedCustomer] = useState<CustomerPick | null>(null)
   const [customerError, setCustomerError] = useState<string | null>(null)
-  const currenciesQuery = useCurrencies()
-  const currencies = currenciesQuery.data ?? []
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     const { form, fd } = readSubmitForm(e)
     const selectedCustomerId = customerId || pickedCustomer?.id || ''
     const description = String(fd.get('description') ?? '').trim()
     const estimatedGoodsValue = String(fd.get('estimatedGoodsValue') ?? '').trim()
-    const goodsCurrencyId = String(fd.get('goodsCurrencyId') ?? '').trim()
     const expectedCompletionDate = String(fd.get('expectedCompletionDate') ?? '').trim()
-    const notes = String(fd.get('notes') ?? '').trim()
 
     if (!selectedCustomerId) {
       setCustomerError('Choose the customer: type a name, phone or code.')
-      return
-    }
-    if (!description) {
-      showToast('Please enter a description of the goods.', 'error')
       return
     }
 
     try {
       const order = await createOrder.mutateAsync({
         customerId: selectedCustomerId,
-        description,
+        description: description || null,
+        // Customer orders are always in US dollars: the server sets the currency.
         estimatedGoodsValue: estimatedGoodsValue || null,
-        goodsCurrencyId: goodsCurrencyId || null,
         expectedCompletionDate: expectedCompletionDate || null,
-        notes: notes || null,
         clientMutationId: newClientMutationId(),
       })
       showToast(`Order ${order.orderNumber} created.`, 'success')
@@ -92,30 +82,19 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
           />
         )}
 
-        <FormField label="Description of goods" required>
-          <textarea name="description" className={textareaClassName} rows={3} required placeholder="e.g. 10 boxes of clothing from supplier X" />
+        <FormField label="Description of goods" hint="Optional">
+          <textarea name="description" className={textareaClassName} rows={3} placeholder="e.g. 10 boxes of clothing from supplier X" />
         </FormField>
 
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Estimated value">
-            <input name="estimatedGoodsValue" className={inputClassName} type="number" min="0" step="0.01" placeholder="0.00" />
-          </FormField>
-          <FormField label="Currency">
-            <select name="goodsCurrencyId" className={inputClassName} defaultValue="">
-              <option value="">— none —</option>
-              {currencies.map((c) => (
-                <option key={c.id} value={c.id}>{c.code} {c.name}</option>
-              ))}
-            </select>
-          </FormField>
-        </div>
+        <FormField label="Estimated value (USD)" hint="Optional. Customer orders are always in US dollars.">
+          <div className="relative">
+            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[13px] font-semibold text-[var(--color-text-muted)]">$</span>
+            <input name="estimatedGoodsValue" className={`${inputClassName} pl-7`} type="number" min="0" step="0.01" placeholder="0.00" />
+          </div>
+        </FormField>
 
         <FormField label="Expected completion date">
           <input name="expectedCompletionDate" className={inputClassName} type="date" />
-        </FormField>
-
-        <FormField label="Notes">
-          <textarea name="notes" className={textareaClassName} rows={2} placeholder="Any notes for the team…" />
         </FormField>
       </form>
     </RightDrawer>

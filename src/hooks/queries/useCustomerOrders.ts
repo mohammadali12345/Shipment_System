@@ -52,6 +52,14 @@ export function useUpdateCustomerOrder(id: string) {
   })
 }
 
+export function useDeleteCustomerOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => customerOrdersApi.remove(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: customerOrderKeys.all }),
+  })
+}
+
 export function useCreateMerchantOrder() {
   const queryClient = useQueryClient()
   return useMutation({

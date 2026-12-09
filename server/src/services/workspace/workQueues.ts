@@ -34,10 +34,11 @@ export type ShipmentQueue = keyof typeof SHIPMENT_QUEUES
 
 // ── Customer orders ───────────────────────────────────────────────────────────────────────────────────────────────
 export const ORDER_QUEUES = {
-  /** Open orders where nothing has been received yet (no merchant yet, or merchants with no goods). */
+  /** Open orders where nothing has been received yet (with or without merchant orders). Every receiving of an order
+   *  carries the order link, whether it came through a merchant order or not. */
   'nothing-received': {
     status: { in: ['OPEN', 'IN_PROGRESS'] },
-    OR: [{ merchantOrders: { none: {} } }, { merchantOrders: { every: { receivings: { none: {} } } } }],
+    receivings: { none: {} },
   },
 } satisfies Record<string, Prisma.CustomerOrderWhereInput>
 export type OrderQueue = keyof typeof ORDER_QUEUES

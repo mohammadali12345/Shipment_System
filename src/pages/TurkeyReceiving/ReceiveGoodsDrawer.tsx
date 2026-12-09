@@ -10,7 +10,7 @@ import { RightDrawer } from '../../components/ui/RightDrawer'
 import { useCustomer, useCustomerReceivingContext } from '../../hooks/queries/useCustomers'
 import { CustomerCombobox, type CustomerPick } from '../../components/customers/CustomerCombobox'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { CustomerGoodsContext, MO_STAGE, type LinkedMerchantOrder } from './CustomerGoodsContext'
+import { CustomerGoodsContext, MO_STAGE, type LinkedCustomerOrder, type LinkedMerchantOrder } from './CustomerGoodsContext'
 import { useCreateReceiving } from '../../hooks/queries/useReceivings'
 import { useCurrencies, useGoodsTypes, useMerchants } from '../../hooks/queries/useMasterData'
 import { useOpenMerchantOrders } from '../../hooks/queries/useCustomerOrders'
@@ -71,12 +71,16 @@ interface ReceiveGoodsDrawerProps {
   initialMerchantId?: string
   initialMerchantName?: string
   initialMerchantOrderId?: string
+  /** Opened from an order's goods without a merchant order: the goods are linked to the order itself. */
+  initialCustomerOrderId?: string
 }
 
 export interface ReceivingFormDraft {
   customerId: string
   merchantId: string
   merchantOrderId: string
+  /** Customer order linked directly, without a merchant order. */
+  customerOrderId?: string
   goodsTypeId: string
   description: string
   parcels: string
@@ -100,6 +104,7 @@ function emptyReceivingDraft(): ReceivingFormDraft {
     customerId: '',
     merchantId: '',
     merchantOrderId: '',
+    customerOrderId: '',
     goodsTypeId: '',
     description: '',
     parcels: '',
@@ -118,7 +123,7 @@ function emptyReceivingDraft(): ReceivingFormDraft {
   }
 }
 
-export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, initialMerchantId, initialMerchantName, initialMerchantOrderId }: ReceiveGoodsDrawerProps) {
+export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, initialMerchantId, initialMerchantName, initialMerchantOrderId, initialCustomerOrderId }: ReceiveGoodsDrawerProps) {
   const { showToast } = useApp()
   const { can } = useAuth()
   const navigate = useNavigate()
@@ -184,15 +189,26 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
     return null
   }, [form.merchantOrderId, form.merchantId, form.customerId, linkedInfo, receivingContext, openMerchantOrders, selectedMerchant])
 
+  // An order linked directly (no merchant order): found again from the customer's orders.
+  const linkedOrder = useMemo((): LinkedCustomerOrder | null => {
+    if (!form.customerOrderId || form.merchantOrderId) return null
+    const o = receivingContext?.orders.find((x) => x.id === form.customerOrderId)
+    return o ? { id: o.id, orderNumber: o.orderNumber } : null
+  }, [form.customerOrderId, form.merchantOrderId, receivingContext])
+  const linkCustomerOrder = (o: LinkedCustomerOrder) => {
+    setLinkedInfo(null)
+    setForm((f) => ({ ...f, customerOrderId: o.id, merchantOrderId: '' }))
+  }
+
   const linkMerchantOrder = (mo: LinkedMerchantOrder) => {
     setLinkedInfo(mo)
-    setForm((f) => ({ ...f, merchantOrderId: mo.id, merchantId: mo.merchant.id }))
+    setForm((f) => ({ ...f, merchantOrderId: mo.id, customerOrderId: '', merchantId: mo.merchant.id }))
     setMerchantSearch(`${mo.merchant.code} · ${mo.merchant.name}`)
     setFormErrors((prev) => { const next = { ...prev }; delete next.merchantId; return next })
   }
   const unlinkMerchantOrder = () => {
     setLinkedInfo(null)
-    setField('merchantOrderId', '')
+    setForm((f) => ({ ...f, merchantOrderId: '', customerOrderId: '' }))
   }
 
   const merchantOptions = merchants.map((m) => ({
@@ -231,9 +247,10 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
         if (initialMerchantName) setMerchantSearch(initialMerchantName)
       }
       if (initialMerchantOrderId) base.merchantOrderId = initialMerchantOrderId
+      else if (initialCustomerOrderId) base.customerOrderId = initialCustomerOrderId
       setForm(base)
     }
-  }, [open, loadDraft, initialCustomerId, initialMerchantId, initialMerchantName, initialMerchantOrderId])
+  }, [open, loadDraft, initialCustomerId, initialMerchantId, initialMerchantName, initialMerchantOrderId, initialCustomerOrderId])
 
   useEffect(() => {
     if (!open) return
@@ -387,6 +404,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
       referenceAirportNumber: form.referenceAirportNumber || undefined,
       lines: inputLines,
       merchantOrderId: form.merchantOrderId || null,
+      customerOrderId: !multiCustomer && !form.merchantOrderId && form.customerOrderId ? form.customerOrderId : null,
     }
 
     try {
@@ -499,7 +517,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
                   setForm((f) => {
                     const changed = (c?.id ?? '') !== f.customerId
                     // A merchant order of the previous customer must not stay linked to another customer's goods.
-                    return { ...f, customerId: c?.id ?? '', merchantOrderId: changed ? '' : f.merchantOrderId }
+                    return { ...f, customerId: c?.id ?? '', merchantOrderId: changed ? '' : f.merchantOrderId, customerOrderId: changed ? '' : f.customerOrderId }
                   })
                   if ((c?.id ?? '') !== form.customerId) setLinkedInfo(null)
                 }}
@@ -510,7 +528,9 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
               <CustomerGoodsContext
                 customerId={form.customerId}
                 linkedMerchantOrderId={form.merchantOrderId}
+                linkedOrderId={linkedOrder?.id ?? ''}
                 onLink={linkMerchantOrder}
+                onLinkOrder={linkCustomerOrder}
                 onUnlink={unlinkMerchantOrder}
                 canConfirmWeight={can('receiving:write')}
               />
@@ -669,6 +689,14 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
         >
           + Add new merchant
         </button>
+        {linkedOrder && !linked ? (
+          <div data-testid="linked-customer-order" className="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--accent-ops-border)] bg-[var(--accent-ops-bg)] px-3 py-2">
+            <span className="text-[12px] font-semibold text-[var(--color-text-secondary)]">Linked to order</span>
+            <span className="font-[var(--font-mono)] text-[12.5px] font-bold">{linkedOrder.orderNumber}</span>
+            <span className="text-[12px] text-[var(--color-text-secondary)]">no merchant order needed</span>
+            <button type="button" onClick={unlinkMerchantOrder} className="ml-auto rounded-[var(--radius-sm)] px-2 py-1 text-[12px] font-semibold text-[var(--color-brand-link)] hover:bg-[var(--color-surface)]">Unlink</button>
+          </div>
+        ) : null}
         {linked ? (
           <div
             data-testid="linked-merchant-order"
@@ -686,7 +714,7 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
               <p className="w-full text-[11.5px] font-medium text-[var(--color-warning-text)]">This merchant order belongs to {linked.otherCustomer}, not the selected customer.</p>
             ) : null}
           </div>
-        ) : form.merchantId && (
+        ) : form.merchantId && !linkedOrder && (
           <FormField label="Link to Merchant Order" hint="Optional — links this receiving to an existing open merchant order.">
             <select
               className={inputClassName}
@@ -740,7 +768,17 @@ export function ReceiveGoodsDrawer({ open, onClose, onSaved, initialCustomerId, 
           />
         </FormField>
         <div className={`grid gap-3 ${multiCustomer ? 'grid-cols-1' : 'grid-cols-3'}`}>
-          <FormField label="Parcels" required error={formErrors.parcels}>
+          <FormField
+            label="Parcels"
+            required
+            error={formErrors.parcels}
+            hint={!multiCustomer && receivingContext ? (() => {
+              const from = receivingContext.nextParcelNumber
+              const n = Number(form.parcels)
+              const to = Number.isInteger(n) && n > 1 ? from + n - 1 : from
+              return to > from ? `Numbered #${from}–#${to} for this customer` : `Numbered #${from} for this customer`
+            })() : undefined}
+          >
             <input
               name="parcels"
               type="number"

@@ -27,7 +27,7 @@ export type WorkspaceAction =
   | { kind: 'create-shipment'; receivingId: string; customerId: string }
   | { kind: 'add-to-load'; shipmentIds: string[]; method: 'AIR' | 'SEA' | 'LAND'; weightKg: string }
   | { kind: 'assign-driver'; deliveryIds: string[]; plannedDriverId?: string | null }
-  | { kind: 'receive-goods'; customerId: string; merchantId: string; merchantName: string; merchantOrderId: string }
+  | { kind: 'receive-goods'; customerId: string; merchantId?: string; merchantName?: string; merchantOrderId?: string; customerOrderId?: string }
   | { kind: 'link'; to: string }
 
 export interface OrderNextStep {
@@ -97,10 +97,11 @@ export function orderProgress(ws: OrderWorkspace, can: Can): OrderProgress {
 
   // 1. Goods received
   if (ws.merchantOrders.length === 0) {
+    // No merchant order is needed (owner request 9 Dec 2026): the goods are received for the order itself.
     return step(1, {
-      tone: 'todo', title: 'Add the merchant this customer buys from',
-      text: 'An order needs at least one merchant order before goods can be received for it.',
-      ...offer('orders:write', 'Turkey operations', { kind: 'add-merchant', label: 'Add merchant' }),
+      tone: 'todo', title: 'Receive the goods for this order',
+      text: 'Nothing is received yet. In Receiving Goods, choose this customer and use this order; adding a merchant order is optional.',
+      ...offer('receiving:write', 'Turkey operations', { kind: 'receive-goods', customerId: ws.order.customer.id, customerOrderId: ws.order.id, label: 'Receive goods' }),
     })
   }
   const waitingMo = ws.merchantOrders.find((mo) => mo.receivings.length === 0 || mo.status === 'PENDING' || mo.status === 'PARTIALLY_RECEIVED')

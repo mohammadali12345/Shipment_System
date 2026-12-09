@@ -73,10 +73,14 @@ export async function financialTransaction<T>(
   prisma: PrismaClient,
   work: (tx: Tx) => Promise<T>,
   replay?: () => Promise<T | null>,
+  options?: { timeoutMs?: number },
 ): Promise<T> {
+  // Long, many-row work (a whole load arriving) may need more time than one payment: the hosted database is far
+  // from the server, so every query is a round trip.
+  const timeout = Math.max(env.DB_TRANSACTION_TIMEOUT_MS, options?.timeoutMs ?? 0)
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await prisma.$transaction(work, { maxWait: 10_000, timeout: env.DB_TRANSACTION_TIMEOUT_MS })
+      return await prisma.$transaction(work, { maxWait: 10_000, timeout })
     } catch (error) {
       if (isRetryable(error) && attempt < 3) {
         await wait(30 * (attempt + 1) + Math.floor(Math.random() * 40))

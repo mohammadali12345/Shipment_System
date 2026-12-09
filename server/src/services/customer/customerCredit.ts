@@ -145,8 +145,8 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
         shipment: {
           select: {
             customerOrderId: true,
-            receiving: { select: { merchantOrder: { select: { customerOrderId: true } } } },
-            receivingLine: { select: { receiving: { select: { merchantOrder: { select: { customerOrderId: true } } } } } },
+            receiving: { select: { customerOrderId: true } },
+            receivingLine: { select: { receiving: { select: { customerOrderId: true } } } },
           },
         },
       },
@@ -160,7 +160,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
       select: {
         id: true, customerId: true, merchantId: true, receivedAt: true, goodsPostedAt: true, goodsCurrencyId: true,
         goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true, goodsResponsibility: true,
-        merchantOrder: { select: { customerOrderId: true } },
+        customerOrderId: true,
         lines: { select: { id: true, customerId: true, merchantId: true, goodsInvoiceValue: true, noGoodsValue: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
       },
     }),
@@ -228,7 +228,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
       if (extra) part.funded = money(part.funded.plus(extra))
       goods.push({
         receivingId: r.id, customerId, currencyId: r.goodsCurrencyId,
-        orderId: ownOrder(r.merchantOrder?.customerOrderId, customerId),
+        orderId: ownOrder(r.customerOrderId, customerId),
         receivedAt: r.receivedAt, postedAt: r.goodsPostedAt, ...part, refunded: zero(), office: zero(), deposit: zero(),
       })
     }
@@ -279,7 +279,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
     where: { customerId: { in: customerIds }, deliveryStatus: { in: ['CANCELLED', 'RETURNED'] } },
     select: {
       id: true, customerId: true, currencyId: true, amountDue: true, amountCollected: true, createdAt: true, deliveryNumber: true, shipmentId: true,
-      shipment: { select: { customerOrderId: true, receiving: { select: { merchantOrder: { select: { customerOrderId: true } } } }, receivingLine: { select: { receiving: { select: { merchantOrder: { select: { customerOrderId: true } } } } } } } },
+      shipment: { select: { customerOrderId: true, receiving: { select: { customerOrderId: true } }, receivingLine: { select: { receiving: { select: { customerOrderId: true } } } } } },
     },
     orderBy: [{ createdAt: 'asc' }, { deliveryNumber: 'asc' }, { id: 'asc' }],
   })
@@ -302,8 +302,8 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
     if (credited.gt(0) && orderId) addTo(result.creditedToOrder, orderId, dl.currencyId, credited)
     return credited
   }
-  const orderOfDelivery = (dl: { customerId: string; shipment: { customerOrderId: string | null; receiving: { merchantOrder: { customerOrderId: string } | null } | null; receivingLine: { receiving: { merchantOrder: { customerOrderId: string } | null } } | null } | null }) =>
-    ownOrder(dl.shipment?.customerOrderId ?? dl.shipment?.receiving?.merchantOrder?.customerOrderId ?? dl.shipment?.receivingLine?.receiving.merchantOrder?.customerOrderId, dl.customerId)
+  const orderOfDelivery = (dl: { customerId: string; shipment: { customerOrderId: string | null; receiving: { customerOrderId: string | null } | null; receivingLine: { receiving: { customerOrderId: string | null } } | null } | null }) =>
+    ownOrder(dl.shipment?.customerOrderId ?? dl.shipment?.receiving?.customerOrderId ?? dl.shipment?.receivingLine?.receiving.customerOrderId, dl.customerId)
 
   // Cancelled / returned deliveries: credit notes first (before credit is applied, so their extra is in time).
   const closedCredited = new Map(closed.map((dl) => [dl.id, creditedOn(dl, orderOfDelivery(dl))]))
@@ -344,9 +344,9 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
       (shipmentIds.length
         ? await db.shipment.findMany({
           where: { id: { in: shipmentIds } },
-          select: { id: true, customerOrderId: true, receiving: { select: { merchantOrder: { select: { customerOrderId: true } } } }, receivingLine: { select: { receiving: { select: { merchantOrder: { select: { customerOrderId: true } } } } } } },
+          select: { id: true, customerOrderId: true, receiving: { select: { customerOrderId: true } }, receivingLine: { select: { receiving: { select: { customerOrderId: true } } } } },
         })
-        : []).map((s) => [s.id, s.customerOrderId ?? s.receiving?.merchantOrder?.customerOrderId ?? s.receivingLine?.receiving.merchantOrder?.customerOrderId ?? null]),
+        : []).map((s) => [s.id, s.customerOrderId ?? s.receiving?.customerOrderId ?? s.receivingLine?.receiving.customerOrderId ?? null]),
     )
     for (const e of debits) {
       if (e.type === 'SHIPPING_CHARGE' && e.referenceType === 'SHIPMENT') {

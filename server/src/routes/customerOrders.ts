@@ -4,7 +4,7 @@ import { CustomerOrderStatus, MerchantOrderStatus, PaymentStatus } from '@prisma
 import { requirePermission } from '../middleware/auth.js'
 import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
-import { MAX_NOTE, MAX_LONG_TEXT, zOptionalText, zText, zValidDateString } from '../utils/inputRules.js'
+import { MAX_NOTE, MAX_LONG_TEXT, zOptionalText, zValidDateString } from '../utils/inputRules.js'
 import * as customerOrderService from '../services/operations/customerOrderService.js'
 import { refreshOrderPayments } from '../services/operations/orderPayment.js'
 import { notifyCustomerOrderCreated, notifyMerchantOrderUpdate } from '../services/notifications/whatsapp.js'
@@ -17,7 +17,8 @@ const emptyToNull = (v: unknown) => (v === '' ? null : v)
 
 const createCustomerOrderSchema = z.object({
   customerId: z.string().uuid(),
-  description: zText({ min: 1, max: MAX_LONG_TEXT, label: 'The description' }),
+  // Optional (owner request 9 Dec 2026): an order can be opened before anyone knows what the goods are.
+  description: zOptionalText(MAX_LONG_TEXT, 'The description'),
   estimatedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
   goodsCurrencyId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   expectedCompletionDate: z.preprocess(emptyToNull, zValidDateString({ maxFutureDays: 1825 }).nullable().optional()),
@@ -27,7 +28,7 @@ const createCustomerOrderSchema = z.object({
 })
 
 const updateCustomerOrderSchema = z.object({
-  description: zText({ min: 1, max: MAX_LONG_TEXT, label: 'The description' }).optional(),
+  description: zOptionalText(MAX_LONG_TEXT, 'The description'),
   estimatedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
   confirmedGoodsValue: z.preprocess(emptyToNull, z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional()),
   goodsCurrencyId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
@@ -120,6 +121,12 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       ...body,
       userId: request.authUser!.id,
     }))
+  })
+
+  // Deletes an order nothing has happened on yet (no goods, shipments or money); otherwise it must be cancelled.
+  app.delete('/:id', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    return serialize(await customerOrderService.deleteCustomerOrder(app.prisma, id, request.authUser!.id))
   })
 
   // ─── Merchant Orders ────────────────────────────────────────────────────────

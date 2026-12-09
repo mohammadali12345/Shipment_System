@@ -44,7 +44,7 @@ export function TurkeyReceivingPage() {
   const { can } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const prefill = location.state as { customerId?: string; merchantId?: string; merchantName?: string; merchantOrderId?: string } | null
+  const prefill = location.state as { customerId?: string; merchantId?: string; merchantName?: string; merchantOrderId?: string; customerOrderId?: string } | null
   const prefillCustomerId = prefill?.customerId
 
   // Filters, page and the open goods entry live in the URL: Back keeps them, and /turkey-receiving?receiving=<id>
@@ -353,6 +353,7 @@ export function TurkeyReceivingPage() {
         initialMerchantId={prefill?.merchantId}
         initialMerchantName={prefill?.merchantName}
         initialMerchantOrderId={prefill?.merchantOrderId}
+        initialCustomerOrderId={prefill?.customerOrderId}
         onSaved={() => showToast('Receiving record saved.', 'success')}
       />
       <BulkConfirmModal

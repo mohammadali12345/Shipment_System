@@ -76,6 +76,10 @@ export interface ReceivingContextGoods {
   externalDocumentNumber: string | null
   receivedAt: string
   merchantOrderId: string | null
+  /** The customer order the goods belong to (directly or through a merchant order). */
+  customerOrderId: string | null
+  /** This customer's parcel numbers on the entry (#from–#to); null on another customer's shared carton. */
+  parcelNumbers: { from: number; to: number } | null
   shipments: ReceivingContextShipmentRef[]
   canConfirmWeight: boolean
 }
@@ -101,6 +105,8 @@ export interface ReceivingContextOrder {
   expectedCompletionDate: string | null
   createdAt: string
   closed: boolean
+  /** Goods received for the order directly, without a merchant order. */
+  direct: { receivings: number; parcels: number; pieces: number; weightKg: string | null; missingWeight: number; notShipped: number; receivingNumbers: string[] }
   merchantOrders: ReceivingContextMerchantOrder[]
 }
 
@@ -108,6 +114,8 @@ export interface CustomerReceivingContext {
   customer: { id: string; code: string; name: string; phone: string; secondaryPhone: string | null; address: string | null; locationNotes: string | null; status: CustomerStatus; statusReason: string | null; area: string | null }
   summary: { openOrders: number; pendingMerchantOrders: number; partiallyReceived: number; goodsWaiting: number; missingWeight: number; inShipment: number; shipped: number }
   orders: ReceivingContextOrder[]
+  /** The first parcel number the next entry for this customer takes (numbers run on per customer). */
+  nextParcelNumber: number
   goods: ReceivingContextGoods[]
   shipments: Array<{ id: string; shipmentNumber: string; status: string; method: string; parcels: number; weightKg: string | null; packageBagNumber: string | null; createdAt: string; loadNumber: string | null }>
 }

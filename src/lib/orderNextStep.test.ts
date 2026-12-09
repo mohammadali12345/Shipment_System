@@ -31,8 +31,8 @@ const shp = (patch: Partial<OrderWorkspace['shipments'][number]> = {}): OrderWor
 })
 
 describe('orderProgress', () => {
-  it('asks Turkey to add a merchant first; offers the button only with orders:write', () => {
-    expect(orderProgress(ws(), all).next).toMatchObject({ title: expect.stringContaining('merchant'), owner: 'Turkey operations', action: { kind: 'add-merchant' } })
+  it('asks Turkey to receive the goods for the order itself (no merchant order needed); button only with receiving:write', () => {
+    expect(orderProgress(ws(), all).next).toMatchObject({ title: 'Receive the goods for this order', owner: 'Turkey operations', action: { kind: 'receive-goods', customerOrderId: expect.any(String) } })
     const p = orderProgress(ws(), none)
     expect(p.next.owner).toBe('Turkey operations')
     expect(p.next.action).toBeUndefined()

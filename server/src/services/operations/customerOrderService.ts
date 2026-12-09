@@ -132,17 +132,68 @@ export async function getCustomerOrderDetail(prisma: Tx, id: string) {
         },
         orderBy: { createdAt: 'asc' },
       },
+      // Goods linked to the order directly, without a merchant order.
+      receivings: {
+        where: { merchantOrderId: null },
+        orderBy: { receivedAt: 'asc' },
+        select: {
+          id: true, receivingNumber: true, receivedAt: true, status: true, description: true, pieces: true, customerParcelSeq: true,
+          merchant: { select: { id: true, name: true } },
+          goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true, goodsCommissionRate: true,
+          goodsResponsibility: true, goodsPaymentStatus: true, goodsPostedAt: true, noGoodsValue: true, parcels: true, weightKg: true,
+          goodsCurrencyId: true, goodsCurrency: { select: { id: true, code: true, symbol: true } },
+          shipment: { select: { id: true, shipmentNumber: true, status: true, finalShippingCharge: true, deliveryFee: true, shippingCurrencyId: true, shippingCurrency: { select: { id: true, code: true, symbol: true } } } },
+        },
+      },
     },
   })
   if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
   return order
 }
 
+/** Customer orders are always in US dollars (owner request 9 Dec 2026). */
+async function usdCurrencyId(prisma: Tx): Promise<string | null> {
+  const usd = await prisma.currency.findFirst({ where: { code: 'USD' }, select: { id: true } })
+  return usd?.id ?? null
+}
+
+/**
+ * Deletes a customer order that nothing has happened on yet: no goods received for it, no shipment, no deposit or
+ * other money. Its merchant orders (also without goods) go with it. Anything with history is cancelled instead.
+ */
+export async function deleteCustomerOrder(prisma: PrismaClient, id: string, userId: string) {
+  return prisma.$transaction(async (tx) => {
+    await lockRow(tx, 'customer_orders', id)
+    const order = await tx.customerOrder.findUnique({
+      where: { id },
+      include: { merchantOrders: { select: { id: true, _count: { select: { receivings: true } } } }, _count: { select: { receivings: true, shipments: true } } },
+    })
+    if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
+    const goods = order._count.receivings + order.merchantOrders.reduce((t, m) => t + m._count.receivings, 0)
+    if (goods > 0) throw new AppError('ORDER_HAS_GOODS', `Order ${order.orderNumber} already has goods received. It cannot be deleted; cancel it instead.`, 422)
+    if (order._count.shipments > 0) throw new AppError('ORDER_HAS_SHIPMENTS', `Order ${order.orderNumber} has shipments. It cannot be deleted; cancel it instead.`, 422)
+    const money = await tx.ledgerEntry.count({ where: { referenceId: id } })
+    if (money > 0 || order.depositCollected.gt(0)) {
+      throw new AppError('ORDER_HAS_MONEY', `Order ${order.orderNumber} has deposits or other money recorded. It cannot be deleted; cancel it instead.`, 422)
+    }
+    await tx.merchantOrder.deleteMany({ where: { customerOrderId: id } })
+    await tx.customerOrder.delete({ where: { id } })
+    await writeAudit(tx, { userId, action: 'DELETE', entityType: 'CustomerOrder', entityId: id, beforeJson: order })
+    return { ok: true, orderNumber: order.orderNumber }
+  })
+}
+
+/** After goods are received, confirmed or shipped: move the merchant order (if any) and the customer order on. */
+export async function syncOrdersOfReceiving(prisma: Tx, receiving: { merchantOrderId: string | null; customerOrderId?: string | null }) {
+  if (receiving.merchantOrderId) await syncMerchantOrderStatus(prisma, receiving.merchantOrderId)
+  else if (receiving.customerOrderId) await syncCustomerOrderStatus(prisma, receiving.customerOrderId)
+}
+
 // ─── Customer Order mutations ─────────────────────────────────────────────────
 
 export interface CreateCustomerOrderInput {
   customerId: string
-  description: string
+  description?: string | null
   estimatedGoodsValue?: string | null
   goodsCurrencyId?: string | null
   expectedCompletionDate?: string | null
@@ -166,9 +217,9 @@ export async function createCustomerOrder(prisma: Tx, input: CreateCustomerOrder
     data: {
       orderNumber,
       customerId: input.customerId,
-      description: input.description,
+      description: input.description?.trim() ?? '',
       estimatedGoodsValue: input.estimatedGoodsValue ?? null,
-      goodsCurrencyId: input.goodsCurrencyId ?? null,
+      goodsCurrencyId: (await usdCurrencyId(prisma)) ?? input.goodsCurrencyId ?? null,
       expectedCompletionDate: input.expectedCompletionDate
         ? new Date(input.expectedCompletionDate)
         : null,
@@ -215,7 +266,7 @@ export async function updateCustomerOrder(
   const order = await prisma.customerOrder.update({
     where: { id },
     data: {
-      ...(input.description !== undefined && { description: input.description }),
+      ...(input.description !== undefined && { description: input.description?.trim() ?? '' }),
       ...(input.estimatedGoodsValue !== undefined && {
         estimatedGoodsValue: input.estimatedGoodsValue,
       }),
@@ -322,7 +373,7 @@ export async function updateMerchantOrder(
   const order = await prisma.merchantOrder.update({
     where: { id },
     data: {
-      ...(input.description !== undefined && { description: input.description }),
+      ...(input.description !== undefined && { description: input.description?.trim() ?? '' }),
       ...(input.estimatedGoodsValue !== undefined && {
         estimatedGoodsValue: input.estimatedGoodsValue,
       }),
@@ -599,13 +650,24 @@ export async function syncCustomerOrderStatus(prisma: Tx, customerOrderId: strin
       id: true,
       status: true,
       merchantOrders: { select: { status: true } },
+      receivings: { where: { merchantOrderId: null }, select: { shipment: { select: { status: true } }, lines: { select: { shipment: { select: { status: true } } } } } },
     },
   })
   if (!co) return
   if (co.status === CustomerOrderStatus.CANCELLED || co.status === CustomerOrderStatus.COMPLETED) return
 
   const merchantOrders = co.merchantOrders
-  if (merchantOrders.length === 0) return
+  if (merchantOrders.length === 0) {
+    // An order without merchant orders follows the goods linked to it directly. Nobody can say from here that all
+    // the goods have come, so it stays In progress until shipping starts; staff complete it by hand.
+    if (co.receivings.length === 0) return
+    const shipmentsOf = (r: (typeof co.receivings)[number]) => [r.shipment, ...r.lines.map((l) => l.shipment)].flatMap((x) => (x ? [x.status as string] : []))
+    const SHIPPED = new Set(['LOADING', 'ON_THE_WAY', 'ARRIVED', 'READY_FOR_DELIVERY', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'])
+    const anyShipped = co.receivings.some((r) => shipmentsOf(r).some((st) => SHIPPED.has(st)))
+    const next = anyShipped ? CustomerOrderStatus.PARTIALLY_SHIPPED : CustomerOrderStatus.IN_PROGRESS
+    if (next !== co.status) await prisma.customerOrder.update({ where: { id: customerOrderId }, data: { status: next } })
+    return
+  }
 
   let newStatus: CustomerOrderStatus
 

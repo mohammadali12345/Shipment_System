@@ -42,8 +42,8 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
   )
 
   const receivings = await prisma.receiving.findMany({
-    where: { merchantOrder: { customerOrderId: { in: orderIds } } },
-    select: { id: true, merchantOrder: { select: { customerOrderId: true } }, shipment: { select: { id: true } }, lines: { select: { shipment: { select: { id: true } } } } },
+    where: { customerOrderId: { in: orderIds } },
+    select: { id: true, customerOrderId: true, shipment: { select: { id: true } }, lines: { select: { shipment: { select: { id: true } } } } },
   })
   const directShipments = await prisma.shipment.findMany({
     where: { customerOrderId: { in: orderIds } },
@@ -53,7 +53,7 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
   const orderOf = new Map<string, string>() // reference id (receiving / shipment / order) → order id
   for (const id of orderIds) orderOf.set(id, id)
   for (const r of receivings) {
-    const orderId = r.merchantOrder!.customerOrderId
+    const orderId = r.customerOrderId!
     orderOf.set(r.id, orderId)
     if (r.shipment) orderOf.set(r.shipment.id, orderId)
     for (const l of r.lines) if (l.shipment) orderOf.set(l.shipment.id, orderId)
