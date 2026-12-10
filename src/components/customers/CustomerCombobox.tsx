@@ -5,6 +5,7 @@ import type { CustomerStatus } from '../../api/types'
 import { useCustomerLookup } from '../../hooks/queries/useCustomers'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { cn } from '../../lib/cn'
+import { foldText, foldWithPositions, hasArabic } from '../../lib/searchText'
 
 /** What a screen keeps about the chosen customer. Only `id` and `name` are required. */
 export interface CustomerPick {
@@ -13,10 +14,15 @@ export interface CustomerPick {
   code?: string | null
   phone?: string | null
   area?: string | null
+  address?: string | null
   status?: CustomerStatus | string | null
 }
 
-export const pickFromRow = (r: CustomerLookupRow): CustomerPick => ({ id: r.id, name: r.name, code: r.code, phone: r.phone, area: r.area, status: r.status })
+export const pickFromRow = (r: CustomerLookupRow): CustomerPick => ({ id: r.id, name: r.name, code: r.code, phone: r.phone, area: r.area, address: r.address, status: r.status })
+
+/** Area and address on one line, without saying the same place twice. */
+const placeOf = (c: { area?: string | null; address?: string | null }) =>
+  c.area && c.address && !foldText(c.address).includes(foldText(c.area)) ? `${c.area} · ${c.address}` : c.address || c.area || null
 
 interface CustomerComboboxProps {
   value: CustomerPick | null
@@ -51,6 +57,8 @@ const AVATAR_TONES = [
 
 export function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean)
+  // Two Arabic letters side by side join into a word, so an Arabic name shows one.
+  if (hasArabic(name)) return parts[0]?.[0] ?? '?'
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 }
 
@@ -75,36 +83,50 @@ export function CustomerAvatar({ id, name, size = 'md' }: { id: string; name: st
   )
 }
 
-/** Marks every place the query appears (letters ignore case, a phone matches on digits). */
+/** Marks what matched: letters ignore case and Arabic spelling, a phone matches on its digits. */
 export function Highlight({ text, query, digits = false }: { text: string; query: string; digits?: boolean }) {
-  const q = query.trim()
+  const q = foldText(query)
   if (!q) return <>{text}</>
-  if (digits) {
-    const d = q.replace(/\D/g, '')
-    if (d.length < 3) return <Highlight text={text} query={q} />
+  const { folded, at } = foldWithPositions(text)
+  const spans: [number, number][] = []
+  const typed = q.replace(/\D/g, '')
+  if (digits && typed.length >= 3) {
     // Map digit positions back to the original string so "70 123" lights up in "+961 70 123 456".
-    const positions: number[] = []
-    for (let i = 0; i < text.length; i++) if (/\d/.test(text[i])) positions.push(i)
-    const onlyDigits = positions.map((i) => text[i]).join('')
-    const at = onlyDigits.indexOf(d)
-    if (at < 0) return <Highlight text={text} query={q} />
-    const start = positions[at]
-    const end = positions[at + d.length - 1] + 1
-    return <>{text.slice(0, start)}<mark className="cc-mark">{text.slice(start, end)}</mark>{text.slice(end)}</>
+    const positions = [...folded].flatMap((ch, i) => (/\d/.test(ch) ? [at[i]] : []))
+    const all = [...folded].filter((ch) => /\d/.test(ch)).join('')
+    const bare = typed.replace(/^0+/, '')
+    const form = [typed, bare, bare.replace(/^9610*/, '')].find((f) => f.length >= 3 && all.includes(f))
+    if (form) { const i = all.indexOf(form); spans.push([positions[i], positions[i + form.length - 1] + 1]) }
   }
-  const lower = text.toLowerCase()
-  const needle = q.toLowerCase()
+  if (spans.length === 0) {
+    for (const needle of folded.includes(q) ? [q] : q.split(' ')) {
+      for (let i = folded.indexOf(needle); i >= 0; i = folded.indexOf(needle, i + needle.length)) {
+        let [from, to] = [at[i], at[i + needle.length - 1] + 1]
+        // Arabic letters join, so the whole word is marked instead of cutting it in two.
+        if (hasArabic(text)) {
+          while (from > 0 && !/\s/.test(text[from - 1])) from--
+          while (to < text.length && !/\s/.test(text[to])) to++
+        }
+        spans.push([from, to])
+      }
+    }
+  }
   const out: ReactNode[] = []
-  let from = 0
-  let i = lower.indexOf(needle)
-  while (i >= 0 && needle.length > 0) {
-    if (i > from) out.push(text.slice(from, i))
-    out.push(<mark key={i} className="cc-mark">{text.slice(i, i + needle.length)}</mark>)
-    from = i + needle.length
-    i = lower.indexOf(needle, from)
+  let done = 0
+  for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
+    if (from < done) continue
+    if (from > done) out.push(text.slice(done, from))
+    out.push(<mark key={from} className="cc-mark">{text.slice(from, to)}</mark>)
+    done = to
   }
-  out.push(text.slice(from))
+  out.push(text.slice(done))
   return <>{out}</>
+}
+
+/** The typed digits are in this phone (Arabic digits and a leading 0 included). */
+function phoneHas(phone: string, query: string) {
+  const d = foldText(query).replace(/\D/g, '').replace(/^0+/, '')
+  return d.length >= 3 && foldText(phone).replace(/\D/g, '').includes(d)
 }
 
 function StatusPill({ status }: { status?: string | null }) {
@@ -152,6 +174,12 @@ export function CustomerCombobox({
   const debounced = useDebouncedValue(text, 160)
   const query = useCustomerLookup(debounced, { activeOnly, limit: 12, enabled: open && !value && !disabled })
   const rows = useMemo(() => query.data?.data ?? [], [query.data])
+  /** Names that appear more than once in the results: those rows say so, and show what tells them apart. */
+  const sameName = useMemo(() => {
+    const seen = new Set<string>(), twice = new Set<string>()
+    for (const r of rows) { const n = foldText(r.name); if (seen.has(n)) twice.add(n); seen.add(n) }
+    return twice
+  }, [rows])
   const settling = text.trim() !== debounced.trim() || query.isFetching
   const firstLoad = query.isPending && query.fetchStatus !== 'idle'
 
@@ -212,14 +240,14 @@ export function CustomerCombobox({
           <CustomerAvatar id={value.id} name={value.name} size={compact ? 'sm' : 'md'} />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className={cn('truncate font-semibold text-[var(--color-text-primary)]', compact ? 'text-[12.5px]' : 'text-[13.5px]')}>{value.name}</span>
+              <span dir="auto" title={value.name} className={cn('truncate font-semibold text-[var(--color-text-primary)]', compact ? 'text-[12.5px]' : 'text-[13.5px]')}>{value.name}</span>
               <CodeChip code={value.code} />
               <StatusPill status={value.status} />
             </div>
-            {!compact && (value.phone || value.area) ? (
+            {!compact && (value.phone || placeOf(value)) ? (
               <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[var(--color-text-secondary)]">
-                {value.phone ? <span className="inline-flex items-center gap-1 tabular-nums"><Phone className="size-3" aria-hidden />{value.phone}</span> : null}
-                {value.area ? <span className="inline-flex items-center gap-1"><MapPin className="size-3" aria-hidden />{value.area}</span> : null}
+                {value.phone ? <span className="inline-flex items-center gap-1 tabular-nums"><Phone className="size-3" aria-hidden /><bdi dir="ltr">{value.phone}</bdi></span> : null}
+                {placeOf(value) ? <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="size-3 shrink-0" aria-hidden /><bdi className="truncate">{placeOf(value)}</bdi></span> : null}
               </div>
             ) : null}
             {selectedExtra && !compact ? <div className="mt-1">{selectedExtra}</div> : null}
@@ -258,6 +286,7 @@ export function CustomerCombobox({
           ref={inputRef}
           id={inputId}
           type="text"
+          dir="auto"
           role="combobox"
           autoComplete="off"
           spellCheck={false}
@@ -369,16 +398,17 @@ export function CustomerCombobox({
                   <CustomerAvatar id={r.id} name={r.name} />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate text-[13.5px] font-semibold text-[var(--color-text-primary)]"><Highlight text={r.name} query={debounced} /></span>
+                      <span dir="auto" title={r.name} className="truncate text-[13.5px] font-semibold text-[var(--color-text-primary)]"><Highlight text={r.name} query={debounced} /></span>
                       <CodeChip code={r.code} />
                       <StatusPill status={r.status} />
+                      {sameName.has(foldText(r.name)) ? <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-2 text-[10.5px] font-semibold text-[var(--color-warning-text)]">Same name</span> : null}
                     </div>
                     <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 text-[12px] text-[var(--color-text-secondary)]">
-                      <span className="inline-flex items-center gap-1 tabular-nums"><Phone className="size-3" aria-hidden /><Highlight text={r.phone} query={debounced} digits /></span>
-                      {r.secondaryPhone && /\d{3}/.test(debounced) && r.secondaryPhone.replace(/\D/g, '').includes(debounced.replace(/\D/g, '')) ? (
-                        <span className="inline-flex items-center gap-1 tabular-nums"><Highlight text={r.secondaryPhone} query={debounced} digits /></span>
+                      <span className="inline-flex items-center gap-1 tabular-nums"><Phone className="size-3" aria-hidden /><bdi dir="ltr"><Highlight text={r.phone} query={debounced} digits /></bdi></span>
+                      {r.secondaryPhone && (sameName.has(foldText(r.name)) || phoneHas(r.secondaryPhone, debounced)) ? (
+                        <bdi dir="ltr" className="tabular-nums"><Highlight text={r.secondaryPhone} query={debounced} digits /></bdi>
                       ) : null}
-                      {r.area ? <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="size-3 shrink-0" aria-hidden /><span className="truncate">{r.area}</span></span> : null}
+                      <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="size-3 shrink-0" aria-hidden /><bdi className="truncate">{placeOf(r) ?? 'No address'}</bdi></span>
                     </div>
                   </div>
                   <div className="hidden shrink-0 flex-col items-end gap-0.5 text-[11px] text-[var(--color-text-muted)] sm:flex">

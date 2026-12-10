@@ -161,7 +161,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
         id: true, customerId: true, merchantId: true, receivedAt: true, goodsPostedAt: true, goodsCurrencyId: true,
         goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true, goodsResponsibility: true,
         customerOrderId: true,
-        lines: { select: { id: true, customerId: true, merchantId: true, goodsInvoiceValue: true, noGoodsValue: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
+        lines: { select: { id: true, customerId: true, merchantId: true, goodsInvoiceValue: true, noGoodsValue: true, sortOrder: true, customerOrderId: true }, orderBy: { sortOrder: 'asc' } },
       },
     }),
     db.account.findMany({ where: { type: 'CUSTOMER', customerId: { in: customerIds } }, select: { id: true, customerId: true, currencyId: true } }),
@@ -228,7 +228,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
       if (extra) part.funded = money(part.funded.plus(extra))
       goods.push({
         receivingId: r.id, customerId, currencyId: r.goodsCurrencyId,
-        orderId: ownOrder(r.customerOrderId, customerId),
+        orderId: ownOrder(r.lines.find((l) => l.customerId === customerId && l.customerOrderId)?.customerOrderId ?? r.customerOrderId, customerId),
         receivedAt: r.receivedAt, postedAt: r.goodsPostedAt, ...part, refunded: zero(), office: zero(), deposit: zero(),
       })
     }

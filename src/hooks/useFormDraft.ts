@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearFormDraft, loadFormDraft, saveFormDraft } from '../offline/formDrafts'
 
-type DraftKey = 'customer-new' | 'customer-new-page' | 'receiving-new'
+type DraftKey = 'customer-new' | 'customer-new-page'
 
 export function useFormDraft<T>(key: DraftKey, open: boolean) {
   const [restoredAt, setRestoredAt] = useState<string | null>(null)

@@ -85,6 +85,41 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Customer selection: loo
     expect(none.body.data).toEqual([])
   })
 
+  it('finds Arabic names in either spelling, Arabic digits, a local phone form, and tells identical names apart', async () => {
+    const find = async (q: string, path = '/customers/lookup?q=') => {
+      const res = await get('turkey', `${path}${encodeURIComponent(q)}`)
+      expect(res.status).toBe(200)
+      return res.body.data.map((r: { id: string }) => r.id) as string[]
+    }
+    const p1 = digits7().slice(0, 6), p2 = digits7().slice(0, 6)
+    const one = await cust(`أحمد ${TAG} فاطمة`, `+961 3 ${p1}`, { address: 'Tripoli, Mina road' })
+    const two = await cust(`أحمد ${TAG} فاطمة`, `+961 70 ${p2}`, { address: 'Saida, old market' })
+    const abd = await cust(`عبد الله ${TAG}`, `+961 71 ${digits7().slice(0, 6)}`)
+
+    for (const q of [`أحمد ${TAG}`, `احمد ${TAG} فاطمه`, `اَحْمَد ${TAG}`, `فاطمه ${TAG}`]) expect(await find(q), q).toEqual(expect.arrayContaining([one.id, two.id]))
+    expect(await find(`عبدالله ${TAG}`)).toContain(abd.id)
+    const arabicDigits = (s: string) => s.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
+    for (const q of [`03 ${p1}`, `+9613${p1}`, `009613${p1}`, arabicDigits(`03${p1}`)]) expect(await find(q), q).toContain(one.id)
+
+    // Identical names: a part of the phone or the place leaves the right one, and every row carries its address.
+    expect(await find(`احمد ${TAG} saida`)).toEqual([two.id])
+    expect(await find(`احمد ${TAG} ${p1}`)).toEqual([one.id])
+    const rows = (await get('turkey', `/customers/lookup?q=${encodeURIComponent(`احمد ${TAG}`)}`)).body.data as Array<{ address: string }>
+    expect(rows.map((r) => r.address).sort()).toEqual(['Saida, old market', 'Tripoli, Mina road'])
+
+    // "42" or "c42" puts C-042 first; % and _ are plain characters; the Customers page uses the same search.
+    const n = one.code.replace(/\D/g, '').replace(/^0+/, '')
+    expect((await find(n))[0]).toBe(one.id)
+    expect((await find(`c${n}`))[0]).toBe(one.id)
+    expect(await find(`${TAG}%_`)).toEqual([])
+    expect(await find(`احمد ${TAG} فاطمه`, '/customers?search=')).toEqual(expect.arrayContaining([one.id, two.id]))
+
+    // A deleted customer is never offered; results stay few.
+    await prisma.customer.update({ where: { id: abd.id }, data: { deletedAt: new Date() } })
+    expect(await find(`عبدالله ${TAG}`)).toEqual([])
+    expect((await find('a')).length).toBeLessThanOrEqual(12)
+  })
+
   it('shows every order, merchant order stage and received goods of the customer, with no money', async () => {
     const c = await cust(`${TAG} Context Customer`, `+961 78 ${digits7()}`)
     const m1 = await createMerchant(prisma, { name: uid('m1'), userId: w.owner })

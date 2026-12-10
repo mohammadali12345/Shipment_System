@@ -48,13 +48,15 @@ export async function enqueueReceivingCreate(
   if (!getOfflineEnabled()) {
     throw new Error('Offline queue is disabled in Settings.')
   }
-  const clientMutationId = newClientMutationId()
+  // Keep the form's id: an online save whose answer was lost may already be recorded, and the same id is recorded once.
+  const clientMutationId = input.clientMutationId ?? newClientMutationId()
   const tempId = newTempId('receiving')
   const dependsOnTempIds = isTempId(input.customerId) ? [input.customerId] : undefined
   const item: QueueItem = {
     id: crypto.randomUUID(),
     operation: 'RECEIVING_CREATE',
-    payload: { ...input },
+    // Nobody is there to answer "is this another delivery?" when the queue is sent, so that question is left out.
+    payload: { ...input, duplicateCheck: undefined },
     clientMutationId,
     tempEntityId: tempId,
     dependsOnTempIds,

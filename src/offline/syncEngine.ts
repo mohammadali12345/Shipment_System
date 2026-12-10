@@ -99,7 +99,6 @@ async function processReceivingCreate(item: QueueItem): Promise<'synced' | 'defe
     serverEntityId: created.id,
     lastError: undefined,
   })
-  clearFormDraft('receiving-new')
   return 'synced'
 }
 

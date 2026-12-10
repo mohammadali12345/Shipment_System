@@ -1,6 +1,6 @@
 const DRAFT_VERSION = 1
 
-type DraftKey = 'customer-new' | 'customer-new-page' | 'receiving-new'
+type DraftKey = 'customer-new' | 'customer-new-page' | 'receiving' | `receiving:${string}`
 
 interface DraftEnvelope<T> {
   v: number

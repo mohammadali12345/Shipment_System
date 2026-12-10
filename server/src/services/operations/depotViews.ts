@@ -4,6 +4,7 @@ import { businessDate, dbDateFromDay } from '../../utils/businessDay.js'
 import { collectionViews, type CollectionView } from '../finance/collectionPlan.js'
 import { DELIVERY_QUEUES, lateDeliveries } from '../workspace/workQueues.js'
 import { cartonRange, cartonSource, getDepotLoad } from './depotService.js'
+import { searchCustomerIds } from '../master/customerSearch.js'
 
 /** Read-only depot screens: driver board, customers, returned goods, today's work, and who did what. No ledger data. */
 
@@ -113,7 +114,7 @@ export async function depotCustomers(db: PrismaClient, q: string) {
   const shipments = await db.shipment.findMany({
     where: {
       archivedAt: null, load: { is: { status: { notIn: ['PREPARING', 'LOADING'] } } },
-      ...(q ? { OR: [{ shipmentNumber: ci }, { packageBagNumber: ci }, { customer: { OR: [{ name: ci }, { code: ci }, { phone: ci }, { secondaryPhone: ci }] } }] } : { status: { not: 'DELIVERED' } }),
+      ...(q ? { OR: [{ shipmentNumber: ci }, { packageBagNumber: ci }, { customerId: { in: await searchCustomerIds(db, q) } }] } : { status: { not: 'DELIVERED' } }),
     },
     orderBy: [{ createdAt: 'desc' }], take: 200,
     select: {

@@ -5,6 +5,21 @@ import { allocateCustomerCredit, leftAtDoor } from '../customer/customerCredit.j
 
 type Db = PrismaClient | Prisma.TransactionClient
 
+/** What the workspace needs of a receiving. */
+const receivingSelect = {
+  id: true, receivingNumber: true, status: true, receivedAt: true, weightKg: true, parcels: true, merchantId: true,
+  goodsPaymentStatus: true, goodsResponsibility: true, goodsPostedAt: true, noGoodsValue: true,
+  customerId: true,
+  shipment: { select: { id: true } },
+  lines: {
+    orderBy: { sortOrder: 'asc' },
+    select: { id: true, customerId: true, pieces: true, weightKg: true, merchantId: true, merchantOrderId: true, customerOrderId: true, shipment: { select: { id: true } } },
+  },
+} satisfies Prisma.ReceivingSelect
+
+/** Two lines of one carton in the same group show the carton once. */
+const onePerCarton = <T extends { id: string }>(rows: T[]): T[] => [...new Map(rows.map((r) => [r.id, r])).values()]
+
 /**
  * Order Workspace (preview) — READ ONLY.
  *
@@ -27,36 +42,21 @@ export async function getOrderWorkspace(prisma: Db, orderId: string, permissions
         select: {
           id: true, merchantOrderNumber: true, status: true, createdAt: true,
           merchant: { select: { id: true, code: true, name: true } },
-          receivings: {
-            orderBy: { createdAt: 'asc' },
-            select: {
-              id: true, receivingNumber: true, status: true, receivedAt: true, weightKg: true, parcels: true,
-              goodsPaymentStatus: true, goodsResponsibility: true, goodsPostedAt: true, noGoodsValue: true,
-              customerId: true,
-              shipment: { select: { id: true } },
-              lines: {
-                orderBy: { sortOrder: 'asc' },
-                select: { id: true, customerId: true, pieces: true, weightKg: true, shipment: { select: { id: true } } },
-              },
-            },
-          },
+          receivings: { orderBy: { createdAt: 'asc' }, select: receivingSelect },
+          // Shared cartons where this customer's own part belongs to the merchant order.
+          receivingLines: { orderBy: { createdAt: 'asc' }, select: { receiving: { select: receivingSelect } } },
         },
       },
       // Goods linked to the order without a merchant order (owner request 9 Dec 2026).
       receivings: {
         where: { merchantOrderId: null },
         orderBy: { createdAt: 'asc' },
-        select: {
-          merchant: { select: { id: true, code: true, name: true } },
-          id: true, receivingNumber: true, status: true, receivedAt: true, weightKg: true, parcels: true,
-          goodsPaymentStatus: true, goodsResponsibility: true, goodsPostedAt: true, noGoodsValue: true,
-          customerId: true,
-          shipment: { select: { id: true } },
-          lines: {
-            orderBy: { sortOrder: 'asc' },
-            select: { id: true, customerId: true, pieces: true, weightKg: true, shipment: { select: { id: true } } },
-          },
-        },
+        select: { ...receivingSelect, merchant: { select: { id: true, code: true, name: true } } },
+      },
+      receivingLines: {
+        where: { merchantOrderId: null },
+        orderBy: { createdAt: 'asc' },
+        select: { merchant: { select: { id: true, code: true, name: true } }, receiving: { select: { ...receivingSelect, merchant: { select: { id: true, code: true, name: true } } } } },
       },
     },
   })
@@ -64,11 +64,16 @@ export async function getOrderWorkspace(prisma: Db, orderId: string, permissions
 
   // Shipments of this order: from its receivings (single-customer link or this customer's line) or linked directly.
   // Goods without a merchant order are shown as one group per merchant, next to the merchant orders.
-  const directGroups = [...new Map(order.receivings.map((r) => [r.merchant.id, r.merchant])).values()].map((merchant) => ({
+  const direct = [...order.receivings, ...order.receivingLines.map((l) => ({ ...l.receiving, merchant: l.merchant ?? l.receiving.merchant }))]
+  const directGroups = [...new Map(direct.map((r) => [r.merchant.id, r.merchant])).values()].map((merchant) => ({
     id: `direct:${merchant.id}`, merchantOrderNumber: 'No merchant order', status: 'RECEIVED' as const,
-    createdAt: order.createdAt, merchant, receivings: order.receivings.filter((r) => r.merchant.id === merchant.id),
+    createdAt: order.createdAt, merchant, receivings: onePerCarton(direct.filter((r) => r.merchant.id === merchant.id)), lineOrderId: null,
+    lineMerchantId: merchant.id as string | null,
   }))
-  const groups = [...order.merchantOrders, ...directGroups]
+  const groups = [
+    ...order.merchantOrders.map((mo) => ({ ...mo, receivings: onePerCarton([...mo.receivings, ...mo.receivingLines.map((l) => l.receiving)]), lineOrderId: mo.id as string | null, lineMerchantId: null as string | null })),
+    ...directGroups,
+  ]
   const receivingIds = groups.flatMap((mo) => mo.receivings.map((r) => r.id))
   const lineIds = groups.flatMap((mo) => mo.receivings.flatMap((r) => r.lines.filter((l) => l.customerId === order.customerId).map((l) => l.id)))
 
@@ -124,7 +129,10 @@ export async function getOrderWorkspace(prisma: Db, orderId: string, permissions
     merchantOrders: groups.map((mo) => ({
       id: mo.id, merchantOrderNumber: mo.merchantOrderNumber, status: mo.status, createdAt: mo.createdAt, merchant: mo.merchant,
       receivings: mo.receivings.map((r) => {
-        const ownLines = r.lines.filter((l) => l.customerId === order.customerId)
+        // On a carton linked customer by customer, only the lines of this very group.
+        const linked = r.lines.some((l) => l.customerOrderId)
+        const ownLines = r.lines.filter((l) => l.customerId === order.customerId
+          && (!linked || (l.customerOrderId === order.id && l.merchantOrderId === mo.lineOrderId && (!mo.lineMerchantId || (l.merchantId ?? r.merchantId) === mo.lineMerchantId))))
         const shared = r.lines.length > 1
         return {
           id: r.id, receivingNumber: r.receivingNumber, status: r.status, receivedAt: r.receivedAt,

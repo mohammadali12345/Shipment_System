@@ -124,7 +124,7 @@ export async function operationsFlowRoutes(app: FastifyInstance) {
     const { customerId } = request.params as { customerId: string }
     const summary = await customerMoneySummary(app.prisma, customerId)
     if (canViewFinancialSensitive(request.authUser!.permissions)) return serialize({ ...summary, amountsVisible: true })
-    return serialize({ customerId, amountsVisible: false, currencies: summary.currencies.map((c) => ({ currencyId: c.currencyId, currency: c.currency, status: c.status })) })
+    return serialize({ customerId, amountsVisible: false, currencies: summary.currencies.map((c) => ({ currencyId: c.currencyId, currency: c.currency, status: c.status, goodsUnpaid: c.goodsUnpaid })) })
   })
 
   // ─── Weight correction before arrival ───

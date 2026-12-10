@@ -334,6 +334,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
           <Row label="Customer" value={<EntityLink kind="customer" id={receiving.customer.id} onClick={onClose}>{`${receiving.customer.code} · ${receiving.customer.name}`}</EntityLink>} />
           <Row label="Customer parcel #" value={`#${receiving.customerParcelSeq}`} />
           <Row label="Merchant" value={<EntityLink kind="merchant" id={receiving.merchant.id} onClick={onClose}>{receiving.merchant.name}</EntityLink>} />
+          {receiving.customerOrder || !isMultiCustomer ? <Row label="Order" value={[receiving.customerOrder?.orderNumber, receiving.merchantOrder?.merchantOrderNumber].filter(Boolean).join(' · ') || 'No order'} /> : null}
           <Row label="Goods type" value={receiving.goodsType.name} />
           <Row label="Description" value={receiving.description || '—'} />
           <Row label="Parcels / pieces" value={`${receiving.parcels} / ${receiving.pieces}`} />
@@ -551,6 +552,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
                       <p className="text-[12px] text-[var(--color-text-secondary)]">
                         {line.pieces} pcs · {formatWeightKg(line.weightKg)} KG
                         {line.goodsType ? ` · ${line.goodsType.name}` : ''}
+                        {line.customerOrder ? ` · Order ${[line.customerOrder.orderNumber, line.merchantOrder?.merchantOrderNumber].filter(Boolean).join(' · ')}` : ''}
                       </p>
                     </div>
                     {line.shipment ? (

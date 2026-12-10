@@ -1,3 +1,4 @@
+import { searchCustomerIds } from '../master/customerSearch.js'
 import type { Prisma, PrismaClient, UserRole } from '@prisma/client'
 import { getReport, type ReportFilters } from '../analytics/reportService.js'
 import { buildLedgerWithRunningBalance } from '../finance/accountLedger.js'
@@ -58,13 +59,7 @@ export async function exportCustomers(
   if (input.status) where.status = customerStatusFilter(input.status)
   if (input.areaId) where.areaId = input.areaId
   if (input.ids?.length) where.id = { in: input.ids }
-  if (input.search) {
-    where.OR = [
-      { name: { contains: input.search, mode: 'insensitive' } },
-      { code: { contains: input.search, mode: 'insensitive' } },
-      { phone: { contains: input.search, mode: 'insensitive' } },
-    ]
-  }
+  if (input.search) where.AND = [{ id: { in: await searchCustomerIds(prisma, input.search) } }]
   if (input.balanceFilter) {
     const outstandingIds = await getOutstandingCustomerIds(prisma)
     if (input.balanceFilter === 'outstanding') {

@@ -142,7 +142,7 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Operations workflow (is
     // Turkey (no finance-sensitive right) sees the status only.
     const tr = await ok('turkey', 'GET', `/customer-money/${d.customer.id}`)
     expect(tr.amountsVisible).toBe(false)
-    expect(tr.currencies[0]).toEqual({ currencyId: w.usd, currency: 'USD', status: 'OWES' })
+    expect(tr.currencies[0]).toEqual({ currencyId: w.usd, currency: 'USD', status: 'OWES', goodsUnpaid: true })
     // Reverse the adjustment alone: the funding stays.
     await reverseEvent(prisma, { kind: 'GOODS_COST_ADJUSTMENT', id: adj.id, reason: 'Merchant corrected the invoice', actorId: w.admin, actorRole: 'ADMIN' })
     expect(await w.bal(d.account.id)).toBe('1100.00')

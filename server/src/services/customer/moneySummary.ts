@@ -9,7 +9,8 @@ import { allocateCustomerCredit, leftAtDoor } from './customerCredit.js'
  *  - goodsOwed: funded goods + commission still unpaid (after refunds, office goods payments and credit);
  *  - shippingAtDoor: shipping still to collect on open deliveries;
  *  - unusedCredit: money of the customer not yet used for any charge;
- *  - status: CLEAR, OWES or IN_CREDIT.
+ *  - status: CLEAR, OWES or IN_CREDIT;
+ *  - goodsUnpaid: funded goods are still unpaid (the amount itself is goodsOwed).
  */
 export async function customerMoneySummary(prisma: PrismaClient, customerId: string) {
   const [accounts, credit, deliveries] = await Promise.all([
@@ -43,7 +44,7 @@ export async function customerMoneySummary(prisma: PrismaClient, customerId: str
     const status = balance.gt(0) ? 'OWES' : balance.lt(0) || unusedCredit.gt(0) ? 'IN_CREDIT' : 'CLEAR'
     return {
       currencyId: a.currencyId, currency: a.currency.code, balance: balance.toFixed(2), goodsOwed: goodsOwed.toFixed(2),
-      shippingAtDoor: shippingAtDoor.toFixed(2), unusedCredit: unusedCredit.toFixed(2), status,
+      shippingAtDoor: shippingAtDoor.toFixed(2), unusedCredit: unusedCredit.toFixed(2), status, goodsUnpaid: goodsOwed.gt(0),
     }
   })
   return { customerId, currencies: rows }

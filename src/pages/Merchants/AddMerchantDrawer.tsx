@@ -10,7 +10,7 @@ import { useCreateMerchant } from '../../hooks/queries/useMerchants'
 interface AddMerchantDrawerProps {
   open: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (merchant: { id: string; code: string; name: string }) => void
 }
 
 export function AddMerchantDrawer({ open, onClose, onSuccess }: AddMerchantDrawerProps) {
@@ -40,7 +40,7 @@ export function AddMerchantDrawer({ open, onClose, onSuccess }: AddMerchantDrawe
       })
       showToast(`Merchant ${created.name} added.`, 'success')
       resetFormIfMounted(form)
-      onSuccess?.()
+      onSuccess?.(created)
       onClose()
     } catch (error) {
       showToast(apiErrorMessage(error, 'Failed to add merchant.'), 'error')

@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextCustomerParcelNumber } from '../operations/receivingService.js'
 import { AppError } from '../../utils/errors.js'
+import { searchCustomerIds } from './customerSearch.js'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -27,61 +28,17 @@ export interface CustomerLookupRow {
   goodsWaiting: number
 }
 
-const digitsOf = (s: string) => s.replace(/\D/g, '')
-
-/** Lower is better: exact code, code start, name start, word start, phone, anything else. */
-function rank(c: { code: string; name: string; phone: string; secondaryPhone: string | null }, q: string): number {
-  const query = q.toLowerCase()
-  const code = c.code.toLowerCase()
-  const name = c.name.toLowerCase()
-  if (code === query) return 0
-  if (code.startsWith(query)) return 1
-  if (name === query) return 2
-  if (name.startsWith(query)) return 3
-  if (name.split(/\s+/).some((w) => w.startsWith(query))) return 4
-  if (name.includes(query)) return 4.2
-  const d = digitsOf(q)
-  // Every word typed appears in the name, in any order ("zaher haddad" finds "Haddad Zaher").
-  const words = query.split(/\s+/).filter(Boolean)
-  if (words.length > 1 && words.every((w) => name.includes(w))) return 4.5
-  if (d.length >= 3 && [c.phone, c.secondaryPhone ?? ''].some((p) => digitsOf(p).endsWith(d))) return 5
-  if (d.length >= 3 && [c.phone, c.secondaryPhone ?? ''].some((p) => digitsOf(p).includes(d))) return 6
-  return 7
-}
-
 export async function lookupCustomers(db: Db, input: { q?: string; activeOnly?: boolean; limit?: number }): Promise<CustomerLookupRow[]> {
-  const q = (input.q ?? '').trim().slice(0, 100)
+  const q = (input.q ?? '').trim()
   const limit = Math.min(Math.max(input.limit ?? 12, 1), 30)
-  const where: Prisma.CustomerWhereInput = input.activeOnly ? { status: { not: 'INACTIVE' } } : {}
-  if (q) {
-    const or: Prisma.CustomerWhereInput[] = [
-      { name: { contains: q, mode: 'insensitive' } },
-      { code: { contains: q, mode: 'insensitive' } },
-      { phone: { contains: q, mode: 'insensitive' } },
-      { secondaryPhone: { contains: q, mode: 'insensitive' } },
-    ]
-    // Several words: each must appear in the name, in any order.
-    const words = q.split(/\s+/).filter(Boolean)
-    if (words.length > 1) or.push({ AND: words.map((w) => ({ name: { contains: w, mode: 'insensitive' as const } })) })
-    // "70 123 456", "+961-70-123456" and "70123456" find the same phone: compare digits only.
-    const d = digitsOf(q)
-    if (d.length >= 3) {
-      const rows = await db.$queryRaw<{ id: string }[]>`
-        SELECT id FROM customers
-        WHERE regexp_replace(phone, '\\D', '', 'g') LIKE ${`%${d}%`}
-           OR regexp_replace(coalesce(secondary_phone, ''), '\\D', '', 'g') LIKE ${`%${d}%`}
-        LIMIT 200`
-      if (rows.length) or.push({ id: { in: rows.map((r) => r.id) } })
-    }
-    where.OR = or
-  }
+  const matches = q ? await searchCustomerIds(db, q, { activeOnly: input.activeOnly, limit }) : null
   const found = await db.customer.findMany({
-    where,
-    take: q ? 120 : limit,
-    orderBy: q ? { name: 'asc' } : { updatedAt: 'desc' },
-    select: { id: true, code: true, name: true, phone: true, secondaryPhone: true, address: true, status: true, area: { select: { name: true } } },
+    where: matches ? { id: { in: matches } } : { deletedAt: null, ...(input.activeOnly ? { status: { not: 'INACTIVE' } } : {}) },
+    take: limit,
+    orderBy: { updatedAt: 'desc' },
+    select: { id: true, code: true, name: true, phone: true, secondaryPhone: true, address: true, city: true, status: true, area: { select: { name: true } } },
   })
-  const picked = (q ? [...found].sort((a, b) => rank(a, q) - rank(b, q) || a.name.localeCompare(b.name) || a.code.localeCompare(b.code)) : found).slice(0, limit)
+  const picked = matches ? found.sort((a, b) => matches.indexOf(a.id) - matches.indexOf(b.id)) : found
   if (picked.length === 0) return []
   const ids = picked.map((c) => c.id)
   const [orders, waiting] = await Promise.all([
@@ -92,7 +49,7 @@ export async function lookupCustomers(db: Db, input: { q?: string; activeOnly?: 
   const waitOf = new Map(waiting.map((w) => [w.customerId, w._count._all]))
   return picked.map((c) => ({
     id: c.id, code: c.code, name: c.name, phone: c.phone, secondaryPhone: c.secondaryPhone, address: c.address,
-    area: c.area?.name ?? null, status: c.status, openOrders: openOf.get(c.id) ?? 0, goodsWaiting: waitOf.get(c.id) ?? 0,
+    area: c.area?.name ?? c.city ?? null, status: c.status, openOrders: openOf.get(c.id) ?? 0, goodsWaiting: waitOf.get(c.id) ?? 0,
   }))
 }
 
@@ -126,8 +83,9 @@ export async function customerReceivingContext(db: Db, customerId: string) {
       packageBagNumber: true, externalDocumentNumber: true, receivedAt: true, merchantOrderId: true, customerOrderId: true, customerParcelSeq: true,
       merchant: { select: { id: true, code: true, name: true } },
       goodsType: { select: { name: true } },
-      shipment: { select: { id: true, shipmentNumber: true, status: true, load: { select: { loadNumber: true } } } },
-      lines: { orderBy: { sortOrder: 'asc' }, select: { id: true, customerId: true, pieces: true, weightKg: true, description: true, merchant: { select: { name: true } }, shipment: { select: { id: true, shipmentNumber: true, status: true, load: { select: { loadNumber: true } } } } } },
+      customerOrder: { select: { customerId: true, orderNumber: true } },
+      shipment: { select: { id: true, shipmentNumber: true, status: true, method: true, load: { select: { loadNumber: true } } } },
+      lines: { orderBy: { sortOrder: 'asc' }, select: { id: true, customerId: true, pieces: true, weightKg: true, description: true, merchantOrderId: true, customerOrderId: true, customerOrder: { select: { orderNumber: true } }, merchant: { select: { id: true, code: true, name: true } }, shipment: { select: { id: true, shipmentNumber: true, status: true, method: true, load: { select: { loadNumber: true } } } } } },
     },
   })
 
@@ -140,18 +98,27 @@ export async function customerReceivingContext(db: Db, customerId: string) {
     const stage: 'INCOMPLETE' | 'WAITING' | 'IN_SHIPMENT' | 'SHIPPED' =
       shipped ? 'SHIPPED' : shipments.length > 0 ? 'IN_SHIPMENT' : r.status === 'INCOMPLETE' ? 'INCOMPLETE' : 'WAITING'
     const weight = shared ? (own.every((l) => l.weightKg != null) ? own.reduce((t, l) => t + Number(l.weightKg), 0).toFixed(3) : null) : num(r.weightKg)
+    // The order of this customer's own goods: on their line of a shared carton, otherwise on the carton if it is theirs.
+    const linkedLine = own.find((l) => l.customerOrderId)
+    const cartonOrder = r.customerOrder?.customerId === customerId ? r : null
+    const orderIds = {
+      merchantOrderId: linkedLine ? linkedLine.merchantOrderId : cartonOrder?.merchantOrderId ?? null,
+      customerOrderId: linkedLine ? linkedLine.customerOrderId : cartonOrder?.customerOrderId ?? null,
+      orderNumber: linkedLine ? linkedLine.customerOrder?.orderNumber ?? null : cartonOrder?.customerOrder?.orderNumber ?? null,
+    }
+    const ownMerchants = own.map((l) => l.merchant ?? r.merchant)
     return {
       id: r.id, receivingNumber: r.receivingNumber, status: r.status, stage, shared,
       description: shared ? (own.map((l) => l.description).filter(Boolean).join(' · ') || r.description) : r.description,
-      merchant: r.merchant, goodsType: r.goodsType?.name ?? null,
+      merchant: ownMerchants[0] ?? r.merchant, goodsType: r.goodsType?.name ?? null,
       parcels: shared ? null : r.parcels,
       pieces: shared ? own.reduce((t, l) => t + l.pieces, 0) : r.pieces,
       weightKg: weight,
       packageBagNumber: r.packageBagNumber, externalDocumentNumber: r.externalDocumentNumber,
-      receivedAt: r.receivedAt.toISOString(), merchantOrderId: r.merchantOrderId, customerOrderId: r.customerOrderId,
+      receivedAt: r.receivedAt.toISOString(), ...orderIds,
       /** Per-customer parcel numbers of this receiving (#first–#last); null on another customer's shared carton. */
       parcelNumbers: r.customerId === customerId ? { from: r.customerParcelSeq, to: r.customerParcelSeq + Math.max(r.parcels, 1) - 1 } : null,
-      shipments: shipments.map((s) => ({ id: s.id, shipmentNumber: s.shipmentNumber, status: s.status, loadNumber: s.load?.loadNumber ?? null })),
+      shipments: shipments.map((s) => ({ id: s.id, shipmentNumber: s.shipmentNumber, status: s.status, method: s.method, loadNumber: s.load?.loadNumber ?? null })),
       /** Weight can be confirmed here only on the customer's own (not shared) carton still missing it. */
       canConfirmWeight: !shared && r.status === 'INCOMPLETE' && r.customerId === customerId,
     }
@@ -169,8 +136,19 @@ export async function customerReceivingContext(db: Db, customerId: string) {
       },
     },
   })
-  const byMerchantOrder = new Map<string, typeof goods>()
-  for (const g of goods) if (g.merchantOrderId) byMerchantOrder.set(g.merchantOrderId, [...(byMerchantOrder.get(g.merchantOrderId) ?? []), g])
+  // The goods that count for one merchant order (or, with null, for the order itself). In a shared carton linked customer
+  // by customer, only the customer's lines of that very merchant order count.
+  const linesOf = new Map(receivings.map((r) => [r.id, r.lines.filter((l) => l.customerId === customerId && l.customerOrderId)]))
+  const goodsFor = (orderId: string, merchantOrderId: string | null) => goods.filter((g) => g.customerOrderId === orderId).flatMap((g) => {
+    const linked = linesOf.get(g.id) ?? []
+    if (linked.length === 0) return g.merchantOrderId === merchantOrderId ? [g] : []
+    const lines = linked.filter((l) => l.merchantOrderId === merchantOrderId)
+    if (lines.length === 0) return []
+    return [{
+      ...g, pieces: lines.reduce((t, l) => t + l.pieces, 0),
+      weightKg: lines.every((l) => l.weightKg != null) ? lines.reduce((t, l) => t + Number(l.weightKg), 0).toFixed(3) : null,
+    }]
+  })
 
   const summarize = (got: typeof goods) => {
     const weighed = got.filter((g) => g.weightKg != null)
@@ -189,25 +167,17 @@ export async function customerReceivingContext(db: Db, customerId: string) {
     closed: o.status === 'COMPLETED' || o.status === 'CANCELLED',
     /** Goods received for the order directly (no merchant order). An order needs no merchant order to receive goods. */
     direct: (() => {
-      const got = goods.filter((g) => g.customerOrderId === o.id && !g.merchantOrderId)
+      const got = goodsFor(o.id, null)
       return { ...summarize(got), receivingNumbers: got.map((g) => g.receivingNumber) }
     })(),
     merchantOrders: o.merchantOrders.map((mo) => {
-      const got = byMerchantOrder.get(mo.id) ?? []
-      const weighed = got.filter((g) => g.weightKg != null)
+      const got = goodsFor(o.id, mo.id)
       return {
         id: mo.id, merchantOrderNumber: mo.merchantOrderNumber, description: mo.description, status: mo.status,
         stage: merchantOrderStage(mo.status), merchant: mo.merchant,
         expectedArrivalDate: mo.expectedArrivalDate?.toISOString().slice(0, 10) ?? null,
         actualArrivalDate: mo.actualArrivalDate?.toISOString().slice(0, 10) ?? null,
-        received: {
-          receivings: got.length,
-          parcels: got.reduce((t, g) => t + (g.parcels ?? 0), 0),
-          pieces: got.reduce((t, g) => t + g.pieces, 0),
-          weightKg: weighed.length ? weighed.reduce((t, g) => t + Number(g.weightKg), 0).toFixed(3) : null,
-          missingWeight: got.length - weighed.length,
-          notShipped: got.filter((g) => g.stage === 'INCOMPLETE' || g.stage === 'WAITING').length,
-        },
+        received: summarize(got),
         receivingNumbers: got.map((g) => g.receivingNumber),
       }
     }),
@@ -217,7 +187,7 @@ export async function customerReceivingContext(db: Db, customerId: string) {
     where: { customerId },
     orderBy: { createdAt: 'desc' },
     take: 100,
-    select: { id: true, shipmentNumber: true, status: true, method: true, parcels: true, weightKg: true, packageBagNumber: true, createdAt: true, load: { select: { loadNumber: true } } },
+    select: { id: true, shipmentNumber: true, status: true, method: true, parcels: true, weightKg: true, packageBagNumber: true, createdAt: true, load: { select: { loadNumber: true } }, customerOrder: { select: { orderNumber: true } }, merchant: { select: { name: true } } },
   })
 
   const openMerchantOrders = orderRows.filter((o) => !o.closed).flatMap((o) => o.merchantOrders).filter((m) => m.stage !== 'SHIPPED')
@@ -236,6 +206,14 @@ export async function customerReceivingContext(db: Db, customerId: string) {
     /** The first per-customer parcel number the next receiving will take (#1, #2, … run on per customer). */
     nextParcelNumber: await nextCustomerParcelNumber(db, customerId),
     goods,
-    shipments: shipments.map((s) => ({ id: s.id, shipmentNumber: s.shipmentNumber, status: s.status, method: s.method, parcels: s.parcels, weightKg: num(s.weightKg), packageBagNumber: s.packageBagNumber, createdAt: s.createdAt.toISOString(), loadNumber: s.load?.loadNumber ?? null })),
+    shipments: shipments.map((s) => {
+      const from = goods.find((g) => g.shipments.some((x) => x.id === s.id))
+      return {
+        id: s.id, shipmentNumber: s.shipmentNumber, status: s.status, method: s.method, parcels: s.parcels, weightKg: num(s.weightKg),
+        packageBagNumber: s.packageBagNumber, createdAt: s.createdAt.toISOString(), loadNumber: s.load?.loadNumber ?? null,
+        merchant: from?.merchant?.name ?? s.merchant?.name ?? null, orderNumber: s.customerOrder?.orderNumber ?? from?.orderNumber ?? null,
+        receivingNumber: from?.receivingNumber ?? null,
+      }
+    }),
   }
 }

@@ -698,6 +698,12 @@ model ReceivingLine {
   /// The merchant the goods on this line came from. Null inherits the parent receiving's merchant.
   merchantId        String?    @map("merchant_id") @db.Uuid
   merchant          Merchant?  @relation("ReceivingLineMerchant", fields: [merchantId], references: [id])
+  /// Shared carton: the order this customer's goods belong to (each customer has their own). Null on a carton of one
+  /// customer, where the receiving itself carries the order.
+  merchantOrderId   String?        @map("merchant_order_id") @db.Uuid
+  merchantOrder     MerchantOrder? @relation("ReceivingLineMerchantOrder", fields: [merchantOrderId], references: [id])
+  customerOrderId   String?        @map("customer_order_id") @db.Uuid
+  customerOrder     CustomerOrder? @relation("ReceivingLineCustomerOrder", fields: [customerOrderId], references: [id])
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -705,6 +711,8 @@ model ReceivingLine {
 
   @@index([receivingId])
   @@index([customerId])
+  @@index([merchantOrderId])
+  @@index([customerOrderId])
   @@map("receiving_lines")
 }
 
@@ -1318,6 +1326,7 @@ model CustomerOrder {
 
   merchantOrders MerchantOrder[]
   receivings     Receiving[]     @relation("ReceivingCustomerOrder")
+  receivingLines ReceivingLine[] @relation("ReceivingLineCustomerOrder")
   shipments      Shipment[]      @relation("ShipmentCustomerOrder")
 
   @@index([customerId])
@@ -1358,7 +1367,8 @@ model MerchantOrder {
   createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  receivings Receiving[] @relation("ReceivingMerchantOrder")
+  receivings     Receiving[]     @relation("ReceivingMerchantOrder")
+  receivingLines ReceivingLine[] @relation("ReceivingLineMerchantOrder")
 
   @@index([customerOrderId])
   @@index([customerId])

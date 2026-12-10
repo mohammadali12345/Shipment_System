@@ -61,7 +61,8 @@ export function useCreateReceiving() {
     onSuccess: (result) => {
       if (result.mode === 'online') {
         queryClient.invalidateQueries({ queryKey: ['receivings'] })
-        queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(result.customerId) })
+        // A shared carton changes the goods and orders of every customer in it.
+        queryClient.invalidateQueries({ queryKey: ['customer'] })
       }
     },
   })

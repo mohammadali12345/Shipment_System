@@ -275,19 +275,19 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       where: { id },
       select: {
         customerId: true,
-        merchantOrders: {
-          select: { receivings: { select: { shipment: { select: { id: true } }, lines: { select: { shipment: { select: { id: true } } } } } } },
-        },
-        shipments: { select: { id: true } },
+        // Every receiving of the order carries the order link, with or without a merchant order.
+        receivings: { select: { shipment: { select: { id: true, customerId: true } }, lines: { select: { shipment: { select: { id: true, customerId: true } } } } } },
+        shipments: { select: { id: true, customerId: true } },
       },
     })
     if (!order) throw new AppError('ORDER_NOT_FOUND', 'Customer order not found.', 404)
 
     // Every shipment of the order: whole receivings, single lines of shared receivings, and shipments linked directly.
+    // Another customer's part of a shared carton is never on this customer's invoice.
     const shipmentIds = [...new Set([
-      ...order.merchantOrders.flatMap((mo) => mo.receivings).flatMap((rx) => [rx.shipment?.id, ...rx.lines.map((l) => l.shipment?.id)]),
-      ...order.shipments.map((s) => s.id),
-    ].filter((sid): sid is string => sid != null))]
+      ...order.receivings.flatMap((rx) => [rx.shipment, ...rx.lines.map((l) => l.shipment)]),
+      ...order.shipments,
+    ].flatMap((s) => (s && s.customerId === order.customerId ? [s.id] : [])))]
     if (shipmentIds.length === 0) {
       throw new AppError('NO_SHIPMENTS', 'This order has no shipped receivings yet. Ship the goods first.', 422)
     }

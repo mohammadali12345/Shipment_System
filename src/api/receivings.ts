@@ -19,6 +19,9 @@ export interface ReceivingLineInput {
   goodsInvoiceValue?: string
   noGoodsValue?: boolean
   goodsCurrencyId: string
+  /** Shared carton: the order this customer's goods belong to. */
+  merchantOrderId?: string | null
+  customerOrderId?: string | null
 }
 
 export interface CreateReceivingInput {
@@ -43,6 +46,8 @@ export interface CreateReceivingInput {
   packageBagNumber?: string
   referenceAirportNumber?: string
   clientMutationId?: string
+  /** Refuse with POSSIBLE_DUPLICATE when the same goods seem to be recorded already. */
+  duplicateCheck?: boolean
   /** Link this receiving to an open merchant order (pre-arrival order fulfilment). */
   merchantOrderId?: string | null
   /** Customer order linked directly (no merchant order). */

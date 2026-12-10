@@ -42,35 +42,42 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
   )
 
   const receivings = await prisma.receiving.findMany({
-    where: { customerOrderId: { in: orderIds } },
-    select: { id: true, customerOrderId: true, shipment: { select: { id: true } }, lines: { select: { shipment: { select: { id: true } } } } },
+    where: { OR: [{ customerOrderId: { in: orderIds } }, { lines: { some: { customerOrderId: { in: orderIds } } } }] },
+    select: { id: true, customerOrderId: true, shipment: { select: { id: true } }, lines: { select: { customerId: true, customerOrderId: true, shipment: { select: { id: true } } } } },
   })
   const directShipments = await prisma.shipment.findMany({
     where: { customerOrderId: { in: orderIds } },
     select: { id: true, customerOrderId: true },
   })
 
-  const orderOf = new Map<string, string>() // reference id (receiving / shipment / order) → order id
+  // A shared carton can belong to a different order for each customer, so goods are looked up by receiving and customer.
+  const goodsOrder = new Map<string, string>()
+  const orderOf = new Map<string, string>() // reference id (goods cost / shipment / collection / order) → order id
   for (const id of orderIds) orderOf.set(id, id)
   for (const r of receivings) {
-    const orderId = r.customerOrderId!
-    orderOf.set(r.id, orderId)
+    for (const l of r.lines) if (l.customerOrderId && orderCustomer.has(l.customerOrderId)) goodsOrder.set(`${r.id}|${l.customerId}`, l.customerOrderId)
+    const orderId = r.customerOrderId
+    if (!orderId || !orderCustomer.has(orderId)) continue
+    goodsOrder.set(`${r.id}|${orderCustomer.get(orderId)}`, orderId)
     if (r.shipment) orderOf.set(r.shipment.id, orderId)
     for (const l of r.lines) if (l.shipment) orderOf.set(l.shipment.id, orderId)
   }
   for (const s of directShipments) orderOf.set(s.id, s.customerOrderId!)
 
   const receivingIds = receivings.map((r) => r.id)
-  const shipmentIds = [...orderOf.keys()].filter((k) => !orderIds.includes(k) && !receivingIds.includes(k))
+  const shipmentIds = [...orderOf.keys()].filter((k) => !orderIds.includes(k))
   const collections = shipmentIds.length
     ? await prisma.collection.findMany({ where: { shipmentId: { in: shipmentIds } }, select: { id: true, shipmentId: true } })
     : []
   for (const c of collections) orderOf.set(c.id, orderOf.get(c.shipmentId!)!)
   // Additional goods costs (posted against the adjustment) belong to the order of their receiving.
   const adjustments = receivingIds.length
-    ? await prisma.goodsCostAdjustment.findMany({ where: { receivingId: { in: receivingIds } }, select: { id: true, receivingId: true } })
+    ? await prisma.goodsCostAdjustment.findMany({ where: { receivingId: { in: receivingIds } }, select: { id: true, receivingId: true, customerId: true } })
     : []
-  for (const a of adjustments) orderOf.set(a.id, orderOf.get(a.receivingId)!)
+  for (const a of adjustments) {
+    const orderId = goodsOrder.get(`${a.receivingId}|${a.customerId}`)
+    if (orderId) orderOf.set(a.id, orderId)
+  }
 
   const base = await prisma.ledgerEntry.findMany({
     where: {
@@ -84,14 +91,14 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[]): Prom
         { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, type: 'COLLECTION' },
       ],
     },
-    select: { id: true, type: true, referenceId: true, debit: true, credit: true, currencyId: true, currency: { select: { code: true } }, reversedByEntry: { select: { id: true } }, account: { select: { customerId: true } } },
+    select: { id: true, type: true, referenceType: true, referenceId: true, debit: true, credit: true, currencyId: true, currency: { select: { code: true } }, reversedByEntry: { select: { id: true } }, account: { select: { customerId: true } } },
   })
 
   type Acc = { code: string; goods: ReturnType<typeof d>; commission: ReturnType<typeof d>; shipping: ReturnType<typeof d>; charged: ReturnType<typeof d>; paid: ReturnType<typeof d> }
   const sums = new Map<string, Map<string, Acc>>()
   for (const e of base) {
     if (e.reversedByEntry) continue // cancelled by a reversal
-    const orderId = orderOf.get(e.referenceId!)
+    const orderId = e.referenceType === 'RECEIVING' ? goodsOrder.get(`${e.referenceId}|${e.account.customerId}`) : orderOf.get(e.referenceId!)
     if (!orderId) continue
     if (e.account.customerId !== orderCustomer.get(orderId)) continue // another customer's part of a shared receiving
     const perCurrency = sums.get(orderId) ?? new Map<string, Acc>()

@@ -248,6 +248,9 @@ export interface ApiReceivingLine {
   noGoodsValue?: boolean
   goodsCurrencyId: string
   sortOrder: number
+  /** Shared carton: the order this customer's goods belong to. */
+  customerOrder?: { id: string; orderNumber: string } | null
+  merchantOrder?: { id: string; merchantOrderNumber: string } | null
   shipment?: { id: string; shipmentNumber: string; status: string; finalShippingCharge?: string | null; shippingRatePerKg?: string | null } | null
 }
 
@@ -293,6 +296,9 @@ export interface ApiReceivingListItem {
   goodsCurrency: ApiCurrency
   shipment?: { id: string; shipmentNumber: string; status: string } | null
   lines?: ApiReceivingLine[]
+  /** The order the whole carton belongs to (detail only). On a shared carton see the lines. */
+  customerOrder?: { id: string; orderNumber: string } | null
+  merchantOrder?: { id: string; merchantOrderNumber: string } | null
 }
 
 export type ApiReceivingDetail = ApiReceivingListItem

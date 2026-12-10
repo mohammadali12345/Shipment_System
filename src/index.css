@@ -1286,6 +1286,12 @@ tr:focus-within .row-actions,
     max-width: calc(100vw - 24px);
   }
 }
+@media (min-width: 768px) {
+  .ui-drawer-panel.is-xl {
+    width: min(1120px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+  }
+}
 .ui-drawer-body {
   flex: 1 1 auto;
   min-width: 0;
@@ -1488,5 +1494,230 @@ textarea:focus:not(:focus-visible) {
 @media (prefers-reduced-motion: reduce) {
   .workspace-tab::after {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   ADD GOODS — steps, blocks, choices and the summary beside the form
+   ========================================================================== */
+.rg-layout {
+  display: grid;
+  gap: 1.75rem;
+  align-items: start;
+}
+.rg-summary {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .rg-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .rg-summary {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 1.125rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-muted);
+  }
+}
+.rg-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.rg-step {
+  position: relative;
+}
+.rg-step:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 17px;
+  right: calc(50% + 24px);
+  left: calc(-50% + 24px);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-border);
+  transition: background-color var(--motion-base) var(--ease-out);
+}
+.rg-step.is-done::before,
+.rg-step.is-current::before {
+  background: var(--color-brand-primary);
+}
+.rg-step button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-text-muted);
+}
+.rg-step button:disabled {
+  cursor: not-allowed;
+}
+.rg-step-dot {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 2px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  transition: background-color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+}
+.rg-step button:not(:disabled):hover .rg-step-dot {
+  border-color: var(--color-brand-primary);
+}
+.rg-step-label {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.rg-step.is-done .rg-step-dot {
+  border-color: var(--color-brand-primary);
+  color: var(--color-brand-primary);
+}
+.rg-step.is-current button {
+  color: var(--color-text-primary);
+}
+.rg-step.is-current .rg-step-dot {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-primary);
+  color: #fff;
+  box-shadow: var(--shadow-focus);
+}
+@keyframes rg-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.rg-step-body {
+  animation: rg-step-in var(--motion-base) var(--ease-out);
+}
+form > .rg-step-body {
+  margin-top: 1.75rem;
+}
+.rg-block {
+  padding: 1.125rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+}
+.rg-already {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg);
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+.rg-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: left;
+  transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+}
+.rg-option:hover {
+  border-color: var(--color-brand-primary);
+  background: var(--color-surface-hover);
+}
+.rg-option.is-chosen {
+  border-color: var(--color-brand-primary);
+  background: var(--accent-ops-bg);
+}
+.rg-radio {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 999px;
+  transition: border-width var(--motion-fast) var(--ease-out);
+}
+.rg-option.is-chosen .rg-radio {
+  border-width: 5px;
+  border-color: var(--color-brand-primary);
+}
+.rg-chip {
+  min-height: 30px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+}
+.rg-chip:hover {
+  border-color: var(--color-brand-primary);
+}
+.rg-chip.is-on {
+  border-color: var(--color-brand-primary);
+  background: var(--accent-ops-bg);
+  color: var(--color-text-primary);
+}
+.rg-use {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.3rem;
+  min-height: 34px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--color-brand-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-brand-link);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.rg-use:hover,
+.rg-use.is-on {
+  background: var(--color-brand-primary);
+  color: #fff;
+}
+.rg-use.is-quiet {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+}
+.rg-use.is-quiet:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+}
+.rg-big {
+  height: 52px;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+@media (max-width: 480px) {
+  .rg-step-label {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg-step-body {
+    animation: none;
   }
 }

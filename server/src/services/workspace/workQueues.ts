@@ -40,6 +40,7 @@ export const ORDER_QUEUES = {
   'nothing-received': {
     status: { in: ['OPEN', 'IN_PROGRESS'] },
     receivings: { none: {} },
+    receivingLines: { none: {} },
   },
 } satisfies Record<string, Prisma.CustomerOrderWhereInput>
 export type OrderQueue = keyof typeof ORDER_QUEUES

@@ -12,6 +12,7 @@ import { financialTransaction, isUniqueViolation, lockRow } from '../finance/con
 import { assertCustomerCanBeChargedIn } from '../finance/ledger.js'
 import { parseMoneyInput } from '../../utils/moneyString.js'
 import { postedSharedShares } from '../finance/goodsPlan.js'
+import { resolveGoodsOrder } from './goodsOrder.js'
 
 function buildReceivingWhere(
   input: PaginationParams & {
@@ -154,6 +155,8 @@ export async function getReceivingDetail(prisma: PrismaClient, id: string) {
           customer: { select: { id: true, code: true, name: true, phone: true } },
           goodsType: { select: { id: true, name: true } },
           goodsCurrency: { select: { id: true, code: true, symbol: true } },
+          customerOrder: { select: { id: true, orderNumber: true } },
+          merchantOrder: { select: { id: true, merchantOrderNumber: true } },
           shipment: {
             select: {
               id: true, shipmentNumber: true, status: true,
@@ -163,6 +166,8 @@ export async function getReceivingDetail(prisma: PrismaClient, id: string) {
         },
       },
       createdBy: { select: { id: true, name: true, email: true } },
+      customerOrder: { select: { id: true, orderNumber: true } },
+      merchantOrder: { select: { id: true, merchantOrderNumber: true } },
     },
   })
   if (!receiving) throw new AppError('RECEIVING_NOT_FOUND', 'Receiving not found.', 404)
@@ -189,6 +194,9 @@ export type ReceivingLineInput = {
   goodsCurrencyId: string
   /** The merchant of this line's goods. Null or absent = the receiving's merchant. */
   merchantId?: string | null
+  /** Shared carton: the order this customer's goods belong to. */
+  merchantOrderId?: string | null
+  customerOrderId?: string | null
 }
 
 /** Reads a typed total (e.g. "1,250.50") without accepting a negative or a malformed number. */
@@ -221,6 +229,8 @@ export async function createReceiving(
     referenceAirportNumber?: string
     createdById: string
     clientMutationId?: string
+    /** Refuse goods that look already recorded (POSSIBLE_DUPLICATE) instead of saving them a second time. */
+    duplicateCheck?: boolean
     /** Pre-arrival order fulfilment: links this receiving to one merchant order. */
     merchantOrderId?: string | null
     /** The customer order these goods belong to, when there is no merchant order (owner request 9 Dec 2026). */
@@ -290,32 +300,61 @@ export async function createReceiving(
       }
     }
 
-    // Acceptance audit D1: goods can only fill a merchant order of the same merchant.
-    let customerOrderId: string | null = input.customerOrderId ?? null
-    if (input.merchantOrderId) {
-      const merchantOrder = await tx.merchantOrder.findUnique({ where: { id: input.merchantOrderId }, select: { merchantId: true, customerOrderId: true } })
-      if (!merchantOrder) throw new AppError('MERCHANT_ORDER_NOT_FOUND', 'The merchant order was not found.', 404)
-      if (merchantOrder.merchantId !== input.merchantId) {
-        throw new AppError('MERCHANT_ORDER_MISMATCH', 'This merchant order belongs to another merchant. Choose a merchant order of the merchant who sent the goods.', 422)
+    // The order the goods belong to: one for the whole carton, or one per customer on a shared carton (on the lines).
+    const customerOrderId = await resolveGoodsOrder(tx, {
+      merchantOrderId: input.merchantOrderId, customerOrderId: input.customerOrderId,
+      merchantId: input.merchantId, customerIds: input.merchantOrderId ? linesToCreate.map((l) => l.customerId) : [headerCustomerId],
+    })
+    const lineOrders: Array<string | null> = []
+    const orderOfCustomer = new Map<string, string | null>()
+    const linkedLines = linesToCreate.some((l) => l.merchantOrderId || l.customerOrderId)
+    if (linkedLines && customerOrderId) {
+      throw new AppError('ORDER_MISMATCH', 'Choose the order for each customer, or one order for the whole carton, not both.', 422)
+    }
+    for (const line of linesToCreate) {
+      const orderId = await resolveGoodsOrder(tx, {
+        merchantOrderId: line.merchantOrderId, customerOrderId: line.customerOrderId,
+        merchantId: line.merchantId ?? input.merchantId, customerIds: [line.customerId],
+      })
+      // The customer's goods money in one carton is one sum, so it can only count for one order.
+      if (linkedLines && orderOfCustomer.has(line.customerId) && orderOfCustomer.get(line.customerId) !== orderId) {
+        throw new AppError('ONE_ORDER_PER_CARTON', 'A customer’s goods in one carton must belong to one order. Record the other order’s goods separately.', 422)
       }
-      if (customerOrderId && customerOrderId !== merchantOrder.customerOrderId) {
-        throw new AppError('ORDER_MISMATCH', 'This merchant order belongs to another customer order.', 422)
-      }
-      customerOrderId = merchantOrder.customerOrderId
-    } else if (customerOrderId) {
-      // A customer order without merchant orders: the goods must be this customer's and the order still open.
-      const order = await tx.customerOrder.findUnique({ where: { id: customerOrderId }, select: { customerId: true, status: true, orderNumber: true } })
-      if (!order) throw new AppError('CUSTOMER_ORDER_NOT_FOUND', 'The customer order was not found.', 404)
-      if (order.customerId !== headerCustomerId) {
-        throw new AppError('CUSTOMER_ORDER_MISMATCH', `Order ${order.orderNumber} belongs to another customer. Choose one of this customer's orders.`, 422)
-      }
-      if (order.status === 'CANCELLED' || order.status === 'COMPLETED') {
-        throw new AppError('CUSTOMER_ORDER_CLOSED', `Order ${order.orderNumber} is ${order.status === 'CANCELLED' ? 'cancelled' : 'completed'}. Choose an open order.`, 422)
-      }
+      orderOfCustomer.set(line.customerId, orderId)
+      lineOrders.push(orderId)
     }
 
     // Lock the customer row so concurrent receivings for the same customer serialize here.
     await lockRow(tx, 'customers', headerCustomerId)
+
+    if (input.clientMutationId) {
+      // The same request sent twice at once: the second one waited for the lock and now sees the first one's goods.
+      const existing = await tx.receiving.findUnique({ where: { clientMutationId: input.clientMutationId } })
+      if (existing) return existing
+    }
+    if (input.duplicateCheck) {
+      // Two cartons with different bag numbers are different goods, so they are never a duplicate.
+      const same = await tx.receiving.findFirst({
+        where: {
+          customerId: headerCustomerId, merchantId: input.merchantId, parcels: input.parcels, pieces: input.pieces, weightKg: cleanWeight,
+          ...(input.packageBagNumber ? { packageBagNumber: null } : {}),
+          OR: [
+            { createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+            ...(input.externalDocumentNumber ? [{ externalDocumentNumber: { equals: input.externalDocumentNumber, mode: 'insensitive' as const } }] : []),
+          ],
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, receivingNumber: true },
+      })
+      if (same) {
+        throw new AppError(
+          'POSSIBLE_DUPLICATE',
+          `${same.receivingNumber} already has the same customer, merchant, cartons (${input.parcels}), pieces (${input.pieces}) and ${cleanWeight == null ? 'no weight' : `weight (${Number(cleanWeight)} kg)`}. Save again only if this is another delivery.`,
+          409,
+          { receivingId: same.id, receivingNumber: same.receivingNumber },
+        )
+      }
+    }
 
     // Per-customer parcel numbers run on: a receiving of 3 parcels takes numbers #1–#3, the next one starts at #4
     // (owner request 9 Dec 2026). customerParcelSeq is the first number of the receiving's range.
@@ -370,6 +409,8 @@ export async function createReceiving(
           noGoodsValue: lineNoGoodsValue,
           goodsCurrencyId: line.goodsCurrencyId,
           merchantId: line.merchantId && line.merchantId !== input.merchantId ? line.merchantId : null,
+          merchantOrderId: line.merchantOrderId ?? null,
+          customerOrderId: lineOrders[i],
           sortOrder: i,
         },
       })
@@ -606,6 +647,7 @@ export async function createShipmentFromReceiving(
         shipmentNumber,
         receivingId: setReceivingId,
         receivingLineId: line.id,
+        customerOrderId: line.customerOrderId,
         customerId: line.customerId,
         merchantId: receiving.merchantId,
         method: input.method,

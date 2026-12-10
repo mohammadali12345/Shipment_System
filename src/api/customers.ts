@@ -58,7 +58,22 @@ export interface CustomerLookupRow {
 export type MerchantOrderStage = 'PENDING' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'SHIPPED'
 export type GoodsStage = 'INCOMPLETE' | 'WAITING' | 'IN_SHIPMENT' | 'SHIPPED'
 
-export interface ReceivingContextShipmentRef { id: string; shipmentNumber: string; status: string; loadNumber: string | null }
+export interface ReceivingContextShipmentRef { id: string; shipmentNumber: string; status: string; method: string; loadNumber: string | null }
+
+export interface ReceivingContextShipment {
+  id: string
+  shipmentNumber: string
+  status: string
+  method: string
+  parcels: number
+  weightKg: string | null
+  packageBagNumber: string | null
+  createdAt: string
+  loadNumber: string | null
+  merchant: string | null
+  orderNumber: string | null
+  receivingNumber: string | null
+}
 
 export interface ReceivingContextGoods {
   id: string
@@ -78,6 +93,7 @@ export interface ReceivingContextGoods {
   merchantOrderId: string | null
   /** The customer order the goods belong to (directly or through a merchant order). */
   customerOrderId: string | null
+  orderNumber: string | null
   /** This customer's parcel numbers on the entry (#from–#to); null on another customer's shared carton. */
   parcelNumbers: { from: number; to: number } | null
   shipments: ReceivingContextShipmentRef[]
@@ -117,7 +133,7 @@ export interface CustomerReceivingContext {
   /** The first parcel number the next entry for this customer takes (numbers run on per customer). */
   nextParcelNumber: number
   goods: ReceivingContextGoods[]
-  shipments: Array<{ id: string; shipmentNumber: string; status: string; method: string; parcels: number; weightKg: string | null; packageBagNumber: string | null; createdAt: string; loadNumber: string | null }>
+  shipments: ReceivingContextShipment[]
 }
 
 export const customersApi = {

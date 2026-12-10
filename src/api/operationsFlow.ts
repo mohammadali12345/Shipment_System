@@ -190,7 +190,7 @@ export interface DriverRecommendation {
 export interface CustomerMoneySummary {
   customerId: string
   amountsVisible: boolean
-  currencies: Array<{ currencyId: string; currency: string; status: 'CLEAR' | 'OWES' | 'IN_CREDIT'; balance?: string; goodsOwed?: string; shippingAtDoor?: string; unusedCredit?: string }>
+  currencies: Array<{ currencyId: string; currency: string; status: 'CLEAR' | 'OWES' | 'IN_CREDIT'; goodsUnpaid: boolean; balance?: string; goodsOwed?: string; shippingAtDoor?: string; unusedCredit?: string }>
 }
 
 export interface GoodsCostAdjustment {

@@ -12,7 +12,7 @@ interface RightDrawerProps {
   subtitle?: string
   children: ReactNode
   footer?: ReactNode
-  width?: 'default' | 'wide'
+  width?: 'default' | 'wide' | 'xl'
 }
 
 export function DrawerFooterActions({
@@ -89,6 +89,7 @@ export function RightDrawer({ open, onClose, title, subtitle, children, footer, 
         className={cn(
           'ui-drawer-panel drawer-panel-enter border-l border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-drawer)]',
           width === 'wide' && 'is-wide',
+          width === 'xl' && 'is-xl',
         )}
       >
         <div className="sc-overlay-head flex shrink-0 items-start justify-between border-b border-[var(--color-border)] px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4">

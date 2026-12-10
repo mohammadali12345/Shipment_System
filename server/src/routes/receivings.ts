@@ -39,6 +39,8 @@ const createReceivingSchema = z.object({
   packageBagNumber: zOptionalText(MAX_REFERENCE, 'The package number'),
   referenceAirportNumber: zOptionalText(MAX_REFERENCE, 'The reference number'),
   clientMutationId: z.string().max(128).optional(),
+  /** Refuse with POSSIBLE_DUPLICATE when the same goods seem to be recorded already (the form asks, then sends false). */
+  duplicateCheck: z.boolean().optional(),
   /** Link this receiving to an open merchant order (pre-arrival order fulfilment). */
   merchantOrderId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   /** Link to a customer order directly (an order does not need a merchant order). */
@@ -55,6 +57,9 @@ const createReceivingSchema = z.object({
     goodsCurrencyId: z.string().uuid(),
     /** Acceptance audit D10: the merchant this line's goods came from (null = the receiving's merchant). */
     merchantId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+    /** Shared carton: the order this customer's goods belong to. */
+    merchantOrderId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
+    customerOrderId: z.preprocess(emptyToNull, z.string().uuid().nullable().optional()),
   })).min(1).max(50).optional(),
 })
 
@@ -200,7 +205,7 @@ export async function receivingRoutes(app: FastifyInstance) {
     // After shipment creation, cascade status through the merchant/customer order hierarchy
     const receiving = await app.prisma.receiving.findUnique({
       where: { id },
-      select: { merchantOrderId: true, customerOrderId: true },
+      select: { id: true, merchantOrderId: true, customerOrderId: true },
     })
     if (receiving) await syncOrdersOfReceiving(app.prisma, receiving)
     return serialize(shipment)

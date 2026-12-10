@@ -7,6 +7,7 @@ import { getAccountBalance } from '../finance/ledger.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { getOutstandingCustomerIds } from '../finance/customerBalance.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
+import { searchCustomerIds } from './customerSearch.js'
 import { allocateCustomerCredit, leftAtDoor } from '../customer/customerCredit.js'
 
 /** `CURRENT` means every customer that is not archived (Active, On Hold and Blocked). */
@@ -35,13 +36,7 @@ export async function listCustomers(
     where.status = { not: 'INACTIVE' }
   }
   if (input.areaId) where.areaId = input.areaId
-  if (input.search) {
-    where.OR = [
-      { name: { contains: input.search, mode: 'insensitive' } },
-      { code: { contains: input.search, mode: 'insensitive' } },
-      { phone: { contains: input.search, mode: 'insensitive' } },
-    ]
-  }
+  if (input.search) where.AND = [{ id: { in: await searchCustomerIds(prisma, input.search) } }]
 
   if (input.balanceFilter) {
     const outstandingIds = await getOutstandingCustomerIds(prisma)

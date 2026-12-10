@@ -1,6 +1,6 @@
 import { checkFee, postTransferFee, type FeeBorneBy } from '../finance/transferFee.js'
 import {
-  type Prisma,
+  Prisma,
   type PrismaClient,
   CustomerOrderStatus,
   MerchantOrderStatus,
@@ -16,6 +16,7 @@ import { nextNumber } from '../numberSequence.js'
 import { createLedgerEntry, ensureCustomerAccount } from '../finance/ledger.js'
 import { assertInternalCashboxAccount } from '../finance/cashbox.js'
 import { financialTransaction, lockRow } from '../finance/concurrency.js'
+import { postedSharedShares } from '../finance/goodsPlan.js'
 import { refreshOrderPayments } from './orderPayment.js'
 import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
@@ -103,6 +104,7 @@ export async function getCustomerOrderDetail(prisma: Tx, id: string) {
             select: {
               id: true,
               receivingNumber: true,
+              receivedAt: true,
               createdAt: true,
               goodsInvoiceValue: true,
               goodsFundedAmount: true,
@@ -148,7 +150,39 @@ export async function getCustomerOrderDetail(prisma: Tx, id: string) {
     },
   })
   if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
-  return order
+
+  // Shared cartons linked customer by customer: only this customer's own part of the carton, as a row of its own.
+  const own = await prisma.receivingLine.findMany({
+    where: { customerOrderId: id },
+    orderBy: [{ createdAt: 'asc' }, { sortOrder: 'asc' }],
+    include: {
+      merchant: { select: { id: true, name: true } },
+      shipment: { select: { id: true, shipmentNumber: true, status: true, finalShippingCharge: true, deliveryFee: true, shippingCurrencyId: true, shippingCurrency: { select: { id: true, code: true, symbol: true } } } },
+      goodsCurrency: { select: { id: true, code: true, symbol: true } },
+      receiving: { include: { merchant: { select: { id: true, name: true } }, lines: { orderBy: { sortOrder: 'asc' } } } },
+    },
+  })
+  const rows = own.map((l) => {
+    const r = l.receiving
+    const share = postedSharedShares(r)?.find((x) => x.lineId === l.id)
+    return {
+      merchantOrderId: l.merchantOrderId,
+      row: {
+        id: r.id, receivingNumber: r.receivingNumber, createdAt: r.createdAt, receivedAt: r.receivedAt, status: r.status,
+        description: l.description ?? r.description, pieces: l.pieces, customerParcelSeq: r.customerParcelSeq, merchant: l.merchant ?? r.merchant,
+        goodsInvoiceValue: l.goodsInvoiceValue, noGoodsValue: l.noGoodsValue,
+        goodsFundedAmount: share ? new Prisma.Decimal(share.funded.toFixed(2)) : null,
+        goodsCommissionAmount: share ? new Prisma.Decimal(share.commission.toFixed(2)) : null,
+        goodsCommissionRate: r.goodsCommissionRate, goodsResponsibility: r.goodsResponsibility, goodsPaymentStatus: r.goodsPaymentStatus, goodsPostedAt: r.goodsPostedAt,
+        parcels: r.parcels, weightKg: l.weightKg, goodsCurrencyId: l.goodsCurrencyId, goodsCurrency: l.goodsCurrency, shipment: l.shipment,
+      },
+    }
+  })
+  return {
+    ...order,
+    merchantOrders: order.merchantOrders.map((mo) => ({ ...mo, receivings: [...mo.receivings, ...rows.filter((x) => x.merchantOrderId === mo.id).map((x) => x.row)] })),
+    receivings: [...order.receivings, ...rows.filter((x) => !x.merchantOrderId).map((x) => x.row)],
+  }
 }
 
 /** Customer orders are always in US dollars (owner request 9 Dec 2026). */
@@ -166,10 +200,10 @@ export async function deleteCustomerOrder(prisma: PrismaClient, id: string, user
     await lockRow(tx, 'customer_orders', id)
     const order = await tx.customerOrder.findUnique({
       where: { id },
-      include: { merchantOrders: { select: { id: true, _count: { select: { receivings: true } } } }, _count: { select: { receivings: true, shipments: true } } },
+      include: { merchantOrders: { select: { id: true, _count: { select: { receivings: true } } } }, _count: { select: { receivings: true, receivingLines: true, shipments: true } } },
     })
     if (!order) throw new AppError('NOT_FOUND', 'Customer order not found.', 404)
-    const goods = order._count.receivings + order.merchantOrders.reduce((t, m) => t + m._count.receivings, 0)
+    const goods = order._count.receivings + order._count.receivingLines + order.merchantOrders.reduce((t, m) => t + m._count.receivings, 0)
     if (goods > 0) throw new AppError('ORDER_HAS_GOODS', `Order ${order.orderNumber} already has goods received. It cannot be deleted; cancel it instead.`, 422)
     if (order._count.shipments > 0) throw new AppError('ORDER_HAS_SHIPMENTS', `Order ${order.orderNumber} has shipments. It cannot be deleted; cancel it instead.`, 422)
     const money = await tx.ledgerEntry.count({ where: { referenceId: id } })
@@ -184,9 +218,12 @@ export async function deleteCustomerOrder(prisma: PrismaClient, id: string, user
 }
 
 /** After goods are received, confirmed or shipped: move the merchant order (if any) and the customer order on. */
-export async function syncOrdersOfReceiving(prisma: Tx, receiving: { merchantOrderId: string | null; customerOrderId?: string | null }) {
-  if (receiving.merchantOrderId) await syncMerchantOrderStatus(prisma, receiving.merchantOrderId)
-  else if (receiving.customerOrderId) await syncCustomerOrderStatus(prisma, receiving.customerOrderId)
+export async function syncOrdersOfReceiving(prisma: Tx, receiving: { id: string; merchantOrderId: string | null; customerOrderId?: string | null }) {
+  // On a shared carton each customer's line can belong to its own order.
+  const lines = await prisma.receivingLine.findMany({ where: { receivingId: receiving.id, customerOrderId: { not: null } }, select: { merchantOrderId: true, customerOrderId: true } })
+  const links = [receiving, ...lines]
+  for (const id of new Set(links.map((l) => l.merchantOrderId))) if (id) await syncMerchantOrderStatus(prisma, id)
+  for (const id of new Set(links.filter((l) => !l.merchantOrderId).map((l) => l.customerOrderId))) if (id) await syncCustomerOrderStatus(prisma, id)
 }
 
 // ─── Customer Order mutations ─────────────────────────────────────────────────
@@ -604,11 +641,16 @@ export async function syncMerchantOrderStatus(prisma: Tx, merchantOrderId: strin
       status: true,
       customerOrderId: true,
       receivings: { select: { id: true, status: true } },
+      receivingLines: { select: { id: true, weightKg: true, shipment: { select: { id: true } } } },
     },
   })
   if (!mo) return
 
-  const receivings = mo.receivings
+  // A customer's line of a shared carton counts like a carton of its own.
+  const receivings = [
+    ...mo.receivings,
+    ...mo.receivingLines.map((l) => ({ id: l.id, status: l.shipment ? ReceivingStatus.SHIPMENT_CREATED : l.weightKg == null ? ReceivingStatus.INCOMPLETE : ReceivingStatus.RECEIVED })),
+  ]
   let newStatus: MerchantOrderStatus
 
   if (receivings.length === 0) {
@@ -651,6 +693,7 @@ export async function syncCustomerOrderStatus(prisma: Tx, customerOrderId: strin
       status: true,
       merchantOrders: { select: { status: true } },
       receivings: { where: { merchantOrderId: null }, select: { shipment: { select: { status: true } }, lines: { select: { shipment: { select: { status: true } } } } } },
+      receivingLines: { where: { merchantOrderId: null }, select: { shipment: { select: { status: true } } } },
     },
   })
   if (!co) return
@@ -660,10 +703,11 @@ export async function syncCustomerOrderStatus(prisma: Tx, customerOrderId: strin
   if (merchantOrders.length === 0) {
     // An order without merchant orders follows the goods linked to it directly. Nobody can say from here that all
     // the goods have come, so it stays In progress until shipping starts; staff complete it by hand.
-    if (co.receivings.length === 0) return
-    const shipmentsOf = (r: (typeof co.receivings)[number]) => [r.shipment, ...r.lines.map((l) => l.shipment)].flatMap((x) => (x ? [x.status as string] : []))
+    const goods = [...co.receivings, ...co.receivingLines.map((l) => ({ shipment: l.shipment, lines: [] as Array<{ shipment: { status: string } | null }> }))]
+    if (goods.length === 0) return
+    const shipmentsOf = (r: (typeof goods)[number]) => [r.shipment, ...r.lines.map((l) => l.shipment)].flatMap((x) => (x ? [x.status as string] : []))
     const SHIPPED = new Set(['LOADING', 'ON_THE_WAY', 'ARRIVED', 'READY_FOR_DELIVERY', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'])
-    const anyShipped = co.receivings.some((r) => shipmentsOf(r).some((st) => SHIPPED.has(st)))
+    const anyShipped = goods.some((r) => shipmentsOf(r).some((st) => SHIPPED.has(st)))
     const next = anyShipped ? CustomerOrderStatus.PARTIALLY_SHIPPED : CustomerOrderStatus.IN_PROGRESS
     if (next !== co.status) await prisma.customerOrder.update({ where: { id: customerOrderId }, data: { status: next } })
     return
