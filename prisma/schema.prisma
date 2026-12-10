@@ -384,6 +384,7 @@ model User {
   receivingsCreated         Receiving[]             @relation("ReceivingCreatedBy")
   shipmentsCreated          Shipment[]              @relation("ShipmentCreatedBy")
   loadsCreated              Load[]                  @relation("LoadCreatedBy")
+  depotLoads                Load[]                  @relation("LoadDepotAssignee")
   collectionsCreated        Collection[]            @relation("CollectionCreatedBy")
   expensesCreated           Expense[]               @relation("ExpenseCreatedBy")
   settlementsCreated        Settlement[]            @relation("SettlementCreatedBy")
@@ -642,6 +643,7 @@ model Driver {
   plannedShipments  Shipment[]   @relation("ShipmentPlannedDriver")
   collections       Collection[]
   expenses          Expense[]
+  depotBatches      DepotBatch[]
 
   @@map("drivers")
 }
@@ -894,6 +896,9 @@ model Load {
   /// Owner decision 4 Dec 2026: goods leave the depot only through a recorded handover. True on every load created
   /// from that release on; older loads keep false (handover required only once the depot starts counting them).
   depotHandoverRequired Boolean        @default(false) @map("depot_handover_required")
+  /// The depot worker the supervisor asked to receive and count this load (a task; it gives no extra right).
+  depotAssigneeId       String?        @map("depot_assignee_id") @db.Uuid
+  depotAssignee         User?          @relation("LoadDepotAssignee", fields: [depotAssigneeId], references: [id], onDelete: SetNull)
   clientMutationId      String?        @unique @map("client_mutation_id")
   version               Int            @default(1)
   depotChecks           DepotCheck[]
@@ -963,6 +968,7 @@ model Delivery {
   version                 Int                    @default(1)
 
   collections Collection[]
+  batchLines  DepotBatchLine[]
 
   @@index([driverId])
   @@index([plannedDriverId])
@@ -1855,4 +1861,57 @@ model GoodsCostAdjustment {
   @@index([receivingId])
   @@index([customerId])
   @@map("goods_cost_adjustments")
+}
+
+enum DepotBatchStatus {
+  PREPARED
+  HANDED_OVER
+  CANCELLED
+}
+
+enum ReturnCondition {
+  GOOD
+  DAMAGED
+  INCOMPLETE
+}
+
+/// Goods the depot groups for one driver: prepared first, then handed over once with the exact cartons.
+model DepotBatch {
+  id             String           @id @default(uuid()) @db.Uuid
+  batchNumber    String           @unique @map("batch_number")
+  driverId       String           @map("driver_id") @db.Uuid
+  driver         Driver           @relation(fields: [driverId], references: [id])
+  status         DepotBatchStatus @default(PREPARED)
+  note           String?
+  preparedById   String?          @map("prepared_by_id") @db.Uuid
+  preparedAt     DateTime         @default(now()) @map("prepared_at") @db.Timestamptz
+  handedOverById String?          @map("handed_over_by_id") @db.Uuid
+  handedOverAt   DateTime?        @map("handed_over_at") @db.Timestamptz
+  cancelledAt    DateTime?        @map("cancelled_at") @db.Timestamptz
+
+  lines DepotBatchLine[]
+
+  @@index([driverId])
+  @@index([status])
+  @@map("depot_batches")
+}
+
+/// One delivery in a batch: the carton numbers that left, and how they came back (if they did).
+model DepotBatchLine {
+  id              String           @id @default(uuid()) @db.Uuid
+  batchId         String           @map("batch_id") @db.Uuid
+  batch           DepotBatch       @relation(fields: [batchId], references: [id])
+  deliveryId      String           @map("delivery_id") @db.Uuid
+  delivery        Delivery         @relation(fields: [deliveryId], references: [id])
+  cartons         Int[]            @default([])
+  returnedAt      DateTime?        @map("returned_at") @db.Timestamptz
+  returnedById    String?          @map("returned_by_id") @db.Uuid
+  /// Null while the goods are out, or when they came back but the depot did not record their condition yet.
+  returnCondition ReturnCondition? @map("return_condition")
+  returnCartons   Int?             @map("return_cartons")
+  returnNote      String?          @map("return_note")
+
+  @@unique([batchId, deliveryId])
+  @@index([deliveryId])
+  @@map("depot_batch_lines")
 }

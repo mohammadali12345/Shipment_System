@@ -24,7 +24,9 @@ type Tab = 'coming' | 'waiting' | 'done'
  * each shipment and adds the shipping charge to each customer.
  */
 
-function ArrivalAction({ load, label }: { load: ApiLoadListItem; label: string }) {
+type ActionLoad = Pick<ApiLoadListItem, 'id' | 'loadNumber' | 'status'> & { _count?: { shipments?: number } }
+
+export function ArrivalAction({ load, label }: { load: ActionLoad; label: string }) {
   const { showToast } = useApp()
   const { can } = useAuth()
   const processArrival = useProcessLoadArrival(load.id)
@@ -62,7 +64,7 @@ function ArrivalAction({ load, label }: { load: ApiLoadListItem; label: string }
 }
 
 /** After check-in: Start Unloading, then Ready for Delivery. Drivers can only be assigned once it is Ready. */
-function StageAction({ load }: { load: ApiLoadListItem }) {
+export function StageAction({ load }: { load: ActionLoad }) {
   const { showToast } = useApp()
   const { can } = useAuth()
   const updateStatus = useUpdateLoadStatus(load.id)

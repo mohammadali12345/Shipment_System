@@ -1,6 +1,8 @@
 import { currencyCodeMap } from '../../utils/responseCache.js'
 import type { PrismaClient, UserRole } from '@prisma/client'
 import type { Permission } from '../../auth/permissions.js'
+import { goodsMoneyHidden } from '../../auth/moneyVisibility.js'
+import { depotTasks } from '../operations/depotViews.js'
 import { money } from '../../utils/decimal.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { getDriverMoney } from '../finance/driverMoney.js'
@@ -229,7 +231,8 @@ export async function getTodayOverview(
     : null
 
   // Today's income, expenses and net — for Finance and anyone with expenses:read.
-  const todayFinanceP = can('expenses:read')
+  // Depot staff record their own expenses but never see company income or net (owner, 10 Dec 2026).
+  const todayFinanceP = can('expenses:read') && !goodsMoneyHidden(permissions)
     ? (async () => {
         const todayStart = startOfBusinessDay()
         const [incomeRows, expenseRows, fees] = await Promise.all([
@@ -287,7 +290,7 @@ export type AppAlert = { id: string; level: 'danger' | 'warning' | 'info'; text:
  * Real alerts for the bell, worked out from live data and limited by permission.
  * Nothing here is invented: every line is a count of records that need a person.
  */
-export async function getAlerts(prisma: PrismaClient, role: UserRole, permissions: Permission[]): Promise<AppAlert[]> {
+export async function getAlerts(prisma: PrismaClient, role: UserRole, permissions: Permission[], userId?: string): Promise<AppAlert[]> {
   if (role === 'DRIVER') return []
   const can = (p: Permission) => permissions.includes(p)
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -314,6 +317,8 @@ export async function getAlerts(prisma: PrismaClient, role: UserRole, permission
       if (toProcess > 0) alerts.push({ id: 'loads-arrived', level: 'warning', text: `${plural(toProcess, 'load has', 'loads have')} arrived and not been processed`, to: '/work/lebanon?queue=to-check-in' })
       const notReady = await prisma.load.count({ where: { status: { in: ['ARRIVED', 'UNLOADING'] }, arrivalProcessedAt: { not: null } } })
       if (notReady > 0) alerts.push({ id: 'loads-not-ready', level: 'warning', text: `${plural(notReady, 'load is', 'loads are')} checked in but not yet Ready for Delivery`, to: '/work/lebanon?queue=to-unload' })
+      // Depot: missing goods, loads not verified, late loads and deliveries, returned goods (same counts as the Depot page).
+      for (const t of await depotTasks(prisma, permissions, userId)) if (t.alert) alerts.push({ id: `depot-${t.key}`, ...t.alert, to: t.to })
     }
     }),
     group(async (alerts) => {

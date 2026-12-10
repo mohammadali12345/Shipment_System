@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requirePermission } from '../middleware/auth.js'
+import { goodsMoneyHidden } from '../auth/moneyVisibility.js'
 import { assertPermissionGranted } from '../auth/permissions.js'
 import { optionalText } from '../utils/optionalText.js'
 import { parsePagination, parseSearch } from '../utils/pagination.js'
@@ -276,7 +277,10 @@ export async function loadRoutes(app: FastifyInstance) {
 
   app.get('/:id', { preHandler: [app.authenticate, requirePermission('loads:read')] }, async (request) => {
     const { id } = request.params as { id: string }
-    return serialize(await shipmentLoadService.getLoadDetail(app.prisma, id))
+    const load = await shipmentLoadService.getLoadDetail(app.prisma, id)
+    // Depot staff see the load and its goods, not what the load costs or earns (the profit figures are hidden in app.ts).
+    if (goodsMoneyHidden(request.authUser!.permissions)) return serialize({ ...load, expenses: [], derived: { ...load.derived, expensesByCurrency: [] } })
+    return serialize(load)
   })
 
   app.patch('/:id', { preHandler: [app.authenticate, requirePermission('loads:write')] }, async (request) => {

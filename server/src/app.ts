@@ -1,3 +1,4 @@
+import { goodsMoneyHidden, hideGoodsMoney } from './auth/moneyVisibility.js'
 import { randomUUID } from 'node:crypto'
 
 import Fastify from 'fastify'
@@ -207,6 +208,9 @@ export async function buildApp() {
   app.addHook('onResponse', async (request, reply) => {
     if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS' && reply.statusCode < 400) clearSummaryCache()
   })
+
+  // Depot and Lebanon staff never receive goods costs, merchant money, commission or profit, whatever the endpoint.
+  app.addHook('preSerialization', async (request, _reply, payload) => (request.authUser && goodsMoneyHidden(request.authUser.permissions) ? hideGoodsMoney(payload) : payload))
 
   // Answers from the API are never stored by browsers or shared caches (they may hold private data).
   app.addHook('onSend', async (request, reply) => {

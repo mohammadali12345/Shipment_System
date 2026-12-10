@@ -14,7 +14,7 @@ import { env } from '../../config/env.js'
 
 export type Tx = Prisma.TransactionClient
 
-export type LockableTable = 'deliveries' | 'receivings' | 'loads' | 'accounts' | 'shipments' | 'invoices' | 'users' | 'customers' | 'customer_orders'
+export type LockableTable = 'deliveries' | 'receivings' | 'loads' | 'accounts' | 'shipments' | 'invoices' | 'users' | 'customers' | 'customer_orders' | 'depot_batches'
 
 /** Locks one row until the transaction ends. Does nothing if the row does not exist. */
 export async function lockRow(tx: Tx, table: LockableTable, id: string): Promise<void> {
@@ -27,6 +27,7 @@ export async function lockRow(tx: Tx, table: LockableTable, id: string): Promise
     case 'invoices': await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${id}::uuid FOR UPDATE`; return
     case 'users': await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`; return
     case 'customers': await tx.$queryRaw`SELECT id FROM customers WHERE id = ${id}::uuid FOR UPDATE`; return
+    case 'depot_batches': await tx.$queryRaw`SELECT id FROM depot_batches WHERE id = ${id}::uuid FOR UPDATE`; return
     case 'customer_orders': await tx.$queryRaw`SELECT id FROM customer_orders WHERE id = ${id}::uuid FOR UPDATE`; return
   }
 }

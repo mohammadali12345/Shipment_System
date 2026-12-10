@@ -225,8 +225,8 @@ export async function deliveryRoutes(app: FastifyInstance) {
 
   // Driver suggestions (assist only). Registered before /:id.
   app.post('/recommend-drivers', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {
-    const body = z.object({ deliveryIds: z.array(z.string().uuid()).min(1).max(200) }).parse(request.body)
-    return serialize(await recommendDrivers(app.prisma, body.deliveryIds))
+    const body = z.object({ deliveryIds: z.array(z.string().uuid()).max(200).default([]), shipmentIds: z.array(z.string().uuid()).max(200).default([]) }).refine((b) => b.deliveryIds.length + b.shipmentIds.length > 0, 'Select at least one delivery or shipment.').parse(request.body)
+    return serialize(await recommendDrivers(app.prisma, body.deliveryIds, body.shipmentIds))
   })
 
   // What the driver collects at the door (dispatch sets FULL; a manager approves anything less, with a reason).

@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import type { Permission } from '../../auth/permissions.js'
+import { businessDate, dbDateFromDay } from '../../utils/businessDay.js'
 import { getOutstandingAccountIdsPaginated } from '../finance/accountBalance.js'
 import { listDriverMoneyOverview } from '../finance/driverFinance.js'
 
@@ -64,10 +65,29 @@ export const DELIVERY_QUEUES = {
   out: { deliveryStatus: { in: ['ASSIGNED', 'OUT_FOR_DELIVERY'] } },
   /** Need a new plan or a decision. */
   exceptions: { deliveryStatus: { in: ['FAILED', 'DELAYED', 'RESCHEDULED', 'RETURNED'] } },
+  /** Delivery monitoring (depot page): where every delivery stands. */
+  pending: { deliveryStatus: { in: ['READY', 'ASSIGNED', 'DELAYED', 'RESCHEDULED'] } },
+  dispatched: { deliveryStatus: 'OUT_FOR_DELIVERY' },
+  delivered: { deliveryStatus: 'DELIVERED' },
+  failed: { deliveryStatus: 'FAILED' },
+  returned: { deliveryStatus: { in: ['RETURNED', 'CANCELLED'] } },
   /** Delivered with money still owed on the delivery (office payments are shown per row). */
   'delivered-unpaid': { deliveryStatus: 'DELIVERED', paymentStatus: { in: ['UNPAID', 'PARTIAL'] } },
 } satisfies Record<string, Prisma.DeliveryWhereInput>
 export type DeliveryQueue = keyof typeof DELIVERY_QUEUES
+
+/** Delayed, past the planned (or rescheduled) day, or out for more than a day. Worked out at the moment it is asked. */
+export function lateDeliveries(now = new Date()): Prisma.DeliveryWhereInput {
+  const today = dbDateFromDay(businessDate(now))
+  return {
+    OR: [
+      { deliveryStatus: 'DELAYED' },
+      { deliveryStatus: 'OUT_FOR_DELIVERY', outForDeliveryAt: { lt: new Date(now.getTime() - 86400000) } },
+      { deliveryStatus: 'RESCHEDULED', rescheduledFor: { lt: today } },
+      { deliveryStatus: { in: ['READY', 'ASSIGNED'] }, plannedDeliveryDate: { lt: today } },
+    ],
+  }
+}
 
 export interface QueueSummary {
   key: string
@@ -86,7 +106,7 @@ export const receivingQueueWhere = (q?: string) => (isKey(RECEIVING_QUEUES, q) ?
 export const shipmentQueueWhere = (q?: string) => (isKey(SHIPMENT_QUEUES, q) ? (SHIPMENT_QUEUES[q] as Prisma.ShipmentWhereInput) : undefined)
 export const orderQueueWhere = (q?: string) => (isKey(ORDER_QUEUES, q) ? (ORDER_QUEUES[q] as Prisma.CustomerOrderWhereInput) : undefined)
 export const loadQueueWhere = (q?: string) => (isKey(LOAD_QUEUES, q) ? (LOAD_QUEUES[q] as Prisma.LoadWhereInput) : undefined)
-export const deliveryQueueWhere = (q?: string) => (isKey(DELIVERY_QUEUES, q) ? (DELIVERY_QUEUES[q] as Prisma.DeliveryWhereInput) : undefined)
+export const deliveryQueueWhere = (q?: string) => (q === 'late' ? lateDeliveries() : isKey(DELIVERY_QUEUES, q) ? (DELIVERY_QUEUES[q] as Prisma.DeliveryWhereInput) : undefined)
 
 /** Counts for one area's queues, only those the person may read. */
 export async function getWorkSummary(prisma: PrismaClient, area: WorkArea, permissions: readonly Permission[], role?: string): Promise<QueueSummary[]> {

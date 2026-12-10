@@ -10,8 +10,13 @@ type Db = Prisma.TransactionClient | PrismaClient
  * the driver's configured service areas, how many deliveries he already has in the same area(s), his total open
  * workload, and whether he is active. No distances or availability are invented.
  */
-export async function recommendDrivers(db: Db, deliveryIds: string[]) {
-  const deliveries = await db.delivery.findMany({ where: { id: { in: deliveryIds } }, select: { id: true, areaId: true, plannedDriverId: true, area: { select: { name: true } } } })
+export async function recommendDrivers(db: Db, deliveryIds: string[], shipmentIds: string[] = []) {
+  // Before arrival there is no delivery yet: the customer's own area is used.
+  const notArrived = shipmentIds.length ? await db.shipment.findMany({ where: { id: { in: shipmentIds } }, select: { id: true, plannedDriverId: true, customer: { select: { areaId: true, area: { select: { name: true } } } } } }) : []
+  const deliveries = [
+    ...await db.delivery.findMany({ where: { id: { in: deliveryIds } }, select: { id: true, areaId: true, plannedDriverId: true, area: { select: { name: true } } } }),
+    ...notArrived.map((s) => ({ id: s.id, plannedDriverId: s.plannedDriverId, areaId: s.customer.areaId, area: s.customer.area })),
+  ]
   const areaIds = [...new Set(deliveries.map((d) => d.areaId).filter((x): x is string => Boolean(x)))]
   const drivers = await db.driver.findMany({
     where: { status: 'ACTIVE' },

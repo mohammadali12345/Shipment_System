@@ -14,7 +14,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
   // Real alerts for the bell, limited by permission.
   app.get('/alerts', { preHandler: [app.authenticate] }, async (request) => {
     const { role, permissions } = request.authUser!
-    return serialize({ data: await cachedSummary(`alerts:${who(request.authUser!)}`, ttl, () => getAlerts(app.prisma, role, permissions)) })
+    return serialize({ data: await cachedSummary(`alerts:${request.authUser!.id}:${who(request.authUser!)}`, ttl, () => getAlerts(app.prisma, role, permissions, request.authUser!.id)) })
   })
 
   // What this person needs to see first, limited to what their permissions allow.

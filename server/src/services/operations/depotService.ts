@@ -1,5 +1,6 @@
 import type { DepotCheckStatus, DepotIssueKind, Prisma, PrismaClient } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
+import { resolveEffectivePermissions } from '../../auth/resolvePermissions.js'
 import { AppError } from '../../utils/errors.js'
 import { nextNumber } from '../numberSequence.js'
 import { lockRow, lockRows } from '../finance/concurrency.js'
@@ -8,8 +9,8 @@ import { lockRow, lockRows } from '../finance/concurrency.js'
  * Depot (Lebanon warehouse) work, kept apart from physical arrival and from money (3 Dec 2026):
  *  - Arrival (loadService.processLoadArrival) records that the load came in and creates the deliveries and charges.
  *  - Verification here records, per shipment, how many cartons the depot actually counted, and any missing, damaged,
- *    unexpected or mismatched goods. A load is "verified" only when every shipment is checked and no discrepancy is
- *    still open (open issues must be escalated to a supervisor or resolved). Example: 277 expected, 27 checked →
+ *    unexpected or mismatched goods. A load is "verified" only when every shipment is checked and every
+ *    discrepancy is resolved by a supervisor (10 Dec 2026). Example: 277 expected, 27 checked →
  *    verified 27, remaining 250 — never "verified".
  *  - Goods handover: the depot confirms which deliveries' goods physically left with which driver. The same goods can
  *    never be with two drivers; a driver cannot start a delivery whose goods were not handed over (on loads the depot
@@ -31,26 +32,36 @@ function statusOf(expected: number, received: number, damaged: number): DepotChe
   return 'RECEIVED'
 }
 
-/** One load's verification picture: expected vs counted cartons, per shipment, and the open discrepancies. */
-export async function getDepotLoad(db: Db, loadId: string) {
-  const load = await db.load.findUnique({
-    where: { id: loadId },
+/**
+ * The carton numbers of a shipment: the customer's own running parcel numbers (#4–#6) when the shipment is that
+ * customer's whole receiving, otherwise 1..n inside the shipment.
+ */
+export const cartonSource = { parcels: true, customerId: true, receiving: { select: { customerId: true, customerParcelSeq: true, parcels: true } } } as const
+export function cartonRange(s: { parcels: number; customerId: string; receiving: { customerId: string; customerParcelSeq: number; parcels: number } | null }) {
+  const own = s.receiving && s.receiving.customerId === s.customerId && s.receiving.parcels === s.parcels
+  const from = own ? s.receiving!.customerParcelSeq : 1
+  return { from, to: from + Math.max(1, s.parcels) - 1, customerNumbers: Boolean(own) }
+}
+
+const depotLoadSelect = {
+  id: true, loadNumber: true, method: true, status: true, origin: true, destination: true, carrierName: true, transportReference: true,
+  departureDate: true, estimatedArrivalDate: true, actualArrivalDate: true, arrivalLocation: true, arrivalProcessedAt: true, verifiedAt: true, verifiedById: true,
+  depotAssignee: { select: { id: true, name: true } },
+  shipments: {
+    orderBy: { shipmentNumber: 'asc' },
     select: {
-      id: true, loadNumber: true, method: true, status: true, origin: true, destination: true, carrierName: true, transportReference: true,
-      estimatedArrivalDate: true, actualArrivalDate: true, arrivalLocation: true, arrivalProcessedAt: true, verifiedAt: true,
-      shipments: {
-        orderBy: { shipmentNumber: 'asc' },
-        select: {
-          id: true, shipmentNumber: true, parcels: true, packageBagNumber: true, weightKg: true,
-          customer: { select: { id: true, code: true, name: true } },
-          delivery: { select: { id: true, deliveryNumber: true, deliveryStatus: true, driver: { select: { id: true, name: true } }, plannedDriver: { select: { id: true, name: true } }, goodsHandedOverAt: true } },
-          depotCheck: true,
-        },
-      },
-      depotIssues: { orderBy: { reportedAt: 'desc' } },
+      id: true, shipmentNumber: true, packageBagNumber: true, weightKg: true, pieces: true, description: true, ...cartonSource,
+      goodsType: { select: { name: true } },
+      plannedDriver: { select: { id: true, name: true } },
+      customer: { select: { id: true, code: true, name: true, phone: true, secondaryPhone: true, address: true, city: true, locationNotes: true, areaId: true, area: { select: { name: true } } } },
+      delivery: { select: { id: true, deliveryNumber: true, deliveryStatus: true, driver: { select: { id: true, name: true } }, plannedDriver: { select: { id: true, name: true } }, goodsHandedOverAt: true } },
+      depotCheck: true,
     },
-  })
-  if (!load) throw new AppError('LOAD_NOT_FOUND', 'Load not found.', 404)
+  },
+  depotIssues: { orderBy: { reportedAt: 'desc' } },
+} satisfies Prisma.LoadSelect
+
+function toDepotLoad(load: Prisma.LoadGetPayload<{ select: typeof depotLoadSelect }>) {
   let expected = 0, verified = 0, missing = 0, damaged = 0, uncheckedParcels = 0, checkedShipments = 0
   for (const s of load.shipments) {
     expected += s.parcels
@@ -64,28 +75,36 @@ export async function getDepotLoad(db: Db, loadId: string) {
   const openIssues = load.depotIssues.filter((i) => i.status === 'OPEN').length
   return {
     ...load,
+    shipments: load.shipments.map(({ receiving, ...s }) => ({ ...s, cartons: cartonRange({ ...s, receiving }) })),
     counts: {
       expectedParcels: expected, verifiedParcels: verified, remainingParcels: uncheckedParcels, missingParcels: missing, damagedParcels: damaged,
-      shipments: load.shipments.length, checkedShipments, openIssues,
+      shipments: load.shipments.length, customers: new Set(load.shipments.map((s) => s.customer.id)).size, checkedShipments, openIssues,
+      escalatedIssues: load.depotIssues.filter((i) => i.status === 'ESCALATED').length,
       unexpected: load.depotIssues.filter((i) => i.kind === 'UNEXPECTED' && i.status !== 'RESOLVED').reduce((t, i) => t + i.parcels, 0),
     },
     verificationState: load.verifiedAt ? 'VERIFIED' : checkedShipments === 0 ? (load.arrivalProcessedAt ? 'NOT_STARTED' : 'NOT_ARRIVED') : 'IN_PROGRESS',
   }
 }
 
-/** Loads the depot should see: on the way (expected) and arrived but not yet verified. */
+/** One load's verification picture: expected vs counted cartons, per shipment, and the discrepancies. */
+export async function getDepotLoad(db: Db, loadId: string) {
+  const load = await db.load.findUnique({ where: { id: loadId }, select: depotLoadSelect })
+  if (!load) throw new AppError('LOAD_NOT_FOUND', 'Load not found.', 404)
+  return toDepotLoad(load)
+}
+
+/** Loads the depot should see: on the way (expected), arrived but not yet verified, verified lately, or with an unresolved discrepancy. */
 export async function listDepotLoads(db: Db) {
   const loads = await db.load.findMany({
-    where: { OR: [{ status: 'ON_THE_WAY' }, { status: { in: [...ARRIVED_STATES] }, verifiedAt: null }, { verifiedAt: { gte: new Date(Date.now() - 3 * 86400000) } }] },
+    where: { OR: [{ status: 'ON_THE_WAY' }, { status: { in: [...ARRIVED_STATES] }, verifiedAt: null }, { verifiedAt: { gte: new Date(Date.now() - 3 * 86400000) } }, { depotIssues: { some: { status: { not: 'RESOLVED' } } } }] },
     orderBy: [{ estimatedArrivalDate: 'asc' }, { loadNumber: 'asc' }],
-    select: { id: true },
+    select: depotLoadSelect,
   })
-  const out = []
-  for (const l of loads) {
-    const d = await getDepotLoad(db, l.id)
-    out.push({ id: d.id, loadNumber: d.loadNumber, method: d.method, status: d.status, carrierName: d.carrierName, transportReference: d.transportReference, estimatedArrivalDate: d.estimatedArrivalDate, actualArrivalDate: d.actualArrivalDate, arrivalLocation: d.arrivalLocation, verifiedAt: d.verifiedAt, verificationState: d.verificationState, counts: d.counts })
-  }
-  return out
+  return loads.map((l) => {
+    const { shipments, depotIssues: _issues, ...d } = toDepotLoad(l)
+    // Small searchable text so the list can be filtered by customer, code, phone, shipment or bag number.
+    return { ...d, searchText: shipments.map((s) => [s.shipmentNumber, s.packageBagNumber, s.customer.name, s.customer.code, s.customer.phone].filter(Boolean).join(' ')).join(' | ').toLowerCase() }
+  })
 }
 
 async function assertArrived(tx: Tx, loadId: string) {
@@ -177,7 +196,7 @@ export async function updateDepotIssue(prisma: PrismaClient, input: { issueId: s
   })
 }
 
-/** Marks the load verified only when every shipment is counted and no discrepancy is still open. */
+/** Marks the load verified only when every shipment is counted and every discrepancy is resolved. */
 export async function completeLoadVerification(prisma: PrismaClient, input: { loadId: string; actorId: string; actorPermissions: readonly string[] }) {
   if (!canVerify(input.actorPermissions)) throw new AppError('FORBIDDEN', 'Only a depot supervisor completes a load verification.', 403)
   return prisma.$transaction(async (tx) => {
@@ -189,8 +208,10 @@ export async function completeLoadVerification(prisma: PrismaClient, input: { lo
     if (unchecked.length) {
       throw new AppError('NOT_ALL_CHECKED', `${view.counts.verifiedParcels} of ${view.counts.expectedParcels} carton(s) verified; ${unchecked.length} shipment(s) (${view.counts.remainingParcels} carton(s)) still to count. The load is not verified.`, 422)
     }
-    if (view.counts.openIssues > 0) {
-      throw new AppError('OPEN_DISCREPANCIES', `${view.counts.openIssues} discrepanc${view.counts.openIssues === 1 ? 'y is' : 'ies are'} still open. Escalate or resolve them before completing the verification.`, 422)
+    // Everything must be accounted for (owner, 10 Dec 2026): an escalated discrepancy still waits for a decision.
+    const waiting = view.counts.openIssues + view.counts.escalatedIssues
+    if (waiting > 0) {
+      throw new AppError('OPEN_DISCREPANCIES', `${waiting} discrepanc${waiting === 1 ? 'y is' : 'ies are'} not resolved yet. A supervisor resolves every one before the verification is completed.`, 422)
     }
     const row = await tx.load.update({ where: { id: input.loadId }, data: { verifiedAt: new Date(), verifiedById: input.actorId } })
     await writeAudit(tx, { userId: input.actorId, action: 'STATUS_CHANGE', entityType: 'Load', entityId: input.loadId, afterJson: { verified: true, counts: view.counts } })
@@ -220,62 +241,215 @@ export async function depotInUse(db: Db, loadId: string | null) {
   return Boolean(load && (load.depotHandoverRequired || load.verifiedAt || load._count.depotChecks > 0))
 }
 
-/** Why the goods of a delivery cannot be handed over now (null = they can). */
-async function handoverBlock(tx: Tx, delivery: { id: string; shipmentId: string; driverId: string | null; deliveryStatus: string; goodsHandedOverAt: Date | null; goodsHandedOverDriverId: string | null; deliveryNumber: string | null }) {
-  const label = delivery.deliveryNumber ?? delivery.id
-  if (!delivery.driverId) return `${label}: no driver is assigned (a planned driver only plans; assign the driver first).`
-  if (!['ASSIGNED', 'DELAYED', 'RESCHEDULED'].includes(delivery.deliveryStatus)) return `${label}: status ${delivery.deliveryStatus.toLowerCase().replace(/_/g, ' ')} does not allow a handover.`
-  if (delivery.goodsHandedOverAt && delivery.goodsHandedOverDriverId && delivery.goodsHandedOverDriverId !== delivery.driverId) return `${label}: the goods are with another driver. Take them back to the depot first.`
-  const check = await tx.depotCheck.findUnique({ where: { shipmentId: delivery.shipmentId } })
-  if (!check) return `${label}: the cartons were not counted at the depot yet.`
-  if (check.status === 'MISSING') return `${label}: the goods are missing at the depot; they cannot be handed over.`
-  if (check.status !== 'RECEIVED') {
-    const open = await tx.depotIssue.findFirst({ where: { shipmentId: delivery.shipmentId, status: { not: 'RESOLVED' } } })
-    if (open) return `${label}: the goods have an unresolved ${open.kind.toLowerCase()} discrepancy (${open.issueNumber}). A supervisor must resolve it first.`
+type HandoverDelivery = Prisma.DeliveryGetPayload<{ include: { shipment: { select: typeof cartonSource } } }>
+const withCartons = { shipment: { select: cartonSource } } as const
+
+/** Cartons of this delivery that are in the depot now: what came back last time, otherwise what was counted at arrival. */
+async function cartonsAtDepot(tx: Tx, deliveryId: string, counted: number) {
+  const last = await tx.depotBatchLine.findFirst({ where: { deliveryId, returnedAt: { not: null } }, orderBy: { returnedAt: 'desc' }, select: { returnCartons: true, returnCondition: true } })
+  return { here: last?.returnCartons ?? counted, returnUnchecked: Boolean(last && !last.returnCondition) }
+}
+
+/** Checks one delivery and works out exactly which cartons leave. Returns the reason when it cannot be handed over. */
+async function planHandover(tx: Tx, d: HandoverDelivery, chosen: number[] | undefined): Promise<{ why: string } | { cartons: number[] }> {
+  const label = d.deliveryNumber ?? d.id
+  if (!d.driverId) return { why: `${label}: no driver is assigned (a planned driver only plans; assign the driver first).` }
+  if (d.goodsHandedOverAt && d.goodsHandedOverDriverId !== d.driverId) return { why: `${label}: the goods are with another driver. Take them back to the depot first.` }
+  if (!['ASSIGNED', 'DELAYED', 'RESCHEDULED'].includes(d.deliveryStatus)) return { why: `${label}: status ${d.deliveryStatus.toLowerCase().replace(/_/g, ' ')} does not allow a handover.` }
+  const check = await tx.depotCheck.findUnique({ where: { shipmentId: d.shipmentId } })
+  if (!check) return { why: `${label}: the cartons were not counted at the depot yet.` }
+  const { here, returnUnchecked } = await cartonsAtDepot(tx, d.id, check.receivedParcels)
+  if (returnUnchecked) return { why: `${label}: the goods came back from a driver. Record their condition (Returned goods) before they leave again.` }
+  if (here <= 0) return { why: `${label}: the goods are missing at the depot; they cannot be handed over.` }
+  const open = await tx.depotIssue.findFirst({ where: { shipmentId: d.shipmentId, status: { not: 'RESOLVED' } } })
+  if (open) return { why: `${label}: the goods have an unresolved ${open.kind.toLowerCase()} discrepancy (${open.issueNumber}). A supervisor must resolve it first.` }
+  const { from, to } = cartonRange(d.shipment)
+  const all = Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  if (!chosen) {
+    if (here < all.length) return { why: `${label}: only ${here} of ${all.length} cartons are at the depot. Choose which carton numbers leave.` }
+    return { cartons: all }
   }
-  return null
+  const cartons = [...new Set(chosen)].sort((x, y) => x - y)
+  if (cartons.some((c) => c < from || c > to)) return { why: `${label}: its cartons are #${from}–#${to}.` }
+  if (cartons.length !== here) return { why: `${label}: ${here} carton(s) are at the depot but ${cartons.length} were confirmed. Check them again.` }
+  return { cartons }
+}
+
+/** Hands goods to their assigned drivers: one recorded batch per driver (or the prepared batch), all or nothing. */
+async function handOverInTx(tx: Tx, input: { items: Array<{ deliveryId: string; cartons?: number[] }>; actorId: string; batch?: { id: string; driverId: string } }) {
+  const chosen = new Map(input.items.map((i) => [i.deliveryId, i.cartons]))
+  const ids = [...chosen.keys()]
+  if (ids.length === 0) throw new AppError('NOTHING_SELECTED', 'Select the deliveries whose goods are handed over.', 422)
+  // Always lock the batches before the deliveries (the same order as handing over a prepared batch).
+  const waitingIn = (await tx.depotBatch.findMany({ where: { status: 'PREPARED', lines: { some: { deliveryId: { in: ids } } } }, select: { id: true } })).map((b) => b.id)
+  await lockRows(tx, 'depot_batches', waitingIn)
+  await lockRows(tx, 'deliveries', ids)
+  const rows = await tx.delivery.findMany({ where: { id: { in: ids } }, include: withCartons })
+  if (rows.length !== ids.length) throw new AppError('DELIVERY_NOT_FOUND', 'One or more deliveries were not found.', 404)
+  const problems: string[] = []
+  const ready: Array<{ d: (typeof rows)[number]; cartons: number[] }> = []
+  for (const d of rows) {
+    // Already with this driver: never handed over twice, no second record.
+    if (d.goodsHandedOverAt && d.goodsHandedOverDriverId === d.driverId) continue
+    if (input.batch && d.driverId !== input.batch.driverId) { problems.push(`${d.deliveryNumber ?? d.id}: it now belongs to another driver. Remove it from this batch.`); continue }
+    const plan = await planHandover(tx, d, chosen.get(d.id))
+    if ('why' in plan) problems.push(plan.why)
+    else ready.push({ d, cartons: plan.cartons })
+  }
+  if (problems.length) throw new AppError('HANDOVER_BLOCKED', problems.join(' '), 422, { problems })
+  const now = new Date()
+  // Goods leaving now are no longer waiting in a prepared batch.
+  await tx.depotBatchLine.deleteMany({ where: { deliveryId: { in: ids }, batch: { status: 'PREPARED' } } })
+  const byDriver = new Map<string, typeof ready>()
+  for (const r of ready) byDriver.set(r.d.driverId!, [...(byDriver.get(r.d.driverId!) ?? []), r])
+  for (const [driverId, list] of byDriver) {
+    const done = { status: 'HANDED_OVER' as const, handedOverAt: now, handedOverById: input.actorId }
+    const batch = input.batch
+      ? await tx.depotBatch.update({ where: { id: input.batch.id }, data: done })
+      : await tx.depotBatch.create({ data: { batchNumber: await nextNumber(tx, 'depot_batch', 'DB-', 4), driverId, preparedById: input.actorId, preparedAt: now, ...done } })
+    for (const { d, cartons } of list) {
+      await tx.depotBatchLine.create({ data: { batchId: batch.id, deliveryId: d.id, cartons } })
+      await tx.delivery.update({ where: { id: d.id }, data: { goodsHandedOverAt: now, goodsHandedOverById: input.actorId, goodsHandedOverDriverId: d.driverId } })
+      await writeAudit(tx, { userId: input.actorId, action: 'HANDOVER', entityType: 'Delivery', entityId: d.id, afterJson: { goodsHandedOverTo: d.driverId, at: now.toISOString(), batch: batch.batchNumber, cartons } })
+    }
+  }
+  // A prepared batch whose last delivery left another way has nothing to hand over.
+  await tx.depotBatch.updateMany({ where: { id: { in: waitingIn }, status: 'PREPARED', lines: { none: {} } }, data: { status: 'CANCELLED', cancelledAt: now } })
+  return tx.delivery.findMany({ where: { id: { in: ids } } })
 }
 
 /** The depot confirms the goods of these deliveries physically left with their assigned driver. */
-export async function handOverGoods(prisma: PrismaClient, input: { deliveryIds: string[]; actorId: string }) {
+export async function handOverGoods(prisma: PrismaClient, input: { items: Array<{ deliveryId: string; cartons?: number[] }>; actorId: string }) {
+  return prisma.$transaction((tx) => handOverInTx(tx, input), { timeout: 60_000 })
+}
+
+/** Groups assigned deliveries of one driver to get them ready. Nothing leaves and no status changes. */
+export async function prepareBatch(prisma: PrismaClient, input: { deliveryIds: string[]; note?: string; actorId: string }) {
   const ids = [...new Set(input.deliveryIds)]
-  if (ids.length === 0) throw new AppError('NOTHING_SELECTED', 'Select the deliveries whose goods are handed over.', 422)
+  if (ids.length === 0) throw new AppError('NOTHING_SELECTED', 'Select the deliveries to prepare.', 422)
   return prisma.$transaction(async (tx) => {
     await lockRows(tx, 'deliveries', ids)
-    const rows = await tx.delivery.findMany({ where: { id: { in: ids } } })
+    const rows = await tx.delivery.findMany({ where: { id: { in: ids } }, include: { batchLines: { where: { batch: { status: 'PREPARED' } }, include: { batch: { select: { batchNumber: true } } } } } })
     if (rows.length !== ids.length) throw new AppError('DELIVERY_NOT_FOUND', 'One or more deliveries were not found.', 404)
-    const problems: string[] = []
     for (const d of rows) {
-      if (d.goodsHandedOverAt && d.goodsHandedOverDriverId === d.driverId) continue // idempotent
-      const why = await handoverBlock(tx, d)
-      if (why) problems.push(why)
+      const label = d.deliveryNumber ?? d.id
+      if (!d.driverId || !['ASSIGNED', 'DELAYED', 'RESCHEDULED'].includes(d.deliveryStatus)) throw new AppError('NOT_ASSIGNED', `${label}: assign a driver before preparing it.`, 422)
+      if (d.goodsHandedOverAt) throw new AppError('ALREADY_HANDED_OVER', `${label}: the goods are already with a driver.`, 409)
+      if (d.batchLines.length) throw new AppError('ALREADY_IN_BATCH', `${label} is already in batch ${d.batchLines[0].batch.batchNumber}.`, 409)
     }
-    if (problems.length) throw new AppError('HANDOVER_BLOCKED', problems.join(' '), 422, { problems })
-    const now = new Date()
-    const out = []
-    for (const d of rows) {
-      if (d.goodsHandedOverAt && d.goodsHandedOverDriverId === d.driverId) { out.push(d); continue }
-      const row = await tx.delivery.update({ where: { id: d.id }, data: { goodsHandedOverAt: now, goodsHandedOverById: input.actorId, goodsHandedOverDriverId: d.driverId } })
-      await writeAudit(tx, { userId: input.actorId, action: 'HANDOVER', entityType: 'Delivery', entityId: d.id, afterJson: { goodsHandedOverTo: d.driverId, at: now.toISOString() } })
-      out.push(row)
-    }
-    return out
+    if (new Set(rows.map((d) => d.driverId)).size > 1) throw new AppError('ONE_DRIVER_PER_BATCH', 'A batch is for one driver. Select deliveries of the same driver.', 422)
+    const batch = await tx.depotBatch.create({ data: { batchNumber: await nextNumber(tx, 'depot_batch', 'DB-', 4), driverId: rows[0].driverId!, note: input.note?.trim() || null, preparedById: input.actorId, lines: { create: ids.map((deliveryId) => ({ deliveryId })) } } })
+    await writeAudit(tx, { userId: input.actorId, action: 'CREATE', entityType: 'DepotBatch', entityId: batch.id, afterJson: { batchNumber: batch.batchNumber, driverId: batch.driverId, deliveries: ids.length } })
+    return batch
   })
 }
 
-/** Goods come back to the depot (e.g. before reassigning to another driver). */
-export async function returnGoodsToDepot(prisma: PrismaClient, input: { deliveryId: string; reason: string; actorId: string }) {
-  if (input.reason.trim().length < 3) throw new AppError('REASON_REQUIRED', 'Write why the goods came back to the depot.', 422)
+async function lockPreparedBatch(tx: Tx, batchId: string) {
+  await lockRow(tx, 'depot_batches', batchId)
+  const batch = await tx.depotBatch.findUnique({ where: { id: batchId }, include: { lines: { select: { deliveryId: true } } } })
+  if (!batch) throw new AppError('BATCH_NOT_FOUND', 'Batch not found.', 404)
+  return batch
+}
+
+/** Hands a prepared batch over with the confirmed cartons. Deliveries not confirmed stay at the depot, out of the batch. */
+export async function handOverBatch(prisma: PrismaClient, input: { batchId: string; items: Array<{ deliveryId: string; cartons?: number[] }>; actorId: string }) {
   return prisma.$transaction(async (tx) => {
-    await lockRow(tx, 'deliveries', input.deliveryId)
-    const d = await tx.delivery.findUnique({ where: { id: input.deliveryId } })
-    if (!d) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
-    if (!d.goodsHandedOverAt) throw new AppError('NOT_HANDED_OVER', 'These goods were not handed over to a driver.', 422)
-    if (['OUT_FOR_DELIVERY', 'DELIVERED'].includes(d.deliveryStatus)) throw new AppError('GOODS_ON_ROUTE', 'The driver has started or finished this delivery. Record a failed or returned delivery instead.', 422)
-    const row = await tx.delivery.update({ where: { id: d.id }, data: { goodsHandedOverAt: null, goodsHandedOverById: null, goodsHandedOverDriverId: null } })
-    await writeAudit(tx, { userId: input.actorId, action: 'HANDOVER', entityType: 'Delivery', entityId: d.id, beforeJson: { goodsHandedOverTo: d.goodsHandedOverDriverId }, afterJson: { goodsBackAtDepot: true, reason: input.reason.trim() } })
+    const batch = await lockPreparedBatch(tx, input.batchId)
+    if (batch.status === 'HANDED_OVER') return batch // a repeated click never hands over twice
+    if (batch.status !== 'PREPARED') throw new AppError('BATCH_CANCELLED', `Batch ${batch.batchNumber} was cancelled.`, 409)
+    const inBatch = new Set(batch.lines.map((l) => l.deliveryId))
+    if (input.items.some((i) => !inBatch.has(i.deliveryId))) throw new AppError('NOT_IN_BATCH', `A chosen delivery is not in batch ${batch.batchNumber}.`, 422)
+    await handOverInTx(tx, { items: input.items, actorId: input.actorId, batch })
+    await tx.depotBatchLine.deleteMany({ where: { batchId: batch.id, deliveryId: { notIn: input.items.map((i) => i.deliveryId) } } })
+    return tx.depotBatch.findUniqueOrThrow({ where: { id: batch.id }, include: { lines: { select: { deliveryId: true } } } })
+  }, { timeout: 60_000 })
+}
+
+export async function cancelBatch(prisma: PrismaClient, input: { batchId: string; actorId: string }) {
+  return prisma.$transaction(async (tx) => {
+    const batch = await lockPreparedBatch(tx, input.batchId)
+    if (batch.status !== 'PREPARED') throw new AppError('BATCH_CLOSED', 'Only a prepared batch can be cancelled. Goods already handed over are taken back one by one.', 409)
+    const row = await tx.depotBatch.update({ where: { id: batch.id }, data: { status: 'CANCELLED', cancelledAt: new Date() } })
+    await writeAudit(tx, { userId: input.actorId, action: 'STATUS_CHANGE', entityType: 'DepotBatch', entityId: batch.id, afterJson: { status: 'CANCELLED' } })
     return row
   })
+}
+
+type HandedDelivery = { id: string; driverId: string | null; goodsHandedOverAt: Date | null; goodsHandedOverById: string | null; goodsHandedOverDriverId: string | null }
+
+/** The handover record of goods that are out now. Handovers made before batches existed get their record here. */
+async function outLine(tx: Tx, d: HandedDelivery) {
+  const line = await tx.depotBatchLine.findFirst({ where: { deliveryId: d.id, returnedAt: null, batch: { status: 'HANDED_OVER' } }, orderBy: { batch: { handedOverAt: 'desc' } } })
+  if (line || !d.goodsHandedOverAt) return line
+  const driverId = d.goodsHandedOverDriverId ?? d.driverId
+  if (!driverId) return null
+  const batch = await tx.depotBatch.create({ data: { batchNumber: await nextNumber(tx, 'depot_batch', 'DB-', 4), driverId, status: 'HANDED_OVER', preparedById: d.goodsHandedOverById, preparedAt: d.goodsHandedOverAt, handedOverById: d.goodsHandedOverById, handedOverAt: d.goodsHandedOverAt } })
+  return tx.depotBatchLine.create({ data: { batchId: batch.id, deliveryId: d.id } })
+}
+
+/** The office put a delivery back to Ready: its goods are back; the depot still has to record their condition. */
+export async function closeHandover(tx: Tx, d: HandedDelivery, actorId: string) {
+  if (!d.goodsHandedOverAt) return
+  const line = await outLine(tx, d)
+  if (line) await tx.depotBatchLine.update({ where: { id: line.id }, data: { returnedAt: new Date(), returnedById: actorId } })
+}
+
+export type ReturnInput = { deliveryId: string; reason: string; condition?: 'GOOD' | 'DAMAGED' | 'INCOMPLETE'; cartons?: number; actorId: string }
+
+/**
+ * The depot takes goods back from a driver (failed, returned or cancelled delivery, or before a reassignment) and
+ * records their condition. Damaged or incomplete goods open a discrepancy; they cannot leave again until it is resolved.
+ */
+export async function returnGoodsToDepot(prisma: PrismaClient, input: ReturnInput) {
+  const reason = input.reason.trim()
+  if (reason.length < 3) throw new AppError('REASON_REQUIRED', 'Write why the goods came back to the depot.', 422)
+  return prisma.$transaction(async (tx) => {
+    await lockRow(tx, 'deliveries', input.deliveryId)
+    const d = await tx.delivery.findUnique({ where: { id: input.deliveryId }, include: withCartons })
+    if (!d) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
+    if (d.goodsHandedOverAt && ['OUT_FOR_DELIVERY', 'DELIVERED'].includes(d.deliveryStatus)) throw new AppError('GOODS_ON_ROUTE', 'The driver has started or finished this delivery. Record a failed or returned delivery instead.', 422)
+    const line = d.goodsHandedOverAt
+      ? await outLine(tx, d)
+      : await tx.depotBatchLine.findFirst({ where: { deliveryId: d.id, returnedAt: { not: null }, returnCondition: null }, orderBy: { returnedAt: 'desc' } })
+    if (!line) throw new AppError('NOT_HANDED_OVER', 'These goods were not handed over to a driver.', 422)
+    const sent = line.cartons.length || d.shipment.parcels
+    const condition = input.condition ?? 'GOOD'
+    const back = input.cartons ?? (condition === 'INCOMPLETE' ? -1 : sent)
+    if (back < 0 || back > sent) throw new AppError('INVALID_COUNT', `${sent} carton(s) went out. Enter how many came back.`, 422)
+    if (condition === 'INCOMPLETE' ? back === sent : condition === 'GOOD' && back < sent) throw new AppError('CONDITION_MISMATCH', condition === 'GOOD' ? `${sent - back} carton(s) did not come back: choose Incomplete.` : 'All cartons came back: choose Good or Damaged.', 422)
+    await tx.depotBatchLine.update({ where: { id: line.id }, data: { returnedAt: line.returnedAt ?? new Date(), returnedById: input.actorId, returnCondition: condition, returnCartons: back, returnNote: reason } })
+    const row = await tx.delivery.update({ where: { id: d.id }, data: { goodsHandedOverAt: null, goodsHandedOverById: null, goodsHandedOverDriverId: null } })
+    if (d.loadId) {
+      const kinds: Array<[DepotIssueKind, number, string]> = []
+      if (back < sent) kinds.push(['MISSING', sent - back, `${sent - back} of ${sent} carton(s) of ${d.deliveryNumber ?? 'the delivery'} did not come back from the driver: ${reason}`])
+      if (condition === 'DAMAGED') kinds.push(['DAMAGED', back, `Goods of ${d.deliveryNumber ?? 'the delivery'} came back damaged: ${reason}`])
+      for (const [kind, parcels, description] of kinds) {
+        const issue = await tx.depotIssue.create({ data: { issueNumber: await nextNumber(tx, 'depot_issue', 'DI-', 4), loadId: d.loadId, shipmentId: d.shipmentId, kind, parcels, description, reportedById: input.actorId } })
+        await writeAudit(tx, { userId: input.actorId, action: 'CREATE', entityType: 'DepotIssue', entityId: issue.id, afterJson: issue })
+      }
+    }
+    await writeAudit(tx, { userId: input.actorId, action: 'HANDOVER', entityType: 'Delivery', entityId: d.id, beforeJson: { goodsHandedOverTo: d.goodsHandedOverDriverId }, afterJson: { goodsBackAtDepot: true, condition, cartons: back, reason } })
+    return row
+  })
+}
+
+/** Supervisor gives a load to a depot worker to receive and count (a task, not a right). */
+export async function assignDepotLoad(prisma: PrismaClient, input: { loadId: string; userId: string | null; actorId: string }) {
+  if (input.userId && !(await depotStaff(prisma)).some((u) => u.id === input.userId)) throw new AppError('NOT_DEPOT_STAFF', 'Choose an active person who may work at the depot.', 422)
+  return prisma.$transaction(async (tx) => {
+    await lockRow(tx, 'loads', input.loadId)
+    const before = await tx.load.findUnique({ where: { id: input.loadId }, select: { depotAssigneeId: true } })
+    if (!before) throw new AppError('LOAD_NOT_FOUND', 'Load not found.', 404)
+    const row = await tx.load.update({ where: { id: input.loadId }, data: { depotAssigneeId: input.userId }, select: { id: true, depotAssignee: { select: { id: true, name: true } } } })
+    await writeAudit(tx, { userId: input.actorId, action: 'ASSIGNMENT', entityType: 'Load', entityId: input.loadId, beforeJson: before, afterJson: { depotAssigneeId: input.userId, depotAssignee: row.depotAssignee?.name ?? null } })
+    return row
+  })
+}
+
+/** Active people who may record depot work. */
+export async function depotStaff(prisma: PrismaClient) {
+  const users = await prisma.user.findMany({ where: { active: true, role: { not: 'DRIVER' } }, select: { id: true, name: true, role: true, permissionGrants: true, permissionDenies: true }, orderBy: { name: 'asc' } })
+  return users.filter((u) => resolveEffectivePermissions(u.role, u.permissionGrants, u.permissionDenies).includes('arrival:write')).map(({ id, name }) => ({ id, name }))
 }
 
 /** Used by the delivery status change: on a load the depot verifies, the goods must be with the driver before he starts. */
@@ -291,31 +465,4 @@ export function assertNotWithOtherDriver(delivery: { goodsHandedOverAt: Date | n
   if (delivery.goodsHandedOverAt && delivery.goodsHandedOverDriverId && delivery.goodsHandedOverDriverId !== driverId) {
     throw new AppError('GOODS_WITH_OTHER_DRIVER', `The goods of ${delivery.deliveryNumber ?? 'this delivery'} are already with another driver. Take them back to the depot before reassigning.`, 409)
   }
-}
-
-/** The depot's driver board: every driver with assigned or planned deliveries, and what each must take. */
-export async function depotDriverBoard(db: Db) {
-  const deliveries = await db.delivery.findMany({
-    where: { deliveryStatus: { in: ['READY', 'ASSIGNED', 'DELAYED', 'RESCHEDULED', 'OUT_FOR_DELIVERY'] }, OR: [{ driverId: { not: null } }, { plannedDriverId: { not: null } }] },
-    select: {
-      id: true, deliveryNumber: true, deliveryStatus: true, driverId: true, plannedDriverId: true, plannedDeliveryDate: true, goodsHandedOverAt: true, goodsHandedOverDriverId: true,
-      deliveryAddressSnapshot: true, customerPhoneSnapshot: true, loadId: true,
-      area: { select: { name: true } },
-      customer: { select: { id: true, code: true, name: true } },
-      shipment: { select: { id: true, shipmentNumber: true, parcels: true, packageBagNumber: true, depotCheck: { select: { status: true, receivedParcels: true } } } },
-      driver: { select: { id: true, name: true, phone: true } },
-      plannedDriver: { select: { id: true, name: true, phone: true } },
-    },
-    orderBy: [{ deliveryNumber: 'asc' }],
-  })
-  const byDriver = new Map<string, { driver: { id: string; name: string; phone: string | null }; assigned: typeof deliveries; planned: typeof deliveries }>()
-  for (const d of deliveries) {
-    const drv = d.driver ?? d.plannedDriver
-    if (!drv) continue
-    const row = byDriver.get(drv.id) ?? { driver: drv, assigned: [], planned: [] }
-    if (d.driverId) row.assigned.push(d)
-    else row.planned.push(d)
-    byDriver.set(drv.id, row)
-  }
-  return [...byDriver.values()].sort((a, b) => a.driver.name.localeCompare(b.driver.name))
 }

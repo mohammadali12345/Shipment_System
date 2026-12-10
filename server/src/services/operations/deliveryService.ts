@@ -1,4 +1,4 @@
-import { assertGoodsWithDriver, assertNotWithOtherDriver } from './depotService.js'
+import { assertGoodsWithDriver, assertNotWithOtherDriver, closeHandover } from './depotService.js'
 import { assertCollectedForDelivery } from '../finance/collectionPlan.js'
 import { deliveryQueueWhere } from '../workspace/workQueues.js'
 import { enforceReleaseRule, type CustomerOverride } from '../customer/customerPolicy.js'
@@ -515,6 +515,7 @@ export async function updateDeliveryStatus(
       data.rescheduledFor = null
     }
 
+    if (input.status === 'READY') await closeHandover(tx, delivery, input.userId)
     const updated = await tx.delivery.update({ where: { id: deliveryId }, data })
 
     if (input.status !== 'DELIVERED') {

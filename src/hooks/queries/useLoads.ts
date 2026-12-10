@@ -49,6 +49,7 @@ export function useUpdateLoadStatus(id: string) {
       queryClient.invalidateQueries({ queryKey: queryKeys.loads.detail(id) })
       queryClient.invalidateQueries({ queryKey: ['loads'] })
       queryClient.invalidateQueries({ queryKey: ['deliveries'] })
+      queryClient.invalidateQueries({ queryKey: ['depot'] })
     },
   })
 }
@@ -62,6 +63,7 @@ export function useProcessLoadArrival(id: string) {
       queryClient.invalidateQueries({ queryKey: ['loads'] })
       queryClient.invalidateQueries({ queryKey: ['shipments'] })
       queryClient.invalidateQueries({ queryKey: ['deliveries'] })
+      queryClient.invalidateQueries({ queryKey: ['depot'] })
       queryClient.invalidateQueries({ queryKey: ['receivings'] })
       queryClient.invalidateQueries({ queryKey: ['customer'] })
     },

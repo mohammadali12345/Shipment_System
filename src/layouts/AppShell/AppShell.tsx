@@ -112,7 +112,7 @@ const pageMeta: Record<string, PageMeta> = {
   },
   '/depot': {
     title: 'Depot',
-    subtitle: 'Expected loads, carton counts and discrepancies, then goods handed to each driver.',
+    subtitle: 'Incoming loads, carton counts, customers, drivers, handovers and returned goods.',
     icon: Warehouse,
   },
   '/warehouse-distribution': {

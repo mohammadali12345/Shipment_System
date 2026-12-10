@@ -183,6 +183,8 @@ export function LoadDetailPage() {
   const derived = load?.derived
   const shipments = load?.shipments ?? []
   const { can } = useAuth()
+  // Depot staff work with goods, not with what the load costs or earns (the server does not send it to them).
+  const seesLoadMoney = can('finance:sensitive') || can('receiving:read')
   const [addShipmentsOpen, setAddShipmentsOpen] = useState(false)
   const queryClient = useQueryClient()
   const [deleteState, setDeleteState] = useState<null | { blockers: string[] }>(null)
@@ -501,6 +503,7 @@ export function LoadDetailPage() {
             icon={Weight}
             accent="transport"
           />
+          {seesLoadMoney ? <>
           <StatCard
             label="Shipping Income"
             value={
@@ -525,6 +528,7 @@ export function LoadDetailPage() {
             icon={Wallet}
             accent="finance"
           />
+          </> : null}
         </div>
       </section>
 
@@ -724,8 +728,8 @@ export function LoadDetailPage() {
               <EmptyState
                 accent="finance"
                 icon={Receipt}
-                title="No expenses recorded"
-                message="Add load expenses to track profitability."
+                title={seesLoadMoney ? 'No expenses recorded' : 'Recorded expenses are not shown here'}
+                message={seesLoadMoney ? 'Add load expenses to track profitability.' : 'You can add an expense; Finance sees the list.'}
               />
             ) : (
               <div className="flex flex-col gap-2 p-3.5">
@@ -773,6 +777,7 @@ export function LoadDetailPage() {
           </Card>
 
           {/* Single navy feature surface on the page ------------------- */}
+          {seesLoadMoney ? (
           <div className="group ui-card-dark p-4 sm:p-5" style={cardAccentVars('finance')}>
             <div className="flex items-center gap-2.5">
               <span
@@ -832,6 +837,7 @@ export function LoadDetailPage() {
               </div>
             )}
           </div>
+          ) : null}
         </div>
       </div>
 

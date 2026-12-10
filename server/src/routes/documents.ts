@@ -22,7 +22,7 @@ function sendPdf(reply: import('fastify').FastifyReply, result: { body: Buffer; 
 }
 
 export async function documentRoutes(app: FastifyInstance) {
-  app.get('/customers/:id/statement', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request, reply) => {
+  app.get('/customers/:id/statement', { preHandler: [app.authenticate, requirePermission('customers:read'), requirePermission('finance:sensitive')] }, async (request, reply) => {
     const { id } = request.params as { id: string }
     const query = request.query as Record<string, string | undefined>
     const result = await generateCustomerStatementPdf(app.prisma, id, {

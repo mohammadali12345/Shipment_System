@@ -13,8 +13,10 @@ export interface DepotCounts {
   missingParcels: number
   damagedParcels: number
   shipments: number
+  customers: number
   checkedShipments: number
   openIssues: number
+  escalatedIssues: number
   unexpected: number
 }
 
@@ -31,8 +33,25 @@ export interface DepotLoadSummary {
   actualArrivalDate?: string | null
   arrivalLocation?: string | null
   verifiedAt?: string | null
+  arrivalProcessedAt?: string | null
+  depotAssignee: { id: string; name: string } | null
   verificationState: VerificationState
   counts: DepotCounts
+  /** Customers, codes, phones, shipment and bag numbers on the load (lower case), for the search box. */
+  searchText?: string
+}
+
+export interface CartonRange { from: number; to: number; customerNumbers: boolean }
+export interface DepotCustomer {
+  id: string
+  code: string
+  name: string
+  phone: string | null
+  secondaryPhone: string | null
+  address: string | null
+  city: string | null
+  locationNotes: string | null
+  area: { name: string } | null
 }
 
 export interface DepotShipmentRow {
@@ -41,8 +60,13 @@ export interface DepotShipmentRow {
   packageBagNumber?: string | null
   parcels: number
   weightKg: string
-  customer: { id: string; code: string; name: string }
-  depotCheck: { status: DepotCheckStatus; expectedParcels: number; receivedParcels: number; damagedParcels: number; note?: string | null; checkedAt: string } | null
+  pieces: number
+  description: string | null
+  goodsType: { name: string } | null
+  cartons: CartonRange
+  plannedDriver: { id: string; name: string } | null
+  customer: DepotCustomer & { areaId: string | null }
+  depotCheck: { status: DepotCheckStatus; expectedParcels: number; receivedParcels: number; damagedParcels: number; note?: string | null; checkedAt: string; checkedBy: string | null } | null
   delivery?: { id: string; deliveryNumber: string | null; deliveryStatus: string; driver: { id: string; name: string } | null; plannedDriver: { id: string; name: string } | null; goodsHandedOverAt: string | null } | null
 }
 
@@ -58,14 +82,24 @@ export interface DepotIssue {
   reportedAt: string
   resolution?: string | null
   resolvedAt?: string | null
+  shipmentNumber: string | null
+  reportedBy: string | null
+  resolvedBy: string | null
 }
 
 export interface DepotLoadDetail extends DepotLoadSummary {
   origin?: string | null
   destination?: string | null
-  arrivalProcessedAt?: string | null
+  verifiedBy: string | null
   shipments: DepotShipmentRow[]
   depotIssues: DepotIssue[]
+  history: Array<{ id: string; at: string; by: string | null; text: string }>
+}
+
+export interface DepotCollection {
+  amount: string
+  currency: string
+  rule: 'REQUIRED' | 'PARTIAL' | 'WAIVED_NOW' | 'NOTHING_DUE'
 }
 
 export interface DriverBoardDelivery {
@@ -75,21 +109,73 @@ export interface DriverBoardDelivery {
   driverId: string | null
   plannedDriverId: string | null
   plannedDeliveryDate: string | null
+  rescheduledFor: string | null
   goodsHandedOverAt: string | null
   goodsHandedOverDriverId: string | null
   deliveryAddressSnapshot: string | null
   customerPhoneSnapshot: string | null
-  loadId: string | null
+  failureReason: string | null
+  exceptionReason: string | null
   area: { name: string } | null
-  customer: { id: string; code: string; name: string }
-  shipment: { id: string; shipmentNumber: string; parcels: number; packageBagNumber: string | null; depotCheck: { status: DepotCheckStatus; receivedParcels: number } | null } | null
+  load: { id: string; loadNumber: string; status: string } | null
+  driver: { id: string; name: string } | null
+  customer: DepotCustomer
+  shipment: { id: string; shipmentNumber: string; parcels: number; packageBagNumber: string | null; description: string | null; cartons: CartonRange; depotCheck: { status: DepotCheckStatus; receivedParcels: number; damagedParcels: number } | null }
+  cartonsAtDepot: number
+  cartonsSent: number
+  handedOver: { batchNumber: string | null; cartons: number[] } | null
+  preparedIn: { id: string; batchNumber: string } | null
+  notReady: string | null
+  collection: DepotCollection
 }
 
 export interface DriverBoardRow {
-  driver: { id: string; name: string; phone: string | null }
+  driver: { id: string; name: string; phone: string | null; status: string; areas: string[] }
   assigned: DriverBoardDelivery[]
   planned: DriverBoardDelivery[]
+  beforeArrival: Array<{ id: string; shipmentNumber: string; parcels: number; plannedDeliveryDate: string | null; cartons: CartonRange; customer: DepotCustomer; load: { id: string; loadNumber: string; status: string; estimatedArrivalDate: string | null } | null }>
+  batches: Array<{ id: string; batchNumber: string; note: string | null; preparedAt: string; preparedBy: string | null; deliveryIds: string[] }>
 }
+
+export interface DepotCustomerRow {
+  customer: DepotCustomer
+  parcels: number
+  shipments: Array<{
+    id: string; shipmentNumber: string; status: string; packageBagNumber: string | null; description: string | null; pieces: number; weightKg: string; parcels: number
+    cartons: CartonRange
+    goodsType: { name: string } | null
+    plannedDriver: { id: string; name: string } | null
+    load: { id: string; loadNumber: string; method: string; status: string; estimatedArrivalDate: string | null } | null
+    depotCheck: { status: DepotCheckStatus; receivedParcels: number; damagedParcels: number } | null
+    delivery: { id: string; deliveryNumber: string | null; deliveryStatus: string; goodsHandedOverAt: string | null; driver: { id: string; name: string } | null; plannedDriver: { id: string; name: string } | null; collection: DepotCollection } | null
+  }>
+}
+
+export type ReturnCondition = 'GOOD' | 'DAMAGED' | 'INCOMPLETE'
+type BatchDelivery = { id: string; deliveryNumber: string | null; customer: { id: string; code: string; name: string }; shipment: { id: string; shipmentNumber: string } }
+export interface DepotReturnRow {
+  id: string
+  cartons: number[]
+  returnedAt: string
+  returnedBy: string | null
+  returnCondition: ReturnCondition
+  returnCartons: number | null
+  returnNote: string | null
+  batch: { batchNumber: string; driver: { id: string; name: string } }
+  delivery: BatchDelivery & { shipment: { parcels: number } }
+}
+export interface DepotHandoverRow {
+  id: string
+  batchNumber: string
+  note: string | null
+  preparedBy: string | null
+  handedOverBy: string | null
+  handedOverAt: string
+  driver: { id: string; name: string }
+  lines: Array<{ id: string; cartons: number[]; returnedAt: string | null; delivery: BatchDelivery }>
+}
+export interface DepotTask { key: string; label: string; hint: string; count: number; tone: 'todo' | 'problem' | 'waiting'; to: string }
+export type HandoverItem = { deliveryId: string; cartons: number[] }
 
 export interface DriverRecommendation {
   driver: { id: string; name: string; phone: string | null }
@@ -133,16 +219,25 @@ export const opsApi = {
   completeVerification: (loadId: string) => apiRequest(`/depot/loads/${loadId}/complete`, { method: 'POST', body: {} }),
   reopenVerification: (loadId: string, reason: string) => apiRequest(`/depot/loads/${loadId}/reopen`, { method: 'POST', body: { reason } }),
   driverBoard: (signal?: AbortSignal) => apiRequest<{ data: DriverBoardRow[] }>('/depot/driver-board', { signal }),
-  handOver: (deliveryIds: string[]) => apiRequest<unknown[]>('/depot/handover', { method: 'POST', body: { deliveryIds } }),
-  returnToDepot: (deliveryId: string, reason: string) => apiRequest(`/depot/deliveries/${deliveryId}/return`, { method: 'POST', body: { reason } }),
+  handOver: (items: HandoverItem[]) => apiRequest<unknown[]>('/depot/handover', { method: 'POST', body: { items } }),
+  returnToDepot: (deliveryId: string, body: { reason: string; condition: ReturnCondition; cartons: number }) => apiRequest(`/depot/deliveries/${deliveryId}/return`, { method: 'POST', body }),
+  depotTasks: (signal?: AbortSignal) => apiRequest<{ data: DepotTask[] }>('/depot/tasks', { signal }),
+  depotCustomers: (q: string, signal?: AbortSignal) => apiRequest<{ data: DepotCustomerRow[]; truncated: boolean }>(`/depot/customers?q=${encodeURIComponent(q)}`, { signal }),
+  depotReturns: (signal?: AbortSignal) => apiRequest<{ waiting: DriverBoardDelivery[]; done: DepotReturnRow[] }>('/depot/returns', { signal }),
+  depotHandovers: (signal?: AbortSignal) => apiRequest<{ data: DepotHandoverRow[] }>('/depot/handovers', { signal }),
+  depotStaff: (signal?: AbortSignal) => apiRequest<{ data: Array<{ id: string; name: string }> }>('/depot/staff', { signal }),
+  assignDepotLoad: (loadId: string, userId: string | null) => apiRequest(`/depot/loads/${loadId}/assignee`, { method: 'PUT', body: { userId } }),
+  prepareBatch: (deliveryIds: string[], note?: string) => apiRequest<{ batchNumber: string }>('/depot/batches', { method: 'POST', body: { deliveryIds, note } }),
+  handOverBatch: (batchId: string, items: HandoverItem[]) => apiRequest(`/depot/batches/${batchId}/handover`, { method: 'POST', body: { items } }),
+  cancelBatch: (batchId: string) => apiRequest(`/depot/batches/${batchId}/cancel`, { method: 'POST', body: {} }),
 
   updateTransport: (loadId: string, body: { carrierName?: string | null; transportReference?: string | null }) =>
     apiRequest(`/load-transport/${loadId}`, { method: 'PATCH', body }),
   updateArrivalDetails: (loadId: string, body: { arrivalLocation?: string | null; actualArrivalDate?: string | null }) =>
     apiRequest(`/load-arrival-details/${loadId}`, { method: 'PATCH', body }),
 
-  recommendDrivers: (deliveryIds: string[]) =>
-    apiRequest<{ areas: string[]; drivers: DriverRecommendation[] }>('/deliveries/recommend-drivers', { method: 'POST', body: { deliveryIds } }),
+  recommendDrivers: (deliveryIds: string[], shipmentIds: string[] = []) =>
+    apiRequest<{ areas: string[]; drivers: DriverRecommendation[] }>('/deliveries/recommend-drivers', { method: 'POST', body: { deliveryIds, shipmentIds } }),
   setCollectionInstruction: (deliveryId: string, body: { instruction: CollectionInstruction | null; amount?: string; reason?: string }) =>
     apiRequest<ApiCollectionView>(`/deliveries/${deliveryId}/collection-instruction`, { method: 'PUT', body }),
 

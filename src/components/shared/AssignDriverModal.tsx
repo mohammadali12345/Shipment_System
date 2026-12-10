@@ -54,9 +54,9 @@ export function AssignDriverModal({
   const { can } = useAuth()
   // Suggestions (assist only): service area, deliveries already in the same area, workload. Staff always choose.
   const recs = useQuery({
-    queryKey: ['driver-recommendations', [...deliveryIds].sort()],
-    queryFn: () => opsApi.recommendDrivers(deliveryIds),
-    enabled: open && deliveryIds.length > 0 && !forShipments && can('deliveries:assign'),
+    queryKey: ['driver-recommendations', forShipments, [...(forShipments ? shipmentIds! : deliveryIds)].sort()],
+    queryFn: () => (forShipments ? opsApi.recommendDrivers([], shipmentIds) : opsApi.recommendDrivers(deliveryIds)),
+    enabled: open && count > 0 && can('deliveries:assign'),
     staleTime: 30_000,
   })
   const recFor = useMemo(() => new Map((recs.data?.drivers ?? []).map((r, i) => [r.driver.id, { ...r, rank: i }])), [recs.data])

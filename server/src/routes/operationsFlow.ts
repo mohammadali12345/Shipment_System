@@ -4,6 +4,7 @@ import { requirePermission } from '../middleware/auth.js'
 import { serialize } from '../utils/serialize.js'
 import { canViewFinancialSensitive } from '../auth/resolvePermissions.js'
 import * as depot from '../services/operations/depotService.js'
+import * as views from '../services/operations/depotViews.js'
 import { updateTransportDetails } from '../services/operations/dispatchService.js'
 import { addGoodsCostAdjustment, listGoodsCostAdjustments } from '../services/finance/goodsCostService.js'
 import { customerMoneySummary } from '../services/customer/moneySummary.js'
@@ -21,7 +22,7 @@ export async function operationsFlowRoutes(app: FastifyInstance) {
   app.get('/depot/loads', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize({ data: await depot.listDepotLoads(app.prisma) }))
   app.get('/depot/loads/:loadId', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async (request) => {
     const { loadId } = request.params as { loadId: string }
-    return serialize(await depot.getDepotLoad(app.prisma, loadId))
+    return serialize(await views.depotLoadDetail(app.prisma, loadId))
   })
   app.post('/depot/shipments/:shipmentId/check', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
     const { shipmentId } = request.params as { shipmentId: string }
@@ -47,15 +48,48 @@ export async function operationsFlowRoutes(app: FastifyInstance) {
     const body = z.object({ reason: z.string().max(1000) }).parse(request.body)
     return serialize(await depot.reopenLoadVerification(app.prisma, { loadId, reason: body.reason, actorId: actor(request).id, actorPermissions: actor(request).permissions }))
   })
-  app.get('/depot/driver-board', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize({ data: await depot.depotDriverBoard(app.prisma) }))
+  const cartonItems = z.array(z.object({ deliveryId: z.string().uuid(), cartons: z.array(z.number().int().min(1).max(1_000_000)).max(5000).optional() })).min(1).max(300)
+  app.get('/depot/tasks', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async (request) => {
+    const tasks = await views.depotTasks(app.prisma, request.authUser!.permissions, actor(request).id)
+    return serialize({ data: tasks.map(({ key, label, hint, count, tone, to }) => ({ key, label, hint, count, tone, to })) })
+  })
+  app.get('/depot/driver-board', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize({ data: await views.depotDriverBoard(app.prisma) }))
+  app.get('/depot/customers', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async (request) => {
+    const { q } = z.object({ q: z.string().max(100).optional() }).parse(request.query)
+    return serialize(await views.depotCustomers(app.prisma, (q ?? '').trim()))
+  })
+  app.get('/depot/returns', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize(await views.depotReturns(app.prisma)))
+  app.get('/depot/handovers', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize({ data: await views.depotHandovers(app.prisma) }))
+  // A supervisor gives a load to a depot worker.
+  app.get('/depot/staff', { preHandler: [app.authenticate, requirePermission('depot:verify')] }, async () => serialize({ data: await depot.depotStaff(app.prisma) }))
+  app.put('/depot/loads/:loadId/assignee', { preHandler: [app.authenticate, requirePermission('depot:verify')] }, async (request) => {
+    const { loadId } = request.params as { loadId: string }
+    const { userId } = z.object({ userId: z.string().uuid().nullable() }).parse(request.body)
+    return serialize(await depot.assignDepotLoad(app.prisma, { loadId, userId, actorId: actor(request).id }))
+  })
+  // Batches: prepared for one driver, then handed over once with the exact cartons.
+  app.post('/depot/batches', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
+    const body = z.object({ deliveryIds: z.array(z.string().uuid()).min(1).max(300), note: z.string().max(1000).optional() }).parse(request.body)
+    return serialize(await depot.prepareBatch(app.prisma, { ...body, actorId: actor(request).id }))
+  })
+  app.post('/depot/batches/:batchId/handover', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
+    const { batchId } = request.params as { batchId: string }
+    const { items } = z.object({ items: cartonItems }).parse(request.body)
+    return serialize(await depot.handOverBatch(app.prisma, { batchId, items, actorId: actor(request).id }))
+  })
+  app.post('/depot/batches/:batchId/cancel', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
+    const { batchId } = request.params as { batchId: string }
+    return serialize(await depot.cancelBatch(app.prisma, { batchId, actorId: actor(request).id }))
+  })
   app.post('/depot/handover', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
-    const body = z.object({ deliveryIds: z.array(z.string().uuid()).min(1).max(300) }).parse(request.body)
-    return serialize(await depot.handOverGoods(app.prisma, { deliveryIds: body.deliveryIds, actorId: actor(request).id }))
+    const body = z.union([z.object({ items: cartonItems }), z.object({ deliveryIds: z.array(z.string().uuid()).min(1).max(300) })]).parse(request.body)
+    const items = 'items' in body ? body.items : body.deliveryIds.map((deliveryId) => ({ deliveryId }))
+    return serialize(await depot.handOverGoods(app.prisma, { items, actorId: actor(request).id }))
   })
   app.post('/depot/deliveries/:deliveryId/return', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
     const { deliveryId } = request.params as { deliveryId: string }
-    const body = z.object({ reason: z.string().max(1000) }).parse(request.body)
-    return serialize(await depot.returnGoodsToDepot(app.prisma, { deliveryId, reason: body.reason, actorId: actor(request).id }))
+    const body = z.object({ reason: z.string().max(1000), condition: z.enum(['GOOD', 'DAMAGED', 'INCOMPLETE']).optional(), cartons: z.number().int().min(0).max(100000).optional() }).parse(request.body)
+    return serialize(await depot.returnGoodsToDepot(app.prisma, { deliveryId, ...body, actorId: actor(request).id }))
   })
 
   // ─── Load transport reference and actual arrival details ───
