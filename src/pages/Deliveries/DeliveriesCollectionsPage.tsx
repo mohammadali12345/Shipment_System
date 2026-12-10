@@ -1,3 +1,5 @@
+import { CustomerText } from '../../components/shared/CustomerText'
+import { customerLabel } from '../../lib/customerLabel'
 import { EntityLink } from '../../components/shared/EntityLink'
 import { Download, Package, PackageCheck, Truck, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -171,7 +173,7 @@ export function DeliveriesCollectionsPage() {
     loadId: url.loadId || undefined,
     customerId: url.customerId || undefined,
     assignment: (url.assignment || undefined) as never,
-  })
+  }, { live: isDriver })
 
   const kpiSummaryQuery = useDeliveries({ page: 1, pageSize: 1 })
   const unpaidSummaryQuery = useDeliveries({ page: 1, pageSize: 1, paymentStatus: 'UNPAID' })
@@ -625,7 +627,7 @@ export function DeliveriesCollectionsPage() {
                   setSearch(v)
                   setPage(1)
                 }}
-                searchPlaceholder="Search shipment ID, customer name, assigned driver…"
+                searchPlaceholder="Customer name, code, phone, shipment or driver…"
                 filters={filterControls}
                 activeFilterCount={activeFilterCount}
                 onClear={clearFilters}
@@ -749,7 +751,7 @@ export function DeliveriesCollectionsPage() {
                               d.shipment?.shipmentNumber ?? '—'
                             )}
                           </td>
-                          <td className="px-3 py-3"><EntityLink kind="customer" id={d.customer?.id}>{d.customer?.name ?? '—'}</EntityLink></td>
+                          <td className="px-3 py-3"><EntityLink kind="customer" id={d.customer?.id}><CustomerText customer={d.customer} /></EntityLink></td>
                           <td className="px-3 py-3">{d.area?.name ?? '—'}</td>
                           <td className="px-3 py-3">
                             {d.driver?.name ?? (
@@ -861,7 +863,7 @@ export function DeliveriesCollectionsPage() {
                     <tr key={c.id} className={`border-b border-[var(--color-border)]${c.reversedAt ? ' opacity-60' : ''}`}>
                       <td className="px-3 py-3 font-medium">{c.collectionNumber}{c.reversedAt ? <span className="ml-2 rounded-[var(--radius-xs)] bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)]">Reversed</span> : null}</td>
                       <td className="px-3 py-3">{c.shipment?.shipmentNumber ?? '—'}</td>
-                      <td className="px-3 py-3">{c.customer?.name ?? '—'}</td>
+                      <td className="px-3 py-3"><CustomerText customer={c.customer} /></td>
                       <td className="px-3 py-3">{formatMoney(c.amount, c.currency.code)}</td>
                       <td className="px-3 py-3">{c.paymentMethod}</td>
                       <td className="px-3 py-3">{formatDateTime(c.collectedAt)}</td>
@@ -873,7 +875,7 @@ export function DeliveriesCollectionsPage() {
                       {canReverse ? (
                         <td className="px-3 py-3">
                           {c.reversedAt ? null : (
-                            <Button variant="secondary" size="sm" onClick={() => setReverseTarget({ kind: 'COLLECTION', id: c.id, label: `Payment ${c.collectionNumber} · ${formatMoney(c.amount, c.currency.code)} from ${c.customer?.name ?? 'customer'}` })}>
+                            <Button variant="secondary" size="sm" onClick={() => setReverseTarget({ kind: 'COLLECTION', id: c.id, label: `Payment ${c.collectionNumber} · ${formatMoney(c.amount, c.currency.code)} from ${customerLabel(c.customer, 'customer')}` })}>
                               Reverse
                             </Button>
                           )}
@@ -934,7 +936,7 @@ export function DeliveriesCollectionsPage() {
             setCollectionTarget(null)
           }}
           delivery={collectionTarget}
-          customerName={collectionTarget?.customer?.name}
+          customerName={customerLabel(collectionTarget?.customer, '')}
           shipmentNumber={collectionTarget?.shipment?.shipmentNumber}
           submitting={recordCollection.isPending}
           driverMode={isDriver}
@@ -957,7 +959,7 @@ export function DeliveriesCollectionsPage() {
 
       <DeliveryExceptionModal
         status={exceptionTarget?.status ?? null}
-        subject={exceptionTarget ? `${exceptionTarget.delivery.customer?.name ?? 'Customer'} · ${exceptionTarget.delivery.shipment?.shipmentNumber ?? ''}` : undefined}
+        subject={exceptionTarget ? `${customerLabel(exceptionTarget.delivery.customer, 'Customer')} · ${exceptionTarget.delivery.shipment?.shipmentNumber ?? ''}` : undefined}
         busy={updateStatus.isPending}
         error={exceptionError}
         onClose={() => setExceptionTarget(null)}

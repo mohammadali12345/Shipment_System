@@ -1,3 +1,4 @@
+import { customerLabel } from '../../lib/customerLabel'
 import { useEffect, useState } from 'react'
 import { apiErrorMessage } from '../../api/client'
 import type { BulkConfirmResult } from '../../api/receivings'
@@ -59,7 +60,7 @@ export function BulkConfirmModal({
   const busy = weight.isPending || goods.isPending
   const label = (id: string) => {
     const r = snapshot.find((x) => x.id === id)
-    return r ? `${r.receivingNumber} · ${r.customer.name}` : id
+    return r ? `${r.receivingNumber} · ${customerLabel(r.customer)}` : id
   }
 
   const finish = (res: BulkConfirmResult) => {

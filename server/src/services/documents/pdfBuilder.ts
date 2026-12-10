@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit'
-import { pickFont, registerPdfFonts } from './pdfFonts.js'
+import { containsArabic, pickFont, registerPdfFonts, visualWords } from './pdfFonts.js'
 
 type PDFDocumentType = InstanceType<typeof PDFDocument>
 
@@ -7,6 +7,8 @@ export interface PdfTableColumn {
   header: string
   width: number
   align?: 'left' | 'right' | 'center'
+  /** Long text continues on the next line instead of running into the next column. */
+  wrap?: boolean
 }
 
 export interface PdfCompanyInfo {
@@ -68,6 +70,42 @@ export function drawDocumentHeader(
   doc.moveDown(0.8)
 }
 
+const LINE_HEIGHT = 10
+
+/** Splits a cell into lines that fit its width, measuring each word in the font it is drawn with. */
+function cellLines(doc: PDFDocumentType, text: string, width: number): string[] {
+  const size = (t: string) => doc.font(pickFont(t)).widthOfString(t)
+  const space = doc.font('Helvetica').widthOfString(' ')
+  const lines: string[] = []
+  let line = ''
+  let used = 0
+  for (let word of text.split(/\s+/).filter(Boolean)) {
+    if (line && used + space + size(word) > width) { lines.push(line); line = ''; used = 0 }
+    while (!line && size(word) > width && word.length > 1) {
+      let n = word.length - 1
+      while (n > 1 && size(word.slice(0, n)) > width) n--
+      lines.push(word.slice(0, n))
+      word = word.slice(n)
+    }
+    used += (line ? space : 0) + size(word)
+    line = line ? `${line} ${word}` : word
+  }
+  if (line) lines.push(line)
+  return lines.length ? lines : ['']
+}
+
+/** Draws one line word by word, so Arabic reads right to left and Latin words and numbers keep their own font. */
+function drawCellLine(doc: PDFDocumentType, line: string, x: number, baseline: number, width: number, align: PdfTableColumn['align']) {
+  const space = doc.font('Helvetica').widthOfString(' ')
+  const words = visualWords(line).map((text) => ({ text, width: doc.font(pickFont(text)).widthOfString(text) }))
+  const total = words.reduce((sum, w) => sum + w.width, 0) + space * Math.max(0, words.length - 1)
+  let at = align === 'right' ? x + width - total : align === 'center' ? x + (width - total) / 2 : x
+  for (const w of words) {
+    doc.font(pickFont(w.text)).text(w.text, at, baseline, { lineBreak: false, baseline: 'alphabetic' })
+    at += w.width + space
+  }
+}
+
 export function drawTable(
   doc: PDFDocumentType,
   columns: PdfTableColumn[],
@@ -76,7 +114,7 @@ export function drawTable(
 ): number {
   let y = startY ?? doc.y
   const tableWidth = columns.reduce((sum, c) => sum + c.width, 0)
-  const rowHeight = 18
+  const minRowHeight = 18
   const headerHeight = 20
 
   const drawHeader = () => {
@@ -98,6 +136,8 @@ export function drawTable(
   doc.font('Helvetica').fontSize(8)
 
   for (const row of rows) {
+    const lines = columns.map((col, i) => (col.wrap ? cellLines(doc, row[i] ?? '', col.width - 8) : [row[i] ?? '']))
+    const rowHeight = Math.max(minRowHeight, 8 + LINE_HEIGHT * Math.max(...lines.map((l) => l.length)))
     if (y > FOOTER_Y - rowHeight) {
       doc.addPage()
       y = PAGE_MARGIN
@@ -108,11 +148,15 @@ export function drawTable(
       const col = columns[i]
       doc.rect(x, y, col.width, rowHeight).stroke('#dddddd')
       const cell = row[i] ?? ''
-      doc.font(pickFont(cell)).text(cell, x + 4, y + 4, {
-        width: col.width - 8,
-        align: col.align ?? 'left',
-        lineBreak: false,
-      })
+      if (col.wrap || containsArabic(cell)) {
+        lines[i].forEach((line, n) => drawCellLine(doc, line, x + 4, y + 11 + n * LINE_HEIGHT, col.width - 8, col.align))
+      } else {
+        doc.font('Helvetica').text(cell, x + 4, y + 4, {
+          width: col.width - 8,
+          align: col.align ?? 'left',
+          lineBreak: false,
+        })
+      }
       x += col.width
     }
     y += rowHeight

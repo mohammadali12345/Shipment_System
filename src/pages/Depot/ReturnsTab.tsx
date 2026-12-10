@@ -1,3 +1,5 @@
+import { CustomerText } from '../../components/shared/CustomerText'
+import { customerLabel } from '../../lib/customerLabel'
 import { useQuery } from '@tanstack/react-query'
 import { PackageCheck } from 'lucide-react'
 import { useState } from 'react'
@@ -26,7 +28,7 @@ const CONDITIONS: Record<ReturnCondition, { label: string; variant: StatusBadgeV
 export function ReturnsTab() {
   const { can } = useAuth()
   const refresh = useDepotRefresh()
-  const returns = useQuery({ queryKey: ['depot', 'returns'], queryFn: ({ signal }) => opsApi.depotReturns(signal) })
+  const returns = useQuery({ queryKey: ['depot', 'returns'], queryFn: ({ signal }) => opsApi.depotReturns(signal), refetchInterval: 30_000 })
   const handovers = useQuery({ queryKey: ['depot', 'handovers'], queryFn: ({ signal }) => opsApi.depotHandovers(signal) })
   const [receive, setReceive] = useState<DriverBoardDelivery | null>(null)
   if (returns.isLoading || handovers.isLoading) return <TableSkeleton rows={5} />
@@ -69,7 +71,7 @@ export function ReturnsTab() {
                   <tr key={l.id}>
                     <td className="whitespace-nowrap">{formatDateTime(l.returnedAt)}</td>
                     <td><Link className="hover:underline" to={`/shipments/${l.delivery.shipment.id}`}>{l.delivery.deliveryNumber ?? l.delivery.shipment.shipmentNumber}</Link></td>
-                    <td><Link className="hover:underline" to={`/customers/${l.delivery.customer.id}`}>{l.delivery.customer.name}</Link></td>
+                    <td><Link className="hover:underline" to={`/customers/${l.delivery.customer.id}`}><CustomerText customer={l.delivery.customer} /></Link></td>
                     <td>{l.batch.driver.name}</td>
                     <td className="tabular-nums">{l.returnCartons} of {l.cartons.length || l.delivery.shipment.parcels}</td>
                     <td><StatusBadge label={CONDITIONS[l.returnCondition].label} variant={CONDITIONS[l.returnCondition].variant} />{l.returnNote ? <span className="block text-xs text-[var(--color-text-muted)]">{l.returnNote}</span> : null}</td>
@@ -93,7 +95,7 @@ export function ReturnsTab() {
                 <ul className="mt-1 text-xs text-[var(--color-text-muted)]">
                   {b.lines.map((l) => (
                     <li key={l.id}>
-                      {l.delivery.customer.name} ({l.delivery.customer.code}) · {l.delivery.shipment.shipmentNumber} · {l.cartons.length ? `${l.cartons.length} carton(s): #${formatCartons(l.cartons)}` : 'carton numbers not recorded'}{l.returnedAt ? ' · came back' : ''}
+                      <CustomerText customer={l.delivery.customer} /> · {l.delivery.shipment.shipmentNumber} · {l.cartons.length ? `${l.cartons.length} carton(s): #${formatCartons(l.cartons)}` : 'carton numbers not recorded'}{l.returnedAt ? ' · came back' : ''}
                     </li>
                   ))}
                 </ul>
@@ -117,7 +119,7 @@ export function ReceiveBackModal({ delivery, onClose, onDone }: { delivery: Driv
   const invalid = (condition !== 'GOOD' && cartons.trim() === '') || !Number.isInteger(n) || n < 0 || n > sent || (condition === 'INCOMPLETE' && n === sent) || reason.trim().length < 3
   const save = () => run(() => opsApi.returnToDepot(delivery.id, { reason: reason.trim(), condition, cartons: n }), 'Goods are back at the depot.').then(onDone).catch(() => undefined)
   return (
-    <Modal open onClose={onClose} title={`Receive back ${delivery.deliveryNumber ?? delivery.shipment.shipmentNumber}`} description={`${sent} carton(s) of ${delivery.customer.name} went out.`}
+    <Modal open onClose={onClose} title={`Receive back ${delivery.deliveryNumber ?? delivery.shipment.shipmentNumber}`} description={`${sent} carton(s) of ${customerLabel(delivery.customer)} went out.`}
       footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={invalid || loading} onClick={save}>Receive back</Button></div>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">Condition

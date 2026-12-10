@@ -42,8 +42,8 @@ export const merchantsApi = {
       merchant: ApiMerchantListItem
       accountId: string | null
       balance: { debit: string; credit: string; balance: string } | null
-      shipments: Array<{ id: string; shipmentNumber: string; customer?: { name: string } }>
-      receivings: Array<{ id: string; receivingNumber: string; customer?: { name: string } }>
+      shipments: Array<{ id: string; shipmentNumber: string; customer?: { name: string; code: string } }>
+      receivings: Array<{ id: string; receivingNumber: string; customer?: { name: string; code: string } }>
       ledgerEntries: ApiLedgerEntry[]
     }>(`/merchants/${id}`, { signal }),
 

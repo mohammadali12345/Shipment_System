@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { useQuery } from '@tanstack/react-query'
 import { goodsReturnsApi } from '../../api/goodsReturns'
 import { useAuth } from '../../app/providers/AuthProvider'
@@ -32,7 +33,7 @@ export function MerchantRefundClaims({ merchantId }: { merchantId: string }) {
           return (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2">
               <span>
-                {r.returnNumber} · <EntityLink kind="receiving" id={r.receivingId}>{r.receivingNumber}</EntityLink> · <EntityLink kind="customer" id={r.customer.id}>{r.customer.name}</EntityLink> · since {formatDate(r.createdAt)}
+                {r.returnNumber} · <EntityLink kind="receiving" id={r.receivingId}>{r.receivingNumber}</EntityLink> · <EntityLink kind="customer" id={r.customer.id}><CustomerText customer={r.customer} /></EntityLink> · since {formatDate(r.createdAt)}
                 {old ? <span className="ml-2 rounded-full bg-[var(--color-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-warning-text)]">Over {OLD_DAYS} days</span> : null}
               </span>
               <span className="tabular-nums font-semibold">{formatMoney(r.outstandingGoods, r.currencyCode)}</span>

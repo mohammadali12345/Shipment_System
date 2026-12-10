@@ -48,10 +48,10 @@ export async function searchRoutes(app: FastifyInstance) {
       jobs.push(
         app.prisma.shipment
           .findMany({
-            where: { archivedAt: null, OR: [{ shipmentNumber: ci }, { packageBagNumber: ci }, { customerNameSnapshot: ci }, { externalDocumentNumber: ci }, { description: ci }] },
+            where: { archivedAt: null, OR: [{ shipmentNumber: ci }, { packageBagNumber: ci }, { customerNameSnapshot: ci }, { customer: { code: ci } }, { externalDocumentNumber: ci }, { description: ci }] },
             take: LIMIT,
             orderBy: { createdAt: 'desc' },
-            select: { id: true, shipmentNumber: true, customerNameSnapshot: true, status: true, method: true },
+            select: { id: true, shipmentNumber: true, customer: { select: { name: true, code: true } }, status: true, method: true },
           })
           .then((rows) => ({
             type: 'shipments',
@@ -59,7 +59,7 @@ export async function searchRoutes(app: FastifyInstance) {
             items: rows.map((s) => ({
               id: s.id,
               title: s.shipmentNumber,
-              subtitle: `${s.customerNameSnapshot ?? 'Customer'} · ${(s.method === 'AIR' ? 'Air' : s.method === 'LAND' ? 'Land' : 'Sea')} · ${s.status.toLowerCase().replace(/_/g, ' ')}`,
+              subtitle: `${s.customer.name} (${s.customer.code}) · ${(s.method === 'AIR' ? 'Air' : s.method === 'LAND' ? 'Land' : 'Sea')} · ${s.status.toLowerCase().replace(/_/g, ' ')}`,
               to: `/shipments/${s.id}`,
             })),
           })),
@@ -114,7 +114,7 @@ export async function searchRoutes(app: FastifyInstance) {
             where: { OR: [{ receivingNumber: ci }, { externalDocumentNumber: ci }, { packageBagNumber: ci }, { customer: { name: ci } }] },
             take: LIMIT,
             orderBy: { receivedAt: 'desc' },
-            select: { id: true, receivingNumber: true, status: true, customer: { select: { name: true } }, merchant: { select: { name: true } } },
+            select: { id: true, receivingNumber: true, status: true, customer: { select: { name: true, code: true } }, merchant: { select: { name: true } } },
           })
           .then((rows) => ({
             type: 'receivings',
@@ -122,7 +122,7 @@ export async function searchRoutes(app: FastifyInstance) {
             items: rows.map((r) => ({
               id: r.id,
               title: r.receivingNumber,
-              subtitle: `${r.customer?.name ?? 'Customer'} · ${r.merchant?.name ?? 'Merchant'} · ${r.status.toLowerCase().replace(/_/g, ' ')}`,
+              subtitle: `${r.customer ? `${r.customer.name} (${r.customer.code})` : 'Customer'} · ${r.merchant?.name ?? 'Merchant'} · ${r.status.toLowerCase().replace(/_/g, ' ')}`,
               to: `/turkey-receiving?receiving=${r.id}`,
             })),
           })),
@@ -166,15 +166,15 @@ export async function searchRoutes(app: FastifyInstance) {
       jobs.push(
         app.prisma.delivery
           .findMany({
-            where: { OR: [{ deliveryNumber: ci }, { customerPhoneSnapshot: ci }, { customer: { name: ci } }, { shipment: { shipmentNumber: ci } }, { shipment: { packageBagNumber: ci } }] },
+            where: { OR: [{ deliveryNumber: ci }, { customerPhoneSnapshot: ci }, { customer: { name: ci } }, { customer: { code: ci } }, { shipment: { shipmentNumber: ci } }, { shipment: { packageBagNumber: ci } }] },
             take: LIMIT,
             orderBy: { createdAt: 'desc' },
-            select: { id: true, deliveryNumber: true, deliveryStatus: true, customer: { select: { name: true } }, shipment: { select: { shipmentNumber: true } } },
+            select: { id: true, deliveryNumber: true, deliveryStatus: true, customer: { select: { name: true, code: true } }, shipment: { select: { shipmentNumber: true } } },
           })
           .then((rows) => ({
             type: 'deliveries',
             label: 'Deliveries',
-            items: rows.map((d) => ({ id: d.id, title: d.deliveryNumber ?? d.shipment.shipmentNumber, subtitle: `${d.shipment.shipmentNumber} · ${d.customer.name} · ${d.deliveryStatus.toLowerCase().replace(/_/g, ' ')}`, to: `/deliveries?q=${encodeURIComponent(d.shipment.shipmentNumber)}` })),
+            items: rows.map((d) => ({ id: d.id, title: d.deliveryNumber ?? d.shipment.shipmentNumber, subtitle: `${d.shipment.shipmentNumber} · ${d.customer.name} (${d.customer.code}) · ${d.deliveryStatus.toLowerCase().replace(/_/g, ' ')}`, to: `/deliveries?q=${encodeURIComponent(d.shipment.shipmentNumber)}` })),
           })),
       )
     }

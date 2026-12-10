@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { MerchantRefundClaims } from './MerchantRefundClaims'
 import { ArrowLeft, MoreHorizontal, Store } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -202,7 +203,7 @@ export function MerchantProfilePage() {
                   <Link to={`/shipments/${s.id}`} className="text-[13px] font-semibold text-[var(--color-brand-link)] hover:underline">
                     {s.shipmentNumber}
                   </Link>
-                  <span className="text-[13px] text-[var(--color-text-muted)]"> · {s.customer?.name ?? '—'}</span>
+                  <span className="text-[13px] text-[var(--color-text-muted)]"> · <CustomerText customer={s.customer} /></span>
                 </li>
               ))}
             </ul>
@@ -219,7 +220,7 @@ export function MerchantProfilePage() {
                   <Link to={`/turkey-receiving?receiving=${r.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">
                     {r.receivingNumber}
                   </Link>
-                  <span className="text-[var(--color-text-muted)]"> · {r.customer?.name ?? '—'}</span>
+                  <span className="text-[var(--color-text-muted)]"> · <CustomerText customer={r.customer} /></span>
                 </li>
               ))}
             </ul>

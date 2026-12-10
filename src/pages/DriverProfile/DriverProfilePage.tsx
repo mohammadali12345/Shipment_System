@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { DriverShortagePanel } from './DriverShortagePanel'
 import { EntityLink } from '../../components/shared/EntityLink'
 import {
@@ -137,7 +138,7 @@ function DeliveryTable({
                   )}
                 </td>
                 <td>
-                  <EntityLink kind="customer" id={d.customer?.id} className="cell-primary">{d.customer?.name ?? '—'}</EntityLink>
+                  <EntityLink kind="customer" id={d.customer?.id} className="cell-primary"><CustomerText customer={d.customer} /></EntityLink>
                 </td>
                 <td className="text-[var(--color-text-secondary)]">{d.area?.name ?? '—'}</td>
                 <td className="col-numeric">
@@ -388,7 +389,7 @@ export function DriverProfilePage() {
                           <EntityLink kind="shipment" id={c.shipment?.id}>{c.shipment?.shipmentNumber ?? '—'}</EntityLink>
                         </td>
                         <td className="text-[var(--color-text-secondary)]">
-                          <EntityLink kind="customer" id={c.customer?.id}>{c.customer?.name ?? '—'}</EntityLink>
+                          <EntityLink kind="customer" id={c.customer?.id}><CustomerText customer={c.customer} /></EntityLink>
                         </td>
                         <td className="col-numeric">
                           <Money

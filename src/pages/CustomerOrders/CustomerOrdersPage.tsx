@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { ClipboardList, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useUrlState } from '../../hooks/useUrlState'
@@ -132,7 +133,7 @@ export function CustomerOrdersPage() {
                             className="text-sm font-medium text-[var(--color-text)] hover:underline"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {order.customer.name}
+                            <CustomerText customer={order.customer} />
                           </Link>
                         </td>
                         <td>

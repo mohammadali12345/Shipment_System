@@ -121,7 +121,7 @@ export async function getReport(
       const balances = await getAccountBalancesBatch(prisma, accounts.map((a) => a.id))
       const data = accounts
         .map((a) => ({
-          label: a.customer?.name ?? '—',
+          label: a.customer ? `${a.customer.name} (${a.customer.code})` : '—',
           currency: a.currency.code,
           value: balances.get(a.id)?.balance ?? '0.00',
         }))
@@ -510,7 +510,7 @@ export async function getReport(
       const data = receivings.map((r) => ({
         label: r.receivingNumber,
         date: r.receivedAt.toISOString().slice(0, 10),
-        customer: r.customer.name,
+        customer: `${r.customer.name} (${r.customer.code})`,
         merchant: r.merchant.name,
         category: r.goodsType.name,
         parcels: String(r.parcels),
@@ -546,7 +546,7 @@ export async function getReport(
       const total = await prisma.delivery.count({ where })
       const data = deliveries.map((d) => ({
         label: d.shipment.shipmentNumber,
-        customer: d.customer.name,
+        customer: `${d.customer.name} (${d.customer.code})`,
         driver: d.driver?.name ?? '—',
         amountDue: money(d.amountDue.toString()).toFixed(2),
         amountCollected: money(d.amountCollected.toString()).toFixed(2),

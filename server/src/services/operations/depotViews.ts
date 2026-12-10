@@ -3,7 +3,7 @@ import type { Permission } from '../../auth/permissions.js'
 import { businessDate, dbDateFromDay } from '../../utils/businessDay.js'
 import { collectionViews, type CollectionView } from '../finance/collectionPlan.js'
 import { DELIVERY_QUEUES, lateDeliveries } from '../workspace/workQueues.js'
-import { cartonRange, cartonSource, getDepotLoad } from './depotService.js'
+import { cartonRange, cartonSource, cartonsHere, depotInUse, getDepotLoad } from './depotService.js'
 import { searchCustomerIds } from '../master/customerSearch.js'
 
 /** Read-only depot screens: driver board, customers, returned goods, today's work, and who did what. No ledger data. */
@@ -30,7 +30,7 @@ const deliverySelect = {
   shipment: {
     select: {
       id: true, shipmentNumber: true, packageBagNumber: true, description: true, ...cartonSource,
-      depotCheck: { select: { status: true, receivedParcels: true, damagedParcels: true } },
+      depotCheck: { select: { status: true, receivedParcels: true, damagedParcels: true, checkedAt: true } },
     },
   },
   batchLines: {
@@ -49,7 +49,7 @@ function notReady(d: DeliveryRow, issue: { issueNumber: string; kind: string } |
   if (!check) return 'Not counted at the depot yet'
   const back = lastReturn(d)
   if (back && !back.returnCondition) return 'Came back: record the condition first'
-  if ((back?.returnCartons ?? check.receivedParcels) <= 0) return 'Goods missing at the depot'
+  if (cartonsHere(check, back) <= 0) return 'Goods missing at the depot'
   if (issue) return `${issue.kind === 'MISSING' ? 'Missing' : issue.kind === 'DAMAGED' ? 'Damaged' : 'Wrong'} goods: ${issue.issueNumber} waits for the supervisor`
   return null
 }
@@ -67,7 +67,7 @@ async function shapeDeliveries(db: PrismaClient, rows: DeliveryRow[]) {
     return {
       ...d,
       shipment: { ...shipment, cartons: cartonRange({ ...shipment, receiving }) },
-      cartonsAtDepot: d.goodsHandedOverAt ? 0 : back?.returnCartons ?? shipment.depotCheck?.receivedParcels ?? 0,
+      cartonsAtDepot: d.goodsHandedOverAt || !shipment.depotCheck ? 0 : cartonsHere(shipment.depotCheck, back),
       /** How many cartons went out last time (what must come back on a return). */
       cartonsSent: (out ?? back)?.cartons.length || shipment.parcels,
       handedOver: d.goodsHandedOverAt ? { batchNumber: out?.batch.batchNumber ?? null, cartons: out?.cartons ?? [] } : null,
@@ -80,7 +80,8 @@ async function shapeDeliveries(db: PrismaClient, rows: DeliveryRow[]) {
 
 /** Every active driver (and any other who still has goods or work): assigned deliveries, goods still with them, and what is planned before arrival. */
 export async function depotDriverBoard(db: PrismaClient) {
-  const [drivers, rows, plannedShipments, batches] = await Promise.all([
+  const noDriver = { AND: [DELIVERY_QUEUES['no-driver'], { deliveryStatus: 'READY' as const, driverId: null, plannedDriverId: null, goodsHandedOverDriverId: null }] }
+  const [drivers, rows, plannedShipments, batches, waitingRows, waitingTotal] = await Promise.all([
     db.driver.findMany({ select: { id: true, name: true, phone: true, status: true, areas: { select: { area: { select: { name: true } } } } }, orderBy: { name: 'asc' } }),
     db.delivery.findMany({
       where: {
@@ -97,15 +98,42 @@ export async function depotDriverBoard(db: PrismaClient) {
       orderBy: { shipmentNumber: 'asc' },
     }),
     db.depotBatch.findMany({ where: { status: 'PREPARED' }, orderBy: { preparedAt: 'asc' }, select: { id: true, batchNumber: true, driverId: true, note: true, preparedAt: true, preparedById: true, lines: { select: { deliveryId: true } } } }),
+    // The newest ones only, so the page stays fast; the Deliveries tab lists them all.
+    db.delivery.findMany({ where: noDriver, select: deliverySelect, orderBy: [{ createdAt: 'desc' }], take: 200 }),
+    db.delivery.count({ where: noDriver }),
   ])
-  const [deliveries, names] = await Promise.all([shapeDeliveries(db, rows), userNames(db, batches.map((b) => b.preparedById))])
-  return drivers.map(({ areas, ...driver }) => ({
+  const [deliveries, waiting, names] = await Promise.all([shapeDeliveries(db, rows), shapeDeliveries(db, waitingRows), userNames(db, batches.map((b) => b.preparedById))])
+  const data = drivers.map(({ areas, ...driver }) => ({
     driver: { ...driver, areas: areas.map((a) => a.area.name) },
     assigned: deliveries.filter((d) => (d.goodsHandedOverDriverId ?? d.driverId) === driver.id),
     planned: deliveries.filter((d) => !d.driverId && !d.goodsHandedOverDriverId && d.plannedDriverId === driver.id),
     beforeArrival: plannedShipments.filter((s) => s.plannedDriverId === driver.id).map(({ receiving, ...s }) => ({ ...s, cartons: cartonRange({ ...s, receiving }) })),
     batches: batches.filter((b) => b.driverId === driver.id).map(({ lines, preparedById, ...b }) => ({ ...b, preparedBy: names.get(preparedById ?? '') ?? null, deliveryIds: lines.map((l) => l.deliveryId) })),
   })).filter((r) => r.driver.status === 'ACTIVE' || r.assigned.length || r.planned.length || r.beforeArrival.length)
+  return { data, waiting, waitingTotal }
+}
+
+/** For the driver's own job list: which cartons are with him, or wait for him at the depot. */
+export async function driverGoods(db: PrismaClient, deliveryIds: string[]) {
+  const rows = await db.delivery.findMany({
+    where: { id: { in: deliveryIds } },
+    select: {
+      id: true, loadId: true, driverId: true, goodsHandedOverAt: true, goodsHandedOverDriverId: true, shipment: { select: { ...cartonSource, depotCheck: { select: { receivedParcels: true, checkedAt: true } } } },
+      batchLines: { where: { batch: { status: 'HANDED_OVER' } }, orderBy: { batch: { handedOverAt: 'desc' } }, take: 1, select: { cartons: true, returnedAt: true, returnCartons: true } },
+    },
+  })
+  const loadIds = [...new Set(rows.map((r) => r.loadId))]
+  const viaDepot = new Map(await Promise.all(loadIds.map(async (id) => [id, await depotInUse(db, id)] as const)))
+  return new Map(rows.map((r) => {
+    const withDriver = Boolean(r.goodsHandedOverAt && r.goodsHandedOverDriverId === r.driverId)
+    const { from, to } = cartonRange(r.shipment)
+    const last = r.batchLines[0]
+    const handed = withDriver && last && !last.returnedAt ? last.cartons : []
+    const cartons = handed.length ? handed : Array.from({ length: to - from + 1 }, (_, i) => from + i)
+    const check = r.shipment.depotCheck
+    // Some cartons missing: how many wait for him is known, their numbers only at the handover.
+    return [r.id, { withDriver, pickUpAtDepot: !withDriver && Boolean(viaDepot.get(r.loadId)), count: withDriver || !check ? cartons.length : cartonsHere(check, last?.returnedAt ? last : null), cartons }]
+  }))
 }
 
 /** Customers with goods on the way, at the depot or with a driver; a search also finds goods already delivered. */
@@ -145,6 +173,8 @@ export async function depotCustomers(db: PrismaClient, q: string) {
 
 /** Goods still with the driver after the delivery ended without success, and goods back without a recorded condition. */
 const TO_TAKE_BACK = { goodsHandedOverAt: { not: null }, deliveryStatus: { in: ['FAILED', 'RETURNED', 'CANCELLED'] } } satisfies Prisma.DeliveryWhereInput
+/** A driver is assigned and the goods are still at the depot. */
+const TO_HAND_OVER = { deliveryStatus: { in: ['ASSIGNED', 'DELAYED', 'RESCHEDULED'] }, driverId: { not: null }, goodsHandedOverAt: null, OR: [{ load: { is: { depotHandoverRequired: true } } }, { shipment: { depotCheck: { isNot: null } } }] } satisfies Prisma.DeliveryWhereInput
 const TO_CHECK = { batchLines: { some: { returnedAt: { not: null }, returnCondition: null } } } satisfies Prisma.DeliveryWhereInput
 
 /** Goods the depot must take back or check, and the returns recorded in the last 30 days. */
@@ -185,10 +215,11 @@ async function userNames(db: PrismaClient, ids: Array<string | null>) {
 /** The load with the names of who counted, reported, resolved and verified, and its history (from the audit log). */
 export async function depotLoadDetail(db: PrismaClient, loadId: string) {
   const load = await getDepotLoad(db, loadId)
-  const shipmentOf = new Map(load.shipments.map((s) => [s.id, s.shipmentNumber]))
-  const checks = new Map(load.shipments.flatMap((s) => (s.depotCheck ? [[s.depotCheck.id, s.shipmentNumber] as const] : [])))
+  const shipmentOf = new Map(load.shipments.map((s) => [s.id, s]))
+  const who = (s: { customer: { name: string; code: string } }) => `${s.customer.name} (${s.customer.code})`
+  const checks = new Map(load.shipments.flatMap((s) => (s.depotCheck ? [[s.depotCheck.id, `${who(s)}, ${s.shipmentNumber}`] as const] : [])))
   const issues = new Map(load.depotIssues.map((i) => [i.id, i]))
-  const deliveries = new Map(load.shipments.flatMap((s) => (s.delivery ? [[s.delivery.id, s.delivery.deliveryNumber ?? s.shipmentNumber] as const] : [])))
+  const deliveries = new Map(load.shipments.flatMap((s) => (s.delivery ? [[s.delivery.id, `${who(s)}, ${s.delivery.deliveryNumber ?? s.shipmentNumber}`] as const] : [])))
   const [audit, names] = await Promise.all([
     db.auditLog.findMany({
       where: {
@@ -223,13 +254,24 @@ export async function depotLoadDetail(db: PrismaClient, loadId: string) {
     ...load,
     verifiedBy: names.get(load.verifiedById ?? '') ?? null,
     shipments: load.shipments.map((s) => ({ ...s, depotCheck: s.depotCheck ? { ...s.depotCheck, checkedBy: names.get(s.depotCheck.checkedById) ?? null } : null })),
-    depotIssues: load.depotIssues.map((i) => ({ ...i, shipmentNumber: i.shipmentId ? shipmentOf.get(i.shipmentId) ?? null : null, reportedBy: names.get(i.reportedById) ?? null, resolvedBy: names.get(i.resolvedById ?? '') ?? null })),
+    depotIssues: load.depotIssues.map((i) => ({ ...i, shipmentNumber: shipmentOf.get(i.shipmentId ?? '')?.shipmentNumber ?? null, customer: shipmentOf.get(i.shipmentId ?? '')?.customer ?? null, reportedBy: names.get(i.reportedById) ?? null, resolvedBy: names.get(i.resolvedById ?? '') ?? null })),
     history,
   }
 }
 
 type Alert = { level: 'danger' | 'warning'; text: string }
-export type DepotTask = { key: string; label: string; hint: string; count: number; tone: 'todo' | 'problem' | 'waiting'; to: string; alert?: Alert | false }
+export type DepotTask = { key: string; label: string; hint: string; count: number; tone: 'todo' | 'problem' | 'waiting'; to: string; alert?: Alert | false; customers?: Array<{ id: string; name: string; code: string }> }
+
+/** The first customers behind each delivery task, so the Today page says who is waiting, not only how many. */
+export async function depotTaskCustomers(db: PrismaClient): Promise<Record<string, NonNullable<DepotTask['customers']>>> {
+  const first = async (where: Prisma.DeliveryWhereInput) =>
+    (await db.delivery.findMany({ where, distinct: ['customerId'], orderBy: { createdAt: 'asc' }, take: 4, select: { customer: { select: { id: true, name: true, code: true } } } })).map((d) => d.customer)
+  const [toHandOver, returns, late, failed, noDriver, batches] = await Promise.all([
+    first(TO_HAND_OVER), first({ OR: [TO_TAKE_BACK, TO_CHECK] }), first(lateDeliveries()), first(DELIVERY_QUEUES.failed), first(DELIVERY_QUEUES['no-driver']),
+    first({ batchLines: { some: { batch: { status: 'PREPARED' } } } }),
+  ])
+  return { 'to-hand-over': toHandOver, returns, late, failed, 'no-driver': noDriver, batches }
+}
 
 /** Today's depot work, counted live. The bell uses the same counts, so an alert always matches what the page shows. */
 export async function depotTasks(db: PrismaClient, permissions: readonly Permission[], userId?: string): Promise<DepotTask[]> {
@@ -249,7 +291,7 @@ export async function depotTasks(db: PrismaClient, permissions: readonly Permiss
     db.depotIssue.count({ where: { status: 'ESCALATED' } }),
     db.depotIssue.count({ where: { status: { not: 'RESOLVED' }, kind: 'MISSING' } }),
     db.depotBatch.count({ where: { status: 'PREPARED' } }),
-    db.delivery.count({ where: { deliveryStatus: { in: ['ASSIGNED', 'DELAYED', 'RESCHEDULED'] }, driverId: { not: null }, goodsHandedOverAt: null, OR: [{ load: { is: { depotHandoverRequired: true } } }, { shipment: { depotCheck: { isNot: null } } }] } }),
+    db.delivery.count({ where: TO_HAND_OVER }),
     db.delivery.count({ where: { OR: [TO_TAKE_BACK, TO_CHECK] } }),
     db.delivery.count({ where: lateDeliveries() }),
     db.delivery.count({ where: DELIVERY_QUEUES.failed }),

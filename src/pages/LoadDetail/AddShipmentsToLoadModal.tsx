@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { useEffect, useState } from 'react'
 import { SearchInput } from '../../components/ui/SearchInput'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -108,7 +109,7 @@ export function AddShipmentsToLoadModal({ open, onClose, loadId, loadNumber, met
                   <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s)} />
                   <span className="min-w-0 flex-1">
                     <span className="font-semibold text-[var(--color-text-primary)]">{s.shipmentNumber}</span>
-                    <span className="text-[var(--color-text-muted)]"> · {s.customer?.name ?? 'Customer'}</span>
+                    <span className="text-[var(--color-text-muted)]"> · <CustomerText customer={s.customer} fallback="Customer" /></span>
                   </span>
                   <span className="shrink-0 tabular-nums text-[var(--color-text-secondary)]">
                     {s.parcels} {s.parcels === 1 ? 'parcel' : 'parcels'} · {formatWeightKg(s.weightKg)} KG

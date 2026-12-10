@@ -102,8 +102,14 @@ export async function listDepotLoads(db: Db) {
   })
   return loads.map((l) => {
     const { shipments, depotIssues: _issues, ...d } = toDepotLoad(l)
+    const inside = new Map<string, { id: string; name: string; code: string; parcels: number }>()
+    for (const s of shipments) {
+      const row = inside.get(s.customer.id) ?? { id: s.customer.id, name: s.customer.name, code: s.customer.code, parcels: 0 }
+      row.parcels += s.parcels
+      inside.set(s.customer.id, row)
+    }
     // Small searchable text so the list can be filtered by customer, code, phone, shipment or bag number.
-    return { ...d, searchText: shipments.map((s) => [s.shipmentNumber, s.packageBagNumber, s.customer.name, s.customer.code, s.customer.phone].filter(Boolean).join(' ')).join(' | ').toLowerCase() }
+    return { ...d, customers: [...inside.values()].sort((a, b) => a.name.localeCompare(b.name)), searchText: shipments.map((s) => [s.shipmentNumber, s.packageBagNumber, s.customer.name, s.customer.code, s.customer.phone].filter(Boolean).join(' ')).join(' | ').toLowerCase() }
   })
 }
 
@@ -241,24 +247,45 @@ export async function depotInUse(db: Db, loadId: string | null) {
   return Boolean(load && (load.depotHandoverRequired || load.verifiedAt || load._count.depotChecks > 0))
 }
 
-type HandoverDelivery = Prisma.DeliveryGetPayload<{ include: { shipment: { select: typeof cartonSource } } }>
-const withCartons = { shipment: { select: cartonSource } } as const
+const withCartons = { shipment: { select: cartonSource }, customer: { select: { name: true, code: true } } } as const
+type HandoverDelivery = Prisma.DeliveryGetPayload<{ include: typeof withCartons }>
+/** How messages name a delivery: the customer first, then the delivery number. */
+const nameOf = (d: { deliveryNumber: string | null; customer: { name: string; code: string } }) => `${d.customer.name} (${d.customer.code})${d.deliveryNumber ? `, ${d.deliveryNumber}` : ''}`
 
 /** Cartons of this delivery that are in the depot now: what came back last time, otherwise what was counted at arrival. */
-async function cartonsAtDepot(tx: Tx, deliveryId: string, counted: number) {
-  const last = await tx.depotBatchLine.findFirst({ where: { deliveryId, returnedAt: { not: null } }, orderBy: { returnedAt: 'desc' }, select: { returnCartons: true, returnCondition: true } })
-  return { here: last?.returnCartons ?? counted, returnUnchecked: Boolean(last && !last.returnCondition) }
+async function cartonsAtDepot(tx: Tx, deliveryId: string, check: { receivedParcels: number; checkedAt: Date }) {
+  const last = await tx.depotBatchLine.findFirst({ where: { deliveryId, returnedAt: { not: null } }, orderBy: { returnedAt: 'desc' }, select: { returnedAt: true, returnCartons: true, returnCondition: true } })
+  return { here: cartonsHere(check, last), returnUnchecked: Boolean(last && !last.returnCondition) }
+}
+
+/** The newest figure wins: what came back from the driver, or a recount made after it (a lost carton was found). */
+export function cartonsHere(check: { receivedParcels: number; checkedAt: Date }, back: { returnedAt: Date | null; returnCartons: number | null } | null | undefined) {
+  return back?.returnCartons != null && !(back.returnedAt && check.checkedAt > back.returnedAt) ? back.returnCartons : check.receivedParcels
+}
+
+/** Locks the prepared batches of these deliveries. Call it before locking the deliveries (the handover's lock order). */
+export async function lockPreparedBatchesOf(tx: Tx, deliveryIds: string[]) {
+  const ids = (await tx.depotBatch.findMany({ where: { status: 'PREPARED', lines: { some: { deliveryId: { in: deliveryIds } } } }, select: { id: true } })).map((b) => b.id)
+  await lockRows(tx, 'depot_batches', ids)
+  return ids
+}
+
+/** A delivery that changed driver, or no longer leaves, is taken out of its prepared batch. An empty batch is closed. */
+export async function leavePreparedBatches(tx: Tx, deliveryIds: string[], batchIds: string[]) {
+  if (!deliveryIds.length || !batchIds.length) return
+  await tx.depotBatchLine.deleteMany({ where: { deliveryId: { in: deliveryIds }, batch: { status: 'PREPARED' } } })
+  await tx.depotBatch.updateMany({ where: { id: { in: batchIds }, status: 'PREPARED', lines: { none: {} } }, data: { status: 'CANCELLED', cancelledAt: new Date() } })
 }
 
 /** Checks one delivery and works out exactly which cartons leave. Returns the reason when it cannot be handed over. */
 async function planHandover(tx: Tx, d: HandoverDelivery, chosen: number[] | undefined): Promise<{ why: string } | { cartons: number[] }> {
-  const label = d.deliveryNumber ?? d.id
+  const label = nameOf(d)
   if (!d.driverId) return { why: `${label}: no driver is assigned (a planned driver only plans; assign the driver first).` }
   if (d.goodsHandedOverAt && d.goodsHandedOverDriverId !== d.driverId) return { why: `${label}: the goods are with another driver. Take them back to the depot first.` }
   if (!['ASSIGNED', 'DELAYED', 'RESCHEDULED'].includes(d.deliveryStatus)) return { why: `${label}: status ${d.deliveryStatus.toLowerCase().replace(/_/g, ' ')} does not allow a handover.` }
   const check = await tx.depotCheck.findUnique({ where: { shipmentId: d.shipmentId } })
   if (!check) return { why: `${label}: the cartons were not counted at the depot yet.` }
-  const { here, returnUnchecked } = await cartonsAtDepot(tx, d.id, check.receivedParcels)
+  const { here, returnUnchecked } = await cartonsAtDepot(tx, d.id, check)
   if (returnUnchecked) return { why: `${label}: the goods came back from a driver. Record their condition (Returned goods) before they leave again.` }
   if (here <= 0) return { why: `${label}: the goods are missing at the depot; they cannot be handed over.` }
   const open = await tx.depotIssue.findFirst({ where: { shipmentId: d.shipmentId, status: { not: 'RESOLVED' } } })
@@ -281,8 +308,7 @@ async function handOverInTx(tx: Tx, input: { items: Array<{ deliveryId: string; 
   const ids = [...chosen.keys()]
   if (ids.length === 0) throw new AppError('NOTHING_SELECTED', 'Select the deliveries whose goods are handed over.', 422)
   // Always lock the batches before the deliveries (the same order as handing over a prepared batch).
-  const waitingIn = (await tx.depotBatch.findMany({ where: { status: 'PREPARED', lines: { some: { deliveryId: { in: ids } } } }, select: { id: true } })).map((b) => b.id)
-  await lockRows(tx, 'depot_batches', waitingIn)
+  const waitingIn = await lockPreparedBatchesOf(tx, ids)
   await lockRows(tx, 'deliveries', ids)
   const rows = await tx.delivery.findMany({ where: { id: { in: ids } }, include: withCartons })
   if (rows.length !== ids.length) throw new AppError('DELIVERY_NOT_FOUND', 'One or more deliveries were not found.', 404)
@@ -291,7 +317,7 @@ async function handOverInTx(tx: Tx, input: { items: Array<{ deliveryId: string; 
   for (const d of rows) {
     // Already with this driver: never handed over twice, no second record.
     if (d.goodsHandedOverAt && d.goodsHandedOverDriverId === d.driverId) continue
-    if (input.batch && d.driverId !== input.batch.driverId) { problems.push(`${d.deliveryNumber ?? d.id}: it now belongs to another driver. Remove it from this batch.`); continue }
+    if (input.batch && d.driverId !== input.batch.driverId) { problems.push(`${nameOf(d)}: it now belongs to another driver.`); continue }
     const plan = await planHandover(tx, d, chosen.get(d.id))
     if ('why' in plan) problems.push(plan.why)
     else ready.push({ d, cartons: plan.cartons })
@@ -329,10 +355,10 @@ export async function prepareBatch(prisma: PrismaClient, input: { deliveryIds: s
   if (ids.length === 0) throw new AppError('NOTHING_SELECTED', 'Select the deliveries to prepare.', 422)
   return prisma.$transaction(async (tx) => {
     await lockRows(tx, 'deliveries', ids)
-    const rows = await tx.delivery.findMany({ where: { id: { in: ids } }, include: { batchLines: { where: { batch: { status: 'PREPARED' } }, include: { batch: { select: { batchNumber: true } } } } } })
+    const rows = await tx.delivery.findMany({ where: { id: { in: ids } }, include: { customer: { select: { name: true, code: true } }, batchLines: { where: { batch: { status: 'PREPARED' } }, include: { batch: { select: { batchNumber: true } } } } } })
     if (rows.length !== ids.length) throw new AppError('DELIVERY_NOT_FOUND', 'One or more deliveries were not found.', 404)
     for (const d of rows) {
-      const label = d.deliveryNumber ?? d.id
+      const label = nameOf(d)
       if (!d.driverId || !['ASSIGNED', 'DELAYED', 'RESCHEDULED'].includes(d.deliveryStatus)) throw new AppError('NOT_ASSIGNED', `${label}: assign a driver before preparing it.`, 422)
       if (d.goodsHandedOverAt) throw new AppError('ALREADY_HANDED_OVER', `${label}: the goods are already with a driver.`, 409)
       if (d.batchLines.length) throw new AppError('ALREADY_IN_BATCH', `${label} is already in batch ${d.batchLines[0].batch.batchNumber}.`, 409)

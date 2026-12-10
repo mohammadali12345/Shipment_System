@@ -1,3 +1,5 @@
+import { CustomerText } from '../shared/CustomerText'
+import { customerLabel } from '../../lib/customerLabel'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -6,6 +8,7 @@ import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { useRecordCollection } from '../../hooks/queries/useCollections'
 import { useDeliveries, useUpdateDeliveryStatus } from '../../hooks/queries/useDeliveries'
+import { DeliverySteps } from '../../pages/Depot/DeliverySteps'
 import { DeliveryExceptionModal, type DeliveryExceptionStatus } from '../../pages/Deliveries/DeliveryExceptionModal'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { apiDeliveryStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
@@ -103,7 +106,7 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
           <thead>
             <tr>
               {canAssign ? <th className="w-10"><input type="checkbox" aria-label="Select all deliveries that can be assigned" checked={allChecked} disabled={eligible.length === 0} onChange={() => setIds(allChecked ? new Set() : new Set(eligible.map((r) => r.id)))} /></th> : null}
-              <th>Shipment</th><th>Customer</th><th>Area</th><th>Driver</th><th>Status</th><th className="text-right">Left at door</th><th className="text-right">Action</th>
+              <th>Customer</th><th>Shipment</th><th>Area</th><th>Driver</th><th>Status</th><th className="text-right">Left at door</th><th className="text-right">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -118,11 +121,11 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
                   {canAssign ? (
                     <td><input type="checkbox" aria-label={`Select ${d.shipment?.shipmentNumber ?? d.deliveryNumber}`} checked={ids.has(d.id)} disabled={!ok} title={ok ? undefined : whyNot(d)} onChange={() => setIds((p) => { const n = new Set(p); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); return n })} /></td>
                   ) : null}
+                  <td>{d.customer ? <Link to={`/customers/${d.customer.id}?tab=deliveries`} className="hover:underline"><CustomerText customer={d.customer} /></Link> : '—'}</td>
                   <td className="cell-primary whitespace-nowrap">
                     {d.shipment ? <Link to={`/shipments/${d.shipment.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{d.shipment.shipmentNumber}</Link> : d.deliveryNumber}
                     {d.load ? <span className="block text-[11.5px] text-[var(--color-text-muted)]">{d.load.loadNumber}</span> : null}
                   </td>
-                  <td>{d.customer ? <Link to={`/customers/${d.customer.id}?tab=deliveries`} className="hover:underline">{d.customer.code} · {d.customer.name}</Link> : '—'}</td>
                   <td>{d.area?.name ?? '—'}</td>
                   <td>
                     {d.driver?.name ?? (d.plannedDriver ? <span>{d.plannedDriver.name} <span className="text-[var(--color-text-muted)]">(planned)</span></span> : <span className="text-[var(--color-text-muted)]">None</span>)}
@@ -137,7 +140,8 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
                     {Number(d.depositCredit ?? 0) > 0 ? <span className="block text-[11px] text-[var(--color-text-muted)]">{formatMoney(d.depositCredit, code)} from deposit</span> : null}
                   </td>
                   <td className="text-right">
-                    <div className="flex justify-end gap-1.5">
+                    <div className="ml-auto flex max-w-[330px] flex-wrap justify-end gap-1.5">
+                      <DeliverySteps delivery={d} customer={customerLabel(d.customer, 'Customer')} toCollect={owes ? formatMoney(atDoor, code) : null} onChanged={() => { void query.refetch(); onChanged?.() }} />
                       {canAssign && ok && !d.driver ? <Button size="sm" variant="secondary" onClick={() => setAssignFor([d])}>{d.plannedDriver ? `Assign ${d.plannedDriver.name.split(' ')[0]}` : 'Assign'}</Button> : null}
                       {canCollect && owes && !['CANCELLED', 'RETURNED'].includes(d.deliveryStatus) ? <Button size="sm" variant="secondary" onClick={() => setCollectFor(d)}>Collect</Button> : null}
                       {canAssign && ['FAILED', 'DELAYED', 'RESCHEDULED', 'RETURNED'].includes(d.deliveryStatus) ? (
@@ -166,7 +170,7 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
 
       <DeliveryExceptionModal
         status={exception?.status ?? null}
-        subject={exception ? `${exception.delivery.customer?.name ?? 'Customer'} · ${exception.delivery.shipment?.shipmentNumber ?? ''}` : undefined}
+        subject={exception ? `${customerLabel(exception.delivery.customer, 'Customer')} · ${exception.delivery.shipment?.shipmentNumber ?? ''}` : undefined}
         busy={updateStatus.isPending}
         error={exceptionError}
         onClose={() => setException(null)}
@@ -185,7 +189,7 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
         open={collectFor !== null}
         onClose={() => setCollectFor(null)}
         delivery={collectFor}
-        customerName={collectFor?.customer?.name}
+        customerName={customerLabel(collectFor?.customer, '')}
         shipmentNumber={collectFor?.shipment?.shipmentNumber}
         submitting={recordCollection.isPending}
         onSubmit={async (amount, paymentMethod, notes, cashboxAccountId, confirmAdvance) => {

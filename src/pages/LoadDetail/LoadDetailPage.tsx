@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { LoadTransportCard } from './LoadTransportCard'
 import { EntityLink } from '../../components/shared/EntityLink'
 import {
@@ -613,7 +614,7 @@ export function LoadDetailPage() {
                           </Link>
                         </td>
                         <td>
-                          <EntityLink kind="customer" id={s.customer?.id} className="cell-primary">{s.customer?.name}</EntityLink>
+                          <EntityLink kind="customer" id={s.customer?.id} className="cell-primary"><CustomerText customer={s.customer} /></EntityLink>
                         </td>
                         <td className="text-[var(--color-text-secondary)]">{s.goodsType?.name}</td>
                         <td className="text-[var(--color-text-secondary)]"><EntityLink kind="merchant" id={s.merchant?.id}>{s.merchant?.name}</EntityLink></td>

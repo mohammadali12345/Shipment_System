@@ -7,6 +7,8 @@ import { PrismaClient } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../app.js'
 import { createDriver } from '../services/master/driverService.js'
+import { getDriverSheetData } from '../services/export/exportService.js'
+import { driverGoods } from '../services/operations/depotViews.js'
 import { makeWorld } from './fixtures.js'
 import { TEST_PASSWORD } from './testPassword.js'
 
@@ -116,10 +118,55 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Depot workspace (isolat
     const second = await ok('lebanon', 'POST', '/depot/batches', { deliveryIds: [b.delivery.id] })
     await ok('lebanon', 'POST', '/depot/handover', { deliveryIds: [b.delivery.id] })
     expect((await prisma.depotBatch.findUniqueOrThrow({ where: { id: second.id } })).status).toBe('CANCELLED')
-    // A delivery moved to another driver cannot leave with the first driver's batch.
+    // A delivery moved to another driver leaves the first driver's batch by itself and can go with the new driver.
     const third = await ok('lebanon', 'POST', '/depot/batches', { deliveryIds: [other.delivery.id] })
     await ok('lebanon', 'POST', '/deliveries/bulk-assign-driver', { deliveryIds: [other.delivery.id], driverId: driverA, reason: 'Closer route' })
-    expect((await call('lebanon', 'POST', `/depot/batches/${third.id}/handover`, { items: [{ deliveryId: other.delivery.id }] })).code).toBe('HANDOVER_BLOCKED')
+    expect((await call('lebanon', 'POST', `/depot/batches/${third.id}/handover`, { items: [{ deliveryId: other.delivery.id }] })).code).toBe('BATCH_CANCELLED')
+    expect((await boardRow(other.delivery.id)).preparedIn ?? null).toBeNull()
+    await ok('lebanon', 'POST', '/depot/handover', { deliveryIds: [other.delivery.id] })
+    expect((await prisma.delivery.findUniqueOrThrow({ where: { id: other.delivery.id } })).goodsHandedOverDriverId).toBe(driverA)
+  })
+
+  it('three customers: shown with name and code while they wait, given to one driver together, handed over, found by driver name', async () => {
+    const three = [await w.readyDelivery(3), await w.readyDelivery(3), await w.readyDelivery(3)]
+    for (const d of three) await ok('lebanon', 'POST', `/depot/shipments/${d.shipment.id}/check`, { receivedParcels: 3 })
+    const ids = three.map((d) => d.delivery.id)
+    const waiting = async () => (await ok('lebanon', 'GET', '/depot/driver-board')).waiting.filter((x: { id: string }) => ids.includes(x.id))
+    expect((await waiting()).map((x: { customer: { name: string; code: string } }) => [x.customer.name, x.customer.code]).sort()).toEqual(three.map((d) => [d.customer.name, d.customer.code]).sort())
+    const loads = await ok('lebanon', 'GET', '/depot/loads')
+    expect(loads.data.find((l: { id: string }) => l.id === three[0].load.id).customers).toMatchObject([{ name: three[0].customer.name, code: three[0].customer.code, parcels: 3 }])
+    const driver = await createDriver(prisma, { name: uid('Three'), phone: '+96173000003', areaIds: [areaId], userId: w.owner })
+    await ok('lebanon', 'POST', '/deliveries/bulk-assign-driver', { deliveryIds: ids, driverId: driver.id })
+    expect(await waiting()).toHaveLength(0)
+    expect([...(await driverGoods(prisma, ids)).values()].every((g) => g.pickUpAtDepot && !g.withDriver && g.count === 3)).toBe(true)
+    await ok('lebanon', 'POST', '/depot/handover', { deliveryIds: ids })
+    expect([...(await driverGoods(prisma, ids)).values()].every((g) => g.withDriver && !g.pickUpAtDepot && g.cartons.length === 3)).toBe(true)
+    const found = await ok('lebanon', 'GET', `/deliveries?search=${encodeURIComponent(driver.name)}`)
+    expect(found.data.map((x: { id: string }) => x.id).sort()).toEqual([...ids].sort())
+  })
+
+  it('a recount after an incomplete return wins: every carton found may leave again', async () => {
+    const d = await assigned(driverA)
+    await ok('lebanon', 'POST', '/depot/handover', { deliveryIds: [d.delivery.id] })
+    for (const [status, reason] of [['OUT_FOR_DELIVERY'], ['FAILED', 'Nobody home']]) await ok('lebanon', 'PATCH', `/deliveries/${d.delivery.id}/status`, { status, reason })
+    await ok('lebanon', 'POST', `/depot/deliveries/${d.delivery.id}/return`, { reason: 'One carton not found', condition: 'INCOMPLETE', cartons: 2 })
+    await ok('lebanon', 'POST', `/depot/shipments/${d.shipment.id}/check`, { receivedParcels: 3 })
+    await resolveAll(d.load.id)
+    await ok('lebanon', 'PATCH', `/deliveries/${d.delivery.id}/status`, { status: 'READY' })
+    await ok('lebanon', 'POST', '/deliveries/bulk-assign-driver', { deliveryIds: [d.delivery.id], driverId: driverB, reason: 'Second try' })
+    await ok('lebanon', 'POST', '/depot/handover', { deliveryIds: [d.delivery.id] })
+    expect((await driverGoods(prisma, [d.delivery.id])).get(d.delivery.id)).toMatchObject({ withDriver: true, count: 3 })
+  })
+
+  it('driver sheet: open jobs and today only, dated with the day in Lebanon', async () => {
+    const driver = await createDriver(prisma, { name: uid('Sheet'), phone: '+96173000004', areaIds: [areaId], userId: w.owner })
+    const [open, today, old] = [await assigned(driver.id), await assigned(driver.id), await assigned(driver.id)]
+    await prisma.delivery.update({ where: { id: today.delivery.id }, data: { deliveryStatus: 'DELIVERED', deliveredAt: new Date('2026-03-10T22:30:00Z') } }) // 00:30 on the 11th in Beirut
+    await prisma.delivery.update({ where: { id: old.delivery.id }, data: { deliveryStatus: 'DELIVERED', deliveredAt: new Date('2026-03-10T21:30:00Z') } }) // 23:30 on the 10th
+    const sheet = await getDriverSheetData(prisma, driver.id, { date: new Date('2026-03-10T23:00:00Z') })
+    expect(sheet.deliveries.map((x) => x.id).sort()).toEqual([open.delivery.id, today.delivery.id].sort())
+    expect(sheet.sheetDate.toISOString().slice(0, 10)).toBe('2026-03-11')
+    expect((await call('lebanon', 'GET', `/documents/drivers/${driver.id}/delivery-sheet`)).status).toBe(200)
   })
 
   it('returned goods: condition recorded, incomplete goods blocked until resolved, then only the cartons that came back leave', async () => {

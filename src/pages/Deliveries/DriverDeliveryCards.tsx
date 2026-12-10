@@ -1,8 +1,11 @@
+import { CustomerText } from '../../components/shared/CustomerText'
+import { customerLabel } from '../../lib/customerLabel'
 import { useMemo, useState } from 'react'
 import { CheckCircle2, MapPin, Navigation, Package, Phone, Truck } from 'lucide-react'
 import type { ApiDeliveryListItem } from '../../api/types'
 import { Segmented } from '../../components/ui/Segmented'
 import { cn } from '../../lib/cn'
+import { formatCartons } from '../../lib/cartons'
 import { compareDecimalStrings, formatDate, formatMoney } from '../../lib/formatters'
 
 interface DriverDeliveryCardsProps {
@@ -73,18 +76,22 @@ function JobCard({
   const card = d.driverCard
   const toCollect = card?.toCollect ?? atDoor
   const mustCollectFirst = Boolean(card?.mustCollect && compareDecimalStrings(toCollect, '0') > 0)
+  // Goods leave the depot only through a handover: until then the job cannot be started.
+  const goods = d.goods
+  const waiting = Boolean(goods?.pickUpAtDepot) && !out
+  const cartonText = !goods ? '' : goods.count < goods.cartons.length ? `${goods.count} of ${goods.cartons.length} cartons` : `${goods.count} carton${goods.count === 1 ? '' : 's'} (#${formatCartons(goods.cartons)})`
   const noCollect = card?.instruction === 'NONE_ON_ACCOUNT'
 
   return (
-    <article className="ui-card panel-enter flex flex-col gap-3.5 p-4 shadow-[var(--shadow-card)]" aria-label={`Delivery for ${d.customer?.name ?? 'customer'}`}>
+    <article className="ui-card panel-enter flex flex-col gap-3.5 p-4 shadow-[var(--shadow-card)]" aria-label={`Delivery for ${customerLabel(d.customer, 'customer')}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[17px] leading-snug font-bold text-[var(--color-text-primary)]">{d.customer?.name ?? 'Customer'}{d.customer?.code ? <span className="ml-1.5 text-[12px] font-semibold text-[var(--color-text-muted)]">{d.customer.code}</span> : null}</h3>
+          <h3 className="text-[17px] leading-snug font-bold text-[var(--color-text-primary)]"><CustomerText customer={d.customer} fallback="Customer" /></h3>
           <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-[var(--color-text-muted)]">
             <Package className="size-3.5 shrink-0" aria-hidden />
             {d.deliveryNumber ? `${d.deliveryNumber} · ` : ''}{d.shipment?.shipmentNumber ?? '—'}
             {d.shipment?.packageBagNumber ? ` · bag ${d.shipment.packageBagNumber}` : ''}
-            {d.shipment?.parcels ? ` · ${d.shipment.parcels} parcel${d.shipment.parcels === 1 ? '' : 's'}` : ''}
+            {d.shipment?.parcels ? ` · ${d.shipment.parcels} carton${d.shipment.parcels === 1 ? '' : 's'}` : ''}
           </p>
         </div>
         {failed ? (
@@ -96,11 +103,18 @@ function JobCard({
         ) : null}
       </div>
 
+      {goods && !failed ? (
+        <p className={cn('flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-[13px] font-semibold', waiting ? 'bg-[var(--color-warning-bg)] text-[var(--color-warning-text)]' : 'bg-[var(--color-surface-muted)]')} data-testid="driver-goods">
+          <Package className="size-4 shrink-0" aria-hidden />
+          {waiting ? `Pick up at the depot first: ${cartonText}` : goods.withDriver ? `With you: ${cartonText}` : cartonText}
+        </p>
+      ) : null}
+
       {!failed ? <Steps status={d.deliveryStatus} /> : null}
 
       <div className="flex gap-2">
         {phone ? (
-          <a href={`tel:${phone}`} className={BTN_OUTLINE} aria-label={`Call ${d.customer?.name ?? 'customer'}`}>
+          <a href={`tel:${phone}`} className={BTN_OUTLINE} aria-label={`Call ${customerLabel(d.customer, 'customer')}`}>
             <Phone className="size-4" aria-hidden /> Call
           </a>
         ) : null}
@@ -149,13 +163,13 @@ function JobCard({
 
       {failed ? (
         <p className="rounded-[var(--radius-md)] bg-[var(--color-danger-bg)] px-3 py-2 text-[13px] text-[var(--color-danger-text)]">
-          {d.failureReason ? `Reason: ${d.failureReason}. ` : ''}The office will choose what happens next.
+          {d.failureReason ? `Reason: ${d.failureReason}. ` : ''}{goods?.withDriver ? `Bring ${cartonText} back to the depot. ` : ''}The office will choose what happens next.
         </p>
       ) : (
         <div className="flex flex-col gap-2">
           {!out ? (
-            <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => onStatus(d.id, 'OUT_FOR_DELIVERY')}>
-              <Truck className="size-5" aria-hidden /> Start delivery
+            <button type="button" className={BTN_PRIMARY} disabled={busy || waiting} onClick={() => onStatus(d.id, 'OUT_FOR_DELIVERY')}>
+              <Truck className="size-5" aria-hidden /> {waiting ? 'Waiting for the depot' : 'Start delivery'}
             </button>
           ) : (card ? compareDecimalStrings(toCollect, '0') > 0 : left) ? (
             <>
@@ -189,7 +203,7 @@ function DoneRow({ d }: { d: ApiDeliveryListItem }) {
   return (
     <li className="ui-card flex items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
-        <p className="truncate text-[14px] font-semibold text-[var(--color-text-primary)]">{d.customer?.name ?? 'Customer'}</p>
+        <p className="truncate text-[14px] font-semibold text-[var(--color-text-primary)]"><CustomerText customer={d.customer} fallback="Customer" /></p>
         <p className="text-[12px] text-[var(--color-text-muted)]">{d.shipment?.shipmentNumber ?? '—'}</p>
       </div>
       <div className="shrink-0 text-right">

@@ -16,11 +16,13 @@ export function useWarehouseDistribution(params: { driverId?: string; loadId?: s
   })
 }
 
-export function useDeliveries(filters: DeliveryListParams = {}) {
+/** `live`: never trust the saved copy, and keep up with the depot while the page is open (a driver waiting for the handover). */
+export function useDeliveries(filters: DeliveryListParams = {}, { live = false }: { live?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.deliveries.list(filters),
     queryFn: ({ signal }) => deliveriesApi.list({ ...filters, signal }),
     placeholderData: (prev) => prev,
+    ...(live ? { staleTime: 0, refetchInterval: 20_000, refetchOnWindowFocus: 'always' as const } : {}),
   })
 }
 

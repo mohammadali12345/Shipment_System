@@ -1,3 +1,4 @@
+import { customerLabel } from '../../lib/customerLabel'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { opsApi } from '../../api/operationsFlow'
@@ -42,7 +43,7 @@ export function CollectionInstructionModal({ delivery, onClose }: { delivery: Ap
   ).then(() => { void qc.invalidateQueries({ queryKey: ['deliveries'] }); onClose() }).catch(() => undefined)
 
   return (
-    <Modal open onClose={onClose} title={`What the driver collects — ${delivery.deliveryNumber ?? ''}`} description={`${delivery.customer?.name ?? ''} · ${delivery.shipment?.shipmentNumber ?? ''}`}
+    <Modal open onClose={onClose} title={`What the driver collects — ${delivery.deliveryNumber ?? ''}`} description={`${customerLabel(delivery.customer, '')} · ${delivery.shipment?.shipmentNumber ?? ''}`}
       footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={invalid || loading} onClick={save}>Save</Button></div>}>
       {view ? (
         <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] p-3 text-[13px]" aria-label="Amounts due">

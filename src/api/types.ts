@@ -518,6 +518,8 @@ export interface ApiDeliveryListItem {
   collection?: ApiCollectionView | null
   /** Driver accounts only: the one amount to collect and how (no internal costs). */
   driverCard?: ApiDriverCard
+  /** Driver accounts only: the cartons, and whether they are with the driver or wait at the depot. */
+  goods?: { withDriver: boolean; pickUpAtDepot: boolean; count: number; cartons: number[] } | null
   notes?: string | null
   createdAt: string
   customer?: { id: string; code: string; name: string; phone: string; secondaryPhone?: string | null; address?: string | null; locationNotes?: string | null }

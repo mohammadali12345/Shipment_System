@@ -1,6 +1,7 @@
-import { assertGoodsWithDriver, assertNotWithOtherDriver, closeHandover } from './depotService.js'
+import { assertGoodsWithDriver, assertNotWithOtherDriver, closeHandover, leavePreparedBatches, lockPreparedBatchesOf } from './depotService.js'
 import { assertCollectedForDelivery } from '../finance/collectionPlan.js'
 import { deliveryQueueWhere } from '../workspace/workQueues.js'
+import { searchCustomerIds } from '../master/customerSearch.js'
 import { enforceReleaseRule, type CustomerOverride } from '../customer/customerPolicy.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
@@ -28,7 +29,7 @@ export type DeliveryListInput = PaginationParams & {
   arrivalView?: boolean
 }
 
-function buildDeliveryWhere(input: DeliveryListInput): Prisma.DeliveryWhereInput {
+function buildDeliveryWhere(input: DeliveryListInput, customerIds: string[] = []): Prisma.DeliveryWhereInput {
   const where: Prisma.DeliveryWhereInput = {}
   const qw = deliveryQueueWhere(input.queue)
   if (qw) where.AND = [...((Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []) as object[]), qw] as never
@@ -57,6 +58,10 @@ function buildDeliveryWhere(input: DeliveryListInput): Prisma.DeliveryWhereInput
       { deliveryAddressSnapshot: { contains: input.search, mode: 'insensitive' } },
       { customer: { name: { contains: input.search, mode: 'insensitive' } } },
       { customer: { code: { contains: input.search, mode: 'insensitive' } } },
+      // The same customer search as everywhere else: Arabic and English spellings, code without zeros, any phone form.
+      ...(customerIds.length ? [{ customerId: { in: customerIds } }] : []),
+      { driver: { name: { contains: input.search, mode: 'insensitive' } } },
+      { driverId: null, plannedDriver: { name: { contains: input.search, mode: 'insensitive' } } },
       { shipment: { shipmentNumber: { contains: input.search, mode: 'insensitive' } } },
       { shipment: { packageBagNumber: { contains: input.search, mode: 'insensitive' } } },
       { load: { loadNumber: { contains: input.search, mode: 'insensitive' } } },
@@ -149,7 +154,7 @@ const deliveryInclude = {
 } satisfies Prisma.DeliveryInclude
 
 export async function listDeliveries(prisma: PrismaClient, input: DeliveryListInput) {
-  const where = buildDeliveryWhere(input)
+  const where = buildDeliveryWhere(input, input.search ? await searchCustomerIds(prisma, input.search, { limit: 500 }) : [])
 
   const [total, data, summary] = await Promise.all([
     prisma.delivery.count({ where }),
@@ -254,6 +259,7 @@ export async function assignDriver(
   input: { driverId: string; userId: string; customerOverride?: CustomerOverride; reason?: string },
 ) {
   return financialTransaction(prisma, async (tx) => {
+    const batches = await lockPreparedBatchesOf(tx, [deliveryId])
     await lockRow(tx, 'deliveries', deliveryId)
     const delivery = await tx.delivery.findUnique({ where: { id: deliveryId } })
     if (!delivery) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
@@ -284,6 +290,7 @@ export async function assignDriver(
         ...(delivery.deliveryStatus === 'FAILED' ? { failureReason: null, failedAt: null } : {}),
       },
     })
+    if (delivery.driverId !== input.driverId) await leavePreparedBatches(tx, [deliveryId], batches)
     if (updated.deliveryStatus === 'ASSIGNED') await syncShipmentWithDelivery(tx, delivery.shipmentId, 'ASSIGNED')
 
     await writeAudit(tx, {
@@ -306,9 +313,10 @@ export async function bulkAssignDriver(
   return financialTransaction(prisma, async (tx) => {
     await assertActiveDriver(prisma, input.driverId)
 
+    const batches = await lockPreparedBatchesOf(tx, input.deliveryIds)
     await lockRows(tx, 'deliveries', input.deliveryIds)
     const deliveries = await tx.delivery.findMany({ where: { id: { in: input.deliveryIds } } })
-    if (deliveries.length !== input.deliveryIds.length) {
+    if (deliveries.length !== new Set(input.deliveryIds).size) {
       throw new AppError('DELIVERY_NOT_FOUND', 'One or more deliveries not found.', 404)
     }
 
@@ -351,6 +359,7 @@ export async function bulkAssignDriver(
       })
     }
 
+    await leavePreparedBatches(tx, deliveries.filter((x) => x.driverId !== input.driverId).map((x) => x.id), batches)
     return updated
   })
 }
@@ -455,6 +464,7 @@ export async function updateDeliveryStatus(
   },
 ) {
   return financialTransaction(prisma, async (tx) => {
+    const batches = input.status === 'READY' || input.status === 'CANCELLED' ? await lockPreparedBatchesOf(tx, [deliveryId]) : []
     await lockRow(tx, 'deliveries', deliveryId)
     const delivery = await tx.delivery.findUnique({ where: { id: deliveryId } })
     if (!delivery) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
@@ -516,6 +526,7 @@ export async function updateDeliveryStatus(
     }
 
     if (input.status === 'READY') await closeHandover(tx, delivery, input.userId)
+    await leavePreparedBatches(tx, [deliveryId], batches)
     const updated = await tx.delivery.update({ where: { id: deliveryId }, data })
 
     if (input.status !== 'DELIVERED') {

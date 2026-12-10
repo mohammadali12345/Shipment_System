@@ -1,5 +1,6 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { DepotCollection, DepotCustomer, DepotIssueKind } from '../../api/operationsFlow'
 import { Button } from '../../components/ui/Button'
@@ -35,7 +36,7 @@ export function CustomerContact({ customer, phone, address }: { customer: DepotC
   const where = [address || customer.address, customer.city, customer.area?.name].filter(Boolean).join(', ')
   return (
     <div className="min-w-0">
-      <Link className="font-medium hover:underline" to={`/customers/${customer.id}`}>{customer.name}</Link> <span className="text-xs text-[var(--color-text-muted)]">{customer.code}</span>
+      <Link className="font-semibold hover:underline" to={`/customers/${customer.id}`}><CustomerText customer={customer} /></Link>
       <div className="text-xs text-[var(--color-text-muted)]">
         {tel ? <a className="hover:underline" href={`tel:${tel}`}>{tel}</a> : 'No phone'}
         {customer.secondaryPhone ? <> · <a className="hover:underline" href={`tel:${customer.secondaryPhone}`}>{customer.secondaryPhone}</a></> : null}
@@ -43,6 +44,12 @@ export function CustomerContact({ customer, phone, address }: { customer: DepotC
       </div>
     </div>
   )
+}
+
+/** "Ahmad (C-001), Sara (C-002) +3 more": who is inside, without opening it. */
+export function CustomerNames({ customers, show = 3, total = customers.length }: { customers: Array<{ id: string; name: string; code: string }>; show?: number; total?: number }) {
+  if (!customers.length) return null
+  return <span>{customers.slice(0, show).map((c, i) => <Fragment key={`${c.id}-${i}`}>{i ? ', ' : ''}<CustomerText customer={c} /></Fragment>)}{total > show ? ` +${total - show} more` : ''}</span>
 }
 
 const RULES: Record<DepotCollection['rule'], { label: string; variant: StatusBadgeVariant }> = {

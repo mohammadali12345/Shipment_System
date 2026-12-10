@@ -1,3 +1,4 @@
+import { customerLabel } from '../../lib/customerLabel'
 import { useQuery } from '@tanstack/react-query'
 import { Users } from 'lucide-react'
 import { useState } from 'react'
@@ -24,7 +25,7 @@ export function CustomersTab() {
       {isLoading ? <TableSkeleton rows={5} /> : !data ? <p role="alert" className="text-sm text-[var(--color-danger-text)]">{apiErrorMessage(error, 'The customers could not be loaded.')}</p>
         : data.data.length === 0 ? <EmptyState icon={Users} title={search ? 'No matches' : 'No customer goods'} message={search ? `Nothing matches “${search}”.` : 'Customers with goods on the way or at the depot appear here.'} />
           : data.data.map((r) => (
-            <section key={r.customer.id} className="ui-card p-4" aria-label={`Customer ${r.customer.name}`}>
+            <section key={r.customer.id} className="ui-card p-4" aria-label={`Customer ${customerLabel(r.customer)}`}>
               <header className="mb-2 flex flex-wrap items-start justify-between gap-2">
                 <CustomerContact customer={r.customer} />
                 <span className="text-sm">{r.parcels} carton(s) in {r.shipments.length} shipment(s)</span>

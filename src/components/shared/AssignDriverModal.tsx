@@ -19,7 +19,7 @@ interface AssignDriverModalProps {
   /** Plan mode only: shipments whose load has not arrived yet (no delivery exists). Used instead of deliveryIds. */
   shipmentIds?: string[]
   suggestedAreaId?: string
-  onAssigned?: () => void
+  onAssigned?: (driverId: string) => void
   /** 'plan' = pre-assign driver without status change (load not yet ready). Default: 'assign'. */
   mode?: 'assign' | 'plan'
   /** Scenario 8: the driver planned before arrival is preselected (and marked) when the delivery is assigned. */
@@ -101,7 +101,7 @@ export function AssignDriverModal({
           assignDriver.mutateAsync({ deliveryIds, driverId: selectedDriverId, overrideReason, reason: reason.trim() || undefined }),
         )
       }
-      onAssigned?.()
+      onAssigned?.(selectedDriverId)
       onClose()
       setSelectedDriverId(null)
     } catch (error) {

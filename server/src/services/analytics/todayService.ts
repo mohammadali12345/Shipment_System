@@ -25,14 +25,14 @@ function toLines(map: Map<string, ReturnType<typeof money>>, keepZero = false): 
 const BUSINESS_TIME_ZONE = 'Asia/Beirut'
 
 /** `YYYY-MM-DD` for a moment, as a calendar day in the business time zone. */
-function businessDay(d: Date): string {
+export function businessDay(d: Date): string {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d)
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
 /** The moment today began in the business time zone. */
-function startOfBusinessDay(now = new Date()): Date {
+export function startOfBusinessDay(now = new Date()): Date {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: BUSINESS_TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(now)
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
   return new Date(now.getTime() - ((get('hour') * 60 + get('minute')) * 60 + get('second')) * 1000)

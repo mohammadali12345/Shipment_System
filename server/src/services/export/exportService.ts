@@ -1,3 +1,4 @@
+import { businessDay, startOfBusinessDay } from '../analytics/todayService.js'
 import { searchCustomerIds } from '../master/customerSearch.js'
 import type { Prisma, PrismaClient, UserRole } from '@prisma/client'
 import { getReport, type ReportFilters } from '../analytics/reportService.js'
@@ -972,17 +973,17 @@ export async function getDriverSheetData(
   })
   if (!driver) throw new AppError('DRIVER_NOT_FOUND', 'Driver not found.', 404)
 
-  const dayStart = input.date ? new Date(input.date) : new Date()
-  dayStart.setHours(0, 0, 0, 0)
-  const dayEnd = new Date(dayStart)
-  dayEnd.setHours(23, 59, 59, 999)
+  // The day in Lebanon, whatever time zone the server runs in.
+  const dayStart = startOfBusinessDay(input.date)
+  const dayEnd = new Date(dayStart.getTime() + 86_400_000 - 1)
 
   const deliveries = await prisma.delivery.findMany({
     where: {
       driverId,
+      // The jobs still to do, and what he delivered on this day (not every delivery he ever made).
       OR: [
-        { updatedAt: { gte: dayStart, lte: dayEnd } },
-        { deliveryStatus: { in: ['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] } },
+        { deliveryStatus: { in: ['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELAYED', 'RESCHEDULED'] } },
+        { deliveryStatus: 'DELIVERED', deliveredAt: { gte: dayStart, lte: dayEnd } },
       ],
     },
     include: {
@@ -992,11 +993,11 @@ export async function getDriverSheetData(
       shipment: { select: { shipmentNumber: true, parcels: true, weightKg: true } },
       load: { select: { loadNumber: true } },
     },
-    orderBy: { updatedAt: 'desc' },
+    orderBy: [{ area: { name: 'asc' } }, { customer: { name: 'asc' } }],
     take: MAX_EXPORT_ROWS,
   })
 
-  return { driver, deliveries, sheetDate: dayStart }
+  return { driver, deliveries, sheetDate: new Date(`${businessDay(input.date ?? new Date())}T12:00:00Z`) }
 }
 
 export async function getCollectionsReportData(

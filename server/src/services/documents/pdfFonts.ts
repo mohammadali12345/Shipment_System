@@ -45,3 +45,24 @@ export function pickFont(text: string, bold = false): string {
   }
   return bold ? 'Helvetica-Bold' : 'Helvetica'
 }
+
+/**
+ * The words of one line in the order they are drawn, left to right. The PDF library shapes each Arabic word
+ * correctly but puts the words from left to right, so an Arabic phrase would read backwards.
+ */
+export function visualWords(line: string): string[] {
+  const words = line.split(/\s+/).filter(Boolean)
+  if (!containsArabic(line)) return words
+  // Arabic, or a number or sign standing beside Arabic: one right-to-left run. Latin words keep their own order.
+  const latin = (w: string) => /[A-Za-z]/.test(w) && !containsArabic(w)
+  const rtl = !latin(words.find((w) => containsArabic(w) || latin(w)) ?? '')
+  const runs: Array<{ latin: boolean; words: string[] }> = []
+  for (const w of words) {
+    const last = runs[runs.length - 1]
+    const isLatin = latin(w) || (!containsArabic(w) && Boolean(last?.latin ?? !rtl))
+    if (last && last.latin === isLatin) last.words.push(w)
+    else runs.push({ latin: isLatin, words: [w] })
+  }
+  const drawn = runs.map((r) => (r.latin ? r.words : [...r.words].reverse()))
+  return (rtl ? drawn.reverse() : drawn).flat()
+}

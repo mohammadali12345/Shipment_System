@@ -1,4 +1,5 @@
 import { collectionViews, setCollectionInstruction, type CollectionView } from '../services/finance/collectionPlan.js'
+import { driverGoods } from '../services/operations/depotViews.js'
 import { recommendDrivers } from '../services/operations/dispatchService.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -108,7 +109,9 @@ export async function deliveryRoutes(app: FastifyInstance) {
       arrivalView: query.view === 'arrival',
     })
     const rows = await withCollection(app.prisma, await withOfficeCredit(app.prisma, page.data))
-    return serialize({ ...page, data: request.authUser!.role === 'DRIVER' ? rows.map(forDriver) : rows })
+    if (request.authUser!.role !== 'DRIVER') return serialize({ ...page, data: rows })
+    const goods = await driverGoods(app.prisma, rows.map((r) => r.id))
+    return serialize({ ...page, data: rows.map((r) => ({ ...forDriver(r), goods: goods.get(r.id) ?? null })) })
   })
 
   app.post('/bulk-assign-driver', { preHandler: [app.authenticate, requirePermission('deliveries:assign')] }, async (request) => {

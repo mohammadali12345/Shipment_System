@@ -1,3 +1,5 @@
+import { CustomerText } from '../../components/shared/CustomerText'
+import { customerLabel } from '../../lib/customerLabel'
 import {
   ArrowLeft,
   CalendarDays,
@@ -198,11 +200,11 @@ export function CustomerOrderDetailPage() {
               {paymentStatusLabel[order.paymentStatus] ?? order.paymentStatus}
             </span>
           </div>
-          <h1 className="mt-1 text-xl font-bold text-[var(--color-text)] leading-snug">{order.description || `Order for ${order.customer.name}`}</h1>
+          <h1 className="mt-1 text-xl font-bold text-[var(--color-text)] leading-snug">{order.description || `Order for ${customerLabel(order.customer)}`}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-[var(--color-text-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <User className="w-3.5 h-3.5" />
-              <Link to={`/customers/${order.customerId}`} className="hover:underline">{order.customer.name}</Link>
+              <Link to={`/customers/${order.customerId}`} className="hover:underline"><CustomerText customer={order.customer} /></Link>
             </span>
             {order.expectedCompletionDate && (
               <span className="inline-flex items-center gap-1.5">

@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { MapPinned, MoreHorizontal, PackageCheck, PlaneTakeoff, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -307,7 +308,7 @@ export function LebanonArrivalPage() {
                         d.shipment?.shipmentNumber ?? '—'
                       )}
                     </td>
-                    <td className="px-4 py-3">{d.customer?.name ?? '—'}</td>
+                    <td className="px-4 py-3"><CustomerText customer={d.customer} /></td>
                     <td className="px-4 py-3">{d.customerPhoneSnapshot ?? d.customer?.phone ?? '—'}</td>
                     <td className="px-4 py-3">{d.area?.name ?? '—'}</td>
                     <td className="px-4 py-3">{d.shipment?.parcels ?? '—'}</td>

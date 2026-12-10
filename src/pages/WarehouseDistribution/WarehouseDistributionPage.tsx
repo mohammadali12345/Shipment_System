@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { Package, Printer, Truck, Users } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useWarehouseDistribution } from '../../hooks/queries/useDeliveries'
@@ -229,10 +230,7 @@ export function WarehouseDistributionPage() {
                             onClick={() => { if (shipmentId) navigate(`/shipments/${shipmentId}`) }}
                           >
                             <td className="px-4 py-2.5">
-                              <span className="font-semibold">{d.customer.code}</span>
-                              <span className="ml-1.5 text-[var(--color-text-secondary)]">
-                                {d.customer.name}
-                              </span>
+                              <span className="font-semibold"><CustomerText customer={d.customer} /></span>
                             </td>
                             <td className="px-4 py-2.5 text-[var(--color-text-muted)]">
                               {d.area?.name ?? '—'}

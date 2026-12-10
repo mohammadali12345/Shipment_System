@@ -39,6 +39,8 @@ export interface DepotLoadSummary {
   counts: DepotCounts
   /** Customers, codes, phones, shipment and bag numbers on the load (lower case), for the search box. */
   searchText?: string
+  /** Who has goods on this load. */
+  customers?: Array<{ id: string; name: string; code: string; parcels: number }>
 }
 
 export interface CartonRange { from: number; to: number; customerNumbers: boolean }
@@ -83,6 +85,7 @@ export interface DepotIssue {
   resolution?: string | null
   resolvedAt?: string | null
   shipmentNumber: string | null
+  customer: { id: string; name: string; code: string } | null
   reportedBy: string | null
   resolvedBy: string | null
 }
@@ -174,7 +177,7 @@ export interface DepotHandoverRow {
   driver: { id: string; name: string }
   lines: Array<{ id: string; cartons: number[]; returnedAt: string | null; delivery: BatchDelivery }>
 }
-export interface DepotTask { key: string; label: string; hint: string; count: number; tone: 'todo' | 'problem' | 'waiting'; to: string }
+export interface DepotTask { key: string; label: string; hint: string; count: number; tone: 'todo' | 'problem' | 'waiting'; to: string; customers: Array<{ id: string; name: string; code: string }> }
 export type HandoverItem = { deliveryId: string; cartons: number[] }
 
 export interface DriverRecommendation {
@@ -218,7 +221,7 @@ export const opsApi = {
     apiRequest<DepotIssue>(`/depot/issues/${issueId}`, { method: 'POST', body }),
   completeVerification: (loadId: string) => apiRequest(`/depot/loads/${loadId}/complete`, { method: 'POST', body: {} }),
   reopenVerification: (loadId: string, reason: string) => apiRequest(`/depot/loads/${loadId}/reopen`, { method: 'POST', body: { reason } }),
-  driverBoard: (signal?: AbortSignal) => apiRequest<{ data: DriverBoardRow[] }>('/depot/driver-board', { signal }),
+  driverBoard: (signal?: AbortSignal) => apiRequest<{ data: DriverBoardRow[]; waiting: DriverBoardDelivery[]; waitingTotal: number }>('/depot/driver-board', { signal }),
   handOver: (items: HandoverItem[]) => apiRequest<unknown[]>('/depot/handover', { method: 'POST', body: { items } }),
   returnToDepot: (deliveryId: string, body: { reason: string; condition: ReturnCondition; cartons: number }) => apiRequest(`/depot/deliveries/${deliveryId}/return`, { method: 'POST', body }),
   depotTasks: (signal?: AbortSignal) => apiRequest<{ data: DepotTask[] }>('/depot/tasks', { signal }),

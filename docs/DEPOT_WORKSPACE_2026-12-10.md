@@ -33,3 +33,13 @@ One additive migration, `20261210100000_depot_batches`: tables `depot_batches` a
 
 - `depot-workspace.integration.test.ts` (8 tests) and `cartons.test.ts`.
 - `docs/acceptance-audit/runner/capture-depot-2026-12-10.mjs` works the whole flow in a browser as depot staff and as supervisor. Screens: `docs/acceptance-audit/evidence/screens/depot-2026-12-10/`.
+
+## Second pass: drivers, names and samples
+
+- **Name and code everywhere.** `CustomerText` / `customerLabel` show "Name (CODE)" on load cards, Today, batches, driver cards, discrepancies, deliveries, returns, search and reports.
+- **Giving goods to a driver** (Drivers & handover): tick customers under *Waiting for a driver*, *Give to driver*, and they stay selected on that driver's card for the handover. *Give all planned* assigns every planned customer. One box ticks the whole handover.
+- **Driver's list**: WhatsApp, copy, or printed sheet. The sheet holds open jobs and today's deliveries, wraps long names and addresses, and reads Arabic in the right order.
+- **Progress by phone**: *Driver left*, *Delivered*, *Not delivered*. Delivered does not record money; Collect does.
+- **Driver's app**: says when goods still wait at the depot, shows the carton numbers, and refreshes every 20 seconds.
+- **Fixed**: a delivery moved to another driver leaves the old batch; a recount after an incomplete return counts; delivery search finds driver names.
+- **Samples**: `server/src/scripts/depot-samples.ts` adds three of every case. It refuses any database that is not local and named `*_test`.

@@ -193,7 +193,7 @@ export async function getDashboard(
       take: 5,
       include: {
         currency: true,
-        customer: { select: { id: true, name: true } },
+        customer: { select: { id: true, name: true, code: true } },
         driver: { select: { id: true, name: true } },
         delivery: { select: { id: true, paymentStatus: true } },
         shipment: { select: { shipmentNumber: true } },
@@ -291,7 +291,7 @@ export async function getDashboard(
       id: c.id,
       collectionNumber: c.collectionNumber,
       customerId: c.customerId,
-      customerName: c.customer.name,
+      customerName: `${c.customer.name} (${c.customer.code})`,
       driverId: c.driverId,
       driverName: c.driver?.name ?? null,
       amount: money(c.amount.toString()).toFixed(2),

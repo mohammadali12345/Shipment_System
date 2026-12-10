@@ -1,3 +1,5 @@
+import { collectionViews } from '../finance/collectionPlan.js'
+import { driverGoods } from '../operations/depotViews.js'
 import type { PrismaClient } from '@prisma/client'
 import { allocateCustomerCredit } from '../customer/customerCredit.js'
 import { listCreditNotes } from '../finance/creditNoteService.js'
@@ -353,6 +355,17 @@ export async function generateLoadManifestPdf(prisma: PrismaClient, loadId: stri
   return { body, filename }
 }
 
+/** 1, 2, 3, 5 → "1-3, 5" */
+function cartonRuns(cartons: number[]): string {
+  const runs: Array<[number, number]> = []
+  for (const n of [...cartons].sort((a, b) => a - b)) {
+    const last = runs[runs.length - 1]
+    if (last && n === last[1] + 1) last[1] = n
+    else runs.push([n, n])
+  }
+  return runs.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ')
+}
+
 export async function generateDriverDeliverySheetPdf(
   prisma: PrismaClient,
   driverId: string,
@@ -370,48 +383,42 @@ export async function generateDriverDeliverySheetPdf(
     partyLines: [driver.name, driver.phone, areas ? `Areas: ${areas}` : ''].filter(Boolean),
   })
 
-  const rows = deliveries.map((d) => [
-    d.customer.code,
-    d.customer.name.slice(0, 22),
-    d.customer.phone,
-    (d.deliveryAddressSnapshot ?? d.customer.address ?? '').slice(0, 30),
-    d.area?.name ?? '',
-    d.shipment.shipmentNumber,
-    d.load?.loadNumber ?? '',
-    String(d.shipment.parcels),
-    weight(d.shipment.weightKg.toString()).toFixed(3),
-    money(d.amountDue.toString()).minus(d.amountCollected.toString()).toFixed(2),
-    d.currency.code,
-    d.deliveryStatus,
-    (d.notes ?? '').slice(0, 20),
-  ])
+  // The same amount and carton numbers the driver sees in his app (office payments, deposits and waivers counted).
+  const [collect, goods] = await Promise.all([collectionViews(prisma, deliveries.map((d) => d.id)), driverGoods(prisma, deliveries.map((d) => d.id))])
+  const toCollect = (d: (typeof deliveries)[number]) => (d.deliveryStatus === 'DELIVERED' ? money(0) : money(collect.get(d.id)?.toCollectNow ?? '0'))
+  const rows = deliveries.map((d) => {
+    const { cartons, count } = goods.get(d.id) ?? { cartons: [], count: 0 }
+    return [
+      d.customer.code,
+      d.customer.name,
+      d.customerPhoneSnapshot ?? d.customer.phone,
+      [d.area?.name, d.deliveryAddressSnapshot ?? d.customer.address].filter(Boolean).join(', '),
+      d.shipment.shipmentNumber,
+      count < cartons.length ? `${count} of ${cartons.length}` : `${count}: #${cartonRuns(cartons)}`,
+      d.deliveryStatus === 'DELIVERED' ? 'Delivered' : `${toCollect(d).toFixed(2)} ${d.currency.code}`,
+    ]
+  })
 
-  drawTable(
+  let end = drawTable(
     doc,
     [
-      { header: 'Code', width: 45 },
-      { header: 'Customer', width: 75 },
-      { header: 'Phone', width: 65 },
-      { header: 'Address', width: 85 },
-      { header: 'Area', width: 50 },
-      { header: 'Shipment', width: 55 },
-      { header: 'Load', width: 45 },
-      { header: 'Pcls', width: 30 },
-      { header: 'Wt', width: 35 },
-      { header: 'Collect', width: 45, align: 'right' },
-      { header: 'Cur', width: 30 },
-      { header: 'Status', width: 55 },
-      { header: 'Notes', width: 50 },
+      { header: 'Code', width: 44, wrap: true },
+      { header: 'Customer', width: 100, wrap: true },
+      { header: 'Phone', width: 70, wrap: true },
+      { header: 'Address', width: 122, wrap: true },
+      { header: 'Shipment', width: 56, wrap: true },
+      { header: 'Cartons', width: 58, wrap: true },
+      { header: 'Collect', width: 65, align: 'right' },
     ],
     rows,
   )
 
+  // The totals and the signature stay together, above the footer.
+  if (end > 660) { doc.addPage(); end = doc.y }
   const collectByCurrency = new Map<string, ReturnType<typeof money>>()
   for (const d of deliveries) {
-    const remaining = money(d.amountDue.toString()).minus(d.amountCollected.toString())
-    if (remaining.lte(0)) continue
-    const code = d.currency.code
-    collectByCurrency.set(code, (collectByCurrency.get(code) ?? money(0)).plus(remaining))
+    if (toCollect(d).lte(0)) continue
+    collectByCurrency.set(d.currency.code, (collectByCurrency.get(d.currency.code) ?? money(0)).plus(toCollect(d)))
   }
   drawTotalsByCurrency(
     doc,
@@ -420,7 +427,7 @@ export async function generateDriverDeliverySheetPdf(
       amount: amount.toFixed(2),
       label: 'Amount to collect',
     })),
-    doc.y,
+    end,
   )
 
   doc.moveDown(3)

@@ -148,7 +148,7 @@ export async function customerOrderRoutes(app: FastifyInstance) {
         description: true,
         expectedArrivalDate: true,
         customerOrder: { select: { id: true, orderNumber: true } },
-        customer: { select: { id: true, name: true } },
+        customer: { select: { id: true, name: true, code: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,

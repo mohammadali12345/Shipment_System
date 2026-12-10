@@ -1,3 +1,4 @@
+import { customerLabel } from '../../lib/customerLabel'
 import type { ReactNode } from 'react'
 import { EntityLink } from '../../components/shared/EntityLink'
 import { GoodsReturnsPanel } from './GoodsReturnsPanel'
@@ -454,7 +455,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
                     if (unweighedLines.length > 1) {
                       for (const line of unweighedLines) {
                         const lineErr = weightInputError(lineWeightInputs[line.id] ?? '')
-                        if (lineErr) { setConfirmWeightError(`${line.customer.name}: ${lineErr}`); return }
+                        if (lineErr) { setConfirmWeightError(`${customerLabel(line.customer)}: ${lineErr}`); return }
                       }
                       if (lineTotal == null) { setConfirmWeightError('Enter the weight of each customer.'); return }
                       total = lineTotal
@@ -605,7 +606,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
           open={goodsOpen}
           onClose={() => setGoodsOpen(false)}
           receivingId={receiving.id}
-          customerName={receiving.customer.name}
+          customerName={customerLabel(receiving.customer)}
           merchantName={receiving.merchant.name}
           currencyId={receiving.goodsCurrency?.id}
           currencyCode={receiving.goodsCurrency?.code ?? ''}

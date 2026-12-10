@@ -112,7 +112,7 @@ export interface ApiOpenMerchantOrder {
   description: string | null
   expectedArrivalDate: string | null
   customerOrder: { id: string; orderNumber: string }
-  customer: { id: string; name: string }
+  customer: { id: string; name: string; code: string }
 }
 
 export interface ApiMerchantOrderDetail {

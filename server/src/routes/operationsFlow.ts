@@ -50,10 +50,10 @@ export async function operationsFlowRoutes(app: FastifyInstance) {
   })
   const cartonItems = z.array(z.object({ deliveryId: z.string().uuid(), cartons: z.array(z.number().int().min(1).max(1_000_000)).max(5000).optional() })).min(1).max(300)
   app.get('/depot/tasks', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async (request) => {
-    const tasks = await views.depotTasks(app.prisma, request.authUser!.permissions, actor(request).id)
-    return serialize({ data: tasks.map(({ key, label, hint, count, tone, to }) => ({ key, label, hint, count, tone, to })) })
+    const [tasks, customers] = await Promise.all([views.depotTasks(app.prisma, request.authUser!.permissions, actor(request).id), views.depotTaskCustomers(app.prisma)])
+    return serialize({ data: tasks.map(({ key, label, hint, count, tone, to }) => ({ key, label, hint, count, tone, to, customers: customers[key] ?? [] })) })
   })
-  app.get('/depot/driver-board', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize({ data: await views.depotDriverBoard(app.prisma) }))
+  app.get('/depot/driver-board', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize(await views.depotDriverBoard(app.prisma)))
   app.get('/depot/customers', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async (request) => {
     const { q } = z.object({ q: z.string().max(100).optional() }).parse(request.query)
     return serialize(await views.depotCustomers(app.prisma, (q ?? '').trim()))

@@ -1,3 +1,4 @@
+import { customerLabel } from '../../lib/customerLabel'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Truck } from 'lucide-react'
 import { useState } from 'react'
@@ -19,7 +20,7 @@ import { formatDate, formatDateTime } from '../../lib/formatters'
 import { mapMethodLabel } from '../../lib/apiStatusMaps'
 import { ArrivalAction, StageAction } from '../LebanonArrival/ArrivalLoads'
 import { CountModal, IssueModal } from './CountModals'
-import { CHECK_LABEL, CustomerContact, ISSUE_KINDS, ReasonModal, useDepotRefresh } from './depotShared'
+import { CHECK_LABEL, CustomerContact, CustomerNames, ISSUE_KINDS, ReasonModal, useDepotRefresh } from './depotShared'
 
 const STATE_LABEL: Record<VerificationState, { label: string; variant: StatusBadgeVariant }> = {
   NOT_ARRIVED: { label: 'Expected', variant: 'neutral' },
@@ -107,6 +108,7 @@ function LoadCard({ load, active, onClick }: { load: DepotLoadSummary; active: b
           {load.actualArrivalDate ? ` · arrived ${formatDate(load.actualArrivalDate)}` : load.estimatedArrivalDate ? ` · expected ${formatDate(load.estimatedArrivalDate)}` : ' · no arrival date'}
         </div>
         <div className="mt-2 text-sm tabular-nums">{c.expectedParcels} carton(s) · {c.customers} customer(s)</div>
+        {load.customers?.length ? <div className="mt-0.5 text-xs font-medium"><CustomerNames customers={load.customers} /></div> : null}
         {load.status !== 'ON_THE_WAY' ? (
           <>
             <div className="text-xs tabular-nums text-[var(--color-text-muted)]">{c.verifiedParcels} received · {notReceived(load)} missing / remaining</div>
@@ -208,7 +210,7 @@ function LoadVerification({ loadId }: { loadId: string }) {
       ) : null}
       <div className="overflow-x-auto">
         <table className="ui-table w-full min-w-[660px] text-left text-[13px]">
-          <thead><tr>{pickable.length ? <th className="w-8"><span className="sr-only">Select</span></th> : null}<th>Shipment</th><th>Customer</th><th>Cartons</th><th>Received</th><th>Driver</th><th><span className="sr-only">Action</span></th></tr></thead>
+          <thead><tr>{pickable.length ? <th className="w-8"><span className="sr-only">Select</span></th> : null}<th>Customer</th><th>Shipment</th><th>Cartons</th><th>Received</th><th>Driver</th><th><span className="sr-only">Action</span></th></tr></thead>
           <tbody>
             {load.shipments.map((s) => {
               const chk = s.depotCheck ? CHECK_LABEL[s.depotCheck.status] : null
@@ -216,10 +218,10 @@ function LoadVerification({ loadId }: { loadId: string }) {
               return (
                 <tr key={s.id}>
                   {pickable.length ? (
-                    <td>{pickable.includes(s) ? <input type="checkbox" aria-label={`Select ${s.shipmentNumber}`} checked={picked.has(s.id)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n })} /> : null}</td>
+                    <td>{pickable.includes(s) ? <input type="checkbox" aria-label={`Select ${customerLabel(s.customer)}, ${s.shipmentNumber}`} checked={picked.has(s.id)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n })} /> : null}</td>
                   ) : null}
-                  <td><Link className="font-medium hover:underline" to={`/shipments/${s.id}`}>{s.shipmentNumber}</Link><span className="block text-xs text-[var(--color-text-muted)]">{[s.goodsType?.name, s.description].filter(Boolean).join(' · ')}</span></td>
                   <td><CustomerContact customer={s.customer} /></td>
+                  <td><Link className="font-medium hover:underline" to={`/shipments/${s.id}`}>{s.shipmentNumber}</Link><span className="block text-xs text-[var(--color-text-muted)]">{[s.goodsType?.name, s.description].filter(Boolean).join(' · ')}</span></td>
                   <td className="whitespace-nowrap tabular-nums">{s.parcels} · {rangeLabel(s.cartons)}{s.packageBagNumber ? <span className="block text-xs text-[var(--color-text-muted)]">bag {s.packageBagNumber}</span> : null}</td>
                   <td>
                     {s.depotCheck && chk ? (
@@ -230,7 +232,7 @@ function LoadVerification({ loadId }: { loadId: string }) {
                     {s.delivery?.driver ? <Link className="hover:underline" to={`/drivers/${s.delivery.driver.id}`}>{s.delivery.driver.name}</Link> : planned ? `${planned.name} (planned)` : '—'}
                     {s.delivery?.goodsHandedOverAt ? <span className="block text-xs text-[var(--color-text-muted)]">Handed over</span> : null}
                   </td>
-                  <td>{canWrite && arrived && !load.verifiedAt ? <Button size="sm" variant="ghost" onClick={() => setCounting(s)}>{s.depotCheck ? 'Recount' : 'Count'}</Button> : null}</td>
+                  <td className="whitespace-nowrap">{canWrite && arrived && !load.verifiedAt && !s.depotCheck ? <Button size="sm" variant="secondary" disabled={loading} title={`All ${s.parcels} carton(s) are here, none damaged`} onClick={() => act(() => opsApi.checkShipment(s.id, { receivedParcels: s.parcels }), `${customerLabel(s.customer)}: all ${s.parcels} carton(s) are here.`)}>All here</Button> : null}{canWrite && arrived && !load.verifiedAt ? <Button size="sm" variant="ghost" onClick={() => setCounting(s)}>{s.depotCheck ? 'Recount' : 'Count'}</Button> : null}</td>
                 </tr>
               )
             })}
@@ -245,7 +247,7 @@ function LoadVerification({ loadId }: { loadId: string }) {
             {load.depotIssues.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-border)] p-2 text-sm">
                 <div className="min-w-0 flex-1">
-                  <b>{i.issueNumber}</b> · {ISSUE_KINDS.find((k) => k.value === i.kind)?.label}{i.parcels ? ` · ${i.parcels} carton(s)` : ''}{i.shipmentNumber ? ` · ${i.shipmentNumber}` : ''}{i.reference ? ` · ${i.reference}` : ''}
+                  <b>{i.customer ? `${customerLabel(i.customer)} · ` : ''}{i.issueNumber}</b> · {ISSUE_KINDS.find((k) => k.value === i.kind)?.label}{i.parcels ? ` · ${i.parcels} carton(s)` : ''}{i.shipmentNumber ? ` · ${i.shipmentNumber}` : ''}{i.reference ? ` · ${i.reference}` : ''}
                   <div className="text-[var(--color-text-muted)]">{i.description}</div>
                   <div className="text-xs text-[var(--color-text-muted)]">Reported by {i.reportedBy ?? '—'}, {formatDateTime(i.reportedAt)}{i.resolution ? ` · Resolved by ${i.resolvedBy ?? '—'}: ${i.resolution}` : ''}</div>
                 </div>

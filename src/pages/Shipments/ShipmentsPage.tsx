@@ -1,3 +1,4 @@
+import { CustomerText } from '../../components/shared/CustomerText'
 import { Download, Eye, MoreHorizontal, Package, PackageOpen, Pencil, PlaneTakeoff, Plus, Scale } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useUrlState } from '../../hooks/useUrlState'
@@ -404,7 +405,7 @@ export function ShipmentsPage() {
                           {s.shipmentNumber}
                         </Link>
                       </td>
-                      <td className="px-4 py-3">{s.customer?.name ?? '—'}</td>
+                      <td className="px-4 py-3"><CustomerText customer={s.customer} /></td>
                       <td className="px-4 py-3">{s.goodsType?.name ?? '—'}</td>
                       <td className="px-4 py-3">{s.merchant?.name ?? '—'}</td>
                       <td className="px-4 py-3">{s.parcels}</td>

@@ -12,7 +12,7 @@ import { CustomersTab } from './CustomersTab'
 import { DriversTab } from './DriversTab'
 import { LoadsTab } from './LoadsTab'
 import { ReturnsTab } from './ReturnsTab'
-import { useDepotRefresh } from './depotShared'
+import { CustomerNames, useDepotRefresh } from './depotShared'
 
 const TABS = [
   { value: 'today', label: 'Today' },
@@ -53,7 +53,7 @@ function TodayTab() {
             <li key={t.key}>
               <Link to={t.to} className="ui-card flex h-full items-center gap-4 p-4 transition hover:bg-[var(--color-surface-muted)]">
                 <span className={`min-w-10 text-center text-2xl font-bold tabular-nums ${t.tone === 'problem' ? 'text-[var(--color-danger-text)]' : ''}`}>{t.count}</span>
-                <span className="min-w-0"><span className="block font-semibold">{t.label}</span><span className="block text-xs text-[var(--color-text-muted)]">{t.hint}</span></span>
+                <span className="min-w-0"><span className="block font-semibold">{t.label}</span><span className="block text-xs text-[var(--color-text-muted)]">{t.hint}</span>{t.customers.length ? <span className="mt-1 block text-xs font-medium"><CustomerNames customers={t.customers.slice(0, 3)} />{t.customers.length > 3 ? ' …' : null}</span> : null}</span>
               </Link>
             </li>
           ))}
