@@ -124,6 +124,7 @@ const SIDEBAR_GROUPS: SidebarGroupDef[] = [
       { label: 'Cashboxes', path: '/cashboxes' },
       { label: 'Daily Cashbox', path: '/cashboxes/daily' },
       { label: 'Driver Cash Handover', path: '/hand-over' },
+      { label: 'Customer Payments', path: '/payment-notices' },
       { label: 'Expenses', path: '/expenses' },
       { label: 'Balance Checks', path: '/settlements' },
       { label: 'Data Integrity', path: '/data-checks' },

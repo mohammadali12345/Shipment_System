@@ -71,6 +71,8 @@ const LebanonWorkspacePage = lazy(() =>
 const FinanceWorkspacePage = lazy(() =>
   import('../pages/Work/FinanceWorkspacePage').then((m) => ({ default: m.FinanceWorkspacePage })),
 )
+const PortalPage = lazy(() => import('../pages/Portal/PortalPage').then((m) => ({ default: m.PortalPage })))
+const PaymentNoticesPage = lazy(() => import('../pages/PaymentNotices/PaymentNoticesPage').then((m) => ({ default: m.PaymentNoticesPage })))
 const OrderWorkspacePage = lazy(() =>
   import('../pages/CustomerOrders/OrderWorkspacePage').then((m) => ({ default: m.OrderWorkspacePage })),
 )
@@ -95,6 +97,12 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: suspense(<LoginPage />),
+  },
+  {
+    // The customer's own page: no staff menu around it.
+    path: '/portal',
+    errorElement: <RouteError />,
+    element: <ProtectedRoute>{suspense(<PortalPage />)}</ProtectedRoute>,
   },
   {
     path: '/',
@@ -137,6 +145,7 @@ export const router = createBrowserRouter([
           { path: 'cashboxes/daily', element: suspense(<DailyCashboxPage />) },
           { path: 'data-checks', element: suspense(<DataChecksPage />) },
           { path: 'hand-over', element: suspense(<HandOverPage />) },
+          { path: 'payment-notices', element: suspense(<PaymentNoticesPage />) },
           { path: 'settlements', element: suspense(<SettlementsPage />) },
         
       { path: 'employees', element: suspense(<EmployeesPage />) },

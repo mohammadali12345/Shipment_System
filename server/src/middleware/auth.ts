@@ -13,6 +13,8 @@ export interface AuthUser {
   name: string
   role: UserRole
   driverId?: string | null
+  /** Set only for a CUSTOMER login. */
+  customerId?: string | null
   permissions: Permission[]
   sessionId: string
   /** The person must choose a new password before doing anything else. */
@@ -80,6 +82,7 @@ export async function authenticate(request: FastifyRequest, _reply: FastifyReply
           name: true,
           role: true,
           driverId: true,
+          customerId: true,
           active: true,
           mustChangePassword: true,
           permissionGrants: true,
@@ -98,9 +101,15 @@ export async function authenticate(request: FastifyRequest, _reply: FastifyReply
       name: user.name,
       role: user.role,
       driverId: user.driverId,
+      customerId: user.customerId,
       permissions: await resolveUserPermissions(prisma, user),
       sessionId: payload.sid,
       mustChangePassword: user.mustChangePassword,
+    }
+    // A customer login reaches its own page and its own sign-in routes, nothing else, even routes that only ask for a signed-in person.
+    const url = request.routeOptions.url ?? ''
+    if (user.role === 'CUSTOMER' && (!user.customerId || !(url.startsWith('/api/portal/') || ALLOWED_WHILE_PASSWORD_CHANGE_PENDING.has(url)))) {
+      throw new AppError('FORBIDDEN', 'You do not have permission to perform this action.', 403)
     }
     if (user.mustChangePassword && !ALLOWED_WHILE_PASSWORD_CHANGE_PENDING.has(request.routeOptions.url ?? '')) {
       throw new AppError('PASSWORD_CHANGE_REQUIRED', 'You must choose a new password before you continue.', 403)

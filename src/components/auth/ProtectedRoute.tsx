@@ -44,6 +44,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (role && !canAccessPath(permissions, role as UserRole, location.pathname)) {
 
+    if (role === 'CUSTOMER') return <Navigate to="/portal" replace />
     if (role === 'DRIVER' && location.pathname === '/') {
 
       return <Navigate to="/deliveries" replace />

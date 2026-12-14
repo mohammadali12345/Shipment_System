@@ -33,6 +33,7 @@ const ROLE_LABEL: Record<UserRole, string> = {
   LEBANON_OPERATIONS: 'Lebanon Operations',
   FINANCE: 'Finance',
   DRIVER: 'Driver',
+  CUSTOMER: 'Customer',
 }
 
 const RECORD_PERMISSIONS: Permission[] = ['records:archive', 'records:delete']

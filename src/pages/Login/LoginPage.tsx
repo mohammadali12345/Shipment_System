@@ -111,19 +111,20 @@ export function LoginPage() {
           <div className={cn('ui-card panel-enter relative overflow-hidden p-7 sm:p-8 shadow-[var(--shadow-lg)]', failed && 'feedback-shake')}>
             <span className="absolute inset-x-0 top-0 h-[3px] bg-[image:var(--brand-gradient)]" aria-hidden />
             <h1 className="font-display text-[1.65rem] font-extrabold tracking-[-0.03em] text-[var(--color-text-primary)]">Welcome back</h1>
-            <p className="mt-1 text-[13.5px] text-[var(--color-text-secondary)]">Sign in with your work email.</p>
+            <p className="mt-1 text-[13.5px] text-[var(--color-text-secondary)]">Staff: your work email. Customers: your customer code (for example C-024).</p>
 
             <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4" noValidate={false}>
-              <FormField label="Email" required>
+              <FormField label="Email or customer code" required>
                 <div className="relative">
                   <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--color-text-faint)]" aria-hidden />
                   <input
-                    type="email"
+                    type="text"
+                    autoCapitalize="none"
                     autoComplete="username"
                     className={cn(inputClassName, 'pl-9')}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.local"
+                    placeholder="you@company.local or C-024"
                     required
                   />
                 </div>

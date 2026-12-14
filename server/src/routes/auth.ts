@@ -11,7 +11,8 @@ import { writeAudit } from '../middleware/auth.js'
 const NIL_UUID = '00000000-0000-4000-8000-000000000000'
 
 const loginSchema = z.object({
-  email: z.string().email().max(254),
+  /** A work email, or a customer's code (C-024) for the customer page. */
+  email: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(256),
 })
 
@@ -55,7 +56,9 @@ export async function authRoutes(app: FastifyInstance) {
   }, async (request, reply) => {
     const body = loginSchema.parse(request.body)
     const email = body.email.toLowerCase()
-    const user = await app.prisma.user.findUnique({ where: { email } })
+    const user = email.includes('@')
+      ? await app.prisma.user.findUnique({ where: { email } })
+      : await app.prisma.user.findFirst({ where: { role: 'CUSTOMER', customer: { code: { equals: body.email, mode: 'insensitive' }, deletedAt: null } } })
 
     if (!user || !user.active) {
       await argon2.verify(await DUMMY_HASH_PROMISE, body.password).catch(() => false)
@@ -108,6 +111,7 @@ export async function authRoutes(app: FastifyInstance) {
         name: user.name,
         role: user.role,
         driverId: user.driverId,
+        customerId: user.customerId,
         permissions,
         mustChangePassword: user.mustChangePassword,
       },
@@ -130,6 +134,7 @@ export async function authRoutes(app: FastifyInstance) {
         name: true,
         role: true,
         driverId: true,
+        customerId: true,
         active: true,
         lastLoginAt: true,
         createdAt: true,

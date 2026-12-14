@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PrismaClient, type UserRole } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../app.js'
-import { ADMIN_DEFAULT_ONLY_PERMISSIONS, ADMIN_RESERVED_PERMISSIONS, ALL_PERMISSIONS, ROLE_PERMISSIONS, ROLE_RANK } from '../auth/permissions.js'
+import { ADMIN_DEFAULT_ONLY_PERMISSIONS, ADMIN_RESERVED_PERMISSIONS, ALL_PERMISSIONS, CUSTOMER_ONLY_PERMISSIONS, ROLE_PERMISSIONS, ROLE_RANK } from '../auth/permissions.js'
 import { resolveEffectivePermissions, resolveUserPermissions } from '../auth/resolvePermissions.js'
 import { createCustomer } from '../services/master/customerService.js'
 import { createMerchant } from '../services/master/merchantService.js'
@@ -66,7 +66,10 @@ const ROLES: Array<{ role: UserRole; email: string }> = [
 
 describe('Phase 2: who has authority', () => {
   it('Admin holds every permission; reserved rights belong to the Admin role alone', () => {
-    expect([...ROLE_PERMISSIONS.ADMIN].sort()).toEqual([...ALL_PERMISSIONS].sort())
+    // Every staff right; the customer page right belongs to customer logins only.
+    expect([...ROLE_PERMISSIONS.ADMIN].sort()).toEqual(ALL_PERMISSIONS.filter((p) => !CUSTOMER_ONLY_PERMISSIONS.includes(p)).sort())
+    expect(resolveEffectivePermissions('ADMIN', [...CUSTOMER_ONLY_PERMISSIONS], [])).not.toContain('portal:self')
+    expect(resolveEffectivePermissions('CUSTOMER', ['finance:read', 'customers:read'], [])).toEqual(['portal:self'])
     for (const role of Object.keys(ROLE_PERMISSIONS) as UserRole[]) {
       if (role === 'ADMIN') continue
       for (const p of ADMIN_RESERVED_PERMISSIONS) expect(ROLE_PERMISSIONS[role], `${role} must not hold ${p}`).not.toContain(p)
@@ -85,7 +88,7 @@ describe('Phase 2: who has authority', () => {
   })
 
   it('every permission is classified: the Owner either holds it on purpose or it is documented as excluded', () => {
-    const excluded = new Set<string>([...ADMIN_RESERVED_PERMISSIONS, ...ADMIN_DEFAULT_ONLY_PERMISSIONS])
+    const excluded = new Set<string>([...ADMIN_RESERVED_PERMISSIONS, ...ADMIN_DEFAULT_ONLY_PERMISSIONS, ...CUSTOMER_ONLY_PERMISSIONS])
     for (const p of ALL_PERMISSIONS) {
       expect(ROLE_PERMISSIONS.OWNER.includes(p) || excluded.has(p), `${p} is neither in the Owner list nor documented as Admin-only`).toBe(true)
     }

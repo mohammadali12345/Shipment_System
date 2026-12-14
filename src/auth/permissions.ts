@@ -58,6 +58,7 @@ export type Permission =
   | 'system-flow:read'
   | 'orders:read'
   | 'orders:write'
+  | 'portal:self'
 
 export type UserRole = ApiUserRole
 
@@ -68,6 +69,7 @@ export type ApiUserRole =
   | 'LEBANON_OPERATIONS'
   | 'FINANCE'
   | 'DRIVER'
+  | 'CUSTOMER'
 
 const ALL: Permission[] = [
   'customers:read', 'customers:write', 'customers:override', 'customers:export',
@@ -93,6 +95,7 @@ const ALL: Permission[] = [
   'imports:read', 'imports:write', 'imports:commit', 'imports:financial',
   'exports:read', 'system-flow:read',
   'orders:read', 'orders:write',
+  'portal:self',
 ]
 
 /**
@@ -101,7 +104,7 @@ const ALL: Permission[] = [
  * Admin is the highest authority; the Owner has an explicit list below Admin.
  */
 const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
-  ADMIN: [...ALL],
+  ADMIN: ALL.filter((p) => p !== 'portal:self'),
   OWNER: [
     'customers:read', 'customers:write', 'customers:override', 'customers:export',
     'handovers:read', 'handovers:write', 'handovers:net',
@@ -162,6 +165,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'exports:read', 'system-flow:read',
   ],
   DRIVER: ['deliveries:read', 'deliveries:write', 'collections:read', 'collections:write'],
+  CUSTOMER: ['portal:self'],
 }
 
 export function permissionsForRole(role: UserRole): Permission[] {
@@ -212,6 +216,8 @@ export const ROUTE_PERMISSIONS: Record<string, Permission> = {
   '/work/turkey': 'receiving:read',
   '/work/lebanon': 'arrival:read',
   '/work/finance': 'finance:read',
+  '/payment-notices': 'finance:read',
+  '/portal': 'portal:self',
 }
 
 export function permissionForPath(pathname: string): Permission | null {
@@ -228,6 +234,8 @@ export function permissionForPath(pathname: string): Permission | null {
 }
 
 export function canAccessPath(permissions: Permission[], role: UserRole, pathname: string): boolean {
+  // A customer has their own page and nothing else; staff never open it.
+  if (role === 'CUSTOMER' || pathname === '/portal') return role === 'CUSTOMER' && pathname === '/portal'
   if (pathname === '/') {
     if (role === 'DRIVER') return false
     return permissions.length > 0

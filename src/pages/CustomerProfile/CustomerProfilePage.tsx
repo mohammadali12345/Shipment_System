@@ -74,6 +74,7 @@ import { NewCustomerOrderDrawer } from '../CustomerOrders/NewCustomerOrderDrawer
 import { ReceivingDetailDrawer } from '../TurkeyReceiving/ReceivingDetailDrawer'
 import { ReceiveGoodsDrawer } from '../TurkeyReceiving/ReceiveGoodsDrawer'
 import { CustomerReturnsCreditsPanel } from './CustomerReturnsCreditsPanel'
+import { PortalAccountPanel } from './PortalAccountPanel'
 import { CustomerTimeline } from './CustomerTimeline'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../../hooks/queries/keys'
@@ -992,6 +993,8 @@ export function CustomerProfilePage() {
       {profileTab === 'invoices' && can('invoices:read') && id ? <InvoicesPanel customerId={id} /> : null}
       {profileTab === 'returns' && id ? <CustomerReturnsCreditsPanel customerId={id} onOpenReceiving={setOpenReceivingId} /> : null}
       {profileTab === 'timeline' && id ? <CustomerTimeline customerId={id} onOpenReceiving={setOpenReceivingId} onOpenInvoices={() => setProfileTab('invoices')} /> : null}
+
+      {profileTab === 'overview' && id && customer ? <PortalAccountPanel customerId={id} phone={customer.phone} /> : null}
 
       {(profileTab === 'overview' || profileTab === 'activity') ? (
       <section>

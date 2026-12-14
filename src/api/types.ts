@@ -23,8 +23,9 @@ export interface ApiUser {
   id: string
   email: string
   name: string
-  role: 'OWNER' | 'ADMIN' | 'TURKEY_OPERATIONS' | 'LEBANON_OPERATIONS' | 'FINANCE' | 'DRIVER'
+  role: 'OWNER' | 'ADMIN' | 'TURKEY_OPERATIONS' | 'LEBANON_OPERATIONS' | 'FINANCE' | 'DRIVER' | 'CUSTOMER'
   driverId?: string | null
+  customerId?: string | null
   active?: boolean
   permissions?: Permission[]
   lastLoginAt?: string | null

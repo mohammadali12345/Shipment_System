@@ -1,3 +1,4 @@
+import { portalAdminRoutes, portalRoutes } from './routes/portal.js'
 import { goodsMoneyHidden, hideGoodsMoney } from './auth/moneyVisibility.js'
 import { randomUUID } from 'node:crypto'
 
@@ -394,6 +395,8 @@ export async function buildApp() {
     await api.register(importRoutes, { prefix: '/imports' })
 
     await api.register(customerOrderRoutes, { prefix: '/customer-orders' })
+    await api.register(portalRoutes, { prefix: '/portal' })
+    await api.register(portalAdminRoutes)
     await api.register(operationsFlowRoutes)
 
     await api.register(webhookRoutes, { prefix: '/webhooks' })

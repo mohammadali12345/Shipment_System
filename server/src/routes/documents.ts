@@ -16,7 +16,7 @@ import {
   pdfResponseHeaders,
 } from '../services/documents/documentService.js'
 
-function sendPdf(reply: import('fastify').FastifyReply, result: { body: Buffer; filename: string }) {
+export function sendPdf(reply: import('fastify').FastifyReply, result: { body: Buffer; filename: string }) {
   const headers = pdfResponseHeaders(result.filename)
   return reply.header('Content-Type', headers['Content-Type']).header('Content-Disposition', headers['Content-Disposition']).send(result.body)
 }

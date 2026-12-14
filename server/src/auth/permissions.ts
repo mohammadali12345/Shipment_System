@@ -77,6 +77,8 @@ export type Permission =
   | 'system-flow:read'
   | 'orders:read'
   | 'orders:write'
+  /** A customer reads their own page (goods, money, statement) and tells the office about a payment. Customers only. */
+  | 'portal:self'
 
 export const ALL_PERMISSIONS: Permission[] = [
   'customers:read', 'customers:write', 'customers:override', 'customers:export',
@@ -102,7 +104,11 @@ export const ALL_PERMISSIONS: Permission[] = [
   'imports:read', 'imports:write', 'imports:commit', 'imports:financial',
   'exports:read', 'system-flow:read',
   'orders:read', 'orders:write',
+  'portal:self',
 ]
+
+/** Rights only a customer login holds. No staff role holds them and they can never be granted to staff. */
+export const CUSTOMER_ONLY_PERMISSIONS: Permission[] = ['portal:self']
 
 const PERMISSION_SET = new Set<string>(ALL_PERMISSIONS)
 
@@ -118,6 +124,7 @@ export const ROLE_RANK: Record<UserRole, number> = {
   TURKEY_OPERATIONS: 40,
   LEBANON_OPERATIONS: 40,
   DRIVER: 10,
+  CUSTOMER: 0,
 }
 
 /** Rights that belong to the Admin role alone. They can never be given to any other role or person. */
@@ -130,7 +137,7 @@ export const ADMIN_RESERVED_PERMISSIONS: Permission[] = ['users:manage', 'securi
 export const ADMIN_DEFAULT_ONLY_PERMISSIONS: Permission[] = ['audit:read', 'finance:reverse', 'finance:approve', 'cash:write', 'invoices:void']
 
 const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
-  ADMIN: [...ALL_PERMISSIONS],
+  ADMIN: ALL_PERMISSIONS.filter((p) => !CUSTOMER_ONLY_PERMISSIONS.includes(p)),
 
   // Explicit list. Not "everything minus": a permission added to the system later is NOT inherited by the Owner.
   OWNER: [
@@ -201,6 +208,9 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'deliveries:read', 'deliveries:write',
     'collections:read', 'collections:write',
   ],
+
+  // A customer sees only their own page. Nothing else, ever: see the customer guard in middleware/auth.ts.
+  CUSTOMER: ['portal:self'],
 }
 
 export { ROLE_PERMISSIONS }

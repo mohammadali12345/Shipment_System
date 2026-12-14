@@ -160,6 +160,11 @@ const pageMeta: Record<string, PageMeta> = {
     subtitle: 'Money in and out of one cashbox, day by day.',
     icon: CalendarDays,
   },
+  '/payment-notices': {
+    title: 'Customer Payments',
+    subtitle: 'Payments customers told us about on their page. Check each one; only then is it recorded.',
+    icon: HandCoins,
+  },
   '/merchant-payables': {
     title: 'Merchant Payables',
     subtitle: 'What we owe each merchant for goods, and what was paid.',

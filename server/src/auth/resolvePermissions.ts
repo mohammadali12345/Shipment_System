@@ -1,5 +1,5 @@
 import type { PrismaClient, UserRole } from '@prisma/client'
-import { ADMIN_RESERVED_PERMISSIONS, ALL_PERMISSIONS, ROLE_PERMISSIONS, type Permission, isPermission } from './permissions.js'
+import { ADMIN_RESERVED_PERMISSIONS, ALL_PERMISSIONS, CUSTOMER_ONLY_PERMISSIONS, ROLE_PERMISSIONS, type Permission, isPermission } from './permissions.js'
 import { DEFAULT_RECORD_POLICY, getRecordPolicy, type RecordPolicy } from './recordPolicy.js'
 
 const RECORD_PERMISSIONS: Permission[] = ['records:archive', 'records:delete']
@@ -26,6 +26,11 @@ export function resolveEffectivePermissions(
   for (const d of denies) {
     if (isPermission(d)) set.delete(d)
   }
+  if (role === 'CUSTOMER') {
+    // A customer login holds its page right and nothing else, whatever is stored on it.
+    return [...CUSTOMER_ONLY_PERMISSIONS]
+  }
+  for (const p of CUSTOMER_ONLY_PERMISSIONS) set.delete(p)
   if (role === 'ADMIN') {
     // The Admin always keeps the reserved rights and the record rights, whatever was removed by mistake.
     for (const p of ADMIN_RESERVED_PERMISSIONS) set.add(p)

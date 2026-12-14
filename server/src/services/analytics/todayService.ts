@@ -291,7 +291,7 @@ export type AppAlert = { id: string; level: 'danger' | 'warning' | 'info'; text:
  * Nothing here is invented: every line is a count of records that need a person.
  */
 export async function getAlerts(prisma: PrismaClient, role: UserRole, permissions: Permission[], userId?: string): Promise<AppAlert[]> {
-  if (role === 'DRIVER') return []
+  if (role === 'DRIVER' || role === 'CUSTOMER') return []
   const can = (p: Permission) => permissions.includes(p)
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
   const twoDaysAgo = new Date(Date.now() - 2 * 86400000)
@@ -303,6 +303,12 @@ export async function getAlerts(prisma: PrismaClient, role: UserRole, permission
     return out
   }
   const groups = await Promise.all([
+    group(async (alerts) => {
+    if (can('finance:read')) {
+      const notices = await prisma.paymentNotice.count({ where: { status: 'PENDING' } })
+      if (notices > 0) alerts.push({ id: 'payment-notices', level: 'warning', text: `${plural(notices, 'customer payment waits', 'customer payments wait')} to be checked`, to: '/payment-notices' })
+    }
+    }),
     group(async (alerts) => {
     if (can('receiving:read')) {
       const waiting = await prisma.receiving.count({

@@ -19,6 +19,8 @@ enum UserRole {
   LEBANON_OPERATIONS
   FINANCE
   DRIVER
+  /// A customer signed in to their own page: sees only their own goods and money.
+  CUSTOMER
 }
 
 enum CustomerStatus {
@@ -376,6 +378,10 @@ model User {
   driverId String? @unique @map("driver_id") @db.Uuid
   driver   Driver? @relation(fields: [driverId], references: [id])
 
+  /// Set only for a CUSTOMER login: the one customer this person may see.
+  customerId String?   @unique @map("customer_id") @db.Uuid
+  customer   Customer? @relation("CustomerPortalUser", fields: [customerId], references: [id])
+
   /// Extra permissions granted on top of role defaults.
   permissionGrants String[] @default([]) @map("permission_grants")
   /// Permissions removed from role defaults (deny wins over grant).
@@ -405,6 +411,8 @@ model User {
   cashMovementsCreated      CashMovement[]          @relation("CashMovementCreatedBy")
   cashCountsCreated         CashCount[]             @relation("CashCountCreatedBy")
   cashCountsDecided         CashCount[]             @relation("CashCountDecidedBy")
+  paymentNoticesSent        PaymentNotice[]         @relation("PaymentNoticeSentBy")
+  paymentNoticesReviewed    PaymentNotice[]         @relation("PaymentNoticeReviewedBy")
 
   @@map("users")
 }
@@ -438,6 +446,7 @@ model Currency {
   cashCounts        CashCount[]                @relation("CashCountCurrency")
   customerOrders    CustomerOrder[]            @relation("CustomerOrderCurrency")
   merchantOrders    MerchantOrder[]            @relation("MerchantOrderCurrency")
+  paymentNotices    PaymentNotice[]
 
   @@map("currencies")
 }
@@ -594,6 +603,8 @@ model Customer {
   customerOrders    CustomerOrder[]
   merchantOrders    MerchantOrder[]
   invoices          Invoice[]
+  portalUser        User?                      @relation("CustomerPortalUser")
+  paymentNotices    PaymentNotice[]
 
   @@index([phone])
   @@index([status])
@@ -679,33 +690,33 @@ model Employee {
 // ─── Operations ──────────────────────────────────────────────────────────────
 
 model ReceivingLine {
-  id                String     @id @default(uuid()) @db.Uuid
-  receivingId       String     @map("receiving_id") @db.Uuid
-  receiving         Receiving  @relation(fields: [receivingId], references: [id])
-  customerId        String     @map("customer_id") @db.Uuid
-  customer          Customer   @relation("ReceivingLineCustomer", fields: [customerId], references: [id])
-  goodsTypeId       String?    @map("goods_type_id") @db.Uuid
-  goodsType         GoodsType? @relation("ReceivingLineGoodsType", fields: [goodsTypeId], references: [id])
+  id                String         @id @default(uuid()) @db.Uuid
+  receivingId       String         @map("receiving_id") @db.Uuid
+  receiving         Receiving      @relation(fields: [receivingId], references: [id])
+  customerId        String         @map("customer_id") @db.Uuid
+  customer          Customer       @relation("ReceivingLineCustomer", fields: [customerId], references: [id])
+  goodsTypeId       String?        @map("goods_type_id") @db.Uuid
+  goodsType         GoodsType?     @relation("ReceivingLineGoodsType", fields: [goodsTypeId], references: [id])
   /// Override description for this line; falls back to the parent receiving's description when null.
   description       String?
-  pieces            Int        @default(1)
-  weightKg          Decimal?   @map("weight_kg") @db.Decimal(12, 3)
-  goodsInvoiceValue Decimal    @default(0) @map("goods_invoice_value") @db.Decimal(18, 2)
-  noGoodsValue      Boolean    @default(false) @map("no_goods_value")
-  goodsCurrencyId   String     @map("goods_currency_id") @db.Uuid
-  goodsCurrency     Currency   @relation("ReceivingLineGoodsCurrency", fields: [goodsCurrencyId], references: [id])
-  sortOrder         Int        @default(0) @map("sort_order")
+  pieces            Int            @default(1)
+  weightKg          Decimal?       @map("weight_kg") @db.Decimal(12, 3)
+  goodsInvoiceValue Decimal        @default(0) @map("goods_invoice_value") @db.Decimal(18, 2)
+  noGoodsValue      Boolean        @default(false) @map("no_goods_value")
+  goodsCurrencyId   String         @map("goods_currency_id") @db.Uuid
+  goodsCurrency     Currency       @relation("ReceivingLineGoodsCurrency", fields: [goodsCurrencyId], references: [id])
+  sortOrder         Int            @default(0) @map("sort_order")
   /// The merchant the goods on this line came from. Null inherits the parent receiving's merchant.
-  merchantId        String?    @map("merchant_id") @db.Uuid
-  merchant          Merchant?  @relation("ReceivingLineMerchant", fields: [merchantId], references: [id])
+  merchantId        String?        @map("merchant_id") @db.Uuid
+  merchant          Merchant?      @relation("ReceivingLineMerchant", fields: [merchantId], references: [id])
   /// Shared carton: the order this customer's goods belong to (each customer has their own). Null on a carton of one
   /// customer, where the receiving itself carries the order.
   merchantOrderId   String?        @map("merchant_order_id") @db.Uuid
   merchantOrder     MerchantOrder? @relation("ReceivingLineMerchantOrder", fields: [merchantOrderId], references: [id])
   customerOrderId   String?        @map("customer_order_id") @db.Uuid
   customerOrder     CustomerOrder? @relation("ReceivingLineCustomerOrder", fields: [customerOrderId], references: [id])
-  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   shipment Shipment?
 
@@ -1924,4 +1935,40 @@ model DepotBatchLine {
   @@unique([batchId, deliveryId])
   @@index([deliveryId])
   @@map("depot_batch_lines")
+}
+
+// ─── Customer page ──────────────────────────────────────────────────────────
+
+enum PaymentNoticeStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+/// A customer tells the office they paid (transfer, cash at the office...). It moves no money:
+/// Finance checks it and, when confirmed, records the real payment (ledgerEntryId).
+model PaymentNotice {
+  id            String              @id @default(uuid()) @db.Uuid
+  customerId    String              @map("customer_id") @db.Uuid
+  customer      Customer            @relation(fields: [customerId], references: [id])
+  currencyId    String              @map("currency_id") @db.Uuid
+  currency      Currency            @relation(fields: [currencyId], references: [id])
+  amount        Decimal             @db.Decimal(18, 2)
+  method        String
+  reference     String?
+  note          String?
+  paidOn        DateTime            @map("paid_on") @db.Date
+  status        PaymentNoticeStatus @default(PENDING)
+  ledgerEntryId String?             @unique @map("ledger_entry_id") @db.Uuid
+  reviewNote    String?             @map("review_note")
+  reviewedById  String?             @map("reviewed_by_id") @db.Uuid
+  reviewedBy    User?               @relation("PaymentNoticeReviewedBy", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?           @map("reviewed_at") @db.Timestamptz
+  sentById      String              @map("sent_by_id") @db.Uuid
+  sentBy        User                @relation("PaymentNoticeSentBy", fields: [sentById], references: [id])
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([status, createdAt])
+  @@index([customerId, createdAt])
+  @@map("payment_notices")
 }

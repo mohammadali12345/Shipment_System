@@ -33,6 +33,12 @@ const USER_SELECT = {
   permissionDenies: true,
 } as const
 
+/** Customer logins are changed from the customer's page only (so a customer can never be turned into staff). */
+async function assertStaffLogin(prisma: PrismaClient, id: string) {
+  const u = await prisma.user.findUnique({ where: { id }, select: { role: true } })
+  if (u?.role === 'CUSTOMER') throw new AppError('CUSTOMER_LOGIN', "Manage this login from the customer's page.", 422)
+}
+
 function assertAdmin(actorRole: UserRole) {
   if (actorRole !== 'ADMIN') {
     throw new AppError('FORBIDDEN', 'Only an Admin can manage user accounts and permissions.', 403)
@@ -59,7 +65,8 @@ async function countOtherActiveAdmins(prisma: PrismaClient, exceptId: string) {
 
 export async function listUsers(prisma: PrismaClient) {
   const policy = await getRecordPolicy(prisma)
-  const users = await prisma.user.findMany({ orderBy: { createdAt: 'desc' }, select: USER_SELECT })
+  // Customer logins are managed on the customer's page, not with the staff.
+  const users = await prisma.user.findMany({ where: { role: { not: 'CUSTOMER' } }, orderBy: { createdAt: 'desc' }, select: USER_SELECT })
   return users.map((u) => ({
     ...u,
     permissions: resolveEffectivePermissions(u.role, u.permissionGrants, u.permissionDenies, policy),
@@ -149,6 +156,7 @@ export async function updateUser(
   },
 ) {
   assertAdmin(actorRole)
+  await assertStaffLogin(prisma, id)
   const before = await prisma.user.findUnique({ where: { id } })
   if (!before) throw new AppError('NOT_FOUND', 'User not found.', 404)
   if (input.role !== undefined && !MANAGE_ROLES.includes(input.role)) {
@@ -236,6 +244,7 @@ export function parsePermissionList(values: string[] | undefined): Permission[] 
 /** The Admin gives someone a new temporary password. It is shown once, ends their sessions and forces a change at next sign in. */
 export async function resetUserPassword(prisma: PrismaClient, actorId: string, actorRole: UserRole, id: string) {
   assertAdmin(actorRole)
+  await assertStaffLogin(prisma, id)
   const user = await prisma.user.findUnique({ where: { id } })
   if (!user) throw new AppError('NOT_FOUND', 'User not found.', 404)
   const temporaryPassword = generateTemporaryPassword()
@@ -256,6 +265,7 @@ export async function resetUserPassword(prisma: PrismaClient, actorId: string, a
 
 export async function unlockUser(prisma: PrismaClient, actorId: string, actorRole: UserRole, id: string) {
   assertAdmin(actorRole)
+  await assertStaffLogin(prisma, id)
   const user = await prisma.user.findUnique({ where: { id } })
   if (!user) throw new AppError('NOT_FOUND', 'User not found.', 404)
   await prisma.user.update({ where: { id }, data: { lockedUntil: null, failedLoginCount: 0 } })
@@ -265,6 +275,7 @@ export async function unlockUser(prisma: PrismaClient, actorId: string, actorRol
 
 export async function signOutEverywhere(prisma: PrismaClient, actorId: string, actorRole: UserRole, id: string) {
   assertAdmin(actorRole)
+  await assertStaffLogin(prisma, id)
   const user = await prisma.user.findUnique({ where: { id } })
   if (!user) throw new AppError('NOT_FOUND', 'User not found.', 404)
   const ended = await revokeUserSessions(prisma, id, 'ended_by_admin')
