@@ -12,6 +12,7 @@ import {
 import type { QueueItem } from './types'
 import { isTempId } from './types'
 import { clearFormDraft } from './formDrafts'
+import { getCurrentUserId } from './offlineIdentity'
 
 type SyncListener = (state: { syncing: boolean; lastError?: string }) => void
 
@@ -146,6 +147,7 @@ export async function runSyncQueue(): Promise<{ synced: number; failed: number; 
     notify({ syncing: false, lastError: 'Sign in required to sync.' })
     return { synced: 0, failed: 0, deferred: 0 }
   }
+  if (!getCurrentUserId()) return { synced: 0, failed: 0, deferred: 0 }
   if (!navigator.onLine) return { synced: 0, failed: 0, deferred: 0 }
   const healthy = await checkApiHealth()
   if (!healthy) return { synced: 0, failed: 0, deferred: 0 }
@@ -171,7 +173,10 @@ async function executeSync(): Promise<{ synced: number; failed: number; deferred
       }
     }
     const items = sortByDependency(
-      (await listActiveQueueItems()).filter((i) => i.status === 'PENDING' || i.status === 'FAILED'),
+      // Only this person's own work: someone else's saved items wait until they sign in on this device again.
+      (await listActiveQueueItems()).filter(
+        (i) => (i.status === 'PENDING' || i.status === 'FAILED') && i.userId === getCurrentUserId(),
+      ),
     )
     for (const item of items) {
       try {

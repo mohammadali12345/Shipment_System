@@ -47,10 +47,14 @@ const envSchema = z
     STAGING_DATABASE_HOST: z.string().optional(),
     /** Staging only: Argon2 hash of the shared gate password (the first lock); required in staging. */
     STAGING_GATE_PASSWORD_HASH: z.string().optional(),
-    /** How many database connections the API may open (staging and production; default 10). */
+    /** How many database connections the API may open (staging and production; default 6). */
     DB_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(50).optional(),
     /** How long one money-changing database transaction may run, in milliseconds (default 30000; raise it on a far database). */
     DB_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300000).default(30000),
+    /** Longest time one database statement may run on staging and production, in milliseconds (not set or 0 = no limit; 30000 suggested once the pooler is checked). */
+    DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).max(600000).optional(),
+    /** Shared secret the hosting proxy (Cloudflare Pages) sends as X-Proxy-Secret. Only with it is X-Client-IP believed. */
+    PROXY_SHARED_SECRET: z.string().min(24).optional(),
     /** How many seconds Home and the alerts may be served from a short-lived cache (default: 15 on staging and production, off elsewhere). */
     DASHBOARD_CACHE_SECONDS: z.coerce.number().int().min(0).max(120).optional(),
     /** WhatsApp Business API (Meta Cloud API). All optional; absent = SKIPPED status recorded. */
@@ -59,6 +63,8 @@ const envSchema = z
     WABA_API_VERSION: z.string().default('v19.0'),
     /** Arbitrary secret used to verify Meta's webhook subscription GET request. */
     WABA_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
+    /** Meta app secret: delivery reports are accepted only when their X-Hub-Signature-256 matches it. */
+    WABA_APP_SECRET: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })

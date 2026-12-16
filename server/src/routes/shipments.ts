@@ -191,7 +191,7 @@ export async function shipmentRoutes(app: FastifyInstance) {
       shipment.customer.name,
       shipment.shipmentNumber,
       shipment.method,
-    )
+    ).catch((err) => request.log.error({ err }, 'whatsapp send failed'))
 
     return serialize(updated)
   })

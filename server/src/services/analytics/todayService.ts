@@ -1,11 +1,11 @@
 import { currencyCodeMap } from '../../utils/responseCache.js'
-import type { PrismaClient, UserRole } from '@prisma/client'
+import type { AccountPurpose, PrismaClient, UserRole } from '@prisma/client'
 import type { Permission } from '../../auth/permissions.js'
 import { goodsMoneyHidden } from '../../auth/moneyVisibility.js'
 import { depotTasks } from '../operations/depotViews.js'
 import { money } from '../../utils/decimal.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
-import { getDriverMoney } from '../finance/driverMoney.js'
+import { summarizeDriverMoney } from '../finance/driverMoney.js'
 import { customerTransferFees, startOfBusinessMonth } from './transferFees.js'
 import { businessDate, dbDateFromDay } from '../../utils/businessDay.js'
 
@@ -31,11 +31,73 @@ export function businessDay(d: Date): string {
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
-/** The moment today began in the business time zone. */
-export function startOfBusinessDay(now = new Date()): Date {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: BUSINESS_TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(now)
+/** Minutes the business time zone is ahead of UTC at a given moment (120 in winter, 180 in summer for Beirut). */
+function zoneOffsetMinutes(at: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at)
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
-  return new Date(now.getTime() - ((get('hour') * 60 + get('minute')) * 60 + get('second')) * 1000)
+  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'))
+  return Math.round((asUtc - Math.floor(at.getTime() / 1000) * 1000) / 60000)
+}
+
+/**
+ * The moment today began in the business time zone. Built from the calendar day and the zone offset at midnight,
+ * so it stays right on the days the clocks change (subtracting "hours since midnight" is an hour off on those days).
+ */
+export function startOfBusinessDay(now = new Date()): Date {
+  const [y, m, d] = businessDay(now).split('-').map(Number)
+  const midnightUtc = Date.UTC(y, m - 1, d)
+  // The offset at midnight itself: first guess with the offset now, then correct with the offset at that guess.
+  let start = midnightUtc - zoneOffsetMinutes(now) * 60000
+  start = midnightUtc - zoneOffsetMinutes(new Date(start)) * 60000
+  return new Date(start)
+}
+
+/** Cash held, money missing and earnings owed for every driver, from two queries in all (not three per driver). */
+export async function allDriversMoney(prisma: PrismaClient) {
+  const accounts = await prisma.account.findMany({
+    where: { driverId: { not: null } },
+    select: { id: true, driverId: true, purpose: true, currency: { select: { code: true } } },
+  })
+  const balances = await getAccountBalancesBatch(prisma, accounts.map((a) => a.id))
+  const byDriver = new Map<string, { code: string; parts: Partial<Record<AccountPurpose, ReturnType<typeof money>>>; mainAccountId?: string }>()
+  for (const a of accounts) {
+    const entry = byDriver.get(a.driverId!) ?? { code: 'USD', parts: {} }
+    if (a.purpose === 'MAIN') {
+      entry.code = a.currency?.code ?? 'USD'
+      entry.mainAccountId = a.id
+    }
+    entry.parts[a.purpose] = money(balances.get(a.id)?.balance ?? '0')
+    byDriver.set(a.driverId!, entry)
+  }
+  return [...byDriver.entries()].map(([driverId, e]) => ({ driverId, code: e.code, mainAccountId: e.mainAccountId, ...summarizeDriverMoney(e.parts) }))
+}
+
+/**
+ * For each driver account that holds cash: since when the OLDEST cash still held has been with the driver. Hand-overs
+ * clear the oldest cash first, so this is the collection at which the newest collections add up to what is held.
+ */
+async function cashHeldSince(prisma: PrismaClient, mainAccountIds: string[]): Promise<Map<string, Date>> {
+  const out = new Map<string, Date>()
+  if (mainAccountIds.length === 0) return out
+  const rows = await prisma.$queryRaw<Array<{ account_id: string; since: Date }>>`
+    WITH bal AS (
+      SELECT account_id, SUM(debit - credit) AS held
+      FROM ledger_entries WHERE account_id = ANY(${mainAccountIds}::uuid[])
+      GROUP BY account_id HAVING SUM(debit - credit) > 0
+    ), ins AS (
+      SELECT le.account_id, le.occurred_at,
+        SUM(le.debit) OVER (PARTITION BY le.account_id ORDER BY le.occurred_at DESC, le.id DESC) AS newest_sum
+      FROM ledger_entries le JOIN bal ON bal.account_id = le.account_id
+      WHERE le.debit > 0
+    )
+    SELECT ins.account_id, COALESCE(MAX(ins.occurred_at) FILTER (WHERE ins.newest_sum >= bal.held), MIN(ins.occurred_at)) AS since
+    FROM ins JOIN bal ON bal.account_id = ins.account_id
+    GROUP BY ins.account_id
+  `
+  for (const r of rows) out.set(r.account_id, new Date(r.since))
+  return out
 }
 
 /**
@@ -122,9 +184,10 @@ export async function getTodayOverview(
             prisma.delivery.count({ where: { deliveryStatus: 'READY', driverId: null } }),
             prisma.delivery.count({ where: { deliveryStatus: { in: ['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELAYED', 'RESCHEDULED'] } } }),
             prisma.delivery.count({ where: { deliveryStatus: 'FAILED' } }),
-            prisma.delivery.findMany({
+            prisma.delivery.groupBy({
+              by: ['currencyId'],
               where: { paymentStatus: { in: ['UNPAID', 'PARTIAL'] }, deliveryStatus: { notIn: ['FAILED', 'CANCELLED', 'RETURNED'] } },
-              select: { amountDue: true, amountCollected: true, currency: { select: { code: true } } },
+              _sum: { amountDue: true, amountCollected: true },
             }),
             prisma.delivery.count({ where: { deliveryStatus: 'DELIVERED', deliveredAt: { gte: todayStart } } }),
             prisma.collection.groupBy({ by: ['currencyId'], where: { collectedAt: { gte: todayStart }, reversedAt: null }, _sum: { amount: true } }),
@@ -135,7 +198,7 @@ export async function getTodayOverview(
           for (const p of paidToday) addTo(paid, codeOf.get(p.currencyId) ?? '?', p._sum.amount?.toString() ?? '0')
           const awaiting = new Map<string, ReturnType<typeof money>>()
           for (const d of unpaid) {
-            addTo(awaiting, d.currency.code, money(d.amountDue.toString()).minus(d.amountCollected.toString()).toFixed(2))
+            addTo(awaiting, codeOf.get(d.currencyId) ?? '?', money(d._sum.amountDue?.toString() ?? '0').minus(d._sum.amountCollected?.toString() ?? '0').toFixed(2))
           }
           return {
             loadsToProcess,
@@ -150,20 +213,18 @@ export async function getTodayOverview(
 
   const driversP = can('handovers:read')
     ? (async () => {
-        const all = await prisma.driver.findMany({ select: { id: true, name: true } })
         const holding = new Map<string, ReturnType<typeof money>>()
         const missing = new Map<string, ReturnType<typeof money>>()
         const weOwe = new Map<string, ReturnType<typeof money>>()
         let driversHolding = 0
-        const moneyOfDrivers = await Promise.all(all.map((driver) => getDriverMoney(prisma, driver.id)))
-        for (const m of moneyOfDrivers) {
-          const code = m.currency?.code ?? 'USD'
+        for (const m of await allDriversMoney(prisma)) {
+          const code = m.code
           if (money(m.cashHeld).gt(0)) {
             driversHolding += 1
-            addTo(holding, code, m.cashHeld)
+            addTo(holding, code, m.cashHeld.toFixed(2))
           }
-          addTo(missing, code, m.shortage)
-          addTo(weOwe, code, m.earningsOwed)
+          addTo(missing, code, m.shortage.toFixed(2))
+          addTo(weOwe, code, m.earningsOwed.toFixed(2))
         }
         return {
           driversHolding,
@@ -294,75 +355,100 @@ export async function getAlerts(prisma: PrismaClient, role: UserRole, permission
   if (role === 'DRIVER' || role === 'CUSTOMER') return []
   const can = (p: Permission) => permissions.includes(p)
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-  const twoDaysAgo = new Date(Date.now() - 2 * 86400000)
+  const DAY = 86400000
+  const twoDaysAgo = new Date(Date.now() - 2 * DAY)
+  const daysSince = (d: Date) => Math.floor((Date.now() - d.getTime()) / DAY)
 
-  // The five groups of alerts do not depend on each other: they are worked out at the same time and joined in order.
+  // The groups of alerts do not depend on each other: they are worked out at the same time and joined in order.
+  // One group failing (a slow query, a timeout) must not hide all the others: each one is kept or dropped on its own.
   const group = async (work: (alerts: AppAlert[]) => Promise<void>) => {
     const out: AppAlert[] = []
     await work(out)
     return out
   }
-  const groups = await Promise.all([
+  const settled = await Promise.allSettled([
     group(async (alerts) => {
-    if (can('finance:read')) {
-      const notices = await prisma.paymentNotice.count({ where: { status: 'PENDING' } })
-      if (notices > 0) alerts.push({ id: 'payment-notices', level: 'warning', text: `${plural(notices, 'customer payment waits', 'customer payments wait')} to be checked`, to: '/payment-notices' })
-    }
+      if (!can('finance:read')) return
+      const [notices, oldest, counts] = await Promise.all([
+        prisma.paymentNotice.count({ where: { status: 'PENDING' } }),
+        prisma.paymentNotice.findFirst({ where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+        prisma.cashCount.count({ where: { status: 'PENDING_APPROVAL' } }),
+      ])
+      if (notices > 0) {
+        const age = oldest ? daysSince(oldest.createdAt) : 0
+        const wait = age >= 1 ? ` (oldest: ${plural(age, 'day', 'days')})` : ''
+        alerts.push({ id: 'payment-notices', level: age >= 2 ? 'danger' : 'warning', text: `${plural(notices, 'customer payment waits', 'customer payments wait')} to be checked${wait}`, to: '/payment-notices' })
+      }
+      if (counts > 0) alerts.push({ id: 'counts-to-approve', level: 'warning', text: `${plural(counts, 'cash count differs', 'cash counts differ')} from the system and ${counts === 1 ? 'waits' : 'wait'} for approval`, to: '/work/finance?queue=counts-to-approve' })
+      if (role === 'ADMIN' || role === 'OWNER') {
+        const refunds = await prisma.goodsReturn.count({ where: { refundStatus: 'PENDING_APPROVAL', physicalStatus: { not: 'CANCELLED' } } })
+        if (refunds > 0) alerts.push({ id: 'refunds-to-approve', level: 'warning', text: `${plural(refunds, 'refund waits', 'refunds wait')} for your decision`, to: '/work/finance?queue=refunds-to-approve' })
+      }
     }),
     group(async (alerts) => {
-    if (can('receiving:read')) {
+      if (!can('receiving:read')) return
       const waiting = await prisma.receiving.count({
         where: { status: { in: ['RECEIVED', 'WAITING_FOR_SHIPMENT'] }, shipment: { is: null }, receivedAt: { lt: twoDaysAgo } },
       })
       if (waiting > 0) alerts.push({ id: 'goods-waiting', level: 'warning', text: `${plural(waiting, 'delivery of goods has', 'deliveries of goods have')} waited over 2 days for a shipment`, to: '/work/turkey?queue=no-shipment' })
-    }
     }),
     group(async (alerts) => {
-    if (can('arrival:read')) {
-      const toProcess = await prisma.load.count({ where: { status: 'ARRIVED', arrivalProcessedAt: null } })
+      // Automatic WhatsApp messages that will not reach the customer on their own (wrong number, refused, retries used up).
+      if (!can('orders:read')) return
+      const failed = await prisma.whatsappNotification.count({
+        where: { status: 'FAILED', OR: [{ nextRetryAt: null }, { retryCount: { gte: 3 } }], failedAt: { gte: new Date(Date.now() - 14 * DAY) } },
+      })
+      if (failed > 0) alerts.push({ id: 'whatsapp-failed', level: 'warning', text: `${plural(failed, 'WhatsApp message', 'WhatsApp messages')} could not be sent to the customer`, to: '/whatsapp-history?status=FAILED' })
+    }),
+    group(async (alerts) => {
+      if (!can('arrival:read')) return
+      const [toProcess, notReady] = await Promise.all([
+        prisma.load.count({ where: { status: 'ARRIVED', arrivalProcessedAt: null } }),
+        prisma.load.count({ where: { status: { in: ['ARRIVED', 'UNLOADING'] }, arrivalProcessedAt: { not: null } } }),
+      ])
       if (toProcess > 0) alerts.push({ id: 'loads-arrived', level: 'warning', text: `${plural(toProcess, 'load has', 'loads have')} arrived and not been processed`, to: '/work/lebanon?queue=to-check-in' })
-      const notReady = await prisma.load.count({ where: { status: { in: ['ARRIVED', 'UNLOADING'] }, arrivalProcessedAt: { not: null } } })
       if (notReady > 0) alerts.push({ id: 'loads-not-ready', level: 'warning', text: `${plural(notReady, 'load is', 'loads are')} checked in but not yet Ready for Delivery`, to: '/work/lebanon?queue=to-unload' })
       // Depot: missing goods, loads not verified, late loads and deliveries, returned goods (same counts as the Depot page).
       for (const t of await depotTasks(prisma, permissions, userId)) if (t.alert) alerts.push({ id: `depot-${t.key}`, ...t.alert, to: t.to })
-    }
     }),
     group(async (alerts) => {
-    if (can('deliveries:read')) {
+      if (!can('deliveries:read')) return
       const [noDriver, failed] = await Promise.all([
         prisma.delivery.count({ where: { deliveryStatus: 'READY', driverId: null } }),
         prisma.delivery.count({ where: { deliveryStatus: 'FAILED' } }),
       ])
       if (noDriver > 0) alerts.push({ id: 'no-driver', level: 'warning', text: `${plural(noDriver, 'delivery has', 'deliveries have')} no driver yet`, to: '/deliveries?tab=ready&assignment=unassigned' })
       if (failed > 0) alerts.push({ id: 'failed', level: 'danger', text: `${plural(failed, 'delivery', 'deliveries')} failed and need a new plan`, to: '/deliveries?tab=failed' })
-    }
     }),
     group(async (alerts) => {
-    if (can('handovers:read')) {
-      const drivers = await prisma.driver.findMany({ select: { id: true, name: true } })
-      let stale = 0
-      let missing = 0
-      // Every driver is looked at at the same time (one after another is slow on a far database).
-      await Promise.all(drivers.map(async (d) => {
-        const m = await getDriverMoney(prisma, d.id)
-        if (money(m.shortage).gt(0)) missing += 1
-        if (money(m.cashHeld).gt(0)) {
-          const last = await prisma.handover.findFirst({ where: { driverId: d.id }, orderBy: { handedOverAt: 'desc' }, select: { handedOverAt: true } })
-          if (!last || Date.now() - last.handedOverAt.getTime() > 3 * 86400000) stale += 1
-        }
-      }))
+      if (!can('handovers:read')) return
+      const drivers = await allDriversMoney(prisma)
+      const missing = drivers.filter((m) => m.shortage.gt(0)).length
+      const holding = drivers.filter((m) => m.cashHeld.gt(0) && m.mainAccountId)
+      const since = await cashHeldSince(prisma, holding.map((m) => m.mainAccountId!))
+      // Counted from the oldest cash still with the driver, not from his last hand-over.
+      const stale = holding.filter((m) => {
+        const from = since.get(m.mainAccountId!)
+        return from !== undefined && Date.now() - from.getTime() > 3 * DAY
+      }).length
       if (missing > 0) alerts.push({ id: 'money-missing', level: 'danger', text: `${plural(missing, 'driver has', 'drivers have')} money recorded as missing`, to: '/hand-over' })
       if (stale > 0) alerts.push({ id: 'cash-stale', level: 'warning', text: `${plural(stale, 'driver has', 'drivers have')} held cash for more than 3 days`, to: '/hand-over' })
-    }
     }),
     group(async (alerts) => {
-    if (can('finance:sensitive')) {
-      const accounts = await prisma.account.findMany({ where: { type: 'CUSTOMER', customer: { creditLimit: { not: null }, deletedAt: null } }, include: { customer: true } })
+      // The list it opens needs accounts:read as well, so only people who can open it are told.
+      if (!can('finance:sensitive') || !can('accounts:read')) return
+      const accounts = await prisma.account.findMany({
+        where: { type: 'CUSTOMER', customer: { creditLimit: { not: null }, deletedAt: null } },
+        select: { id: true, customer: { select: { creditLimit: true } } },
+      })
       const balances = await getAccountBalancesBatch(prisma, accounts.map((a) => a.id))
       const over = accounts.filter((a) => a.customer?.creditLimit && money(balances.get(a.id)?.balance ?? '0').gt(a.customer.creditLimit.toString())).length
       if (over > 0) alerts.push({ id: 'over-limit', level: 'warning', text: `${plural(over, 'customer is', 'customers are')} over their limit`, to: '/debts' })
-    }
     }),
   ])
-  return groups.flat()
+  const alerts = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+  if (settled.some((r) => r.status === 'rejected')) {
+    alerts.push({ id: 'alerts-incomplete', level: 'info', text: 'Some alerts could not be worked out just now; they are tried again in a minute.', to: '/' })
+  }
+  return alerts
 }

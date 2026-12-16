@@ -1,26 +1,17 @@
-/** Clear persisted query cache and offline queue on logout / user switch. */
+import { forgetOfflineUser } from './offlineIdentity'
+
+/**
+ * On sign-out, a user switch or an ended session: forget the saved lists and who was signed in.
+ *
+ * Work saved for sending later (the offline queue) is NOT erased here. Each item belongs to the person who made it
+ * and is only sent while that person is signed in again, so an ended session or a sign-out never loses goods or
+ * customers typed in with no connection. Items can still be discarded one by one in the Sync Center.
+ */
 export async function clearOfflineUserSession() {
   try {
     localStorage.removeItem('ship_erp_query_cache')
   } catch {
     /* ignore */
   }
-  try {
-    const open = indexedDB.open('ship-erp-offline')
-    const db: IDBDatabase = await new Promise((resolve, reject) => {
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    const names = ['mutation_queue', 'temp_id_map'] as const
-    for (const store of names) {
-      if (db.objectStoreNames.contains(store)) {
-        const tx = db.transaction(store, 'readwrite')
-        tx.objectStore(store).clear()
-      }
-    }
-    db.close()
-  } catch {
-    /* ignore */
-  }
+  forgetOfflineUser()
 }
-

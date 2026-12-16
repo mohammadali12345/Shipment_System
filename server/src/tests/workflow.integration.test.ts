@@ -150,7 +150,8 @@ describe.skipIf(!runIntegration)('full workflow (PostgreSQL)', () => {
     expect(money(balance.balance).eq(0)).toBe(true)
 
     await prisma.collection.deleteMany({ where: { deliveryId: delivery.id } })
-    await prisma.ledgerEntry.deleteMany({ where: { account: { customerId: customer.id } } })
+    // Money entries are permanent (database trigger); test clean-up switches the guard off for this one transaction.
+    await prisma.$transaction([prisma.$executeRaw`SELECT set_config('ship_erp.maintenance', 'on', true)`, prisma.ledgerEntry.deleteMany({ where: { account: { customerId: customer.id } } })])
     await prisma.delivery.delete({ where: { id: delivery.id } })
     await prisma.shipment.delete({ where: { id: shipment.id } })
     await prisma.load.delete({ where: { id: load.id } })

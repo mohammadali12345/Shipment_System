@@ -1,10 +1,28 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { getApiBaseUrl } from '../../api/client'
+import { loadOfflineUser } from '../../offline/offlineIdentity'
 
 type GateState = 'checking' | 'locked' | 'open' | 'waking'
 
 /** Remembered in this browser once the server has said it is a gated staging system. */
 const KNOWN_KEY = 'ship_erp_staging_gate'
+
+/**
+ * No connection (or the server is still asleep), but this device was already let in and someone signed in here with
+ * offline saving on: open the app on its saved lists so work can go on. Nothing new can be read from the server this
+ * way; the gate and the sign-in are checked again as soon as the server answers.
+ */
+function canOpenOffline(): boolean {
+  return loadOfflineUser() !== null
+}
+
+function isKnownStaging(): boolean {
+  try {
+    return localStorage.getItem(KNOWN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 /**
  * First lock of the STAGING system. The API itself refuses every request until the shared gate password has been
@@ -31,12 +49,14 @@ export function StagingGate({ children }: { children: ReactNode }) {
         }
         return setState(!data.required || data.open ? 'open' : 'locked')
       }
-      // Any non-ok response (429, 503, 502, 500 …): cannot confirm whether the gate is needed.
+      // Server asleep or not answering through the hosting proxy (502/503/504): work on saved data if allowed.
+      if ([502, 503, 504].includes(res.status) && canOpenOffline()) return setState('open')
+      // Any other non-ok response (429, 500 …): cannot confirm whether the gate is needed.
       // Stay in waking state and keep polling — never open the gate based on an error response.
       setState('waking')
     } catch {
-      // Network error or DNS failure — still cannot confirm whether a gate is needed.
-      setState('waking')
+      // No connection at all: work on saved data if this device may; otherwise wait for the server.
+      setState(canOpenOffline() ? 'open' : 'waking')
     }
   }, [])
 
@@ -87,12 +107,16 @@ export function StagingGate({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 text-slate-900">
       <div className="w-full max-w-sm rounded-xl border border-amber-500 bg-white p-6 shadow-lg">
-        <p className="mb-1 inline-block rounded-full bg-amber-100 px-3 py-0.5 text-[12px] font-bold tracking-wide text-amber-900">STAGING — test data only</p>
-        <h1 className="mt-2 text-xl font-bold">Staging access</h1>
+        {isKnownStaging() || state === 'locked' ? (
+          <p className="mb-1 inline-block rounded-full bg-amber-100 px-3 py-0.5 text-[12px] font-bold tracking-wide text-amber-900">STAGING — test data only</p>
+        ) : null}
+        <h1 className="mt-2 text-xl font-bold">{state === 'locked' ? 'Staging access' : 'Connecting'}</h1>
         {state === 'checking' && <p className="mt-3 text-sm text-slate-600">Checking…</p>}
         {state === 'waking' && (
           <p role="status" className="mt-3 text-sm text-slate-600">
-            The staging server is waking up. This can take up to a minute; this page keeps trying by itself.
+            {typeof navigator !== 'undefined' && !navigator.onLine
+              ? 'No internet connection. This page opens by itself when the connection is back.'
+              : 'The server is waking up. This can take up to a minute; this page keeps trying by itself.'}
           </p>
         )}
         {state === 'locked' && (

@@ -7,6 +7,7 @@ import { resolveUserPermissions } from '../auth/resolvePermissions.js'
 import { createSession, revokeSession, revokeUserSessions } from '../auth/sessions.js'
 import { passwordProblem } from '../auth/passwordPolicy.js'
 import { writeAudit } from '../middleware/auth.js'
+import { clientIp } from '../middleware/clientIp.js'
 
 const NIL_UUID = '00000000-0000-4000-8000-000000000000'
 
@@ -27,8 +28,29 @@ const GENERIC_LOGIN_ERROR = 'Invalid email or password, or the account is tempor
 // A real hash to compare against when the email does not exist, so the answer takes the same time either way.
 const DUMMY_HASH_PROMISE = argon2.hash('not-a-real-account-password')
 
+/**
+ * Sign-in tries per account name (email or customer code), whatever address they come from. The per-address limit
+ * stops one computer; this one stops many computers taking turns on one account, and spares the server the slow
+ * password check for them. The account's own lockout still applies on top.
+ */
+const IDENTIFIER_WINDOW_MS = 60_000
+const identifierTries = new Map<string, { count: number; resetAt: number }>()
+function tooManyTriesFor(identifier: string): boolean {
+  const now = Date.now()
+  if (identifierTries.size > 10_000) {
+    for (const [key, entry] of identifierTries) if (entry.resetAt <= now) identifierTries.delete(key)
+  }
+  const entry = identifierTries.get(identifier)
+  if (!entry || entry.resetAt <= now) {
+    identifierTries.set(identifier, { count: 1, resetAt: now + IDENTIFIER_WINDOW_MS })
+    return false
+  }
+  entry.count += 1
+  return entry.count > (env.NODE_ENV === 'production' ? 10 : 300)
+}
+
 function clientInfo(request: FastifyRequest) {
-  return { ipAddress: request.ip, userAgent: request.headers['user-agent']?.slice(0, 300) }
+  return { ipAddress: clientIp(request), userAgent: request.headers['user-agent']?.slice(0, 300) }
 }
 
 export async function authRoutes(app: FastifyInstance) {
@@ -56,6 +78,9 @@ export async function authRoutes(app: FastifyInstance) {
   }, async (request, reply) => {
     const body = loginSchema.parse(request.body)
     const email = body.email.toLowerCase()
+    if (tooManyTriesFor(email)) {
+      throw new AppError('TOO_MANY_REQUESTS', 'Too many sign-in tries for this account. Wait a minute and try again.', 429)
+    }
     const user = email.includes('@')
       ? await app.prisma.user.findUnique({ where: { email } })
       : await app.prisma.user.findFirst({ where: { role: 'CUSTOMER', customer: { code: { equals: body.email, mode: 'insensitive' }, deletedAt: null } } })
@@ -89,7 +114,7 @@ export async function authRoutes(app: FastifyInstance) {
       where: { id: user.id },
       data: { lastLoginAt: new Date(), failedLoginCount: 0, lockedUntil: null },
     })
-    const session = await createSession(app.prisma, user.id, request.ip, request.headers['user-agent'])
+    const session = await createSession(app.prisma, user.id, clientIp(request), request.headers['user-agent'])
     await audit(request, 'LOGIN', user.id, { sessionId: session.id })
 
     const token = await reply.jwtSign({
@@ -104,7 +129,9 @@ export async function authRoutes(app: FastifyInstance) {
 
     const permissions = await resolveUserPermissions(app.prisma, user)
     return {
-      token,
+      // The screens use only the httpOnly cookie. The token in the answer is kept for the automated tests and local
+      // tools, never on the hosted system, where a page script must not be able to read a session.
+      ...(env.NODE_ENV === 'production' ? {} : { token }),
       user: {
         id: user.id,
         email: user.email,

@@ -35,6 +35,9 @@ SELECT current_database() = :'expected_db' AS target_ok \gset
 \set QUIET off
 
 BEGIN;
+-- Money records and the audit log are protected against deletion (migration 20261215100000); this planned clean-up
+-- switches that guard off for this transaction only.
+SET LOCAL ship_erp.maintenance = 'on';
 SET LOCAL lock_timeout = '10s';
 SET LOCAL statement_timeout = '15min';
 

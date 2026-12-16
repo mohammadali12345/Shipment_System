@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import { requirePermission } from '../middleware/auth.js'
-import { parsePagination } from '../utils/pagination.js'
+import { paginationMeta, parsePagination } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import { AppError } from '../utils/errors.js'
+import { getWabaConfig, retryNotificationNow } from '../services/notifications/whatsapp.js'
 
 export async function whatsappNotificationRoutes(app: FastifyInstance) {
   // List notifications with optional filters.
@@ -27,15 +28,9 @@ export async function whatsappNotificationRoutes(app: FastifyInstance) {
       }),
     ])
 
-    return serialize({
-      data,
-      meta: {
-        page: pagination.page,
-        pageSize: pagination.take,
-        total,
-        totalPages: Math.ceil(total / pagination.take),
-      },
-    })
+    // `pagination` is what the screens read (the page never showed its page buttons); `meta` is kept for older callers.
+    const meta = paginationMeta(pagination.page, pagination.take, total)
+    return serialize({ data, pagination: meta, meta })
   })
 
   // Get a single notification record (full detail including error messages).
@@ -44,5 +39,18 @@ export async function whatsappNotificationRoutes(app: FastifyInstance) {
     const notification = await app.prisma.whatsappNotification.findUnique({ where: { id } })
     if (!notification) throw new AppError('NOT_FOUND', 'Notification not found.', 404)
     return serialize(notification)
+  })
+
+  // "Try again": send now with the customer's current WhatsApp number (after fixing a wrong number, or after Meta
+  // was down). A message already accepted by WhatsApp is never sent twice.
+  app.post('/:id/retry', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
+    const { id } = request.params as { id: string }
+    if (!getWabaConfig()) {
+      throw new AppError('WHATSAPP_NOT_CONFIGURED', 'Automatic WhatsApp is not set up on this system yet.', 409)
+    }
+    const result = await retryNotificationNow(app.prisma, id)
+    if (!result) throw new AppError('NOT_FOUND', 'Notification not found.', 404)
+    const row = await app.prisma.whatsappNotification.findUnique({ where: { id: result.notificationId } })
+    return serialize(row)
   })
 }

@@ -195,7 +195,11 @@ export function apiErrorMessage(error: unknown, fallback = 'Something went wrong
         return error.message || fallback
     }
   }
-  if (error instanceof Error && error.message === 'Failed to fetch') {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return 'No internet connection. This needs a connection: try again when you are back online.'
+  }
+  // A request that never reached the server (each browser words this differently).
+  if (error instanceof TypeError || (error instanceof Error && /fetch|network|load failed/i.test(error.message))) {
     return 'Unable to reach the server. Check your connection.'
   }
   return fallback

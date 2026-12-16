@@ -20,7 +20,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { authApi } from '../../api/auth'
 
-import { hasSession, setUnauthorizedHandler } from '../../api/client'
+import { hasSession, markSignedIn, setUnauthorizedHandler } from '../../api/client'
 
 import type { ApiUser } from '../../api/types'
 
@@ -39,6 +39,13 @@ import {
 import { queryKeys } from '../../hooks/queries/keys'
 
 import { clearOfflineUserSession } from '../../offline/sessionReset'
+
+import {
+  isNoConnectionError,
+  loadOfflineUser,
+  rememberOfflineUser,
+  setCurrentUserId,
+} from '../../offline/offlineIdentity'
 
 
 
@@ -86,9 +93,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     queryKey: queryKeys.auth.me,
 
-    queryFn: () => authApi.me(),
+    queryFn: async () => {
+      try {
+        const me = await authApi.me()
+        // The cookie is still valid (for example a new tab or a reopened app): this tab is signed in.
+        markSignedIn()
+        rememberOfflineUser(me)
+        return me
+      } catch (e) {
+        // No connection: keep working as the person last signed in on this device (saved lists, queued work).
+        // Any refusal from the server (session ended) is not covered: that still signs out.
+        const saved = isNoConnectionError(e) ? loadOfflineUser() : null
+        if (saved) return saved
+        throw e
+      }
+    },
 
-    enabled: bootstrapped && hasSession(),
+    // Check again whenever the connection comes back, so an ended session is noticed at once.
+    refetchOnReconnect: true,
+
+    // Run even with no connection: the check itself falls back to the person last signed in on this device.
+    networkMode: 'always',
+
+    enabled: bootstrapped && (hasSession() || loadOfflineUser() !== null),
 
     retry: false,
 
@@ -124,6 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const result = await authApi.login(email, password)
 
+    rememberOfflineUser(result.user)
+
     queryClient.setQueryData(queryKeys.auth.me, result.user)
 
   }, [queryClient])
@@ -147,6 +176,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   const user = meQuery.data ?? null
+
+  // Offline work belongs to one person: tell the offline queue who that is.
+  useEffect(() => {
+    setCurrentUserId(user?.id ?? null)
+    window.dispatchEvent(new Event('ship-erp-user-changed'))
+  }, [user?.id])
 
   const role = (user?.role ?? null) as UserRole | null
 
@@ -174,7 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mustChangePassword: Boolean(user?.mustChangePassword),
       refreshUser,
 
-      isLoading: !bootstrapped || (hasSession() && meQuery.isLoading),
+      isLoading: !bootstrapped || ((hasSession() || loadOfflineUser() !== null) && meQuery.isLoading),
 
       login,
 

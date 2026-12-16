@@ -22,9 +22,12 @@ import {
   processWebhookDelivery,
   getWabaConfig,
   type WhatsappEntityType,
+  retryDueNotifications,
+  retryNotificationNow,
 } from '../services/notifications/whatsapp.js'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { webhookRoutes } from '../routes/webhooks.js'
+import { createHmac } from 'node:crypto'
 
 const prisma = new PrismaClient()
 const runIntegration = process.env.RUN_DB_INTEGRATION === '1'
@@ -240,6 +243,104 @@ describe.skipIf(!runIntegration)('WhatsApp notification service', () => {
 
   // ── Webhook delivery status updates ───────────────────────────────────────
 
+  // ── Hardening (Dec 2026): phone format, stuck sends, double clicks, automatic retries ──
+
+  it('sends local Lebanese numbers in international form', async () => {
+    process.env['WABA_PHONE_NUMBER_ID'] = '123'
+    process.env['WABA_ACCESS_TOKEN'] = 'tok'
+    const fetchSpy = mockMetaSuccess('wamid.LOCAL1')
+    await sendNotification(prisma, params({ phone: '03 123 456' }))
+    const body = JSON.parse(String((fetchSpy.mock.calls[0]![1] as RequestInit).body))
+    expect(body.to).toBe('9613123456')
+  })
+
+  it('records FAILED INVALID_PHONE (no retry) for a number WhatsApp cannot use', async () => {
+    process.env['WABA_PHONE_NUMBER_ID'] = '123'
+    process.env['WABA_ACCESS_TOKEN'] = 'tok'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const result = await sendNotification(prisma, params({ phone: '12' }))
+    expect(result.status).toBe('FAILED')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const row = await prisma.whatsappNotification.findUniqueOrThrow({ where: { id: result.notificationId } })
+    expect(row.errorCode).toBe('INVALID_PHONE')
+    expect(row.nextRetryAt).toBeNull()
+  })
+
+  it('two sends at the same moment reach Meta only once', async () => {
+    process.env['WABA_PHONE_NUMBER_ID'] = '123'
+    process.env['WABA_ACCESS_TOKEN'] = 'tok'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ messages: [{ id: `wamid.ONCE${Math.random()}` }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const [a, b] = await Promise.all([sendNotification(prisma, params()), sendNotification(prisma, params())])
+    expect(a.notificationId).toBe(b.notificationId)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('a send stuck in ATTEMPTED for over 5 minutes is tried again', async () => {
+    process.env['WABA_PHONE_NUMBER_ID'] = '123'
+    process.env['WABA_ACCESS_TOKEN'] = 'tok'
+    const row = await prisma.whatsappNotification.create({
+      data: {
+        entityType: FAKE_ENTITY_TYPE, entityId: FAKE_ENTITY_ID, templateName: FAKE_TEMPLATE, recipientPhone: FAKE_PHONE,
+        status: 'ATTEMPTED', idempotencyKey: `${FAKE_ENTITY_TYPE}:${FAKE_ENTITY_ID}:${FAKE_TEMPLATE}`, attemptedAt: new Date(Date.now() - 10 * 60_000),
+      },
+    })
+    mockMetaSuccess('wamid.STUCK1')
+    const result = await sendNotification(prisma, params())
+    expect(result.notificationId).toBe(row.id)
+    expect(result.status).toBe('ACCEPTED')
+  })
+
+  it('a recent ATTEMPTED send is left alone (no duplicate)', async () => {
+    process.env['WABA_PHONE_NUMBER_ID'] = '123'
+    process.env['WABA_ACCESS_TOKEN'] = 'tok'
+    await prisma.whatsappNotification.create({
+      data: {
+        entityType: FAKE_ENTITY_TYPE, entityId: FAKE_ENTITY_ID, templateName: FAKE_TEMPLATE, recipientPhone: FAKE_PHONE,
+        status: 'ATTEMPTED', idempotencyKey: `${FAKE_ENTITY_TYPE}:${FAKE_ENTITY_ID}:${FAKE_TEMPLATE}`, attemptedAt: new Date(),
+      },
+    })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const result = await sendNotification(prisma, params())
+    expect(result.status).toBe('ATTEMPTED')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('the retry worker sends due FAILED messages with the record\'s current details; staff "Try again" works after retries ran out', async () => {
+    process.env['WABA_PHONE_NUMBER_ID'] = '123'
+    process.env['WABA_ACCESS_TOKEN'] = 'tok'
+    const customer = await prisma.customer.findFirstOrThrow({ where: { deletedAt: null } })
+    const order = await prisma.customerOrder.findFirst({ where: { customerId: customer.id } })
+    if (!order) return // the test database has no order to point at
+    await prisma.customer.update({ where: { id: customer.id }, data: { whatsApp: '71 123 456' } }).catch(() => undefined)
+    const key = `CustomerOrder:${order.id}:order_created_confirmation`
+    await prisma.whatsappNotification.deleteMany({ where: { idempotencyKey: key } })
+    const row = await prisma.whatsappNotification.create({
+      data: {
+        entityType: 'CustomerOrder', entityId: order.id, templateName: 'order_created_confirmation', recipientPhone: 'old',
+        status: 'FAILED', idempotencyKey: key, failedAt: new Date(), retryCount: 1, nextRetryAt: new Date(Date.now() - 1000), errorCode: '500',
+      },
+    })
+    try {
+      const fetchSpy = mockMetaSuccess('wamid.WORKER1')
+      const { tried } = await retryDueNotifications(prisma)
+      expect(tried).toBeGreaterThanOrEqual(1)
+      const body = JSON.parse(String((fetchSpy.mock.calls[0]![1] as RequestInit).body))
+      expect(body.template.components[0].parameters.map((p: { text: string }) => p.text)).toEqual([customer.name, order.orderNumber])
+      expect((await prisma.whatsappNotification.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('ACCEPTED')
+
+      // Retries used up: only a staff press sends again.
+      await prisma.whatsappNotification.update({ where: { id: row.id }, data: { status: 'FAILED', retryCount: 3, nextRetryAt: null, wabaMessageId: null } })
+      expect((await retryDueNotifications(prisma)).tried).toBe(0)
+      mockMetaSuccess('wamid.MANUAL1')
+      const manual = await retryNotificationNow(prisma, row.id)
+      expect(manual?.status).toBe('ACCEPTED')
+    } finally {
+      await prisma.whatsappNotification.deleteMany({ where: { idempotencyKey: key } })
+      await prisma.customer.update({ where: { id: customer.id }, data: { whatsApp: customer.whatsApp } }).catch(() => undefined)
+    }
+  })
+
   it('advances ACCEPTED → DELIVERED on webhook', async () => {
     // Create an ACCEPTED notification
     const notification = await prisma.whatsappNotification.create({
@@ -398,5 +499,39 @@ describe('WhatsApp webhook route', () => {
       payload: { object: 'page', entry: [] },
     })
     expect(res.statusCode).toBe(200)
+  })
+  // ── Signature check (X-Hub-Signature-256) ──
+  const signedPost = (payload: unknown, secret: string | null) => {
+    const raw = JSON.stringify(payload)
+    const headers: Record<string, string> = { 'content-type': 'application/json' }
+    if (secret) headers['x-hub-signature-256'] = `sha256=${createHmac('sha256', secret).update(raw).digest('hex')}`
+    return app.inject({ method: 'POST', url: '/api/webhooks/whatsapp', payload: raw, headers })
+  }
+
+  it('POST with the right signature is accepted', async () => {
+    process.env['WABA_APP_SECRET'] = 'app-secret'
+    try {
+      const res = await signedPost({ object: 'page', entry: [] }, 'app-secret')
+      expect(res.statusCode).toBe(200)
+    } finally { delete process.env['WABA_APP_SECRET'] }
+  })
+
+  it('POST with a wrong or missing signature is refused (401)', async () => {
+    process.env['WABA_APP_SECRET'] = 'app-secret'
+    try {
+      expect((await signedPost({ object: 'page', entry: [] }, 'other-secret')).statusCode).toBe(401)
+      expect((await signedPost({ object: 'page', entry: [] }, null)).statusCode).toBe(401)
+    } finally { delete process.env['WABA_APP_SECRET'] }
+  })
+
+  it('on staging/production without WABA_APP_SECRET every POST is refused (fail closed)', async () => {
+    const before = process.env['APP_ENV']
+    process.env['APP_ENV'] = 'production'
+    try {
+      expect((await signedPost({ object: 'page', entry: [] }, null)).statusCode).toBe(401)
+    } finally {
+      if (before === undefined) delete process.env['APP_ENV']
+      else process.env['APP_ENV'] = before
+    }
   })
 })

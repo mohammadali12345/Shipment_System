@@ -184,14 +184,14 @@ export async function customerOrderRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string }
     const info = await customerOrderService.confirmCustomerOrderWhatsapp(app.prisma, id, request.authUser!.id)
     // Fire automated send independently; result stored in WhatsappNotification table
-    void notifyCustomerOrderCreated(app.prisma, id, info.customerPhone, info.customerName, info.orderNumber)
+    void notifyCustomerOrderCreated(app.prisma, id, info.customerPhone, info.customerName, info.orderNumber).catch((err) => request.log.error({ err }, 'whatsapp send failed'))
     return serialize({ ok: true })
   })
 
   app.post('/merchant-orders/:id/confirm-whatsapp', { preHandler: [app.authenticate, requirePermission('orders:write')] }, async (request) => {
     const { id } = request.params as { id: string }
     const info = await customerOrderService.confirmMerchantOrderWhatsapp(app.prisma, id, request.authUser!.id)
-    void notifyMerchantOrderUpdate(app.prisma, id, info.customerPhone, info.customerName, info.merchantOrderNumber)
+    void notifyMerchantOrderUpdate(app.prisma, id, info.customerPhone, info.customerName, info.merchantOrderNumber).catch((err) => request.log.error({ err }, 'whatsapp send failed'))
     return serialize({ ok: true })
   })
 

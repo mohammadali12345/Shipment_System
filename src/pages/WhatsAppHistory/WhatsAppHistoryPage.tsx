@@ -1,5 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Fragment, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useApp } from '../../app/providers/AppProvider'
+import { useAuth } from '../../app/providers/AuthProvider'
 import { whatsappNotificationsApi, type ApiWhatsappNotification } from '../../api/whatsappNotifications'
 import { DataTable, DataTableShell } from '../../components/ui/DataTable'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -51,8 +54,24 @@ function statusBadge(status: ApiWhatsappNotification['status']) {
   return map[status] ?? 'bg-gray-100 text-gray-600'
 }
 
+const STATUS_VALUES = new Set(STATUS_OPTIONS.map((o) => o.value))
+
 export function WhatsAppHistoryPage() {
-  const [status, setStatus] = useState('all')
+  // The bell links here with ?status=FAILED: open on those.
+  const [params] = useSearchParams()
+  const initialStatus = params.get('status') ?? 'all'
+  const [status, setStatus] = useState(STATUS_VALUES.has(initialStatus) ? initialStatus : 'all')
+  const { can } = useAuth()
+  const { showToast } = useApp()
+  const queryClient = useQueryClient()
+  const retry = useMutation({
+    mutationFn: (id: string) => whatsappNotificationsApi.retry(id),
+    onSuccess: (row) => {
+      void queryClient.invalidateQueries({ queryKey: ['whatsapp-notifications'] })
+      showToast(row.status === 'ACCEPTED' ? 'Sent to WhatsApp.' : `Not sent: ${row.errorMessage ?? row.status}`, row.status === 'ACCEPTED' ? 'success' : 'error')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Could not send again.', 'error'),
+  })
   const [entityType, setEntityType] = useState('all')
   const [templateName, setTemplateName] = useState('all')
   const [search, setSearch] = useState('')
@@ -129,9 +148,8 @@ export function WhatsAppHistoryPage() {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <>
+                <Fragment key={row.id}>
                   <tr
-                    key={row.id}
                     className="cursor-pointer hover:bg-[var(--color-surface-hover)]"
                     onClick={() => setOpenId(openId === row.id ? null : row.id)}
                   >
@@ -197,11 +215,21 @@ export function WhatsAppHistoryPage() {
                               )}
                             </div>
                           )}
+                          {can('orders:write') && (row.status === 'FAILED' || row.status === 'SKIPPED') && (
+                            <button
+                              type="button"
+                              disabled={retry.isPending}
+                              onClick={() => retry.mutate(row.id)}
+                              className="mt-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold hover:bg-[var(--color-surface-hover)] disabled:opacity-60"
+                            >
+                              {retry.isPending && retry.variables === row.id ? 'Sending…' : 'Try again'}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </tbody>
           </DataTable>

@@ -18,6 +18,7 @@ import { PrismaClient } from '@prisma/client'
 
 import { env } from './config/env.js'
 import { tunedDatabaseUrl } from './config/databaseUrl.js'
+import { clientIp } from './middleware/clientIp.js'
 import { clearSummaryCache } from './utils/responseCache.js'
 import { registerStagingGate } from './auth/stagingGate.js'
 
@@ -114,6 +115,11 @@ export async function buildApp() {
 
     bodyLimit: 1024 * 1024,
 
+    // A request must arrive in full within a minute, and an idle connection is closed after two (slow-sender protection).
+    requestTimeout: 60_000,
+
+    connectionTimeout: 120_000,
+
     requestIdHeader: 'x-request-id',
 
     genReqId: (request) => {
@@ -133,7 +139,7 @@ export async function buildApp() {
   // Every transaction (not only the money ones) gets the same, configurable time limit: Prisma's own default is 5 seconds,
   // which a far database (staging: Render -> Supabase in Tokyo) can exceed for an ordinary "create customer".
   const prisma = new PrismaClient({
-    datasources: { db: { url: tunedDatabaseUrl(env.DATABASE_URL, env.APP_ENV, { connectionLimit: env.DB_CONNECTION_LIMIT }) } },
+    datasources: { db: { url: tunedDatabaseUrl(env.DATABASE_URL, env.APP_ENV, { connectionLimit: env.DB_CONNECTION_LIMIT, statementTimeoutMs: env.DB_STATEMENT_TIMEOUT_MS }) } },
     transactionOptions: { maxWait: 10_000, timeout: env.DB_TRANSACTION_TIMEOUT_MS },
   })
 
@@ -207,6 +213,8 @@ export async function buildApp() {
 
   // Anything saved through the API empties the short-lived summary cache, so the person who just saved always sees it.
   app.addHook('onResponse', async (request, reply) => {
+    // Delivery reports from WhatsApp change no business figure, and they arrive often: they leave the cache alone.
+    if (request.url.startsWith('/api/webhooks')) return
     if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS' && reply.statusCode < 400) clearSummaryCache()
   })
 
@@ -230,7 +238,13 @@ export async function buildApp() {
     // RATE_LIMIT_MAX is for tests only (the malformed-request test sends thousands of requests in a minute).
     max: env.NODE_ENV !== 'production' && Number(process.env.RATE_LIMIT_MAX) > 0 ? Number(process.env.RATE_LIMIT_MAX) : env.NODE_ENV === 'production' ? 600 : 3000,
     timeWindow: '1 minute',
+    // Counted per real visitor address (see clientIp): a made-up X-Forwarded-For does not get a fresh allowance.
+    keyGenerator: (request) => clientIp(request),
   })
+
+  if ((env.APP_ENV === 'staging' || env.APP_ENV === 'production') && !env.PROXY_SHARED_SECRET) {
+    app.log.warn('PROXY_SHARED_SECRET is not set: visitor addresses come from X-Forwarded-For as sent, so rate limits can be dodged by faking it')
+  }
 
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1 } })
 

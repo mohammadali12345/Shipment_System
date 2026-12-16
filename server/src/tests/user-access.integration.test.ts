@@ -84,6 +84,7 @@ describe.skipIf(!runIntegration)('users, permissions, numbering', () => {
     })
     expect(accounts.statusCode).toBe(403)
 
-    await prisma.user.delete({ where: { id: user.id } })
+    // The audit trail is permanent (database trigger); test clean-up switches the guard off for this transaction.
+    await prisma.$transaction([prisma.$executeRaw`SELECT set_config('ship_erp.maintenance', 'on', true)`, prisma.user.delete({ where: { id: user.id } })])
   })
 })

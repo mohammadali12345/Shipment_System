@@ -98,7 +98,8 @@ describe.skipIf(!runIntegration)('decimal persistence (PostgreSQL)', () => {
     expect(money(jsFloatTrap).toFixed(2)).toBe('0.30')
     expect(d(stored.goodsInvoiceValue.toString()).eq(usdAmount)).toBe(true)
 
-    await prisma.ledgerEntry.deleteMany({ where: { accountId: { in: accounts.map((a) => a.id) } } })
+    // Money entries are permanent (database trigger); test clean-up switches the guard off for this one transaction.
+    await prisma.$transaction([prisma.$executeRaw`SELECT set_config('ship_erp.maintenance', 'on', true)`, prisma.ledgerEntry.deleteMany({ where: { accountId: { in: accounts.map((a) => a.id) } } })])
     await prisma.account.deleteMany({ where: { id: { in: accounts.map((a) => a.id) } } })
     await prisma.receiving.delete({ where: { id: receiving.id } })
   })

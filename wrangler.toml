@@ -6,3 +6,6 @@ compatibility_date = "2026-10-01"
 [vars]
 # Plain address of the staging API on Render (not a secret). Must be https and have no trailing slash.
 API_ORIGIN = "https://ship-erp-staging-api.onrender.com"
+
+# Secret (never in this file): PROXY_SHARED_SECRET, the same value as on the API. Set it with
+#   npx wrangler pages secret put PROXY_SHARED_SECRET --project-name ship-erp-staging

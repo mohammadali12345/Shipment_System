@@ -498,7 +498,8 @@ export function DeliveriesCollectionsPage() {
     )
   }
 
-  if (deliveriesQuery.isError) {
+  // With a saved list (no connection for a moment), keep showing it rather than an error.
+  if (deliveriesQuery.isError && !deliveriesQuery.data) {
     return (
       <div className="page-container">
         <p className="text-sm text-[var(--color-danger-text)]">

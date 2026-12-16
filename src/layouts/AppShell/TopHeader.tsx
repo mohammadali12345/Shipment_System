@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Bell, Calendar, ChevronDown, ChevronRight, Info, Menu, Search } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -54,8 +54,26 @@ export function TopHeader({
     enabled: Boolean(user),
     refetchInterval: 60_000,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
   })
   const alerts = alertsQuery.data?.data ?? []
+  // Never say "nothing needs attention" when the alerts simply could not be loaded.
+  const alertsFailed = alertsQuery.isError && !alertsQuery.data
+  const queryClient = useQueryClient()
+  // Any saved change (a payment checked, a driver given work, cash handed over…) can clear or add an alert: ask again
+  // shortly after it, instead of showing the old count for up to a minute. Several saves in a row ask only once.
+  useEffect(() => {
+    let timer: number | undefined
+    const unsubscribe = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.action.type !== 'success') return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['alerts'] }), 1200)
+    })
+    return () => {
+      unsubscribe()
+      window.clearTimeout(timer)
+    }
+  }, [queryClient])
   const urgent = alerts.filter((a) => a.level !== 'info').length
 
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -150,9 +168,20 @@ export function TopHeader({
                   <p className="border-b border-[var(--color-border-soft)] bg-[var(--color-surface-header)] px-3 py-2 text-[10px] font-bold tracking-[var(--type-tracking-meta)] text-[var(--color-text-muted)] uppercase">
                     Notifications
                   </p>
-                  {alerts.length === 0 ? (
+                  {alertsFailed ? (
+                    <div role="alert" className="flex flex-col items-center gap-2 px-3 py-5 text-center text-[12px] text-[var(--color-danger-text)]">
+                      <p>Alerts could not be loaded. They are tried again every minute.</p>
+                      <button
+                        type="button"
+                        onClick={() => void alertsQuery.refetch()}
+                        className="rounded-md border border-[var(--color-border)] px-2.5 py-1 font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)]"
+                      >
+                        {alertsQuery.isFetching ? 'Trying…' : 'Try again'}
+                      </button>
+                    </div>
+                  ) : alerts.length === 0 ? (
                     <p className="px-3 py-5 text-center text-[12px] text-[var(--color-text-muted)]">
-                      Nothing needs attention right now.
+                      {alertsQuery.isLoading ? 'Loading…' : 'Nothing needs attention right now.'}
                     </p>
                   ) : (
                     <ul className="max-h-80 divide-y divide-[var(--color-border-soft)] overflow-y-auto">

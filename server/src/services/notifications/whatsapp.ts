@@ -11,9 +11,11 @@
  *  - Idempotency: one notification per (entityType, entityId, templateName) — subsequent calls
  *    for an ACCEPTED/DELIVERED/READ notification return the existing record without resending.
  *  - Retry: transient failures get up to MAX_RETRIES attempts with exponential back-off, stored
- *    in nextRetryAt. The retry is attempted on the next confirmWhatsapp call, or via
- *    POST /api/whatsapp-notifications/:id/retry.
+ *    in nextRetryAt.
  *  - Webhook: processWebhookDelivery() updates the status when Meta sends delivery receipts.
+ *
+ *  - Retries run on their own: startWhatsappRetryWorker() checks every minute for due FAILED rows (and sends that
+ *    were left ATTEMPTED by a crash). Staff can also press "Try again" (POST /api/whatsapp-notifications/:id/retry).
  *
  * Required env vars (all optional; absent = SKIPPED status recorded):
  *   WABA_PHONE_NUMBER_ID   – from Meta Business Suite > WhatsApp > API Setup
@@ -25,12 +27,17 @@
  * language code (ar). Change TEMPLATE_LANG here if your approved templates use another language.
  */
 
-import type { PrismaClient, WhatsappStatus } from '@prisma/client'
+import { Prisma, type PrismaClient, type WhatsappNotification, type WhatsappStatus } from '@prisma/client'
+import { toInternationalPhone } from './phone.js'
 
 const TEMPLATE_LANG = 'ar'
 const MAX_RETRIES = 3
 // Back-off delays in milliseconds: 1 min, 5 min, 15 min
 const RETRY_DELAY_MS = [60_000, 300_000, 900_000] as const
+/** A send that has said nothing for this long (crash, restart, hung call) may be tried again. */
+const STALE_ATTEMPT_MS = 5 * 60_000
+/** Meta must answer within this time; otherwise the send counts as a network failure and is retried later. */
+const META_TIMEOUT_MS = 15_000
 
 export type WhatsappEntityType = 'Receiving' | 'CustomerOrder' | 'MerchantOrder' | 'Shipment'
 
@@ -104,6 +111,7 @@ async function callMetaApi(
           Authorization: `Bearer ${config.accessToken}`,
           'Content-Type': 'application/json',
         },
+        signal: AbortSignal.timeout(META_TIMEOUT_MS),
         body: JSON.stringify({
           messaging_product: 'whatsapp',
           to,
@@ -117,7 +125,7 @@ async function callMetaApi(
       },
     )
 
-    const data = (await res.json()) as {
+    const data = (await res.json().catch(() => ({}))) as {
       messages?: [{ id: string }]
       error?: { code?: number; message?: string }
     }
@@ -169,98 +177,124 @@ export type SendParams = {
 /**
  * Creates or retrieves a WhatsappNotification and attempts to send via WABA.
  *
- * Never throws. All errors are recorded in the notification row.
  * Never touches `whatsappNotifiedAt` on entities — that is manual-staff-confirmation only.
  *
  * Idempotency rules:
  *  - ACCEPTED / DELIVERED / READ → return existing, no resend
- *  - ATTEMPTED → return existing, in-flight, no duplicate
+ *  - ATTEMPTED (recent) → return existing, in-flight, no duplicate; ATTEMPTED older than 5 minutes → try again
  *  - FAILED with retries remaining and nextRetryAt passed → retry
- *  - FAILED with retries exhausted → return existing as FAILED
- *  - No WABA credentials or no phone → record SKIPPED
+ *  - FAILED with retries exhausted → return existing as FAILED (unless `force`, a staff "Try again")
+ *  - No WABA credentials or no phone → record SKIPPED; a phone that cannot be a real number → FAILED INVALID_PHONE
+ *
+ * Only one caller can send a given row at a time: the row is claimed with a conditional update first, so two clicks
+ * (or the retry worker and a click) never send the same message twice.
  */
 export async function sendNotification(
   prisma: PrismaClient,
   params: SendParams,
+  options: { force?: boolean } = {},
 ): Promise<NotificationResult> {
   const key = idempotencyKey(params.entityType, params.entityId, params.templateName)
-  const phone = params.recipientPhone.replace(/\s/g, '')
+  const rawPhone = params.recipientPhone.trim()
+  const phone = toInternationalPhone(rawPhone)
 
-  const existing = await prisma.whatsappNotification.findUnique({
-    where: { idempotencyKey: key },
+  let existing = await prisma.whatsappNotification.findUnique({ where: { idempotencyKey: key } })
+
+  const current = (row: WhatsappNotification): NotificationResult => ({
+    notificationId: row.id,
+    status: row.status,
+    wabaMessageId: row.wabaMessageId ?? undefined,
   })
 
-  // Idempotency: already in a terminal success state
   if (existing) {
-    if (['ACCEPTED', 'DELIVERED', 'READ'].includes(existing.status)) {
-      return { notificationId: existing.id, status: existing.status, wabaMessageId: existing.wabaMessageId ?? undefined }
-    }
-    // In-flight: don't duplicate
+    if (['ACCEPTED', 'DELIVERED', 'READ'].includes(existing.status)) return current(existing)
     if (existing.status === 'ATTEMPTED') {
-      return { notificationId: existing.id, status: existing.status }
+      const since = existing.attemptedAt?.getTime() ?? existing.updatedAt.getTime()
+      if (Date.now() - since < STALE_ATTEMPT_MS) return current(existing)
     }
-    // Failed: check if we can retry
-    if (existing.status === 'FAILED') {
-      if (existing.retryCount >= MAX_RETRIES) {
-        return { notificationId: existing.id, status: existing.status }
-      }
-      const canRetry = !existing.nextRetryAt || existing.nextRetryAt <= new Date()
-      if (!canRetry) {
-        return { notificationId: existing.id, status: existing.status }
-      }
-      // Fall through to retry below
+    if (existing.status === 'FAILED' && !options.force) {
+      if (existing.retryCount >= MAX_RETRIES) return current(existing)
+      if (existing.nextRetryAt && existing.nextRetryAt > new Date()) return current(existing)
+      if (!existing.nextRetryAt && existing.failedAt) return current(existing) // permanent failure
     }
-    // PENDING or retriable FAILED: proceed
+    if (existing.status === 'SKIPPED' && !options.force) return current(existing)
   }
 
   const config = getWabaConfig()
 
-  if (!config || !phone) {
-    // Record SKIPPED — credentials absent or no phone number for this customer
-    const notification = existing
-      ? await prisma.whatsappNotification.update({
-          where: { id: existing.id },
-          data: { status: 'SKIPPED', updatedAt: new Date() },
-        })
-      : await prisma.whatsappNotification.create({
-          data: {
-            entityType: params.entityType,
-            entityId: params.entityId,
-            templateName: params.templateName,
-            recipientPhone: phone || 'unknown',
-            status: 'SKIPPED',
-            idempotencyKey: key,
-          },
-        })
-    return { notificationId: notification.id, status: 'SKIPPED' }
-  }
-
-  // Record ATTEMPTED before making the network call
-  const now = new Date()
-  const notification = existing
-    ? await prisma.whatsappNotification.update({
+  if (!config || !rawPhone) {
+    if (existing) {
+      const row = await prisma.whatsappNotification.update({
         where: { id: existing.id },
-        data: {
-          status: 'ATTEMPTED',
-          attemptedAt: now,
-          errorCode: null,
-          errorMessage: null,
-          updatedAt: now,
-        },
+        data: { status: 'SKIPPED', recipientPhone: rawPhone || existing.recipientPhone },
       })
-    : await prisma.whatsappNotification.create({
+      return current(row)
+    }
+    try {
+      const row = await prisma.whatsappNotification.create({
         data: {
           entityType: params.entityType,
           entityId: params.entityId,
           templateName: params.templateName,
-          recipientPhone: phone,
+          recipientPhone: rawPhone || 'unknown',
+          status: 'SKIPPED',
+          idempotencyKey: key,
+        },
+      })
+      return current(row)
+    } catch (err) {
+      return afterDuplicate(prisma, key, err)
+    }
+  }
+
+  // Claim the row: ATTEMPTED is written only if nobody else changed it since we read it.
+  const now = new Date()
+  let notification: WhatsappNotification
+  if (existing) {
+    const claimed = await prisma.whatsappNotification.updateMany({
+      where: { id: existing.id, status: existing.status, updatedAt: existing.updatedAt },
+      data: { status: 'ATTEMPTED', attemptedAt: now, errorCode: null, errorMessage: null, recipientPhone: phone ?? rawPhone },
+    })
+    if (claimed.count !== 1) {
+      existing = await prisma.whatsappNotification.findUniqueOrThrow({ where: { id: existing.id } })
+      return current(existing)
+    }
+    notification = await prisma.whatsappNotification.findUniqueOrThrow({ where: { id: existing.id } })
+  } else {
+    try {
+      notification = await prisma.whatsappNotification.create({
+        data: {
+          entityType: params.entityType,
+          entityId: params.entityId,
+          templateName: params.templateName,
+          recipientPhone: phone ?? rawPhone,
           status: 'ATTEMPTED',
           idempotencyKey: key,
           attemptedAt: now,
         },
       })
+    } catch (err) {
+      return afterDuplicate(prisma, key, err)
+    }
+  }
 
-  // Attempt the Meta API call
+  const priorRetries = options.force ? 0 : (existing?.retryCount ?? 0)
+
+  if (!phone) {
+    const row = await prisma.whatsappNotification.update({
+      where: { id: notification.id },
+      data: {
+        status: 'FAILED',
+        failedAt: new Date(),
+        errorCode: 'INVALID_PHONE',
+        errorMessage: `"${rawPhone}" is not a phone number WhatsApp can use. Fix the customer's WhatsApp number, then try again.`,
+        retryCount: priorRetries + 1,
+        nextRetryAt: null,
+      },
+    })
+    return current(row)
+  }
+
   const result = await callMetaApi(phone, params.templateName, params.bodyParams, config)
 
   if (result.ok) {
@@ -272,13 +306,13 @@ export async function sendNotification(
         acceptedAt: new Date(),
         errorCode: null,
         errorMessage: null,
+        nextRetryAt: null,
       },
     })
     return { notificationId: notification.id, status: 'ACCEPTED', wabaMessageId: result.messageId }
   }
 
-  // Failed — determine if retryable
-  const retryCount = (existing?.retryCount ?? 0) + 1
+  const retryCount = priorRetries + 1
   const willRetry = isTransient(result.errorCode) && retryCount < MAX_RETRIES
   const nextRetryAt = willRetry ? new Date(Date.now() + retryDelayMs(retryCount - 1)) : null
 
@@ -294,6 +328,126 @@ export async function sendNotification(
     },
   })
   return { notificationId: notification.id, status: 'FAILED' }
+}
+
+/** Two first sends at once: the second loses the unique key race and simply reports the first one's row. */
+async function afterDuplicate(prisma: PrismaClient, key: string, err: unknown): Promise<NotificationResult> {
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+    const row = await prisma.whatsappNotification.findUniqueOrThrow({ where: { idempotencyKey: key } })
+    return { notificationId: row.id, status: row.status, wabaMessageId: row.wabaMessageId ?? undefined }
+  }
+  throw err
+}
+
+// ─── Retries ─────────────────────────────────────────────────────────────────
+
+/** Rebuilds what a stored notification should say, from the record it is about (the customer's current number). */
+export async function rebuildSendParams(
+  prisma: PrismaClient,
+  row: Pick<WhatsappNotification, 'entityType' | 'entityId' | 'templateName'>,
+): Promise<SendParams | null> {
+  const base = { entityType: row.entityType as WhatsappEntityType, entityId: row.entityId, templateName: row.templateName }
+  switch (row.entityType) {
+    case 'Receiving': {
+      const r = await prisma.receiving.findUnique({
+        where: { id: row.entityId },
+        select: { receivingNumber: true, customer: { select: { name: true, whatsApp: true } } },
+      })
+      return r ? { ...base, recipientPhone: r.customer.whatsApp ?? '', bodyParams: [r.customer.name, r.receivingNumber] } : null
+    }
+    case 'CustomerOrder': {
+      const o = await prisma.customerOrder.findUnique({
+        where: { id: row.entityId },
+        select: { orderNumber: true, customer: { select: { name: true, whatsApp: true } } },
+      })
+      return o ? { ...base, recipientPhone: o.customer.whatsApp ?? '', bodyParams: [o.customer.name, o.orderNumber] } : null
+    }
+    case 'MerchantOrder': {
+      const o = await prisma.merchantOrder.findUnique({
+        where: { id: row.entityId },
+        select: { merchantOrderNumber: true, customer: { select: { name: true, whatsApp: true } } },
+      })
+      return o ? { ...base, recipientPhone: o.customer.whatsApp ?? '', bodyParams: [o.customer.name, o.merchantOrderNumber] } : null
+    }
+    case 'Shipment': {
+      const sh = await prisma.shipment.findUnique({
+        where: { id: row.entityId },
+        select: { shipmentNumber: true, method: true, customer: { select: { name: true, whatsApp: true } } },
+      })
+      if (!sh) return null
+      const methodLabel = sh.method === 'AIR' ? 'جوي' : sh.method === 'LAND' ? 'بري' : 'بحري'
+      return { ...base, recipientPhone: sh.customer.whatsApp ?? '', bodyParams: [sh.customer.name, sh.shipmentNumber, methodLabel] }
+    }
+    default:
+      return null
+  }
+}
+
+/** Sends again every message that is due: FAILED with a retry time that has passed, or stuck in ATTEMPTED. */
+export async function retryDueNotifications(prisma: PrismaClient, limit = 25): Promise<{ tried: number }> {
+  if (!getWabaConfig()) return { tried: 0 }
+  const now = new Date()
+  const due = await prisma.whatsappNotification.findMany({
+    where: {
+      OR: [
+        { status: 'FAILED', nextRetryAt: { lte: now }, retryCount: { lt: MAX_RETRIES } },
+        { status: 'ATTEMPTED', attemptedAt: { lt: new Date(now.getTime() - STALE_ATTEMPT_MS) } },
+      ],
+    },
+    orderBy: { nextRetryAt: 'asc' },
+    take: limit,
+  })
+  let tried = 0
+  for (const row of due) {
+    const params = await rebuildSendParams(prisma, row)
+    if (!params) {
+      await prisma.whatsappNotification.updateMany({
+        where: { id: row.id, status: row.status },
+        data: { status: 'FAILED', nextRetryAt: null, errorCode: 'RECORD_GONE', errorMessage: 'The record this message was about no longer exists.' },
+      })
+      continue
+    }
+    await sendNotification(prisma, params)
+    tried++
+  }
+  return { tried }
+}
+
+/** Staff pressed "Try again": send now with the customer's current number, whatever the earlier tries were. */
+export async function retryNotificationNow(prisma: PrismaClient, id: string): Promise<NotificationResult | null> {
+  const row = await prisma.whatsappNotification.findUnique({ where: { id } })
+  if (!row) return null
+  if (['ACCEPTED', 'DELIVERED', 'READ'].includes(row.status)) {
+    return { notificationId: row.id, status: row.status, wabaMessageId: row.wabaMessageId ?? undefined }
+  }
+  const params = await rebuildSendParams(prisma, row)
+  if (!params) return null
+  return sendNotification(prisma, params, { force: true })
+}
+
+type RetryLog = { error: (obj: unknown, msg?: string) => void; info?: (obj: unknown, msg?: string) => void }
+
+/**
+ * Starts the background retry loop (every minute). Does nothing when WhatsApp is not configured.
+ * Returns a stop function (call it on shutdown).
+ */
+export function startWhatsappRetryWorker(prisma: PrismaClient, log: RetryLog, intervalMs = 60_000): () => void {
+  let running = false
+  const tick = async () => {
+    if (running || !getWabaConfig()) return
+    running = true
+    try {
+      const { tried } = await retryDueNotifications(prisma)
+      if (tried > 0) log.info?.({ tried }, 'whatsapp retries sent')
+    } catch (err) {
+      log.error({ err }, 'whatsapp retry worker failed')
+    } finally {
+      running = false
+    }
+  }
+  const timer = setInterval(() => void tick(), intervalMs)
+  timer.unref?.()
+  return () => clearInterval(timer)
 }
 
 // ─── Webhook delivery-status processing ─────────────────────────────────────
@@ -360,6 +514,9 @@ export async function processWebhookDelivery(
 
 // ─── Domain helpers (called from route handlers) ─────────────────────────────
 
+/** These run when staff press "confirm WhatsApp": a deliberate press may send again after a failure or a skip. */
+const STAFF_CLICK = { force: true } as const
+
 /**
  * Sends "goods received" notification for a Turkey warehouse receiving.
  * Template: goods_received_notification — {{1}} customer name, {{2}} receiving number
@@ -377,7 +534,7 @@ export function notifyGoodsReceived(
     templateName: 'goods_received_notification',
     recipientPhone: phone ?? '',
     bodyParams: [customerName, receivingNumber],
-  })
+  }, STAFF_CLICK)
 }
 
 /**
@@ -397,7 +554,7 @@ export function notifyCustomerOrderCreated(
     templateName: 'order_created_confirmation',
     recipientPhone: phone ?? '',
     bodyParams: [customerName, orderNumber],
-  })
+  }, STAFF_CLICK)
 }
 
 /**
@@ -417,7 +574,7 @@ export function notifyMerchantOrderUpdate(
     templateName: 'merchant_order_update',
     recipientPhone: phone ?? '',
     bodyParams: [customerName, merchantOrderNumber],
-  })
+  }, STAFF_CLICK)
 }
 
 /**
@@ -448,5 +605,5 @@ export function notifyShipmentDispatched(
     templateName: 'shipment_dispatched',
     recipientPhone: phone ?? '',
     bodyParams: [customerName, shipmentNumber, methodLabel],
-  })
+  }, STAFF_CLICK)
 }

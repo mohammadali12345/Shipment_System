@@ -1,5 +1,5 @@
 /**
- * Cloudflare Pages Function: forwards /api/* to the staging API (Render).
+ * Cloudflare Pages Function: forwards /api/* to the API server (Render).
  *
  * The browser only ever talks to the Pages address, so the sign-in cookie (HttpOnly, Secure, SameSite=Strict) stays
  * first-party and no CORS rules are involved. The API address is the plain (non-secret) variable API_ORIGIN, for

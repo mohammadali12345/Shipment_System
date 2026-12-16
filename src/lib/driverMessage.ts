@@ -2,9 +2,13 @@ import type { DriverBoardDelivery } from '../api/operationsFlow'
 import { formatCartons } from './cartons'
 import { customerLabel } from './customerLabel'
 import { formatMoney } from './formatters'
+import { toInternationalPhone } from './phone'
 
 /** A local Lebanese number gets 961 in front, as WhatsApp needs. */
 export function whatsAppNumber(phone: string): string {
+  const international = toInternationalPhone(phone)
+  if (international) return international
+  // Not a number we recognise: keep the old best guess (Lebanon) rather than no link at all.
   const raw = phone.trim()
   const digits = raw.replace(/\D/g, '').replace(/^00/, '')
   if (raw.startsWith('+') || raw.startsWith('00') || digits.startsWith('961')) return digits

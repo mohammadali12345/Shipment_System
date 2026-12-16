@@ -77,6 +77,7 @@ function Overview({ s, go }: { s: NonNullable<ReturnType<typeof portalApi.summar
           <Figure label="To pay at delivery" value={formatMoney(m.dueAtDelivery, m.currency)} tone="muted" hint="Shipping still to pay on goods not delivered" />
         </section>
       )) : <section className="ui-card p-4 text-sm">Your account is ready. Your money will show here after your first shipment.</section>}
+      <RecentNews />
       {s.pendingNotices.length ? (
         <p className="ui-card flex items-center gap-2 p-3 text-sm"><Wallet className="size-4 text-[var(--color-warning-text)]" aria-hidden />
           The office is checking {s.pendingNotices.length} payment(s) you told us about: {s.pendingNotices.map((n) => formatMoney(n.amount, n.currency)).join(', ')}.</p>
@@ -94,6 +95,33 @@ function Overview({ s, go }: { s: NonNullable<ReturnType<typeof portalApi.summar
         <p>Pay at our office, to the driver when your goods arrive, or by transfer. After a transfer, open <button type="button" className="font-semibold text-[var(--color-brand-link)] underline" onClick={() => go('payments')}>Payments</button> and tell us: the office checks it and it then shows on your statement.</p>
       </section>
     </>
+  )
+}
+
+/**
+ * What changed for the customer lately: a payment they told us about was received, or was not. Asked again every
+ * minute (and when they come back to the page), so they learn it without having to open Payments.
+ */
+function RecentNews() {
+  const q = useQuery({ queryKey: ['portal', 'notices'], queryFn: ({ signal }) => portalApi.notices(signal), refetchInterval: 60_000, refetchOnWindowFocus: true })
+  const weekAgo = Date.now() - 7 * 86400000
+  const news = (q.data?.data ?? []).filter((n) => n.status !== 'PENDING' && n.reviewedAt && new Date(n.reviewedAt).getTime() >= weekAgo)
+  if (!news.length) return null
+  return (
+    <section className="ui-card flex flex-col gap-2 p-3 text-sm" aria-label="News about your payments" aria-live="polite">
+      {news.map((n) => (
+        <p key={n.id} className="flex items-start gap-2">
+          {n.status === 'CONFIRMED'
+            ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--color-success-text)]" aria-hidden />
+            : <Wallet className="mt-0.5 size-4 shrink-0 text-[var(--color-danger-text)]" aria-hidden />}
+          <span>
+            {n.status === 'CONFIRMED'
+              ? <>Your payment of <b>{formatMoney(n.amount, n.currency)}</b> was received on {formatDate(n.reviewedAt!)}. Thank you.</>
+              : <>Your payment of <b>{formatMoney(n.amount, n.currency)}</b> was not found by the office{n.reviewNote ? `: ${n.reviewNote}` : '.'} Please contact us.</>}
+          </span>
+        </p>
+      ))}
+    </section>
   )
 }
 
@@ -167,7 +195,7 @@ const ORDER_STATUS: Record<string, [string, StatusBadgeVariant]> = {
   SHIPPED: ['Shipped', 'success'], COMPLETED: ['Completed', 'success'], CANCELLED: ['Cancelled', 'neutral'],
 }
 function Orders() {
-  const q = useQuery({ queryKey: ['portal', 'orders'], queryFn: ({ signal }) => portalApi.orders(signal) })
+  const q = useQuery({ queryKey: ['portal', 'orders'], queryFn: ({ signal }) => portalApi.orders(signal), refetchInterval: 120_000 })
   if (q.isLoading) return <PageSkeleton />
   const rows = q.data?.data ?? []
   if (!rows.length) return <EmptyState title="No orders" message="Orders the office opens for you show here." />
@@ -190,7 +218,7 @@ function Orders() {
 
 function Statement() {
   const { showToast } = useApp()
-  const q = useQuery({ queryKey: ['portal', 'statement'], queryFn: ({ signal }) => portalApi.statement(signal) })
+  const q = useQuery({ queryKey: ['portal', 'statement'], queryFn: ({ signal }) => portalApi.statement(signal), refetchInterval: 120_000 })
   if (q.isLoading) return <PageSkeleton />
   const sections = q.data?.data ?? []
   return (
@@ -223,7 +251,7 @@ function Payments({ currency }: { currency: string }) {
   const { showToast } = useApp()
   const qc = useQueryClient()
   const [form, setForm] = useState({ amount: '', method: NOTICE_METHODS[0] as string, paidOn: today(), reference: '', note: '' })
-  const q = useQuery({ queryKey: ['portal', 'notices'], queryFn: ({ signal }) => portalApi.notices(signal) })
+  const q = useQuery({ queryKey: ['portal', 'notices'], queryFn: ({ signal }) => portalApi.notices(signal), refetchInterval: 60_000, refetchOnWindowFocus: true })
   const send = useMutation({
     mutationFn: () => portalApi.sendNotice({ ...form, reference: form.reference || undefined, note: form.note || undefined }),
     onSuccess: () => { showToast('Thank you. The office will check your payment.', 'success'); setForm((f) => ({ ...f, amount: '', reference: '', note: '' })); void qc.invalidateQueries({ queryKey: ['portal'] }) },

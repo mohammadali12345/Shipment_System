@@ -1,4 +1,8 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, onlineManager } from '@tanstack/react-query'
+
+// The data library assumes "online" when the app starts and only learns otherwise from a later offline event.
+// Opened with no connection, every page then tried to load and showed an error instead of the saved lists.
+if (typeof navigator !== 'undefined') onlineManager.setOnline(navigator.onLine)
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -14,6 +18,11 @@ export const queryClient = new QueryClient({
     },
     mutations: {
       retry: false,
+      // Never hold a save while the browser is offline. Holding it left the button on "Saving…" forever, kept
+      // offline saving (customers, goods received) from queueing the work, and would have sent a money change
+      // later by surprise. Each save now runs at once: it is queued where that is allowed, otherwise it fails
+      // with "needs a connection".
+      networkMode: 'always',
     },
   },
 })

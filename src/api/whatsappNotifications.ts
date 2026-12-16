@@ -58,4 +58,8 @@ export const whatsappNotificationsApi = {
 
   get: (id: string, signal?: AbortSignal) =>
     apiRequest<ApiWhatsappNotification>(`/whatsapp-notifications/${id}`, { signal }),
+
+  /** Send again now, with the customer's current WhatsApp number. */
+  retry: (id: string) =>
+    apiRequest<ApiWhatsappNotification>(`/whatsapp-notifications/${id}/retry`, { method: 'POST' }),
 }

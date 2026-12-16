@@ -54,7 +54,8 @@ describe.skipIf(!runIntegration)('Admin, permissions and record management (isol
     await call('admin', 'PUT', '/api/users/record-policy', { archive: DEFAULT_ARCHIVE, delete: DEFAULT_DELETE })
     if (adminsToRestore.length) await prisma.user.updateMany({ where: { id: { in: adminsToRestore } }, data: { active: true } })
     // Leave the user list as it was: remove the accounts this run created.
-    await prisma.user.deleteMany({ where: { email: { startsWith: TAG.toLowerCase() } } })
+    // Their audit records point at them (set to empty on delete); the audit trail is permanent, so clean-up switches the guard off for this transaction.
+    await prisma.$transaction([prisma.$executeRaw`SELECT set_config('ship_erp.maintenance', 'on', true)`, prisma.user.deleteMany({ where: { email: { startsWith: TAG.toLowerCase() } } })])
     await app.close()
     await prisma.$disconnect()
   })

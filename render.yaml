@@ -40,3 +40,5 @@ services:
         sync: false
       - key: STAGING_GATE_PASSWORD_HASH   # argon2 hash of the gate password (made with scripts/staging/make-gate-hash.mjs)
         sync: false
+      - key: PROXY_SHARED_SECRET     # at least 24 random characters; the SAME value is set as a secret on the Pages project
+        sync: false

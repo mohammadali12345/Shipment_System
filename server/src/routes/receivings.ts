@@ -249,7 +249,7 @@ export async function receivingRoutes(app: FastifyInstance) {
     })
 
     // Automated send — tracked in WhatsappNotification table, never affects whatsappNotifiedAt
-    void notifyGoodsReceived(app.prisma, id, receiving.customer.whatsApp, receiving.customer.name, receiving.receivingNumber)
+    void notifyGoodsReceived(app.prisma, id, receiving.customer.whatsApp, receiving.customer.name, receiving.receivingNumber).catch((err) => request.log.error({ err }, 'whatsapp send failed'))
 
     return serialize(updated)
   })
