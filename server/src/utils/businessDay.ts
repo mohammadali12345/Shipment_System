@@ -1,3 +1,5 @@
+import { AppError } from './errors.js'
+
 /**
  * The company's business day: one calendar day in Asia/Beirut for every cashbox (owner decision X2a, 27 Nov 2026).
  */
@@ -58,5 +60,7 @@ export const dbDateFromDay = (day: string) => new Date(`${day}T00:00:00.000Z`)
 export function dayBound(value: string | undefined, edge: 'from' | 'to'): Date | undefined {
   if (!value) return undefined
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return edge === 'from' ? startOfBusinessDay(value) : new Date(endOfBusinessDay(value).getTime() - 1)
-  return new Date(value)
+  const at = new Date(value)
+  if (Number.isNaN(at.getTime())) throw new AppError('INVALID_DATE', `The "${edge}" date is not a valid date.`, 422)
+  return at
 }

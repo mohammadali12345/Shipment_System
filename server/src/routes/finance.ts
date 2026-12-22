@@ -369,8 +369,8 @@ export async function financeRoutes(app: FastifyInstance) {
     return serialize(await financeService.getOfficeExpenseReport(app.prisma, {
       office: q.office as 'TURKEY' | 'LEBANON' | undefined,
       expenseType: q.expenseType as 'FIXED' | 'VARIABLE' | undefined,
-      from: q.from ? new Date(q.from) : undefined,
-      to: q.to ? new Date(q.to) : undefined,
+      from: dayBound(q.from, 'from'),
+      to: dayBound(q.to, 'to'),
     }))
   })
 }
