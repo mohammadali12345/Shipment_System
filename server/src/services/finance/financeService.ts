@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { checkFee, postTransferFee, type FeeBorneBy } from './transferFee.js'
 import { SYSTEM_EXPENSE_KEYS } from '../master/settingsService.js'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
-import { createLedgerEntry, getAccountBalance, ensureCustomerAccount } from './ledger.js'
+import { createLedgerEntries, createLedgerEntry, getAccountBalance, ensureCustomerAccount, type LedgerEntryInput } from './ledger.js'
 import { buildLedgerWithRunningBalance, getLatestLedgerActivityBatch } from './accountLedger.js'
 import { getAccountBalancesBatch, getOutstandingAccountIdsPaginated } from './accountBalance.js'
 import { businessDate, dbDateFromDay, expenseDayFilter } from '../../utils/businessDay.js'
@@ -404,7 +405,9 @@ export async function recordPayment(
       : `Payment via ${input.paymentMethod}`
     const description = creditPart.gt(0) ? `${baseDescription} (includes ${creditPart.toFixed(2)} kept as customer credit)` : baseDescription
 
-    const entry = await createLedgerEntry(tx, {
+    const occurredAt = input.occurredAt ?? new Date()
+    const entries: LedgerEntryInput[] = [{
+      id: randomUUID(),
       accountId: account.id,
       type: 'PAYMENT',
       referenceType: 'MANUAL',
@@ -412,27 +415,29 @@ export async function recordPayment(
       debit: 0,
       credit: amount,
       currencyId: account.currencyId,
-      occurredAt: input.occurredAt ?? new Date(),
+      occurredAt,
       createdById: input.createdById,
       clientMutationId: input.clientMutationId,
       appliesTo: customerPays ? input.appliesTo : undefined,
-    })
+    }]
 
     if (input.cashboxAccountId) {
-      await createLedgerEntry(tx, {
+      entries.push({
         accountId: input.cashboxAccountId,
         type: 'PAYMENT',
         referenceType: 'MANUAL',
-        referenceId: entry.id,
+        referenceId: entries[0].id,
         description: customerPays ? `Cash in — ${description}${fee.gt(0) ? ` (after a ${fee.toFixed(2)} transfer fee)` : ''}` : `Cash out — ${description}`,
         debit: customerPays ? money(amount.minus(fee)) : 0,
         credit: customerPays ? 0 : amount,
         currencyId: account.currencyId,
-        occurredAt: entry.occurredAt,
+        occurredAt,
         createdById: input.createdById,
         clientMutationId: input.clientMutationId ? `${input.clientMutationId}-cashbox` : undefined,
       })
     }
+
+    const [entry] = await createLedgerEntries(tx, entries)
 
     await writeAudit(tx, {
       userId: input.createdById,

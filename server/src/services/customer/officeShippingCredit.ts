@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
-import { creditNotesByShipment } from '../finance/creditNoteService.js'
 import { Decimal, d, money } from '../../utils/decimal.js'
+import { loadCustomerMoneyRows, type CustomerMoneyRows } from './customerMoneyRows.js'
 
 /**
  * P0-2 — office payments count toward what is still owed at the door.
@@ -30,43 +30,10 @@ const OPEN_DELIVERY_STATES = ['READY', 'ASSIGNED', 'OUT_FOR_DELIVERY', 'DELAYED'
 
 const pairKey = (customerId: string, currencyId: string) => `${customerId}|${currencyId}`
 
-/**
- * Per customer and currency:
- *  - balance: shipping still owed on the ledger (positive = the customer owes shipping)
- *  - officePaid: shipping paid at the office (PAYMENT "for shipping", net of reversals)
- */
-async function shippingFigures(db: Db, customerIds: string[]): Promise<Map<string, { balance: Decimal; officePaid: Decimal }>> {
-  const out = new Map<string, { balance: Decimal; officePaid: Decimal }>()
-  if (customerIds.length === 0) return out
-  const accounts = await db.account.findMany({
-    where: { type: 'CUSTOMER', customerId: { in: customerIds } },
-    select: { id: true, customerId: true, currencyId: true },
-  })
-  if (accounts.length === 0) return out
-  const rows = await db.ledgerEntry.groupBy({
-    by: ['accountId', 'type'],
-    where: {
-      accountId: { in: accounts.map((a) => a.id) },
-      OR: [
-        { type: 'SHIPPING_CHARGE' },
-        { type: 'COLLECTION' },
-        { type: 'PAYMENT', appliesTo: 'SHIPPING' },
-        // Shipping credit notes (and their reversals) change the shipping owed.
-        { type: 'ADJUSTMENT', referenceType: { in: ['SHIPMENT', 'REVERSAL'] } },
-      ],
-    },
-    _sum: { debit: true, credit: true },
-  })
-  for (const a of accounts) {
-    let balance = d(0)
-    let officePaid = d(0)
-    for (const r of rows.filter((x) => x.accountId === a.id)) {
-      const net = d(r._sum.debit?.toString() ?? '0').minus(r._sum.credit?.toString() ?? '0')
-      balance = balance.plus(net)
-      if (r.type === 'PAYMENT') officePaid = officePaid.minus(net)
-    }
-    out.set(pairKey(a.customerId!, a.currencyId), { balance: money(balance), officePaid: money(officePaid) })
-  }
+/** Shipping credit notes in force, by shipment, oldest first. */
+export function creditNotesOf(rows: Pick<CustomerMoneyRows, 'creditNotes'>): Map<string, Array<{ amount: Decimal; at: Date }>> {
+  const out = new Map<string, Array<{ amount: Decimal; at: Date }>>()
+  for (const n of rows.creditNotes) out.set(n.shipmentId, [...(out.get(n.shipmentId) ?? []), { amount: money(n.amount), at: new Date(n.at) }])
   return out
 }
 
@@ -76,21 +43,18 @@ async function shippingFigures(db: Db, customerIds: string[]): Promise<Map<strin
  */
 export async function officeShippingCreditByDelivery(db: Db, customerIds: string[]): Promise<Map<string, Decimal>> {
   const ids = [...new Set(customerIds)].filter(Boolean)
-  const result = new Map<string, Decimal>()
-  if (ids.length === 0) return result
+  return ids.length ? officeShippingCreditFrom(await loadCustomerMoneyRows(db, ids)) : new Map()
+}
 
-  const [figures, open] = await Promise.all([
-    shippingFigures(db, ids),
-    db.delivery.findMany({
-      where: { customerId: { in: ids }, deliveryStatus: { in: [...OPEN_DELIVERY_STATES] } },
-      select: { id: true, customerId: true, currencyId: true, amountDue: true, amountCollected: true, createdAt: true, shipmentId: true },
-      // Oldest first; deliveries made in the same check-in share a time, so their sequential number decides.
-      orderBy: [{ createdAt: 'asc' }, { deliveryNumber: 'asc' }, { id: 'asc' }],
-    }),
-  ])
+/** The same, from rows already read (customerCredit.ts). */
+export function officeShippingCreditFrom(rows: CustomerMoneyRows): Map<string, Decimal> {
+  const result = new Map<string, Decimal>()
+  // balance: shipping still owed on the ledger; officePaid: shipping paid at the office, net of reversals.
+  const figures = new Map(rows.accounts.map((a) => [pairKey(a.customerId, a.currencyId), { balance: money(a.shippingBalance), officePaid: money(a.shippingPaid) }]))
+  const open = rows.deliveries.filter((dl) => (OPEN_DELIVERY_STATES as readonly string[]).includes(dl.status))
 
   // A credit note lowers what the delivery can still owe (creditNoteService.ts).
-  const notes = await creditNotesByShipment(db, open.map((dl) => dl.shipmentId))
+  const notes = creditNotesOf(rows)
   const remainingOf = new Map(open.map((dl) => {
     const credited = (notes.get(dl.shipmentId) ?? []).reduce((t, n) => t.plus(n.amount), d(0))
     const left = money(d(dl.amountDue.toString()).minus(dl.amountCollected.toString()).minus(credited))

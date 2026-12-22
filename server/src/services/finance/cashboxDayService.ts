@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@prisma/client'
+import type { AccountType, Prisma, PrismaClient } from '@prisma/client'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { money } from '../../utils/decimal.js'
@@ -27,9 +27,9 @@ export async function lastClosedDay(db: Db, accountId: string): Promise<string |
  * Central guard used by every ledger write (ledger.ts, reversal mirrors): a cashbox entry dated in a closed day is moved
  * to now and marked "late entry" (C4a); if today itself is closed, the entry is refused.
  */
-export async function guardCashboxDate(tx: Tx, accountId: string, occurredAt: Date): Promise<{ occurredAt: Date; lateFor: string | null }> {
-  const account = await tx.account.findUnique({ where: { id: accountId }, select: { type: true } })
-  if (account?.type !== 'INTERNAL') return { occurredAt, lateFor: null }
+export async function guardCashboxDate(tx: Tx, accountId: string, occurredAt: Date, knownType?: AccountType): Promise<{ occurredAt: Date; lateFor: string | null }> {
+  const type = knownType ?? (await tx.account.findUnique({ where: { id: accountId }, select: { type: true } }))?.type
+  if (type !== 'INTERNAL') return { occurredAt, lateFor: null }
   // Cash cannot be dated on a day that has not started yet: it would land after a later day close (review 8 Dec 2026).
   if (businessDate(occurredAt) > businessDate(new Date())) throw new AppError('FUTURE_DATE', 'Cash cannot be recorded on a future day.', 422)
   // Hold the cashbox row so a day close running at the same moment waits for this entry, or this entry sees the close.

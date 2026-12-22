@@ -1,9 +1,8 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { Decimal, d, money } from '../../utils/decimal.js'
 import { postedSharedShares } from '../finance/goodsPlan.js'
-import { officeShippingCreditByDelivery } from './officeShippingCredit.js'
-import { creditNotesByShipment } from '../finance/creditNoteService.js'
-import { goodsRefundsByItem } from '../finance/goodsReturnService.js'
+import { creditNotesOf, officeShippingCreditFrom } from './officeShippingCredit.js'
+import { loadCustomerMoneyRows, type CustomerMoneyRows } from './customerMoneyRows.js'
 
 /**
  * Where each customer's money goes, worked out from the ledger every time (never stored, so it can never drift).
@@ -98,6 +97,8 @@ export interface CustomerCredit {
   closedSettled: Map<string, Decimal>
   /** Credit left over, per `customerId|currencyId`. */
   unused: Map<string, Decimal>
+  /** The rows this was worked out from, so a caller in the same transaction does not read them again. */
+  source: { deliveries: CustomerMoneyRows['deliveries']; orders: CustomerMoneyRows['orders'] }
 }
 
 export interface FeeCredit {
@@ -128,7 +129,7 @@ interface Charge {
 
 export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): Promise<CustomerCredit> {
   const customerIds = [...new Set(customerIdsIn)].filter(Boolean)
-  const result: CustomerCredit = { byDelivery: new Map(), byGoods: new Map(), depositToOrder: new Map(), officeToOrder: new Map(), byFee: new Map(), officeLeftover: new Map(), closedSettled: new Map(), creditedToOrder: new Map(), refundedToOrder: new Map(), creditNoteExcess: new Map(), unused: new Map() }
+  const result: CustomerCredit = { byDelivery: new Map(), byGoods: new Map(), depositToOrder: new Map(), officeToOrder: new Map(), byFee: new Map(), officeLeftover: new Map(), closedSettled: new Map(), creditedToOrder: new Map(), refundedToOrder: new Map(), creditNoteExcess: new Map(), unused: new Map(), source: { deliveries: [], orders: [] } }
   const addTo = (map: Map<string, Map<string, Decimal>>, orderId: string, currencyId: string, amount: Decimal) => {
     const perCurrency = map.get(orderId) ?? new Map<string, Decimal>()
     perCurrency.set(currencyId, money((perCurrency.get(currencyId) ?? zero()).plus(amount)))
@@ -136,73 +137,32 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   }
   if (customerIds.length === 0) return result
 
-  const [officeShipping, deliveries, receivings, accounts, orders] = await Promise.all([
-    officeShippingCreditByDelivery(db, customerIds),
-    db.delivery.findMany({
-      where: { customerId: { in: customerIds }, deliveryStatus: { in: [...OPEN_DELIVERY_STATES] } },
-      select: {
-        id: true, customerId: true, currencyId: true, amountDue: true, amountCollected: true, createdAt: true, deliveryNumber: true, shipmentId: true,
-        shipment: {
-          select: {
-            customerOrderId: true,
-            receiving: { select: { customerOrderId: true } },
-            receivingLine: { select: { receiving: { select: { customerOrderId: true } } } },
-          },
-        },
-      },
-    }),
-    db.receiving.findMany({
-      where: {
-        goodsPostedAt: { not: null },
-        goodsResponsibility: 'COMPANY_ADVANCES',
-        OR: [{ customerId: { in: customerIds } }, { lines: { some: { customerId: { in: customerIds } } } }],
-      },
-      select: {
-        id: true, customerId: true, merchantId: true, receivedAt: true, goodsPostedAt: true, goodsCurrencyId: true,
-        goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true, goodsResponsibility: true,
-        customerOrderId: true,
-        lines: { select: { id: true, customerId: true, merchantId: true, goodsInvoiceValue: true, noGoodsValue: true, sortOrder: true, customerOrderId: true }, orderBy: { sortOrder: 'asc' } },
-      },
-    }),
-    db.account.findMany({ where: { type: 'CUSTOMER', customerId: { in: customerIds } }, select: { id: true, customerId: true, currencyId: true } }),
-    db.customerOrder.findMany({ where: { customerId: { in: customerIds } }, select: { id: true, customerId: true } }),
-  ])
+  // One round trip: everything below is worked out from these rows.
+  const rows = await loadCustomerMoneyRows(db, customerIds)
+  const { accounts, orders, receivings } = rows
+  result.source = { deliveries: rows.deliveries, orders }
+  const officeShipping = officeShippingCreditFrom(rows)
+  const deliveries = rows.deliveries.filter((dl) => (OPEN_DELIVERY_STATES as readonly string[]).includes(dl.status))
+  const closed = rows.deliveries.filter((dl) => dl.status === 'CANCELLED' || dl.status === 'RETURNED')
   const orderCustomer = new Map(orders.map((o) => [o.id, o.customerId]))
   const ownOrder = (orderId: string | null | undefined, customerId: string) => (orderId && orderCustomer.get(orderId) === customerId ? orderId : null)
 
   // ---- charges: funded goods (with office goods payments taken off, oldest first) ----
-  const goodsPaid = accounts.length
-    ? await db.ledgerEntry.groupBy({
-      by: ['accountId'],
-      where: { accountId: { in: accounts.map((a) => a.id) }, type: 'PAYMENT', appliesTo: 'GOODS' },
-      _sum: { credit: true, debit: true },
-      _max: { occurredAt: true },
-    })
-    : []
-  const shippingPaid = accounts.length
-    ? await db.ledgerEntry.groupBy({
-      by: ['accountId'],
-      where: { accountId: { in: accounts.map((a) => a.id) }, type: 'PAYMENT', appliesTo: 'SHIPPING' },
-      _sum: { credit: true, debit: true },
-      _max: { occurredAt: true },
-    })
-    : []
   const officeGoodsPool = new Map<string, Decimal>()
   for (const a of accounts) {
-    const row = goodsPaid.find((r) => r.accountId === a.id)
-    const net = money(d(row?._sum.credit?.toString() ?? '0').minus(row?._sum.debit?.toString() ?? '0'))
-    if (net.gt(0)) officeGoodsPool.set(key(a.customerId!, a.currencyId), net)
+    const net = money(a.goodsPaid)
+    if (net.gt(0)) officeGoodsPool.set(key(a.customerId, a.currencyId), net)
   }
-  const refunds = await goodsRefundsByItem(db, customerIds)
+  const refunds = new Map<string, Array<{ amount: Decimal; at: Date }>>()
+  for (const x of rows.refunds) {
+    const k = `${x.receivingId}|${x.customerId}`
+    refunds.set(k, [...(refunds.get(k) ?? []), { amount: money(x.amount), at: new Date(x.at) }])
+  }
   // Additional goods costs (goodsCostService.ts) add to the funded goods of the customer's own part of the carton.
-  const extraCosts = new Map<string, Decimal>()
-  for (const a of await db.goodsCostAdjustment.findMany({ where: { customerId: { in: customerIds }, reversedAt: null }, select: { receivingId: true, customerId: true, amount: true } })) {
-    const k = `${a.receivingId}|${a.customerId}`
-    extraCosts.set(k, money((extraCosts.get(k) ?? zero()).plus(a.amount.toString())))
-  }
+  const extraCosts = new Map(rows.extraCosts.map((x) => [`${x.receivingId}|${x.customerId}`, money(x.amount)]))
   const goods: GoodsCredit[] = []
   for (const r of receivings) {
-    const shares = postedSharedShares(r)
+    const shares = postedSharedShares({ ...r, goodsResponsibility: 'COMPANY_ADVANCES', goodsPostedAt: new Date(r.goodsPostedAt) })
     for (const customerId of customerIds) {
       let part: Pick<GoodsCredit, 'funded' | 'commission' | 'value' | 'firstLineId'> | null = null
       if (shares) {
@@ -217,9 +177,9 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
         }
       } else if (r.customerId === customerId) {
         part = {
-          funded: money((r.goodsFundedAmount ?? r.goodsInvoiceValue).toString()),
-          commission: money(r.goodsCommissionAmount?.toString() ?? '0'),
-          value: money(r.goodsInvoiceValue.toString()),
+          funded: money(r.goodsFundedAmount ?? r.goodsInvoiceValue),
+          commission: money(r.goodsCommissionAmount ?? '0'),
+          value: money(r.goodsInvoiceValue),
           firstLineId: null,
         }
       }
@@ -229,7 +189,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
       goods.push({
         receivingId: r.id, customerId, currencyId: r.goodsCurrencyId,
         orderId: ownOrder(r.lines.find((l) => l.customerId === customerId && l.customerOrderId)?.customerOrderId ?? r.customerOrderId, customerId),
-        receivedAt: r.receivedAt, postedAt: r.goodsPostedAt, ...part, refunded: zero(), office: zero(), deposit: zero(),
+        receivedAt: new Date(r.receivedAt), postedAt: new Date(r.goodsPostedAt), ...part, refunded: zero(), office: zero(), deposit: zero(),
       })
     }
   }
@@ -275,17 +235,9 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   }
   // Shipping credit notes (open and cancelled / returned deliveries): a credit note settles its own shipment first;
   // what it gives above what was still owed (the charge was already paid) becomes customer credit at that time.
-  const closed = await db.delivery.findMany({
-    where: { customerId: { in: customerIds }, deliveryStatus: { in: ['CANCELLED', 'RETURNED'] } },
-    select: {
-      id: true, customerId: true, currencyId: true, amountDue: true, amountCollected: true, createdAt: true, deliveryNumber: true, shipmentId: true,
-      shipment: { select: { customerOrderId: true, receiving: { select: { customerOrderId: true } }, receivingLine: { select: { receiving: { select: { customerOrderId: true } } } } } },
-    },
-    orderBy: [{ createdAt: 'asc' }, { deliveryNumber: 'asc' }, { id: 'asc' }],
-  })
-  const notes = await creditNotesByShipment(db, [...deliveries, ...closed].map((dl) => dl.shipmentId))
+  const notes = creditNotesOf(rows)
   const noteExcess: Array<{ customerId: string; currencyId: string; amount: Decimal; at: Date }> = []
-  const creditedOn = (dl: { id: string; customerId: string; currencyId: string; amountDue: { toString(): string }; amountCollected: { toString(): string }; shipmentId: string }, orderId: string | null) => {
+  const creditedOn = (dl: { id: string; customerId: string; currencyId: string; amountDue: string; amountCollected: string; shipmentId: string }, orderId: string | null) => {
     let owed = money(d(dl.amountDue.toString()).minus(dl.amountCollected.toString()))
     let credited = zero()
     for (const n of notes.get(dl.shipmentId) ?? []) {
@@ -302,8 +254,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
     if (credited.gt(0) && orderId) addTo(result.creditedToOrder, orderId, dl.currencyId, credited)
     return credited
   }
-  const orderOfDelivery = (dl: { customerId: string; shipment: { customerOrderId: string | null; receiving: { customerOrderId: string | null } | null; receivingLine: { receiving: { customerOrderId: string | null } } | null } | null }) =>
-    ownOrder(dl.shipment?.customerOrderId ?? dl.shipment?.receiving?.customerOrderId ?? dl.shipment?.receivingLine?.receiving.customerOrderId, dl.customerId)
+  const orderOfDelivery = (dl: { customerId: string; orderId: string | null }) => ownOrder(dl.orderId, dl.customerId)
 
   // Cancelled / returned deliveries: credit notes first (before credit is applied, so their extra is in time).
   const closedCredited = new Map(closed.map((dl) => [dl.id, creditedOn(dl, orderOfDelivery(dl))]))
@@ -314,54 +265,34 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
     const credited = creditedOn(dl, orderId)
     result.byDelivery.set(dl.id, { office, deposit: zero(), credited, currencyId: dl.currencyId })
     if (office.gt(0) && orderId) addTo(result.officeToOrder, orderId, dl.currencyId, office)
-    const open = money(d(dl.amountDue.toString()).minus(dl.amountCollected.toString()).minus(credited).minus(office))
+    const open = money(d(dl.amountDue).minus(dl.amountCollected).minus(credited).minus(office))
     if (open.lte(0)) continue
     charges.push({
       kind: 'SHIPPING', id: dl.id, customerId: dl.customerId, currencyId: dl.currencyId, orderId, open,
-      withinOrder: `1|${dl.createdAt.toISOString()}|${dl.deliveryNumber}|${dl.id}`,
-      chargedAt: dl.createdAt.getTime(),
+      withinOrder: `1|${new Date(dl.createdAt).toISOString()}|${dl.deliveryNumber}|${dl.id}`,
+      chargedAt: new Date(dl.createdAt).getTime(),
     })
   }
 
   // ---- charges: manual fees charged by Finance (not reversed) ----
-  if (accounts.length) {
-    const debits = await db.ledgerEntry.findMany({
-      where: {
-        accountId: { in: accounts.map((a) => a.id) }, reversalId: null, reversesEntryId: null, debit: { gt: 0 },
-        OR: [
-          { type: 'ADDITIONAL_FEE' },
-          { type: { in: ['SHIPPING_CHARGE', 'GOODS_CHARGE'] }, referenceType: 'MANUAL' },
-          { type: 'SHIPPING_CHARGE', referenceType: 'SHIPMENT' },
-        ],
-      },
-      select: { id: true, accountId: true, type: true, referenceType: true, referenceId: true, debit: true, occurredAt: true, entryNumber: true, clientMutationId: true },
-      orderBy: [{ occurredAt: 'asc' }, { entryNumber: 'asc' }],
-    }).then((rows) => rows.filter((e) => !e.clientMutationId?.startsWith('gca:'))) // additional goods costs count as goods funding (extraCosts), not as a fee
-    // A shipment's first SHIPPING_CHARGE is its check-in charge (the delivery); any later one is a manual fee.
-    const seenShipment = new Set<string>()
-    const shipmentIds = [...new Set(debits.filter((e) => e.referenceType === 'SHIPMENT' && e.referenceId).map((e) => e.referenceId!))]
-    const shipmentOrder = new Map(
-      (shipmentIds.length
-        ? await db.shipment.findMany({
-          where: { id: { in: shipmentIds } },
-          select: { id: true, customerOrderId: true, receiving: { select: { customerOrderId: true } }, receivingLine: { select: { receiving: { select: { customerOrderId: true } } } } },
-        })
-        : []).map((s) => [s.id, s.customerOrderId ?? s.receiving?.customerOrderId ?? s.receivingLine?.receiving.customerOrderId ?? null]),
-    )
-    for (const e of debits) {
-      if (e.type === 'SHIPPING_CHARGE' && e.referenceType === 'SHIPMENT') {
-        if (!e.referenceId || !seenShipment.has(e.referenceId)) { if (e.referenceId) seenShipment.add(e.referenceId); continue }
-      }
-      const acc = accounts.find((a) => a.id === e.accountId)!
-      const orderId = e.referenceType === 'SHIPMENT' && e.referenceId ? ownOrder(shipmentOrder.get(e.referenceId), acc.customerId!) : null
-      const amount = money(e.debit.toString())
-      result.byFee.set(e.id, { entryId: e.id, customerId: acc.customerId!, currencyId: acc.currencyId, orderId, amount, deposit: zero() })
-      charges.push({
-        kind: 'FEE', id: e.id, customerId: acc.customerId!, currencyId: acc.currencyId, orderId, open: amount,
-        withinOrder: `2|${e.occurredAt.toISOString()}|${e.entryNumber}`,
-        chargedAt: e.occurredAt.getTime(),
-      })
+  const accountOf = new Map(accounts.map((a) => [a.id, a]))
+  // A shipment's first SHIPPING_CHARGE is its check-in charge (the delivery); any later one is a manual fee.
+  // (Additional goods costs count as goods funding, not as a fee: the loader leaves them out.)
+  const seenShipment = new Set<string>()
+  for (const e of rows.debits) {
+    if (e.type === 'SHIPPING_CHARGE' && e.referenceType === 'SHIPMENT') {
+      if (!e.referenceId || !seenShipment.has(e.referenceId)) { if (e.referenceId) seenShipment.add(e.referenceId); continue }
     }
+    const acc = accountOf.get(e.accountId)!
+    const orderId = e.referenceType === 'SHIPMENT' && e.referenceId ? ownOrder(e.shipmentOrderId, acc.customerId) : null
+    const amount = money(e.amount)
+    const at = new Date(e.at)
+    result.byFee.set(e.id, { entryId: e.id, customerId: acc.customerId, currencyId: acc.currencyId, orderId, amount, deposit: zero() })
+    charges.push({
+      kind: 'FEE', id: e.id, customerId: acc.customerId, currencyId: acc.currencyId, orderId, open: amount,
+      withinOrder: `2|${at.toISOString()}|${e.entryNumber}`,
+      chargedAt: at.getTime(),
+    })
   }
 
   // ---- office money that found no delivery / goods item (e.g. paid "for shipping" with only a fee open, or kept as
@@ -369,29 +300,19 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   // charges like any credit and is never left unaccounted for. ----
   const officeCredits: Array<{ accountId: string; amount: Decimal; at: Date }> = []
   for (const a of accounts) {
-    const k = key(a.customerId!, a.currencyId)
-    const ship = shippingPaid.find((r) => r.accountId === a.id)
-    const shipNet = money(d(ship?._sum.credit?.toString() ?? '0').minus(ship?._sum.debit?.toString() ?? '0'))
+    const k = key(a.customerId, a.currencyId)
+    const shipNet = money(a.shippingPaid)
     const shipGiven = deliveries.filter((dl) => dl.customerId === a.customerId && dl.currencyId === a.currencyId)
       .reduce((t, dl) => t.plus(result.byDelivery.get(dl.id)?.office ?? 0), d(0))
     const shipLeft = money(shipNet.minus(shipGiven))
     const goodsLeft = officeGoodsPool.get(k) ?? zero()
-    const goodsAt = goodsPaid.find((r) => r.accountId === a.id)?._max.occurredAt
-    if (shipLeft.gt(0) && ship?._max.occurredAt) officeCredits.push({ accountId: a.id, amount: shipLeft, at: ship._max.occurredAt })
-    if (goodsLeft.gt(0) && goodsAt) officeCredits.push({ accountId: a.id, amount: goodsLeft, at: goodsAt })
+    if (shipLeft.gt(0) && a.shippingPaidAt) officeCredits.push({ accountId: a.id, amount: shipLeft, at: new Date(a.shippingPaidAt) })
+    if (goodsLeft.gt(0) && a.goodsPaidAt) officeCredits.push({ accountId: a.id, amount: goodsLeft, at: new Date(a.goodsPaidAt) })
     const left = money((shipLeft.gt(0) ? shipLeft : zero()).plus(goodsLeft))
     if (left.gt(0)) result.officeLeftover.set(k, left)
   }
 
   // ---- credits: deposits and overpayments still in force, oldest first ----
-  const credits = accounts.length
-    ? await db.ledgerEntry.findMany({
-      where: { accountId: { in: accounts.map((a) => a.id) }, type: 'ADVANCE', reversalId: null, reversesEntryId: null, credit: { gt: 0 } },
-      select: { id: true, accountId: true, credit: true, referenceType: true, referenceId: true, occurredAt: true, entryNumber: true },
-      orderBy: [{ occurredAt: 'asc' }, { entryNumber: 'asc' }],
-    })
-    : []
-  const accountOf = new Map(accounts.map((a) => [a.id, a]))
 
   const give = (c: Charge, amount: Decimal) => {
     c.open = money(c.open.minus(amount))
@@ -418,17 +339,17 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   const events: Event[] = []
   let n = 0
   for (const c of charges) events.push({ at: c.chargedAt, kind: 0, seq: n++, charge: c })
-  for (const e of credits) {
+  for (const e of rows.advances) {
     const acc = accountOf.get(e.accountId)!
-    const orderId = e.referenceType === 'MANUAL' ? ownOrder(e.referenceId, acc.customerId!) : null
-    events.push({ at: e.occurredAt.getTime(), kind: 1, seq: n++, credit: { amount: money(e.credit.toString()), orderId, customerId: acc.customerId!, currencyId: acc.currencyId } })
+    const orderId = e.referenceType === 'MANUAL' ? ownOrder(e.referenceId, acc.customerId) : null
+    events.push({ at: new Date(e.at).getTime(), kind: 1, seq: n++, credit: { amount: money(e.amount), orderId, customerId: acc.customerId, currencyId: acc.currencyId } })
   }
   for (const x of [...noteExcess, ...refundExcess]) {
     events.push({ at: x.at.getTime(), kind: 1, seq: n++, credit: { amount: x.amount, orderId: null, customerId: x.customerId, currencyId: x.currencyId } })
   }
   for (const o of officeCredits) {
     const acc = accountOf.get(o.accountId)!
-    events.push({ at: o.at.getTime(), kind: 1, seq: n++, credit: { amount: o.amount, orderId: null, customerId: acc.customerId!, currencyId: acc.currencyId, office: true } })
+    events.push({ at: o.at.getTime(), kind: 1, seq: n++, credit: { amount: o.amount, orderId: null, customerId: acc.customerId, currencyId: acc.currencyId, office: true } })
   }
   // Same instant: the charge first, then the credit (a deposit recorded with the charge pays it).
   events.sort((x, y) => x.at - y.at || x.kind - y.kind || x.seq - y.seq)
@@ -472,7 +393,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   for (const dl of closed) {
     const credited = closedCredited.get(dl.id) ?? zero()
     result.byDelivery.set(dl.id, { office: zero(), deposit: zero(), credited, currencyId: dl.currencyId })
-    let open = money(d(dl.amountDue.toString()).minus(dl.amountCollected.toString()).minus(credited))
+    let open = money(d(dl.amountDue).minus(dl.amountCollected).minus(credited))
     if (open.lte(0)) continue
     const list = (unusedBy.get(key(dl.customerId, dl.currencyId)) ?? []).filter((u) => u.office && u.amount.gt(0)).sort((x, y) => x.at - y.at || x.seq - y.seq)
     let settled = zero()

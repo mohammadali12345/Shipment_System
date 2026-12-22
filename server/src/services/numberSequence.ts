@@ -9,14 +9,25 @@ export async function nextNumber(
   fallbackPrefix: string,
   fallbackPadLength = 4,
 ): Promise<string> {
+  return (await nextNumbers(tx, entityKey, fallbackPrefix, fallbackPadLength, 1))[0]
+}
+
+/** The next `count` numbers, in order, taken in one database round trip. */
+export async function nextNumbers(
+  tx: Tx,
+  entityKey: string,
+  fallbackPrefix: string,
+  fallbackPadLength: number,
+  count: number,
+): Promise<string[]> {
   const seq = await tx.numberSequence.upsert({
     where: { entityKey },
-    create: { entityKey, prefix: fallbackPrefix, padLength: fallbackPadLength, lastValue: 1 },
-    update: { lastValue: { increment: 1 } },
+    create: { entityKey, prefix: fallbackPrefix, padLength: fallbackPadLength, lastValue: count },
+    update: { lastValue: { increment: count } },
   })
   const prefix = seq.prefix || fallbackPrefix
   const padLength = seq.padLength || fallbackPadLength
-  return `${prefix}${String(seq.lastValue).padStart(padLength, '0')}`
+  return Array.from({ length: count }, (_, i) => `${prefix}${String(seq.lastValue - count + 1 + i).padStart(padLength, '0')}`)
 }
 
 const PREFIX_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,11}$/

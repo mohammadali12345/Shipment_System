@@ -523,32 +523,6 @@ export async function listGoodsReturns(db: Db, filter: { ids?: string[]; receivi
   })
 }
 
-/**
- * Goods refunds credited to customers (settlements in force), per `receivingId|customerId`: the goods and commission
- * given back. Used by the customer-credit allocation so a refund settles its own goods charge first.
- */
-export async function goodsRefundsByItem(db: Db, customerIds: string[]): Promise<Map<string, Array<{ amount: Decimal; at: Date; receivingId: string; customerId: string; currencyId: string }>>> {
-  const out = new Map<string, Array<{ amount: Decimal; at: Date; receivingId: string; customerId: string; currencyId: string }>>()
-  if (customerIds.length === 0) return out
-  const entries = await db.ledgerEntry.findMany({
-    where: { type: 'ADJUSTMENT', referenceType: 'GOODS_RETURN', reversalId: null, reversesEntryId: null, credit: { gt: 0 }, account: { type: 'CUSTOMER', customerId: { in: customerIds } } },
-    select: { referenceId: true, credit: true, occurredAt: true, currencyId: true, entryNumber: true },
-    orderBy: [{ occurredAt: 'asc' }, { entryNumber: 'asc' }],
-  })
-  if (entries.length === 0) return out
-  const settlements = await db.goodsReturnSettlement.findMany({ where: { id: { in: [...new Set(entries.map((e) => e.referenceId!))] } }, select: { id: true, goodsReturn: { select: { receivingId: true, customerId: true } } } })
-  const of = new Map(settlements.map((s) => [s.id, s.goodsReturn]))
-  for (const e of entries) {
-    const gr = of.get(e.referenceId!)
-    if (!gr) continue
-    const k = `${gr.receivingId}|${gr.customerId}`
-    const list = out.get(k) ?? []
-    list.push({ amount: money(e.credit.toString()), at: e.occurredAt, receivingId: gr.receivingId, customerId: gr.customerId, currencyId: e.currencyId })
-    out.set(k, list)
-  }
-  return out
-}
-
 /** True when the receiving has goods returns that are not cancelled (its goods funding must not be reversed then). */
 export async function hasLiveGoodsReturns(db: Db, receivingId: string) {
   return (await db.goodsReturn.count({ where: { receivingId, physicalStatus: { not: 'CANCELLED' } } })) > 0

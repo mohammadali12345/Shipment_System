@@ -1,13 +1,13 @@
 import { goodsPortionAllowed } from './collectionPlan.js'
 import { guardCashboxDate } from './cashboxDayService.js'
-import type { Prisma, PrismaClient } from '@prisma/client'
+import type { LedgerEntry, Prisma, PrismaClient } from '@prisma/client'
 import { Decimal, computePaymentStatus, d, money } from '../../utils/decimal.js'
 import { AppError } from '../../utils/errors.js'
-import { nextNumber } from '../numberSequence.js'
+import { nextNumber, nextNumbers } from '../numberSequence.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { assertInternalCashboxAccount } from './cashbox.js'
 import { financialTransaction, lockRow } from './concurrency.js'
-import { doorCreditFor } from '../customer/customerCredit.js'
+import { allocateCustomerCredit } from '../customer/customerCredit.js'
 import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
 export async function getAccountBalance(
@@ -23,47 +23,65 @@ export async function getAccountBalance(
   return { debit, credit, balance: money(debit.minus(credit)) }
 }
 
-export async function createLedgerEntry(
-  tx: Prisma.TransactionClient,
-  input: {
-    accountId: string
-    type: import('@prisma/client').LedgerEntryType
-    referenceType: import('@prisma/client').LedgerReferenceType
-    referenceId?: string
-    description: string
-    debit: Decimal | number | string
-    credit: Decimal | number | string
-    currencyId: string
-    occurredAt: Date
-    createdById: string
-    clientMutationId?: string
-    appliesTo?: import('@prisma/client').LedgerAppliesTo
-  },
-) {
-  if (input.clientMutationId) {
-    const existing = await tx.ledgerEntry.findUnique({ where: { clientMutationId: input.clientMutationId } })
-    if (existing) return existing
-  }
+export interface LedgerEntryInput {
+  /** Set when another entry of the same batch refers to this one. */
+  id?: string
+  accountId: string
+  type: import('@prisma/client').LedgerEntryType
+  referenceType: import('@prisma/client').LedgerReferenceType
+  referenceId?: string
+  description: string
+  debit: Decimal | number | string
+  credit: Decimal | number | string
+  currencyId: string
+  occurredAt: Date
+  createdById: string
+  clientMutationId?: string
+  appliesTo?: import('@prisma/client').LedgerAppliesTo
+}
+
+export async function createLedgerEntry(tx: Prisma.TransactionClient, input: LedgerEntryInput): Promise<LedgerEntry> {
+  return (await createLedgerEntries(tx, [input]))[0]
+}
+
+/**
+ * Posts the entries of one event together, numbered in the order given. Same rules for each entry as posting them one by
+ * one, but the lookups, the numbers and the inserts are each one round trip (the hosted database is far from the server).
+ */
+export async function createLedgerEntries(tx: Prisma.TransactionClient, inputs: LedgerEntryInput[]): Promise<LedgerEntry[]> {
+  const keys = inputs.flatMap((x) => (x.clientMutationId ? [x.clientMutationId] : []))
+  const done = new Map(keys.length ? (await tx.ledgerEntry.findMany({ where: { clientMutationId: { in: keys } } })).map((e) => [e.clientMutationId, e]) : [])
+  const existing = (x: LedgerEntryInput) => (x.clientMutationId ? done.get(x.clientMutationId) : undefined)
+  const fresh = inputs.filter((x) => !existing(x))
+  if (!fresh.length) return inputs.map((x) => existing(x)!)
+
+  const types = new Map((await tx.account.findMany({ where: { id: { in: fresh.map((x) => x.accountId) } }, select: { id: true, type: true } })).map((a) => [a.id, a.type]))
   // Closed cashbox days (owner decisions C3a/C4a): a cashbox entry dated in a closed day is posted now, as a late entry.
-  const guard = await guardCashboxDate(tx, input.accountId, input.occurredAt)
-  const entryNumber = await nextNumber(tx, 'ledger', 'LED-', 5)
-  return tx.ledgerEntry.create({
-    data: {
-      accountId: input.accountId,
-      entryNumber,
-      type: input.type,
-      referenceType: input.referenceType,
-      referenceId: input.referenceId,
-      description: guard.lateFor ? `${input.description} (late entry for ${guard.lateFor})` : input.description,
-      debit: money(input.debit).toString(),
-      credit: money(input.credit).toString(),
-      currencyId: input.currencyId,
-      occurredAt: guard.occurredAt,
-      appliesTo: input.appliesTo,
-      createdById: input.createdById,
-      clientMutationId: input.clientMutationId,
-    },
-  })
+  const guards: Array<Awaited<ReturnType<typeof guardCashboxDate>>> = []
+  for (const x of fresh) guards.push(await guardCashboxDate(tx, x.accountId, x.occurredAt, types.get(x.accountId)))
+  const numbers = await nextNumbers(tx, 'ledger', 'LED-', 5, fresh.length)
+  const now = Date.now()
+  const created = new Map((await tx.ledgerEntry.createManyAndReturn({
+    data: fresh.map((x, i) => ({
+      id: x.id,
+      accountId: x.accountId,
+      entryNumber: numbers[i],
+      type: x.type,
+      referenceType: x.referenceType,
+      referenceId: x.referenceId,
+      description: guards[i].lateFor ? `${x.description} (late entry for ${guards[i].lateFor})` : x.description,
+      debit: money(x.debit).toString(),
+      credit: money(x.credit).toString(),
+      currencyId: x.currencyId,
+      occurredAt: guards[i].occurredAt,
+      appliesTo: x.appliesTo,
+      createdById: x.createdById,
+      clientMutationId: x.clientMutationId,
+      // Statements list entries of the same moment by creation time: keep the order given.
+      createdAt: new Date(now + i),
+    })),
+  })).map((e) => [e.entryNumber, e]))
+  return inputs.map((x) => existing(x) ?? created.get(numbers[fresh.indexOf(x)])!)
 }
 
 export async function ensureCustomerAccount(
@@ -191,7 +209,6 @@ export async function recordCollection(
 
     const delivery = await tx.delivery.findUnique({
       where: { id: input.deliveryId },
-      include: { shipment: true, customer: true },
     })
     if (!delivery) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
 
@@ -224,11 +241,12 @@ export async function recordCollection(
     // P0-2: shipping already paid at the office is not collected again. What is left at the door is the delivery's
     // remaining amount minus its share of the customer's office payments (worked out from the ledger, see
     // officeShippingCredit.ts). The account is locked so two collections for one customer cannot both use it.
-    const customerAccountForLock = await tx.account.findFirst({ where: { type: 'CUSTOMER', customerId: delivery.customerId, currencyId: delivery.currencyId }, select: { id: true } })
+    const customerAccountForLock = await tx.account.findFirst({ where: { type: 'CUSTOMER', customerId: delivery.customerId, currencyId: delivery.currencyId } })
     if (customerAccountForLock) await lockRow(tx, 'accounts', customerAccountForLock.id)
     // Deposits / customer credit (owner decision 25 Nov 2026, customerCredit.ts) are not collected again either.
-    const doorCredit = await doorCreditFor(tx, delivery)
-    const officeCredit = money(doorCredit.office.plus(doorCredit.deposit).plus(doorCredit.credited ?? 0))
+    const credit = await allocateCustomerCredit(tx, [delivery.customerId])
+    const doorCredit = credit.byDelivery.get(delivery.id)
+    const officeCredit = money(d(0).plus(doorCredit?.office ?? 0).plus(doorCredit?.deposit ?? 0).plus(doorCredit?.credited ?? 0))
     const remainingOnDelivery = money(due.minus(collected))
     const remaining = money(remainingOnDelivery.minus(officeCredit).lt(0) ? 0 : remainingOnDelivery.minus(officeCredit))
     // Allow overpayment: the amount applied to this delivery is capped at what's left at the door.
@@ -237,7 +255,7 @@ export async function recordCollection(
     // Collection instruction (3 Dec 2026, collectionPlan.ts): when the office set what the driver collects, the money
     // beyond the shipping also pays this shipment's goods still owed. It is posted as a goods payment, so the approved
     // office-goods rule applies it (goods only, oldest goods first) and it is never counted as shipping.
-    const goodsRoom = await goodsPortionAllowed(tx, delivery.id)
+    const goodsRoom = await goodsPortionAllowed(tx, delivery, credit)
     const afterShipping = money(amount.minus(appliedToDelivery))
     const goodsPart = afterShipping.gt(goodsRoom) ? goodsRoom : afterShipping
     const futureDeposit = money(afterShipping.minus(goodsPart))
@@ -287,11 +305,12 @@ export async function recordCollection(
       },
     })
 
-    const account = await ensureCustomerAccount(tx, delivery.customerId, delivery.currencyId)
+    const account = customerAccountForLock ?? await ensureCustomerAccount(tx, delivery.customerId, delivery.currencyId)
 
+    const entries: LedgerEntryInput[] = []
     // Post the delivery-portion as a SHIPPING credit on the customer account.
     if (appliedToDelivery.gt(0)) {
-      await createLedgerEntry(tx, {
+      entries.push({
         accountId: account.id,
         type: 'COLLECTION',
         referenceType: 'COLLECTION',
@@ -308,7 +327,7 @@ export async function recordCollection(
 
     // Goods money collected at the door with the shipping (collection instruction): a goods payment on the account.
     if (goodsPart.gt(0)) {
-      await createLedgerEntry(tx, {
+      entries.push({
         accountId: account.id,
         type: 'PAYMENT',
         referenceType: 'COLLECTION',
@@ -326,7 +345,7 @@ export async function recordCollection(
 
     // Post the overpayment as an advance credit (future-order deposit).
     if (futureDeposit.gt(0)) {
-      await createLedgerEntry(tx, {
+      entries.push({
         accountId: account.id,
         type: 'ADVANCE',
         referenceType: 'COLLECTION',
@@ -342,7 +361,7 @@ export async function recordCollection(
     }
 
     if (useCashbox) {
-      await createLedgerEntry(tx, {
+      entries.push({
         accountId: input.cashboxAccountId!,
         type: 'COLLECTION',
         referenceType: 'COLLECTION',
@@ -358,7 +377,7 @@ export async function recordCollection(
     } else if (delivery.driverId) {
       // Customer cash the driver is holding. Not company cash until handed over.
       const driverAccount = await ensureDriverAccount(tx, delivery.driverId, delivery.currencyId)
-      await createLedgerEntry(tx, {
+      entries.push({
         accountId: driverAccount.id,
         type: 'COLLECTION',
         referenceType: 'COLLECTION',
@@ -372,6 +391,8 @@ export async function recordCollection(
         clientMutationId: input.clientMutationId ? `${input.clientMutationId}-driver` : undefined,
       })
     }
+
+    await createLedgerEntries(tx, entries)
 
     await writeAudit(tx, {
       userId: input.createdById,

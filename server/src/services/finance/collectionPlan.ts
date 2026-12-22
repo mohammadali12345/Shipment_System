@@ -140,10 +140,15 @@ async function collectedAfterInstruction(db: Db, rows: Array<{ id: string; colle
 }
 
 /** How much of a collection may go to this shipment's goods (instruction includes goods), and how much is left. */
-export async function goodsPortionAllowed(tx: Prisma.TransactionClient, deliveryId: string): Promise<Decimal> {
-  const view = (await collectionViews(tx, [deliveryId])).get(deliveryId)
-  if (!view || !view.instruction || view.instruction === 'NONE_ON_ACCOUNT') return money(0)
-  return money(view.goodsLeft)
+export async function goodsPortionAllowed(
+  tx: Prisma.TransactionClient,
+  delivery: { id: string; customerId: string; currencyId: string; collectionInstruction: CollectionInstruction | null },
+  credit: CustomerCredit,
+): Promise<Decimal> {
+  if (!delivery.collectionInstruction || delivery.collectionInstruction === 'NONE_ON_ACCOUNT') return money(0)
+  const receivingId = credit.source.deliveries.find((dl) => dl.id === delivery.id)?.receivingId ?? null
+  const door = await paidAtDoor(tx, [delivery.id])
+  return goodsLeftFor(credit, receivingId, delivery.customerId, delivery.currencyId, door.goods.get(delivery.id) ?? money(0))
 }
 
 export async function setCollectionInstruction(
