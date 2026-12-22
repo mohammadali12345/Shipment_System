@@ -99,7 +99,7 @@ export async function portalShipments(db: PrismaClient, customerId: string | nul
     db.receiving.findMany({
       where: { customerId: c.id, shipment: { is: null }, status: { in: ['INCOMPLETE', 'RECEIVED', 'WAITING_FOR_SHIPMENT'] } },
       orderBy: { createdAt: 'desc' }, take: 100,
-      select: { id: true, receivingNumber: true, description: true, parcels: true, pieces: true, weightKg: true, receivedAt: true, goodsType: { select: { name: true } } },
+      select: { id: true, receivingNumber: true, description: true, parcels: true, pieces: true, weightKg: true, receivedAt: true, status: true, goodsType: { select: { name: true } } },
     }),
   ])
   const views = await collectionViews(db, shipments.flatMap((s) => (s.delivery ? [s.delivery.id] : [])))
@@ -107,7 +107,7 @@ export async function portalShipments(db: PrismaClient, customerId: string | nul
     data: [
       ...waiting.map((r) => ({
         id: r.id, number: r.receivingNumber, method: null, description: r.description, goodsType: r.goodsType.name, parcels: r.parcels, pieces: r.pieces,
-        weightKg: r.weightKg?.toString() ?? null, receivedAt: r.receivedAt, stage: 'TURKEY' as Stage, stageText: 'Received at our Turkey warehouse',
+        weightKg: r.weightKg?.toString() ?? null, receivedAt: r.receivedAt, stage: 'TURKEY' as Stage, stageText: r.status === 'INCOMPLETE' ? 'At our Turkey warehouse, being weighed and checked' : 'Received at our Turkey warehouse',
         load: null, delivery: null, shippingCharge: null, toPayAtDelivery: null, currency: null,
       })),
       ...shipments.map((s) => {

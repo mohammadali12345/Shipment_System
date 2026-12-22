@@ -13,7 +13,7 @@ import { getOfflineEnabled } from '../../offline/preferences'
 import { queryKeys } from './keys'
 
 export type CreateReceivingResult =
-  | { mode: 'online'; id: string; customerId: string }
+  | { mode: 'online'; id: string; customerId: string; receivingNumber: string; customerParcelSeq: number; parcels: number }
   | { mode: 'queued'; tempId: string }
 
 export function useReceivings(filters: ReceivingListParams = {}, options: { enabled?: boolean } = {}) {
@@ -56,13 +56,14 @@ export function useCreateReceiving() {
         throw new Error('Creating a receiving requires a connection to the server.')
       }
       const created = await receivingsApi.create(input)
-      return { mode: 'online', id: created.id, customerId: created.customerId }
+      return { mode: 'online', id: created.id, customerId: created.customerId, receivingNumber: created.receivingNumber, customerParcelSeq: created.customerParcelSeq, parcels: created.parcels }
     },
     onSuccess: (result) => {
       if (result.mode === 'online') {
         queryClient.invalidateQueries({ queryKey: ['receivings'] })
         // A shared carton changes the goods and orders of every customer in it.
         queryClient.invalidateQueries({ queryKey: ['customer'] })
+        for (const key of ['customers', 'customer-money', 'customer-orders', 'work']) queryClient.invalidateQueries({ queryKey: [key] })
       }
     },
   })
@@ -78,7 +79,7 @@ export function useConfirmGoods(receivingId: string) {
       return receivingsApi.confirmGoods(receivingId, input)
     },
     onSuccess: () => {
-      for (const key of [['receivings'], ['receiving', receivingId], ['accounts'], ['account-ledger'], ['cashboxes'], ['customers'], ['merchants-domain'], ['reports']]) {
+      for (const key of [['receivings'], ['receiving', receivingId], ['accounts'], ['account-ledger'], ['cashboxes'], ['customers'], ['customer-money'], ['customer-orders'], ['merchants-domain'], ['reports']]) {
         queryClient.invalidateQueries({ queryKey: key })
       }
     },
@@ -89,7 +90,7 @@ export function useConfirmGoods(receivingId: string) {
 export function useBulkConfirmReceivings() {
   const queryClient = useQueryClient()
   const refresh = () => {
-    for (const key of [['receivings'], ['receiving'], ['accounts'], ['account-ledger'], ['customers'], ['customer-orders'], ['merchants-domain'], ['reports'], ['dashboard']]) {
+    for (const key of [['receivings'], ['receiving'], ['accounts'], ['account-ledger'], ['customers'], ['customer-money'], ['customer-orders'], ['merchants-domain'], ['reports'], ['dashboard']]) {
       queryClient.invalidateQueries({ queryKey: key })
     }
   }

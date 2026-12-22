@@ -210,10 +210,29 @@ export interface DriverRecommendation {
   reasons: string[]
 }
 
+/** A customer's money in one currency (server: customer/moneySummary.ts). */
+export interface CustomerMoneyRow {
+  currencyId: string
+  currency: string
+  status: 'CLEAR' | 'OWES' | 'IN_CREDIT'
+  goodsUnpaid: boolean
+  /** Positive: the customer owes us. */
+  balance?: string
+  goodsOwed?: string
+  shippingAtDoor?: string
+  unusedCredit?: string
+  goodsPaid?: string
+  shippingPaid?: string
+  feesPaid?: string
+  /** Not charged yet. Null for people who never see goods values. */
+  goodsToConfirm?: string | null
+  shippingComing?: string
+}
+
 export interface CustomerMoneySummary {
   customerId: string
   amountsVisible: boolean
-  currencies: Array<{ currencyId: string; currency: string; status: 'CLEAR' | 'OWES' | 'IN_CREDIT'; goodsUnpaid: boolean; balance?: string; goodsOwed?: string; shippingAtDoor?: string; unusedCredit?: string }>
+  currencies: CustomerMoneyRow[]
 }
 
 export interface GoodsCostAdjustment {

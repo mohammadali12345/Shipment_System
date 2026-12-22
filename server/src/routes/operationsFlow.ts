@@ -2,12 +2,11 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requirePermission } from '../middleware/auth.js'
 import { serialize } from '../utils/serialize.js'
-import { canViewFinancialSensitive } from '../auth/resolvePermissions.js'
 import * as depot from '../services/operations/depotService.js'
 import * as views from '../services/operations/depotViews.js'
 import { updateTransportDetails } from '../services/operations/dispatchService.js'
 import { addGoodsCostAdjustment, listGoodsCostAdjustments } from '../services/finance/goodsCostService.js'
-import { customerMoneySummary } from '../services/customer/moneySummary.js'
+import { canSeeCustomerMoney, customerMoneySummary, visibleMoney } from '../services/customer/moneySummary.js'
 import { correctShipmentWeight } from '../services/operations/shipmentManagementService.js'
 
 /**
@@ -119,11 +118,12 @@ export async function operationsFlowRoutes(app: FastifyInstance) {
     return serialize(await addGoodsCostAdjustment(app.prisma, receivingId, { ...body, createdById: actor(request).id }))
   })
 
-  // ─── Customer money summary (receiving / dispatch). Amounts only with the finance-sensitive right. ───
+  // ─── Customer money summary (receiving / dispatch). Amounts for Finance and the staff who work with the customer (canSeeCustomerMoney). ───
   app.get('/customer-money/:customerId', { preHandler: [app.authenticate, requirePermission('customers:read')] }, async (request) => {
     const { customerId } = request.params as { customerId: string }
     const summary = await customerMoneySummary(app.prisma, customerId)
-    if (canViewFinancialSensitive(request.authUser!.permissions)) return serialize({ ...summary, amountsVisible: true })
+    const permissions = request.authUser!.permissions
+    if (canSeeCustomerMoney(permissions)) return serialize({ customerId, currencies: visibleMoney(summary.currencies, permissions), amountsVisible: true })
     return serialize({ customerId, amountsVisible: false, currencies: summary.currencies.map((c) => ({ currencyId: c.currencyId, currency: c.currency, status: c.status, goodsUnpaid: c.goodsUnpaid })) })
   })
 

@@ -1,3 +1,4 @@
+import { OrderFactsCells, OrderFactsHead } from '../../components/customers/MoneyCells'
 import { ScanBox } from '../../components/shared/ScanBox'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -332,14 +333,15 @@ function OrderQueue({ queue, search, page, setPage }: { queue: string; search: s
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="ui-table min-w-[640px]">
-          <thead><tr><th>Order</th><th>Customer</th><th>Merchants</th><th>Status</th><th>Opened</th><th className="text-right">Next</th></tr></thead>
+        <table className="ui-table min-w-[1100px]">
+          <thead><tr><th>Order</th><th>Customer</th><th>Merchants</th><OrderFactsHead /><th>Status</th><th>Opened</th><th className="text-right">Next</th></tr></thead>
           <tbody>
             {rows.map((o) => (
               <tr key={o.id} className="is-clickable" onClick={() => navigate(`/customer-orders/${o.id}/workspace`)}>
                 <td className="cell-primary whitespace-nowrap font-semibold text-[var(--color-brand-link)]">{o.orderNumber}</td>
                 <td>{o.customer.code} · {o.customer.name}</td>
                 <td>{o.merchantOrders.length === 0 ? <span className="text-[var(--color-warning-text)]">None yet</span> : o.merchantOrders.map((m) => m.merchant?.name).filter(Boolean).join(', ')}</td>
+                <OrderFactsCells order={o} />
                 <td><CustomerOrderStatusBadge status={o.status} /></td>
                 <td>{formatDate(o.createdAt)}</td>
                 <td className="text-right"><Button size="sm" variant="secondary" onClick={(e) => { e.stopPropagation(); navigate(`/customer-orders/${o.id}/workspace`) }}>{o.merchantOrders.length === 0 ? 'Add merchant' : 'Receive goods'}</Button></td>

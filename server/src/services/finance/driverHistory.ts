@@ -44,6 +44,10 @@ export type DriverMoneyEvent = {
   /** Reversed by the office: shown, never counted. */
   reversed: boolean
   method?: string
+  /** Collection: what the money paid. */
+  forShipping?: string
+  forGoods?: string
+  advance?: string
   /** Handover: what was confirmed missing and what the driver still held afterwards. */
   shortage?: string
   stillHolding?: string
@@ -92,10 +96,15 @@ export async function driverMoneyHistory(prisma: PrismaClient, driverId: string,
   const jobIds = entries.flatMap((e) => (e.referenceType === 'DELIVERY' && e.referenceId ? [e.referenceId] : []))
   const jobs = new Map((await prisma.delivery.findMany({ where: { id: { in: jobIds } }, select: { id: true, customer, shipment: { select: { shipmentNumber: true } } } })).map((j) => [j.id, j]))
 
+  // What each payment was for (shipping, goods, or kept as the customer's advance), from its own postings.
+  const paidFor = await prisma.ledgerEntry.findMany({ where: { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, reversesEntryId: null, account: { type: 'CUSTOMER' } }, select: { referenceId: true, type: true, credit: true } })
+  const part = (id: string, type: string) => money(paidFor.filter((e) => e.referenceId === id && e.type === type).reduce((t, e) => t.plus(e.credit.toString()), money(0))).toFixed(2)
+
   const events: DriverMoneyEvent[] = [
     ...collections.map((c): DriverMoneyEvent => ({
       id: c.id, at: c.collectedAt, kind: 'COLLECTION', number: c.collectionNumber, amount: money(c.amount.toString()).toFixed(2), currency: c.currency.code, reversed: Boolean(c.reversedAt),
       method: c.paymentMethod, customer: c.customer, shipmentNumber: c.shipment.shipmentNumber, deliveryId: c.deliveryId, by: c.createdBy.name,
+      forShipping: part(c.id, 'COLLECTION'), forGoods: part(c.id, 'PAYMENT'), advance: part(c.id, 'ADVANCE'),
     })),
     ...handovers.map((h): DriverMoneyEvent => ({
       id: h.id, at: h.handedOverAt, kind: 'HANDOVER', number: h.handoverNumber, amount: money(h.amountReceived.toString()).toFixed(2), currency: h.currency.code, reversed: reversedHandover(h.id),

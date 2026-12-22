@@ -72,8 +72,8 @@ if (single) {
   check('8-gca', 'An extra cost needs a reason', true, noReason.status >= 400)
   const fin = await ok('finance', 'GET', `/customer-money/${C[custKey].id}`)
   const tr = await ok('turkey1', 'GET', `/customer-money/${C[custKey].id}`)
-  check('8-gca', 'Finance sees amounts; Turkey sees the payment status only', 'true false', `${fin.amountsVisible} ${tr.amountsVisible}`)
-  check('8-gca', 'Turkey\'s view carries no amount', '[]', JSON.stringify(Object.keys(tr.currencies[0] ?? {}).filter((k) => !['currencyId', 'currency', 'status'].includes(k))))
+  // Owner request, 22 Dec 2026: Turkey sees the customer's money too.
+  check('8-gca', 'Finance and Turkey see the same money of the customer', JSON.stringify(fin), JSON.stringify(tr))
   state.gca = { single: { receivingId: single.id, adjustmentId: adj.id, customer: custKey } }
 } else check('8-gca', 'A company-funded single-customer carton exists', 'found', 'none')
 const shared = funded.find((r) => new Set(r.lines.map((l) => l.customerId)).size > 1)

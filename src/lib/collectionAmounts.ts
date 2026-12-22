@@ -12,8 +12,8 @@ const text = (c: number) => (c / 100).toFixed(2)
  */
 export function collectionAmounts(d: ApiDeliveryListItem) {
   if (d.driverCard) {
-    const { total, alreadyPaid, toCollect } = d.driverCard
-    return { total, paid: alreadyPaid, toCollect, limit: text(Math.max(0, cents(total) - cents(alreadyPaid))), shippingLeft: null, goodsLeft: null }
+    const { total, alreadyPaid, toCollect, shippingLeft = null, goodsLeft, goodsAsked } = d.driverCard
+    return { total, paid: alreadyPaid, toCollect, limit: text(Math.max(0, cents(total) - cents(alreadyPaid))), shippingLeft, goodsLeft: goodsAsked ? goodsLeft ?? '0.00' : '0.00' }
   }
   const c = d.collection
   const shippingLeft = c?.shippingLeft ?? d.remainingAtDoor ?? d.remaining
@@ -22,6 +22,14 @@ export function collectionAmounts(d: ApiDeliveryListItem) {
   const closed = ['CANCELLED', 'RETURNED'].includes(d.deliveryStatus)
   const paid = closed ? cents(c?.collectedTotal ?? d.amountCollected) : cents(d.amountDue) - cents(shippingLeft) + cents(c?.goodsCollected)
   return { total: text(closed ? paid : paid + limit), paid: text(paid), toCollect: c?.toCollectNow ?? shippingLeft, limit: text(closed ? 0 : limit), shippingLeft, goodsLeft }
+}
+
+/** Where money taken now goes, in the server's order: the shipping first, then the goods, the rest is an advance. */
+export function splitCollection(amount: string, shippingLeft: string | null, limit: string) {
+  const take = Math.max(0, cents(amount) || 0)
+  const shipping = Math.min(take, cents(shippingLeft))
+  const goods = Math.min(take - shipping, Math.max(0, cents(limit) - cents(shippingLeft)))
+  return { shipping: text(shipping), goods: text(goods), advance: text(take - shipping - goods) }
 }
 
 /** The server's payment status is about the shipping only. It is not "paid" while goods money is still to be collected. */

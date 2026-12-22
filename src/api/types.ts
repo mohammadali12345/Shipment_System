@@ -1,3 +1,4 @@
+import type { CustomerMoneyRow } from './operationsFlow'
 import type { Permission } from '../auth/permissions'
 
 export interface PaginationMeta {
@@ -113,6 +114,9 @@ export interface ApiCustomerListItem {
   createdBy?: { id: string; name: string } | null
   balance?: string
   activeShipments?: number
+  /** The customer's money per currency; null for people who may not see it. */
+  money?: CustomerMoneyRow[] | null
+  orders?: { total: number; open: number }
 }
 
 export interface ApiCustomerDetail extends ApiCustomerListItem {
@@ -572,6 +576,12 @@ export interface ApiDriverCard {
   toCollect: string
   /** All money taken from the customer on this delivery. */
   collected: string
+  /** The two parts of the money. Goods show what is unpaid even when the office did not ask to collect it. */
+  shipping?: string
+  shippingLeft?: string
+  goodsPaid?: string
+  goodsLeft?: string
+  goodsAsked?: boolean
   partialAllowed: boolean
   mustCollect: boolean
   instruction: CollectionInstruction | null

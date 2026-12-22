@@ -1,3 +1,5 @@
+import { totalMoney } from '../../lib/byCustomer'
+import { splitCollection } from '../../lib/collectionAmounts'
 import { CustomerText } from '../../components/shared/CustomerText'
 import { customerLabel } from '../../lib/customerLabel'
 import { useState } from 'react'
@@ -64,6 +66,26 @@ function Steps({ status }: { status: string }) {
 function directionsUrl(d: ApiDeliveryListItem): string {
   const q = [d.deliveryAddressSnapshot, d.area?.name, 'Lebanon'].filter(Boolean).join(', ')
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
+}
+
+const hasMoney = (v: string | undefined) => compareDecimalStrings(v ?? '0', '0') > 0
+const leftText = (left: string | undefined, code: string) => (hasMoney(left) ? `${formatMoney(left!, code)} left` : 'Paid')
+
+/** What all open jobs ask the driver to collect, shipping and goods apart (shipping is paid first, as the server does). */
+function ToCollect({ jobs }: { jobs: ApiDeliveryListItem[] }) {
+  const parts = jobs.map((d) => ({ code: d.currency.code, total: d.driverCard?.toCollect ?? d.remainingAtDoor ?? d.remaining, ...splitCollection(d.driverCard?.toCollect ?? '0', d.driverCard?.shippingLeft ?? null, d.driverCard?.total ?? '0') }))
+  const sum = (key: 'total' | 'shipping' | 'goods') => {
+    const rows = totalMoney(parts.map((p) => ({ amount: p[key], currency: p.code })))
+    return rows.length ? rows.map((r) => formatMoney(r.amount, r.currency)).join(' + ') : formatMoney('0')
+  }
+  const customers = new Set(jobs.map((d) => d.customer?.id)).size
+  return (
+    <dl className="ui-card grid grid-cols-2 gap-3 p-4 text-[12px] sm:grid-cols-4" aria-label="All open jobs">
+      {[['Jobs to deliver', `${jobs.length} for ${customers} customer${customers === 1 ? '' : 's'}`], ['Collect in total', sum('total')], ['For shipping', sum('shipping')], ['For goods', sum('goods')]].map(([label, value]) => (
+        <div key={label}><dt className="text-[var(--color-text-muted)]">{label}</dt><dd className="mt-0.5 text-[15px] font-bold tabular-nums">{value}</dd></div>
+      ))}
+    </dl>
+  )
 }
 
 function JobCard({
@@ -146,9 +168,12 @@ function JobCard({
           <p className="text-[12px] font-semibold text-[var(--color-text-secondary)]">{noCollect ? 'Do not collect' : compareDecimalStrings(toCollect, '0') > 0 ? 'Collect now' : 'Nothing to collect'}</p>
           <p className="text-[1.8rem] leading-tight font-bold tabular-nums text-[var(--color-text-primary)]" data-testid="driver-to-collect">{formatMoney(toCollect, code)}</p>
           <dl className="mt-1 grid grid-cols-2 gap-x-3 text-[12px] text-[var(--color-text-secondary)]">
+            {card.shipping != null ? <><dt>Shipping</dt><dd className="text-right tabular-nums">{leftText(card.shippingLeft, code)}</dd></> : null}
+            {hasMoney(card.goodsPaid) || hasMoney(card.goodsLeft) ? <><dt>Goods</dt><dd className="text-right tabular-nums">{leftText(card.goodsLeft, code)}</dd></> : null}
             <dt>Total</dt><dd className="text-right tabular-nums">{formatMoney(card.total, code)}</dd>
             <dt>Already paid</dt><dd className="text-right tabular-nums">{formatMoney(card.alreadyPaid, code)}</dd>
           </dl>
+          {hasMoney(card.goodsLeft) && !card.goodsAsked && !noCollect ? <p className="mt-1 text-[12px]" data-testid="goods-not-asked">The goods are not paid yet, but the office has not asked you to collect that money. Call the office if the customer wants to pay it.</p> : null}
           {card.note ? <p className="mt-1 text-[12px] font-semibold text-[var(--color-text-primary)]">{card.note}</p> : null}
           {Number.parseFloat(earning) > 0 ? <p className="mt-0.5 text-[12px] text-[var(--color-success-text)]">Your earning for this job: {formatMoney(earning, code)}</p> : null}
         </div>
@@ -207,7 +232,7 @@ function JobCard({
   )
 }
 
-function DoneRow({ d }: { d: ApiDeliveryListItem }) {
+function DoneRow({ d, onCollect, busy }: { d: ApiDeliveryListItem } & Pick<DriverDeliveryCardsProps, 'onCollect' | 'busy'>) {
   const code = d.currency.code
   const left = d.driverCard?.toCollect ?? d.remainingAtDoor ?? d.remaining
   const collected = d.driverCard?.collected ?? d.amountCollected
@@ -232,6 +257,7 @@ function DoneRow({ d }: { d: ApiDeliveryListItem }) {
           </p>
         )}
         {Number(earning) > 0 && !closed ? <p className="text-[11.5px] text-[var(--color-text-muted)]">Earned {formatMoney(earning, code)}</p> : null}
+        {!closed && !paid && d.driverCard?.instruction !== 'NONE_ON_ACCOUNT' ? <button type="button" className={cn(BTN_OUTLINE, 'mt-1.5')} disabled={busy} onClick={() => onCollect(d)}>Collect the rest</button> : null}
       </div>
     </li>
   )
@@ -261,13 +287,14 @@ export function DriverDeliveryCards(props: DriverDeliveryCardsProps) {
         </p>
       ) : tab === 'todo' ? (
         <div key="todo" className="stagger-in flex flex-col gap-4">
+          <ToCollect jobs={shown} />
           {shown.map((d) => (
             <JobCard key={d.id} d={d} onStatus={props.onStatus} onCollect={props.onCollect} onFailed={props.onFailed} onDelay={props.onDelay} busy={props.busy} />
           ))}
         </div>
       ) : (
         <ul key="done" className="stagger-in flex flex-col gap-2">
-          {shown.map((d) => <DoneRow key={d.id} d={d} />)}
+          {shown.map((d) => <DoneRow key={d.id} d={d} onCollect={props.onCollect} busy={props.busy} />)}
           {props.done.hasMore ? <li><button type="button" className={cn(BTN_OUTLINE, 'w-full')} onClick={props.done.onMore}>Show older ({props.done.total - shown.length} more)</button></li> : null}
         </ul>
       )}

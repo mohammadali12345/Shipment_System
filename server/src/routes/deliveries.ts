@@ -71,6 +71,12 @@ function forDriver(r: Row) {
       toCollect: c?.toCollectNow ?? shippingLeft.toFixed(2),
       /** All money taken from the customer on this delivery. */
       collected: collected.toFixed(2),
+      /** The two parts of the money (owner request, 22 Dec 2026). Goods show what is unpaid even when not collected now. */
+      shipping: money(r.amountDue).toFixed(2),
+      shippingLeft: closed ? '0.00' : shippingLeft.toFixed(2),
+      goodsPaid: c?.goodsCollected ?? '0.00',
+      goodsLeft: closed ? '0.00' : c?.goodsLeft ?? '0.00',
+      goodsAsked: withGoods,
       partialAllowed: c?.partialAllowed ?? false,
       mustCollect: c?.mustCollectBeforeDelivered ?? false,
       instruction: c?.instruction ?? null,

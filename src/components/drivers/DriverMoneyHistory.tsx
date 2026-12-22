@@ -51,6 +51,7 @@ export function DriverMoneyHistory({ driverId }: { driverId?: string }) {
             <div className="min-w-0">
               <p className="font-semibold">{LABEL[e.kind]}{e.reversed ? ' · reversed, not counted' : ''}</p>
               {e.customer ? <p><CustomerText customer={e.customer} /></p> : null}
+              {e.kind === 'COLLECTION' && e.forShipping != null ? <p className="text-[12px]">{[['Shipping', e.forShipping], ['Goods', e.forGoods], ['Advance', e.advance]].filter(([, v]) => Number(v ?? 0) > 0).map(([k, v]) => `${k} ${formatMoney(v!, e.currency)}`).join(' · ')}</p> : null}
               <p className="text-[12px] text-[var(--color-text-muted)]">
                 {[formatDateTime(e.at), e.number, e.shipmentNumber, e.method, e.stillHolding && Number(e.stillHolding) > 0 ? `still holding ${formatMoney(e.stillHolding, e.currency)}` : null, e.shortage && Number(e.shortage) > 0 ? `missing ${formatMoney(e.shortage, e.currency)}` : null].filter(Boolean).join(' · ')}
               </p>

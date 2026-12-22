@@ -173,6 +173,8 @@ export function SummaryPanel({ draft }: { draft: ReceivingDraft }) {
   )
 }
 
+const ARRANGEMENT: Record<ReceivingDraft['arrangement'], string> = { FULL_PAYMENT: 'Full payment', DEPOSIT_PARTIAL: 'Part payment', CREDIT_DEBT: 'Pay later (on account)' }
+
 export function ReviewStep({ draft, goodsTypeName, parcelNumbers, onStep }: {
   draft: ReceivingDraft
   goodsTypeName: (id: string) => string
@@ -192,14 +194,18 @@ export function ReviewStep({ draft, goodsTypeName, parcelNumbers, onStep }: {
             <Fact label="Pieces">{l.pieces}</Fact>
             <Fact label="Weight">{l.weighLater ? <span className="text-[var(--color-warning-text)]">Weigh later</span> : fmtKg(l.weightKg.replace(/,/g, ''))}</Fact>
             <Fact label="Goods value">{l.noValue ? 'No goods value' : `$${l.value.trim()}`}</Fact>
+            {!draft.shared && !l.noValue ? <Fact label="Agreed payment">{ARRANGEMENT[draft.arrangement]}</Fact> : null}
+            {!draft.shared && !l.noValue ? <Fact label="Paid to the merchant">{`$${draft.amountPaid.trim() || '0'}`}</Fact> : null}
             {draft.shared && l.merchantName ? <Fact label="Merchant">{l.merchantName}</Fact> : null}
           </dl>
+          {l.customer ? <div className="mt-3 border-t border-[var(--color-border)] pt-3 lg:hidden"><CustomerMoneyStrip customerId={l.customer.id} compact /></div> : null}
         </Block>
       ))}
       <Block title={draft.shared ? 'The shared carton' : 'Delivery'} aside={edit('goods')}>
         <dl className="divide-y divide-[var(--color-border)]">
           <Fact label="Merchant">{draft.merchantName}</Fact>
-          <Fact label="Cartons">{draft.parcels}{parcelNumbers ? ` (${parcelNumbers})` : ''}</Fact>
+          <Fact label="Cartons">{draft.parcels}</Fact>
+          {parcelNumbers ? <Fact label="Numbers after saving">{parcelNumbers}</Fact> : null}
           <Fact label="Bag number">{draft.packageBagNumber}</Fact>
           <Fact label="Supplier document">{draft.externalDocumentNumber}</Fact>
           <Fact label="Received on">{formatDate(draft.receivedAt)}</Fact>

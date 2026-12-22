@@ -9,6 +9,7 @@ import { serialize } from '../utils/serialize.js'
 import * as customerService from '../services/master/customerService.js'
 import { customerReceivingContext, lookupCustomers } from '../services/master/customerLookupService.js'
 import { canViewFinancialSensitive } from '../auth/resolvePermissions.js'
+import { canSeeCustomerMoney, customerMoneyRows, visibleMoney } from '../services/customer/moneySummary.js'
 import { MAX_ADDRESS, MAX_NOTE, MAX_REFERENCE, emptyToNull, emptyToUndefined, zMoney, zName, zOptionalPhone, zOptionalText, zPhone, zRatePerKg, zText, zValidDateString, zWholeNumber } from '../utils/inputRules.js'
 
 const emptyToUndef = (v: unknown) => (v === '' || v === null ? undefined : v)
@@ -111,8 +112,19 @@ export async function customerRoutes(app: FastifyInstance) {
         ? query.balanceFilter
         : undefined,
     })
-    if (!canViewFinancialSensitive(request.authUser!.permissions)) {
-      result.data = result.data.map((c) => ({ ...c, balance: '' }))
+    const permissions = request.authUser!.permissions
+    const seesMoney = canSeeCustomerMoney(permissions)
+    const moneyOf = seesMoney ? await customerMoneyRows(app.prisma, result.data.map((c) => c.id)) : null
+    const orderCounts = permissions.includes('orders:read') && result.data.length
+      ? await app.prisma.customerOrder.groupBy({ by: ['customerId', 'status'], where: { customerId: { in: result.data.map((c) => c.id) } }, _count: { _all: true } })
+      : null
+    const ordersOf = (id: string) => {
+      const live = (orderCounts ?? []).filter((o) => o.customerId === id && o.status !== 'CANCELLED')
+      const count = (rows: typeof live) => rows.reduce((t, o) => t + o._count._all, 0)
+      return { total: count(live), open: count(live.filter((o) => o.status !== 'COMPLETED')) }
+    }
+    const data = result.data.map((c) => ({ ...c, ...(orderCounts ? { orders: ordersOf(c.id) } : {}), balance: seesMoney ? c.balance : '', money: moneyOf ? visibleMoney(moneyOf.get(c.id) ?? [], permissions) : null }))
+    if (!canViewFinancialSensitive(permissions)) {
       if (result.summary) {
         result.summary = {
           ...result.summary,
@@ -121,7 +133,7 @@ export async function customerRoutes(app: FastifyInstance) {
         }
       }
     }
-    return serialize(result)
+    return serialize({ ...result, data })
   })
 
   app.get('/:id/delete-eligibility', { preHandler: [app.authenticate, requirePermission('customers:write'), requirePermission('records:delete')] }, async (request) => {

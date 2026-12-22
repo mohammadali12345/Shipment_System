@@ -17,8 +17,18 @@ import { RightDrawer } from '../../components/ui/RightDrawer'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import type { Customer } from '../../data/types/entities'
 import { queryKeys } from '../../hooks/queries/keys'
-import { customerStatusMap, formatCurrency } from '../../lib/statusMaps'
+import { customerStatusMap } from '../../lib/statusMaps'
 import { cn } from '../../lib/cn'
+import type { CustomerMoneyRow } from '../../api/operationsFlow'
+import { CustomerBalanceCell, MoneyStack } from '../../components/customers/MoneyCells'
+
+type MoneyKey = 'goodsOwed' | 'shippingAtDoor' | 'unusedCredit'
+const MONEY_COLUMNS: Array<{ label: string; key: MoneyKey; tone: 'owed' | 'good' }> = [
+  { label: 'Goods owed', key: 'goodsOwed', tone: 'owed' },
+  { label: 'Shipping to collect', key: 'shippingAtDoor', tone: 'owed' },
+  { label: 'Money left in balance', key: 'unusedCredit', tone: 'good' },
+]
+const moneyIn = (money: CustomerMoneyRow[] | null | undefined, key: MoneyKey) => (money ?? []).filter((m) => m[key] != null).map((m) => ({ code: m.currency, amount: m[key]! }))
 
 interface CustomerTableProps {
   customers: Customer[]
@@ -266,12 +276,18 @@ export function CustomerTable({
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
                   <div>
                     <dt className="text-[var(--color-text-muted)]">Balance</dt>
-                    <dd className="amount truncate font-semibold">{formatCurrency(customer.balance)}</dd>
+                    <dd><CustomerBalanceCell money={customer.money} /></dd>
                   </div>
                   <div>
-                    <dt className="text-[var(--color-text-muted)]">Shipments</dt>
-                    <dd className="font-semibold">{customer.activeShipments}</dd>
+                    <dt className="text-[var(--color-text-muted)]">Orders open · shipments</dt>
+                    <dd className="font-semibold">{customer.orders ? customer.orders.open : '—'} · {customer.activeShipments}</dd>
                   </div>
+                  {customer.money ? MONEY_COLUMNS.map((m) => (
+                    <div key={m.label}>
+                      <dt className="text-[var(--color-text-muted)]">{m.label}</dt>
+                      <dd className="[&>span]:items-start"><MoneyStack rows={moneyIn(customer.money, m.key)} tone={m.tone} /></dd>
+                    </div>
+                  )) : null}
                   <div className="min-w-0">
                     <dt className="text-[var(--color-text-muted)]">Phone</dt>
                     <dd className="truncate">{customer.phone}</dd>
@@ -286,7 +302,7 @@ export function CustomerTable({
           })}
         </div>
       ) : (
-        <table className="ui-table w-full min-w-[800px] text-left text-[13px]">
+        <table className="ui-table w-full min-w-[1250px] text-left text-[13px]">
           <thead>
             <tr className="border-b border-[var(--color-border)]">
               <th className="w-10 px-4 py-3">
@@ -301,10 +317,12 @@ export function CustomerTable({
               </th>
               <th className="px-4 py-3">Code</th>
               <th className="px-4 py-3">Customer</th>
+              <th className="px-4 py-3">Open orders</th>
+              <th className="px-4 py-3">Balance</th>
+              {MONEY_COLUMNS.map((m) => <th key={m.label} className="col-numeric px-4 py-3">{m.label}</th>)}
               <th className="px-4 py-3">Phone</th>
               <th className="px-4 py-3">Area</th>
               <th className="px-4 py-3">Active Shipments</th>
-              <th className="px-4 py-3">Balance</th>
               <th className="px-4 py-3">Created</th>
               <th className="px-4 py-3">Last Activity</th>
               <th className="px-4 py-3">Status</th>
@@ -338,12 +356,12 @@ export function CustomerTable({
                   <td className="max-w-[220px] truncate px-4 py-3 font-medium text-[var(--color-text-primary)]">
                     {customer.name}
                   </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-[var(--color-text-secondary)]">{customer.orders ? `${customer.orders.open} of ${customer.orders.total}` : '—'}</td>
+                  <td className="px-4 py-3"><CustomerBalanceCell money={customer.money} /></td>
+                  {MONEY_COLUMNS.map((m) => <td key={m.label} className="col-numeric px-4 py-3"><MoneyStack rows={moneyIn(customer.money, m.key)} tone={m.tone} /></td>)}
                   <td className="max-w-[140px] truncate px-4 py-3 text-[var(--color-text-secondary)]">{customer.phone}</td>
                   <td className="max-w-[140px] truncate px-4 py-3 text-[var(--color-text-secondary)]">{customer.area}</td>
                   <td className="px-4 py-3 text-[var(--color-text-secondary)]">{customer.activeShipments}</td>
-                  <td className="amount px-4 py-3 font-medium text-[var(--color-text-primary)]">
-                    {formatCurrency(customer.balance)}
-                  </td>
                   <td className="px-4 py-3 text-[var(--color-text-secondary)]">{customer.created}</td>
                   <td className="max-w-[140px] truncate px-4 py-3 text-[var(--color-text-muted)]">{customer.lastActivity}</td>
                   <td className="px-4 py-3">

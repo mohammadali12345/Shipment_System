@@ -1,3 +1,4 @@
+import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -82,6 +83,7 @@ export function CustomerChecklistModal({ customer, shipments, balances, canCount
         <Fact label="Weight">{formatWeight(totalWeight(shipments.map((s) => s.weightKg)))}</Fact>
         <Fact label="Balance"><BalanceText balances={balances} /></Fact>
       </dl>
+      <div className="mb-4"><CustomerMoneyStrip customerId={customer.id} /></div>
       <ul className="flex flex-col gap-4">
         {shipments.map((s) => {
           const d = drafts[s.id]

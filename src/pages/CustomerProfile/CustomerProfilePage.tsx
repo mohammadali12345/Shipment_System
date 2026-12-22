@@ -1,3 +1,5 @@
+import { OrderFactsCells, OrderFactsHead } from '../../components/customers/MoneyCells'
+import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
 import {
   Activity,
   ArrowLeft,
@@ -570,6 +572,8 @@ export function CustomerProfilePage() {
         ))}
       </div>
 
+      {profileTab === 'overview' || profileTab === 'orders' ? <CustomerMoneyStrip customerId={customer.id} title="Money of this customer" /> : null}
+
       {profileTab === 'orders' ? (
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -585,9 +589,9 @@ export function CustomerProfilePage() {
           ) : (
             <DetailCard>
               <DataTable>
-                <table className="ui-table min-w-[640px]">
+                <table className="ui-table min-w-[1000px]">
                   <thead>
-                    <tr><th>Order</th><th>Description</th><th>Merchants</th><th>Status</th><th>Payment</th><th>Opened</th></tr>
+                    <tr><th>Order</th><th>Description</th><th>Merchants</th><OrderFactsHead customer={false} /><th>Status</th><th>Payment</th><th>Opened</th></tr>
                   </thead>
                   <tbody>
                     {orders.map((o) => {
@@ -596,6 +600,7 @@ export function CustomerProfilePage() {
                           <td className="cell-primary"><Link to={`/customer-orders/${o.id}/workspace`} className="text-[var(--color-brand-link)] hover:underline" onClick={(e) => e.stopPropagation()}>{o.orderNumber}</Link></td>
                           <td className="max-w-[260px] truncate">{o.description}</td>
                           <td>{o.merchantOrders.length}</td>
+                          <OrderFactsCells order={o} customer={false} />
                           <td><CustomerOrderStatusBadge status={o.status} /></td>
                           <td>{(o.payment?.paymentStatus ?? o.paymentStatus).toLowerCase()}</td>
                           <td>{formatDate(o.createdAt)}</td>

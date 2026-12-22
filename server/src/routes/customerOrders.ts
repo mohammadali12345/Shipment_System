@@ -6,6 +6,8 @@ import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import { MAX_NOTE, MAX_LONG_TEXT, zOptionalText, zValidDateString } from '../utils/inputRules.js'
 import * as customerOrderService from '../services/operations/customerOrderService.js'
+import { canSeeCustomerMoney, customerMoneyRows, visibleMoney } from '../services/customer/moneySummary.js'
+import { orderGoods } from '../services/operations/orderGoods.js'
 import { refreshOrderPayments } from '../services/operations/orderPayment.js'
 import { notifyCustomerOrderCreated, notifyMerchantOrderUpdate } from '../services/notifications/whatsapp.js'
 import * as invoiceService from '../services/documents/invoiceService.js'
@@ -92,10 +94,15 @@ export async function customerOrderRoutes(app: FastifyInstance) {
       paymentStatus,
       customerId: query.customerId,
     })
-    const payments = await refreshOrderPayments(app.prisma, list.data.map((o) => o.id))
+    const permissions = request.authUser!.permissions
+    const [payments, goods, moneyOf] = await Promise.all([
+      refreshOrderPayments(app.prisma, list.data.map((o) => o.id)),
+      orderGoods(app.prisma, list.data.map((o) => o.id)),
+      canSeeCustomerMoney(permissions) ? customerMoneyRows(app.prisma, list.data.map((o) => o.customerId)) : null,
+    ])
     return serialize({
       ...list,
-      data: list.data.map((o) => ({ ...o, paymentStatus: payments.get(o.id)?.paymentStatus ?? o.paymentStatus, payment: payments.get(o.id) ?? null })),
+      data: list.data.map((o) => ({ ...o, goods: goods.get(o.id) ?? null, customerMoney: moneyOf ? visibleMoney(moneyOf.get(o.customerId) ?? [], permissions) : null, paymentStatus: payments.get(o.id)?.paymentStatus ?? o.paymentStatus, payment: payments.get(o.id) ?? null })),
     })
   })
 

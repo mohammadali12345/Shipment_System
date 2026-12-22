@@ -1,3 +1,4 @@
+import type { CustomerMoneyRow } from '../../api/operationsFlow'
 export type CustomerStatus = 'active' | 'inactive' | 'outstanding' | 'on-hold' | 'blocked'
 
 export interface Customer {
@@ -8,6 +9,8 @@ export interface Customer {
   area: string
   activeShipments: number
   balance: number
+  money?: CustomerMoneyRow[] | null
+  orders?: { total: number; open: number } | null
   lastActivity: string
   /** DD/MM/YYYY: the day the customer was created. */
   created?: string

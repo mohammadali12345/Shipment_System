@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiDeliveryListItem } from '../api/types'
-import { collectionAmounts, shownPaymentStatus } from './collectionAmounts'
+import { collectionAmounts, shownPaymentStatus, splitCollection } from './collectionAmounts'
 
 const office = (instruction: string | null, over: Record<string, unknown> = {}, delivery: Record<string, unknown> = {}) => ({
   deliveryStatus: 'OUT_FOR_DELIVERY', amountDue: '100.00', amountCollected: '0.00', remaining: '100.00',
@@ -25,6 +25,11 @@ describe('the money of a delivery', () => {
   it('a driver sees the same figures from the card', () => {
     const d = { driverCard: { total: '1100.00', alreadyPaid: '800.00', toCollect: '300.00' } } as unknown as ApiDeliveryListItem
     expect(collectionAmounts(d)).toMatchObject({ total: '1100.00', paid: '800.00', toCollect: '300.00', limit: '300.00' })
+  })
+  it('money taken pays the shipping first, then the goods, and only the rest is an advance', () => {
+    expect(splitCollection('60', '100.00', '1100.00')).toEqual({ shipping: '60.00', goods: '0.00', advance: '0.00' })
+    expect(splitCollection('1150.00', '100.00', '1100.00')).toEqual({ shipping: '100.00', goods: '1000.00', advance: '50.00' })
+    expect(splitCollection('', null, '0')).toEqual({ shipping: '0.00', goods: '0.00', advance: '0.00' })
   })
   it('is not shown as paid while goods money is still to be collected', () => {
     expect(shownPaymentStatus(office('FULL', { toCollectNow: '950.00' }, { paymentStatus: 'PAID' }))).toBe('PARTIAL')

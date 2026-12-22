@@ -69,6 +69,8 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
   const [openReceivingId, setOpenReceivingId] = useState<string | null>(null)
   const [addMerchant, setAddMerchant] = useState(false)
   const [newOrder, setNewOrder] = useState(false)
+  // "Save goods" appears where "Continue" was: a double click must never save before the review was read.
+  const [settling, setSettling] = useState(false)
   const saving = useRef(false)
   const closed = useRef(false)
   const body = useRef<HTMLDivElement>(null)
@@ -103,12 +105,23 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
   }, [changed])
 
   const go = useCallback((to: Step) => {
+    if (to === 'review') {
+      setSettling(true)
+      window.setTimeout(() => setSettling(false), 700)
+    }
     setErrors({})
     setStep(to)
     window.setTimeout(() => {
       body.current?.closest('.ui-drawer-body')?.scrollTo({ top: 0 })
       body.current?.querySelector<HTMLElement>('.rg-step-body :is(input:not([type=checkbox], [type=search], [readonly]), select)')?.focus({ preventScroll: true })
     }, 0)
+  }, [])
+
+  // The drawer focuses its first button when it opens. Typing must go into the search box, or the code typed is lost
+  // while the list of recent customers stays open.
+  useEffect(() => {
+    const t = window.setTimeout(() => body.current?.querySelector<HTMLElement>('.rg-step-body [role=combobox]')?.focus({ preventScroll: true }), 80)
+    return () => window.clearTimeout(t)
   }, [])
 
   /** An order of one merchant also says who sent the goods. */
@@ -170,7 +183,11 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
       const result = await createReceiving.mutateAsync({ ...input, clientMutationId: attempt.id, duplicateCheck: !confirmed })
       if (result.mode === 'queued') showToast('Saved on this device. It is sent when the connection is back.', 'info')
       else {
-        showToast(another ? 'Goods saved. Enter the next carton.' : 'Goods saved.', 'success', can('shipments:write') && !another && !draft.shared && !first.weighLater
+        // The real numbers, now that the goods exist.
+        const n = result.customerParcelSeq
+        const cartons = draft.shared || !n ? '' : `, carton${result.parcels > 1 ? 's' : ''} #${n}${result.parcels > 1 ? `–#${n + result.parcels - 1}` : ''}`
+        const saved = `Goods saved: ${result.receivingNumber}${cartons}.`
+        showToast(another ? `${saved} Enter the next carton.` : saved, 'success', can('shipments:write') && !another && !draft.shared && !first.weighLater
           ? [{ label: 'Create Shipment', onClick: () => navigate('/shipments/new', { state: { receivingId: result.id, customerId: result.customerId } }) }]
           : undefined)
       }
@@ -221,8 +238,8 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
             <span className="ml-auto flex flex-wrap justify-end gap-2">
               {step === 'review' ? (
                 <>
-                  <Button variant="secondary" size="lg" disabled={pending || Boolean(duplicate)} icon={<Plus className="size-4" />} onClick={() => void save({ another: true })}>Save and add another</Button>
-                  <Button variant="primary" size="lg" loading={pending} disabled={pending || Boolean(duplicate)} icon={<Check className="size-4" />} onClick={() => void save()}>{pending ? 'Saving…' : 'Save goods'}</Button>
+                  <Button variant="secondary" size="lg" disabled={pending || settling || Boolean(duplicate)} icon={<Plus className="size-4" />} onClick={() => void save({ another: true })}>Save and add another</Button>
+                  <Button variant="primary" size="lg" loading={pending} disabled={pending || settling || Boolean(duplicate)} icon={<Check className="size-4" />} onClick={() => void save()}>{pending ? 'Saving…' : 'Save goods'}</Button>
                 </>
               ) : (
                 <Button variant="primary" size="lg" type="submit" form="receive-goods-form" data-testid="continue">Continue <ArrowRight className="size-4" aria-hidden /></Button>
@@ -328,7 +345,7 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
                             </>
                           )}
                         </div>
-                        <FormField label="Cartons" required error={errors.parcels} hint={parcelNumbers ? `Numbered ${parcelNumbers} for this customer` : undefined}>
+                        <FormField label="Cartons" required error={errors.parcels}>
                           <input name="parcels" inputMode="numeric" autoComplete="off" className={inputClassName} value={draft.parcels} onChange={(e) => change({ parcels: e.target.value })} />
                         </FormField>
                         <FormField label="Bag / carton number" hint="Each number can be used once.">

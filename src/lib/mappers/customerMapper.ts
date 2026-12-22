@@ -11,6 +11,8 @@ export function mapApiCustomerToListItem(row: ApiCustomerListItem): Customer {
     area: row.area?.name ?? '—',
     activeShipments: row.activeShipments ?? 0,
     balance: Number(row.balance ?? 0),
+    money: row.money ?? null,
+    orders: row.orders ?? null,
     lastActivity: formatDate(row.updatedAt),
     created: formatDate(row.createdAt),
     status:

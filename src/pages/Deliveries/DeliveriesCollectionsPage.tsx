@@ -379,7 +379,7 @@ export function DeliveriesCollectionsPage() {
         confirmAdvance,
       })
       showToast(
-        `Payment of ${formatMoney(amount, collectionTarget.currency.code)} recorded.`,
+        `${formatMoney(amount, collectionTarget.currency.code)} from ${collectionTarget.customer?.name ?? 'the customer'} recorded.`,
         'success',
       )
       setCollectionOpen(false)

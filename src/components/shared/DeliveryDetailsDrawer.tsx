@@ -1,3 +1,4 @@
+import { CustomerMoneyStrip } from '../customers/CustomerMoneyStrip'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -49,6 +50,8 @@ function Details({ d }: { d: NonNullable<ReturnType<typeof useDelivery>['data']>
         <Row label="To collect now" strong>{m(a.toCollect)}</Row>
         <Row label="Driver's earning">{d.driverEarningAmount ? m(d.driverEarningAmount) : 'Not set'}</Row>
       </Block>
+
+      {d.customer ? <CustomerMoneyStrip customerId={d.customer.id} title="All money of this customer" /> : null}
 
       <section>
         <h3 className="mb-2 text-[14px] font-semibold">Payments ({collections.length})</h3>

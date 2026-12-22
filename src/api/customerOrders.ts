@@ -1,4 +1,5 @@
 import { apiRequest, buildQuery } from './client'
+import type { CustomerMoneyRow } from './operationsFlow'
 import type { PaginatedResponse } from './types'
 
 export type CustomerOrderStatus = 'OPEN' | 'IN_PROGRESS' | 'FULLY_RECEIVED' | 'PARTIALLY_SHIPPED' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED'
@@ -36,6 +37,10 @@ export interface ApiCustomerOrderListItem {
   status: CustomerOrderStatus
   paymentStatus: PaymentStatus
   payment?: { paymentStatus: PaymentStatus; byCurrency: OrderPaymentLine[] } | null
+  /** What was received for this order (only its own part of a shared carton). */
+  goods?: { entries: number; cartons: number; pieces: number; weightKg: string; toWeigh: number; value: Array<{ code: string; value: string; toConfirm: string }> } | null
+  /** All the customer's money, per currency; null for people who may not see it. */
+  customerMoney?: CustomerMoneyRow[] | null
   depositCollected: string
   whatsappNotifiedAt: string | null
   description: string

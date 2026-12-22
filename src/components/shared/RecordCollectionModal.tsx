@@ -8,7 +8,7 @@ import {
   apiPaymentStatusMap,
   mapApiStatus,
 } from '../../lib/apiStatusMaps'
-import { collectionAmounts } from '../../lib/collectionAmounts'
+import { collectionAmounts, splitCollection } from '../../lib/collectionAmounts'
 import { compareDecimalStrings, formatMoney, isPositiveDecimal } from '../../lib/formatters'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
 
@@ -40,6 +40,11 @@ function subtractDecimalStrings(a: string, b: string): string {
   const whole = diffStr.slice(0, -maxLen) || '0'
   const frac = diffStr.slice(-maxLen).padEnd(2, '0').slice(0, 2)
   return `${whole}.${frac}`
+}
+
+function splitText(amount: string, shippingLeft: string, limit: string, code: string): string {
+  const s = splitCollection(amount, shippingLeft, limit)
+  return [['shipping', s.shipping], ['goods', s.goods], ["the customer's advance", s.advance]].filter(([, v]) => isPositiveDecimal(v)).map(([k, v]) => `${k} ${formatMoney(v, code)}`).join(', ')
 }
 
 export function RecordCollectionModal({
@@ -180,7 +185,7 @@ export function RecordCollectionModal({
           <div className="col-span-2">
             <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">To collect now</p>
             <p className="text-[20px] font-bold" data-testid="to-collect-now">{formatMoney(money.toCollect, currencyCode)}</p>
-            {isPositiveDecimal(money.goodsLeft) ? <p className="text-[12px] text-[var(--color-text-muted)]">Still unpaid: shipping {formatMoney(money.shippingLeft, currencyCode)}, goods {formatMoney(money.goodsLeft, currencyCode)}</p> : null}
+            {isPositiveDecimal(money.goodsLeft) && money.shippingLeft != null ? <p className="text-[12px] text-[var(--color-text-muted)]">Still unpaid: shipping {formatMoney(money.shippingLeft, currencyCode)}, goods {formatMoney(money.goodsLeft, currencyCode)}</p> : null}
             {delivery.driverCard?.note ? <p className="text-[12px] font-semibold">{delivery.driverCard.note}</p> : null}
           </div>
           {compareDecimalStrings(officeOnly, '0') > 0 ? (
@@ -258,6 +263,9 @@ export function RecordCollectionModal({
               advance (it is recorded on the customer account, not on this delivery).
             </span>
           </label>
+        ) : null}
+        {money.shippingLeft != null && isPositiveDecimal(amount.trim()) ? (
+          <p className="text-[12.5px]" data-testid="collection-split">This pays: {splitText(amount.trim(), money.shippingLeft, limit, currencyCode)}.</p>
         ) : null}
         {preview && (
           <div className="flex items-center justify-between text-[13px]">

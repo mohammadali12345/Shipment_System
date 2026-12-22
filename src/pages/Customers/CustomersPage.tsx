@@ -121,6 +121,9 @@ export function CustomersPage() {
     }
   }, [customers, pagination, customersQuery.data?.summary])
 
+  // The counts are of all customers and the total is of this search, so a share only makes sense without a filter.
+  const shareOf = (n: number) => (kpis.total > 0 && n <= kpis.total ? n / kpis.total : undefined)
+
   const activeFilterCount = useActiveFilterCount({ area: areaFilter, balance: balanceFilter, status: statusFilter }) + (search ? 1 : 0)
   const tableKey = `${debouncedSearch}-${areaFilter}-${balanceFilter}-${statusFilter}-${page}`
 
@@ -224,8 +227,8 @@ export function CustomersPage() {
     <div className="page-container flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Customers" value={kpis.total} icon={Users} accent="ops" />
-        <StatCard label="Active Customers" value={kpis.active} icon={UserCheck} accent="success" share={kpis.total > 0 ? kpis.active / kpis.total : undefined} shareLabel="Share of customers that are active" />
-        <StatCard label="Customers Who Owe" value={kpis.outstandingCustomers} icon={Wallet} accent="warning" share={kpis.total > 0 ? kpis.outstandingCustomers / kpis.total : undefined} shareLabel="Share of customers with a balance due" />
+        <StatCard label="Active Customers" value={kpis.active} icon={UserCheck} accent="success" share={shareOf(kpis.active)} shareLabel="Share of customers that are active" />
+        {can('finance:sensitive') ? <StatCard label="Customers Who Owe" value={kpis.outstandingCustomers} icon={Wallet} accent="warning" share={shareOf(kpis.outstandingCustomers)} shareLabel="Share of customers with a balance due" /> : null}
         <StatCard label="Active Shipments" value={kpis.activeShipments} icon={Package} accent="transport" />
       </div>
 

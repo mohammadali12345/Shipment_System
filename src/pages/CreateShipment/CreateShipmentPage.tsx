@@ -1,3 +1,4 @@
+import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
 import { Truck } from 'lucide-react'
 import { Anchor, PlaneTakeoff } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -332,6 +333,7 @@ export function CreateShipmentPage() {
               disabled={fromReceiving}
               data-testid="shipment-customer"
             />
+            {selectedCustomerId ? <div className="mt-3"><CustomerMoneyStrip customerId={selectedCustomerId} /></div> : null}
             {pendingReceivings.length > 0 ? (
               <div className="mt-4" data-testid="pending-goods">
                 <div className="flex flex-wrap items-center justify-between gap-2">

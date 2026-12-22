@@ -1,3 +1,4 @@
+import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
 import { EntityLink } from '../../components/shared/EntityLink'
 import { ArrowLeft, MoreHorizontal } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -163,6 +164,7 @@ export function ShipmentDetailPage() {
           </div>
         </div>
 
+        {customer ? <div className="mt-5"><CustomerMoneyStrip customerId={customer.id} title="Money of this customer" /></div> : null}
         <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <InfoBlock title="Customer">
             {customer ? (

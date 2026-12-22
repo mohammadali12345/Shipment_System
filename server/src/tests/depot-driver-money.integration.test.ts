@@ -11,6 +11,7 @@ import { assignShipmentsToLoad, createLoad } from '../services/operations/shipme
 import { updateLoadStatus } from '../services/operations/loadService.js'
 import { assignDriver } from '../services/operations/deliveryService.js'
 import { recordCollection } from '../services/finance/ledger.js'
+import { recordPayment } from '../services/finance/financeService.js'
 import { reverseEvent } from '../services/finance/reversalService.js'
 import { recordHandover } from '../services/finance/driverFinance.js'
 import { getDriverDetail, listDrivers } from '../services/master/driverService.js'
@@ -119,11 +120,13 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Depot customers and dri
   it('driver card: goods money collected at the door stays visible, and a cancelled job asks for nothing', async () => {
     const d = await funded()
     const card = async () => (await ok('driver', 'GET', `/deliveries/${d.delivery.id}`)).driverCard
+    // Before the office decides: the driver sees that the goods are unpaid, but is asked for the shipping only.
+    expect(await card()).toMatchObject({ toCollect: '100.00', shippingLeft: '100.00', goodsLeft: '1000.00', goodsAsked: false })
     await ok('lebanon', 'PUT', `/deliveries/${d.delivery.id}/collection-instruction`, { instruction: 'FULL' })
     expect(await card()).toMatchObject({ total: '1100.00', alreadyPaid: '0.00', toCollect: '1100.00', collected: '0.00' })
     // Shipping and goods together, without having to call the goods money an advance.
     await recordCollection(prisma, { deliveryId: d.delivery.id, amount: '700.00', paymentMethod: 'Cash', createdById: w.lebanon, actingDriverId: driverId })
-    expect(await card()).toMatchObject({ total: '1100.00', alreadyPaid: '700.00', toCollect: '400.00', collected: '700.00' })
+    expect(await card()).toMatchObject({ total: '1100.00', alreadyPaid: '700.00', toCollect: '400.00', collected: '700.00', shipping: '100.00', shippingLeft: '0.00', goodsPaid: '600.00', goodsLeft: '400.00', goodsAsked: true })
     await recordCollection(prisma, { deliveryId: d.delivery.id, amount: '400.00', paymentMethod: 'Cash', createdById: w.lebanon, actingDriverId: driverId })
     expect(await card()).toMatchObject({ total: '1100.00', alreadyPaid: '1100.00', toCollect: '0.00', collected: '1100.00' })
     // Finance sees what every payment was for and who holds it.
@@ -134,6 +137,32 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Depot customers and dri
     await ok('lebanon', 'PUT', `/deliveries/${gone.delivery.id}/collection-instruction`, { instruction: 'FULL' })
     await ok('lebanon', 'PATCH', `/deliveries/${gone.delivery.id}/status`, { status: 'CANCELLED', reason: 'Customer refused' })
     expect((await ok('driver', 'GET', `/deliveries/${gone.delivery.id}`)).driverCard).toMatchObject({ total: '0.00', alreadyPaid: '0.00', toCollect: '0.00', mustCollect: false })
+  }, 120_000)
+
+  it('customer money: a payment goes to goods and shipping, the rest stays in the balance, the same on every list', async () => {
+    const d = await funded()
+    const order = await prisma.customerOrder.create({ data: { orderNumber: uid('CO'), customerId: d.customer.id, description: 'Two boxes', createdById: w.turkey } })
+    await prisma.receiving.update({ where: { id: d.receiving.id }, data: { customerOrderId: order.id } })
+    const rowOf = async (role: string) => (await ok(role, 'GET', `/customer-money/${d.customer.id}`)).currencies[0]
+    expect(await rowOf('turkey')).toMatchObject({ balance: '1100.00', goodsOwed: '1000.00', shippingAtDoor: '100.00', goodsPaid: '0.00', shippingPaid: '0.00', unusedCredit: '0.00' })
+    await recordPayment(prisma, { accountId: d.account.id, amount: '1250.00', paymentMethod: 'Cash', cashboxAccountId: w.cashA, createdById: w.finance, canApprove: true, allowCredit: true, appliesTo: 'GOODS' })
+    const paid = { balance: '-150.00', goodsOwed: '0.00', shippingAtDoor: '0.00', goodsPaid: '1000.00', shippingPaid: '100.00', unusedCredit: '150.00', status: 'IN_CREDIT' }
+    const fin = await rowOf('finance')
+    expect(fin).toMatchObject(paid)
+    expect(await rowOf('turkey')).toEqual(fin)
+    // Lebanon sees the balance, never what goods not yet confirmed cost. A driver sees nothing of it.
+    expect(await rowOf('lebanon')).toMatchObject({ ...paid, goodsToConfirm: null })
+    expect((await call('driver', 'GET', `/customer-money/${d.customer.id}`)).status).toBe(403)
+    // Without opening anything: the customer list and the order list.
+    for (const role of ['owner', 'turkey']) {
+      const c = (await ok(role, 'GET', `/customers?search=${encodeURIComponent(d.customer.code)}`)).data.find((x: { id: string }) => x.id === d.customer.id)
+      expect(c.money[0]).toMatchObject(paid)
+      expect(c.orders).toEqual({ total: 1, open: 1 })
+      const o = (await ok(role, 'GET', `/customer-orders?search=${encodeURIComponent(order.orderNumber)}`)).data[0]
+      expect(o.goods).toMatchObject({ entries: 1, cartons: 1, toWeigh: 0 })
+      expect(o.payment.byCurrency[0]).toMatchObject({ charged: '1100.00', paid: '1100.00', remaining: '0.00' })
+      expect(o.customerMoney[0]).toMatchObject(paid)
+    }
   }, 120_000)
 
   it('driver history: collections, handovers and earnings add up; reversed money is shown but not counted', async () => {
@@ -159,6 +188,7 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Depot customers and dri
     const mine = res.body.data.filter((e: { deliveryId?: string }) => e.deliveryId === d.delivery.id)
     expect(mine.map((e: { kind: string; amount: string; reversed: boolean }) => [e.kind, e.amount, e.reversed]).sort()).toEqual([['COLLECTION', '1100.00', false], ['COLLECTION', '50.00', true], ['EARNING', '5.00', false]])
     expect(mine[0].customer.code).toBe(d.customer.code)
+    expect(mine.find((e: { amount: string }) => e.amount === '1100.00')).toMatchObject({ forShipping: '100.00', forGoods: '1000.00', advance: '0.00' })
     // Never the goods cost, and only his own money.
     expect(res.raw).not.toContain('goodsValue')
     expect((await call('driver', 'GET', `/drivers/${driverId}/money/history`)).status).toBe(403)

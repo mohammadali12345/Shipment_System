@@ -15,6 +15,7 @@ import { formatDeadlineHours, hoursUntilDeadline } from '../../lib/deadlineHours
 import { formatDate } from '../../lib/formatters'
 import { CustomerOrderStatusBadge } from './CustomerOrderStatusBadge'
 import { NewCustomerOrderDrawer } from './NewCustomerOrderDrawer'
+import { OrderFactsCells, OrderFactsHead } from '../../components/customers/MoneyCells'
 import { useAuth } from '../../app/providers/AuthProvider'
 
 const PAGE_SIZE = 25
@@ -57,7 +58,7 @@ export function CustomerOrdersPage() {
   const tableKey = `${debouncedSearch}-${statusFilter}-${page}`
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="page-container flex flex-col gap-6">
       <div className="ui-card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-header)] p-4">
           <FilterToolbar
@@ -98,13 +99,14 @@ export function CustomerOrdersPage() {
         ) : (
           <>
             <DataTable animateKey={tableKey}>
-              <table className="ui-table w-full min-w-[800px] text-left text-[13px]">
+              <table className="ui-table w-full min-w-[1250px] text-left text-[13px]">
                 <thead>
                   <tr>
                     <th>Order #</th>
                     <th>Customer</th>
                     <th>Description</th>
                     <th>Merchants</th>
+                    <OrderFactsHead />
                     <th>Deadline</th>
                     <th>Status</th>
                   </tr>
@@ -148,6 +150,7 @@ export function CustomerOrdersPage() {
                               : `${order.merchantOrders.length} merchants`}
                           </span>
                         </td>
+                        <OrderFactsCells order={order} />
                         <td>
                           {hasDeadline ? (
                             <span

@@ -18,7 +18,7 @@
 - With `duplicateCheck`, goods matching a recent record are refused with `POSSIBLE_DUPLICATE` until the user confirms another delivery. The offline queue does not ask this question.
 
 ## Payment status for Turkey
-- `/customer-money/:id` returns a status and `goodsUnpaid`, without amounts, to staff who may not see finance figures. The form refreshes it every 10 seconds.
+- `/customer-money/:id` returns the balance, what was paid for goods and shipping, what is still owed and the money left, to Finance and to the Turkey, depot and Lebanon staff (since 22 Dec 2026; before that Turkey saw the status only). Goods values not yet confirmed stay hidden from depot and Lebanon staff. The form refreshes it every 10 seconds.
 
 ## Customer search
 - Name, code, phone and place; Arabic letter variants and digits are treated alike (`searchText.ts`, `customerSearch.ts`).

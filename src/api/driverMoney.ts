@@ -34,6 +34,10 @@ export interface DriverMoneyEvent {
   /** Reversed by the office: shown, never counted. */
   reversed: boolean
   method?: string
+  /** Collection: what the money paid. */
+  forShipping?: string
+  forGoods?: string
+  advance?: string
   shortage?: string
   stillHolding?: string
   customer?: { id: string; name: string; code: string } | null

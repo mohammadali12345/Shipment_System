@@ -1,3 +1,4 @@
+import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
 import { customerLabel } from '../../lib/customerLabel'
 import type { ReactNode } from 'react'
 import { EntityLink } from '../../components/shared/EntityLink'
@@ -331,6 +332,11 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
         <dl className="flex flex-col">
           <div className="mb-3">
             {status ? <StatusBadge label={status.label} variant={status.variant} /> : null}
+          </div>
+          <div className="mb-3 flex flex-col gap-3">
+            {[...new Map((receiving.lines?.length ? receiving.lines.map((l) => [l.customerId, l.customer?.name] as const) : [[receiving.customer.id, receiving.customer.name] as const])).entries()].map(([id, name]) => (
+              <CustomerMoneyStrip key={id} customerId={id} title={`Money of ${name ?? 'the customer'}`} />
+            ))}
           </div>
           <Row label="Customer" value={<EntityLink kind="customer" id={receiving.customer.id} onClick={onClose}>{`${receiving.customer.code} · ${receiving.customer.name}`}</EntityLink>} />
           <Row label="Customer parcel #" value={`#${receiving.customerParcelSeq}`} />

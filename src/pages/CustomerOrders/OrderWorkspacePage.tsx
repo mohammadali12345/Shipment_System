@@ -1,3 +1,4 @@
+import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
 import { AlertTriangle, ArrowLeft, Check, CircleDot, Clock, ExternalLink, Info, PackageOpen, Truck, Wallet, ListTree } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -111,6 +112,8 @@ export function OrderWorkspacePage() {
           </p>
         </div>
       </div>
+
+      <CustomerMoneyStrip customerId={ws.order.customer.id} title="Money of this customer" />
 
       {/* Stage tracker */}
       <ol className="ui-card flex gap-1 overflow-x-auto p-3" aria-label="Order progress">
