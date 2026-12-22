@@ -60,6 +60,11 @@ export type LoadQueue = keyof typeof LOAD_QUEUES
 
 // ── Deliveries ────────────────────────────────────────────────────────────────────────────────────────────────────
 export const DELIVERY_QUEUES = {
+  /** Every delivery (Finance reads all of them). */
+  all: {},
+  /** A driver's own list: still to do, and finished. */
+  todo: { deliveryStatus: { notIn: ['DELIVERED', 'CANCELLED', 'RETURNED'] } },
+  done: { deliveryStatus: { in: ['DELIVERED', 'CANCELLED', 'RETURNED'] } },
   /** At the depot, load ready, no driver yet. */
   'no-driver': { deliveryStatus: 'READY', driverId: null, load: { is: { status: { in: ['READY_FOR_DELIVERY', 'CLOSED'] } } } },
   /** With a driver now. */
@@ -161,6 +166,10 @@ export async function getWorkSummary(prisma: PrismaClient, area: WorkArea, permi
       async () => (await listDriverMoneyOverview(prisma)).data.filter((r) => Number(r.money.cashHeld) > 0).length)
     add('collections:read', { key: 'delivered-unpaid', label: 'Delivered, money owed', hint: 'Collect or follow up', to: 'deliveries:delivered-unpaid', tone: 'todo' },
       () => prisma.delivery.count({ where: DELIVERY_QUEUES['delivered-unpaid'] }))
+    if (can('deliveries:read')) {
+      add('accounts:read', { key: 'all-deliveries', label: 'All deliveries', hint: 'Goods, driver and money of each delivery', to: 'deliveries:all', tone: 'waiting' },
+        () => prisma.delivery.count())
+    }
     // Goods-return refunds (owner decisions 26 Nov 2026): Finance records what the merchant actually refunded once a
     // refund is approved; the Admin/Owner approve refunds waiting for a decision.
     add('finance:read', { key: 'refunds-to-collect', label: 'Merchant refunds to collect', hint: 'Approved refunds the merchant has not settled', to: 'refunds:open', tone: 'todo' },

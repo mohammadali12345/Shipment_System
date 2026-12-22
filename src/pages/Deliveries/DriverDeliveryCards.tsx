@@ -1,15 +1,24 @@
 import { CustomerText } from '../../components/shared/CustomerText'
 import { customerLabel } from '../../lib/customerLabel'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { CheckCircle2, MapPin, Navigation, Package, Phone, Truck } from 'lucide-react'
 import type { ApiDeliveryListItem } from '../../api/types'
 import { Segmented } from '../../components/ui/Segmented'
 import { cn } from '../../lib/cn'
 import { formatCartons } from '../../lib/cartons'
-import { compareDecimalStrings, formatDate, formatMoney } from '../../lib/formatters'
+import { compareDecimalStrings, formatDate, formatDateTime, formatMoney, formatWeight } from '../../lib/formatters'
+
+interface DriverJobList {
+  jobs: ApiDeliveryListItem[]
+  /** How many there are in all (the count on the tab). */
+  total: number
+  /** Why the list may be missing something: not loaded, or a saved copy. */
+  problem: string | null
+}
 
 interface DriverDeliveryCardsProps {
-  deliveries: ApiDeliveryListItem[]
+  todo: DriverJobList
+  done: DriverJobList & { hasMore: boolean; onMore: () => void }
   onStatus: (id: string, status: 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED') => void
   onCollect: (delivery: ApiDeliveryListItem) => void
   onFailed: (id: string) => void
@@ -59,7 +68,7 @@ function directionsUrl(d: ApiDeliveryListItem): string {
 
 function JobCard({
   d, onStatus, onCollect, onFailed, onDelay, busy,
-}: { d: ApiDeliveryListItem } & Omit<DriverDeliveryCardsProps, 'deliveries'>) {
+}: { d: ApiDeliveryListItem } & Omit<DriverDeliveryCardsProps, 'todo' | 'done'>) {
   const code = d.currency.code
   const phone = d.customerPhoneSnapshot ?? d.customer?.phone ?? ''
   const hasAddress = Boolean(d.deliveryAddressSnapshot || d.area?.name)
@@ -92,6 +101,7 @@ function JobCard({
             {d.deliveryNumber ? `${d.deliveryNumber} · ` : ''}{d.shipment?.shipmentNumber ?? '—'}
             {d.shipment?.packageBagNumber ? ` · bag ${d.shipment.packageBagNumber}` : ''}
             {d.shipment?.parcels ? ` · ${d.shipment.parcels} carton${d.shipment.parcels === 1 ? '' : 's'}` : ''}
+            {d.shipment && Number(d.shipment.weightKg) > 0 ? ` · ${formatWeight(d.shipment.weightKg)}` : ''}
           </p>
         </div>
         {failed ? (
@@ -198,19 +208,30 @@ function JobCard({
 }
 
 function DoneRow({ d }: { d: ApiDeliveryListItem }) {
-  const atDoor = d.remainingAtDoor ?? d.remaining
-  const paid = compareDecimalStrings(atDoor, '0') <= 0
+  const code = d.currency.code
+  const left = d.driverCard?.toCollect ?? d.remainingAtDoor ?? d.remaining
+  const collected = d.driverCard?.collected ?? d.amountCollected
+  const closed = d.deliveryStatus !== 'DELIVERED'
+  const paid = compareDecimalStrings(left, '0') <= 0
+  const earning = d.driverEarningAmount ?? '0'
   return (
-    <li className="ui-card flex items-center justify-between gap-3 px-4 py-3">
+    <li className="ui-card flex items-start justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
-        <p className="truncate text-[14px] font-semibold text-[var(--color-text-primary)]"><CustomerText customer={d.customer} fallback="Customer" /></p>
-        <p className="text-[12px] text-[var(--color-text-muted)]">{d.shipment?.shipmentNumber ?? '—'}</p>
+        <p className="text-[14px] font-semibold text-[var(--color-text-primary)]"><CustomerText customer={d.customer} fallback="Customer" /></p>
+        <p className="text-[12px] text-[var(--color-text-muted)]">
+          {[d.shipment?.shipmentNumber, d.shipment ? `${d.shipment.parcels} carton${d.shipment.parcels === 1 ? '' : 's'}` : null, d.shipment && Number(d.shipment.weightKg) > 0 ? formatWeight(d.shipment.weightKg) : null].filter(Boolean).join(' · ')}
+        </p>
+        <p className="text-[12px] text-[var(--color-text-muted)]">{closed ? `${d.deliveryStatus === 'RETURNED' ? 'Returned' : 'Cancelled'}${d.exceptionReason ? `: ${d.exceptionReason}` : ''}` : d.deliveredAt ? `Delivered ${formatDateTime(d.deliveredAt)}` : 'Delivered'}</p>
       </div>
       <div className="shrink-0 text-right">
-        <p className="text-[13px] font-bold tabular-nums">{formatMoney(d.amountCollected, d.currency.code)}</p>
-        <p className={cn('text-[11.5px] font-semibold', paid ? 'text-[var(--color-success-text)]' : 'text-[var(--color-warning-text)]')}>
-          {paid ? 'Paid in full' : `${formatMoney(atDoor, d.currency.code)} left`}
-        </p>
+        <p className="text-[11.5px] text-[var(--color-text-muted)]">Collected</p>
+        <p className="text-[14px] font-bold tabular-nums">{formatMoney(collected, code)}</p>
+        {closed ? null : (
+          <p className={cn('text-[11.5px] font-semibold', paid ? 'text-[var(--color-success-text)]' : 'text-[var(--color-warning-text)]')}>
+            {!paid ? `${formatMoney(left, code)} left` : d.driverCard?.instruction === 'NONE_ON_ACCOUNT' ? 'Not to collect' : 'Nothing left'}
+          </p>
+        )}
+        {Number(earning) > 0 && !closed ? <p className="text-[11.5px] text-[var(--color-text-muted)]">Earned {formatMoney(earning, code)}</p> : null}
       </div>
     </li>
   )
@@ -218,16 +239,9 @@ function DoneRow({ d }: { d: ApiDeliveryListItem }) {
 
 /** The driver's job list: what to do now, and what is finished. */
 export function DriverDeliveryCards(props: DriverDeliveryCardsProps) {
-  const { deliveries } = props
   const [tab, setTab] = useState<Tab>('todo')
-  const { todo, done } = useMemo(
-    () => ({
-      todo: deliveries.filter((d) => !['DELIVERED', 'CANCELLED', 'RETURNED'].includes(d.deliveryStatus)),
-      done: deliveries.filter((d) => ['DELIVERED', 'CANCELLED', 'RETURNED'].includes(d.deliveryStatus)),
-    }),
-    [deliveries],
-  )
-  const shown = tab === 'todo' ? todo : done
+  const list = tab === 'todo' ? props.todo : props.done
+  const shown = list.jobs
 
   return (
     <section className="flex flex-col gap-3" aria-label="My jobs">
@@ -236,11 +250,12 @@ export function DriverDeliveryCards(props: DriverDeliveryCardsProps) {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'todo', label: 'To do', count: todo.length },
-          { value: 'done', label: 'Done', count: done.length },
+          { value: 'todo', label: 'To do', count: props.todo.total },
+          { value: 'done', label: 'Done', count: props.done.total },
         ]}
       />
-      {shown.length === 0 ? (
+      {list.problem ? <p role="alert" className="rounded-[var(--radius-md)] bg-[var(--color-warning-bg)] px-3 py-2 text-[13px] text-[var(--color-warning-text)]">{list.problem}</p> : null}
+      {shown.length === 0 && list.problem ? null : shown.length === 0 ? (
         <p className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center text-[14px] text-[var(--color-text-muted)]">
           {tab === 'todo' ? 'Nothing to deliver right now. New jobs appear here when the office gives them to you.' : 'No finished deliveries yet.'}
         </p>
@@ -253,6 +268,7 @@ export function DriverDeliveryCards(props: DriverDeliveryCardsProps) {
       ) : (
         <ul key="done" className="stagger-in flex flex-col gap-2">
           {shown.map((d) => <DoneRow key={d.id} d={d} />)}
+          {props.done.hasMore ? <li><button type="button" className={cn(BTN_OUTLINE, 'w-full')} onClick={props.done.onMore}>Show older ({props.done.total - shown.length} more)</button></li> : null}
         </ul>
       )}
     </section>

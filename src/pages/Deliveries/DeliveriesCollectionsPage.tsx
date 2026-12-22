@@ -2,7 +2,7 @@ import { CustomerText } from '../../components/shared/CustomerText'
 import { customerLabel } from '../../lib/customerLabel'
 import { EntityLink } from '../../components/shared/EntityLink'
 import { Download, Package, PackageCheck, Truck, Wallet } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentProps } from 'react'
 import { useUrlState } from '../../hooks/useUrlState'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
@@ -11,6 +11,7 @@ import { exportsApi } from '../../api/exports'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import type { ApiDeliveryListItem } from '../../api/types'
 import { useApp } from '../../app/providers/AppProvider'
+import { DeliveryDetailsDrawer } from '../../components/shared/DeliveryDetailsDrawer'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { AssignDriverModal } from '../../components/shared/AssignDriverModal'
 import { RecordCollectionModal } from '../../components/shared/RecordCollectionModal'
@@ -39,7 +40,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { DriverJobsSkeleton, TableSkeleton } from '../../components/ui/Skeleton'
 import { TabPanel, Tabs } from '../../components/ui/Tabs'
 import { useCollections, useRecordCollection } from '../../hooks/queries/useCollections'
-import { useDeliveries, useSetDriverEarning, useUpdateDeliveryStatus } from '../../hooks/queries/useDeliveries'
+import { useDeliveries, useDriverJobs, useSetDriverEarning, useUpdateDeliveryStatus } from '../../hooks/queries/useDeliveries'
 import { MyMoneyStrip } from '../../components/drivers/MyMoneyStrip'
 import { isRuleCancelled, useCustomerRuleGuard } from '../../components/customers/useCustomerRuleGuard'
 import { FormField, inputClassName, textareaClassName } from '../../components/ui/FormField'
@@ -52,6 +53,7 @@ import {
   mapDeliveryStatusToApi,
   mapPaymentStatusToApi,
 } from '../../lib/apiStatusMaps'
+import { collectionAmounts, shownPaymentStatus } from '../../lib/collectionAmounts'
 import { formatDateTime, formatMoney, formatDate } from '../../lib/formatters'
 import { cn } from '../../lib/cn'
 import { DriverDeliveryCards } from './DriverDeliveryCards'
@@ -80,13 +82,29 @@ const LOAD_NOT_READY_STATUSES = new Set(['ARRIVED', 'UNLOADING', 'arrived', 'unl
 function isLoadNotReady(d: { load?: { status: string } | null }): boolean {
   return Boolean(d.load && LOAD_NOT_READY_STATUSES.has(d.load.status))
 }
-/** A driver sees all their jobs at once. Paging would hide new jobs behind finished ones. */
-const DRIVER_PAGE_SIZE = 100
 const COLLECTIONS_PAGE_SIZE = 10 // large volumes: fewer page turns
 
 type ExtendedDeliverySummary = {
   deliveredToday?: number
   remainingByCurrency?: Array<{ code: string; amount: string }>
+}
+
+/** The driver's own work, complete: every job still to do, and the finished ones 100 at a time. */
+function DriverJobs(actions: Omit<ComponentProps<typeof DriverDeliveryCards>, 'todo' | 'done'>) {
+  const [donePages, setDonePages] = useState(1)
+  const todo = useDriverJobs('todo')
+  const done = useDriverJobs('done', donePages)
+  if (todo.first.isLoading) return <DriverJobsSkeleton />
+  const problem = (q: typeof todo) => (!q.first.data ? apiErrorMessage(q.first.error, 'Your jobs could not be loaded. They appear here when the connection is back.')
+    : q.incomplete ? 'Some jobs are still loading.'
+      : q.first.isError ? `No connection. This list is from ${formatDateTime(new Date(q.first.dataUpdatedAt))}.` : null)
+  return (
+    <DriverDeliveryCards
+      {...actions}
+      todo={{ jobs: todo.jobs, total: todo.total, problem: problem(todo) }}
+      done={{ jobs: done.jobs, total: done.total, problem: problem(done), hasMore: done.hasMore, onMore: () => setDonePages((n) => n + 1) }}
+    />
+  )
 }
 
 export function DeliveriesCollectionsPage() {
@@ -128,6 +146,7 @@ export function DeliveriesCollectionsPage() {
   const [menuId, setMenuId] = useState<string | null>(null)
   const [confirmDeliveredId, setConfirmDeliveredId] = useState<string | null>(null)
   const [earningTarget, setEarningTarget] = useState<ApiDeliveryListItem | null>(null)
+  const [detailsId, setDetailsId] = useState<string | null>(null)
   const [instructionTarget, setInstructionTarget] = useState<ApiDeliveryListItem | null>(null)
   const [earningAmount, setEarningAmount] = useState('')
   const { run: runDoc, loading: docLoading } = useAsyncAction()
@@ -163,8 +182,8 @@ export function DeliveriesCollectionsPage() {
   const delRows = statsQuery.data?.deliveries?.byStatus
 
   const deliveriesQuery = useDeliveries({
-    page: isDriver ? 1 : page,
-    pageSize: isDriver ? DRIVER_PAGE_SIZE : PAGE_SIZE,
+    page,
+    pageSize: PAGE_SIZE,
     search: debouncedSearch || undefined,
     status: listStatus,
     paymentStatus: mapPaymentStatusToApi(paymentFilter),
@@ -173,7 +192,7 @@ export function DeliveriesCollectionsPage() {
     loadId: url.loadId || undefined,
     customerId: url.customerId || undefined,
     assignment: (url.assignment || undefined) as never,
-  }, { live: isDriver })
+  }, { enabled: !isDriver })
 
   const kpiSummaryQuery = useDeliveries({ page: 1, pageSize: 1 })
   const unpaidSummaryQuery = useDeliveries({ page: 1, pageSize: 1, paymentStatus: 'UNPAID' })
@@ -372,7 +391,7 @@ export function DeliveriesCollectionsPage() {
   }
 
   const buildActionItems = (d: ApiDeliveryListItem) => {
-    const items: Array<{ label: string; onClick: () => void; disabled?: boolean }> = []
+    const items: Array<{ label: string; onClick: () => void; disabled?: boolean }> = [{ label: 'All details', onClick: () => setDetailsId(d.id) }]
     // A driver may only be given the job (or start it) once the load is Ready for Delivery; planning is always allowed.
     const loadNotReady = isLoadNotReady(d)
     if (!canWriteDeliveries) {
@@ -490,16 +509,16 @@ export function DeliveriesCollectionsPage() {
     return items
   }
 
-  if (deliveriesQuery.isLoading && !deliveriesQuery.data) {
+  if (!isDriver && deliveriesQuery.isLoading && !deliveriesQuery.data) {
     return (
       <div className="page-container">
-        {isDriver ? <DriverJobsSkeleton /> : <TableSkeleton rows={8} cols={13} />}
+        <TableSkeleton rows={8} cols={13} />
       </div>
     )
   }
 
   // With a saved list (no connection for a moment), keep showing it rather than an error.
-  if (deliveriesQuery.isError && !deliveriesQuery.data) {
+  if (!isDriver && deliveriesQuery.isError && !deliveriesQuery.data) {
     return (
       <div className="page-container">
         <p className="text-sm text-[var(--color-danger-text)]">
@@ -569,8 +588,7 @@ export function DeliveriesCollectionsPage() {
       ) : null}
 
       {isDriver ? (
-        <DriverDeliveryCards
-          deliveries={deliveries}
+        <DriverJobs
           busy={updateStatus.isPending || recordCollection.isPending}
           onStatus={(id, status) => void handleStatusUpdate(id, status)}
           onCollect={(d) => {
@@ -689,9 +707,9 @@ export function DeliveriesCollectionsPage() {
                       'Driver',
                       'Parcels',
                       'Created',
-                      'Shipping Cost',
+                      'Total',
                       'Paid',
-                      'Left to Pay',
+                      'To Collect',
                       'Delivery Status',
                       'Payment Status',
                       '',
@@ -716,8 +734,9 @@ export function DeliveriesCollectionsPage() {
                     deliveries.map((d) => {
                       const currencyCode = d.currency.code
                       const ds = mapApiStatus(apiDeliveryStatusMap, d.deliveryStatus)
-                      const ps = mapApiStatus(apiPaymentStatusMap, d.paymentStatus)
+                      const ps = mapApiStatus(apiPaymentStatusMap, shownPaymentStatus(d))
                       const actionItems = buildActionItems(d)
+                      const amounts = collectionAmounts(d)
                       return (
                         <tr
                           key={d.id}
@@ -765,10 +784,10 @@ export function DeliveriesCollectionsPage() {
                           </td>
                           <td className="px-3 py-3">{d.shipment?.parcels ?? '—'}</td>
                           <td className="px-3 py-3 text-[var(--color-text-secondary)]">{formatDate(d.createdAt)}</td>
-                          <td className="px-3 py-3">{formatMoney(d.amountDue, currencyCode)}</td>
-                          <td className="px-3 py-3">{formatMoney(d.amountCollected, currencyCode)}</td>
+                          <td className="px-3 py-3">{formatMoney(amounts.total, currencyCode)}</td>
+                          <td className="px-3 py-3">{formatMoney(amounts.paid, currencyCode)}</td>
                           <td className="px-3 py-3">
-                            {formatMoney(d.remainingAtDoor ?? d.remaining, currencyCode)}
+                            {formatMoney(amounts.toCollect, currencyCode)}
                             {d.officeCredit && Number(d.officeCredit) > 0 ? (
                               <span className="block text-[11px] text-[var(--color-text-muted)]">{formatMoney(d.officeCredit, currencyCode)} paid at office</span>
                             ) : null}
@@ -898,6 +917,7 @@ export function DeliveriesCollectionsPage() {
         </section>
       )}
 
+      <DeliveryDetailsDrawer deliveryId={detailsId} onClose={() => setDetailsId(null)} />
       <ReverseModal target={reverseTarget} onClose={() => setReverseTarget(null)} />
       {instructionTarget ? <CollectionInstructionModal delivery={instructionTarget} onClose={() => setInstructionTarget(null)} /> : null}
 

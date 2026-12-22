@@ -103,6 +103,12 @@ async function processReceivingCreate(item: QueueItem): Promise<'synced' | 'defe
   return 'synced'
 }
 
+async function processDepotCount(item: QueueItem): Promise<void> {
+  const { shipmentId, ...body } = item.payload
+  await apiRequest(`/depot/shipments/${String(shipmentId)}/check`, { method: 'POST', body })
+  await updateQueueItem(item.id, { status: 'SYNCED', serverEntityId: String(shipmentId), lastError: undefined })
+}
+
 async function processItem(item: QueueItem): Promise<'synced' | 'deferred'> {
   await updateQueueItem(item.id, { status: 'SYNCING', lastError: undefined })
   try {
@@ -112,6 +118,9 @@ async function processItem(item: QueueItem): Promise<'synced' | 'deferred'> {
         return 'synced'
       case 'RECEIVING_CREATE':
         return processReceivingCreate(item)
+      case 'DEPOT_COUNT':
+        await processDepotCount(item)
+        return 'synced'
       default:
         throw new Error(`Unknown operation ${item.operation}`)
     }
@@ -191,6 +200,7 @@ async function executeSync(): Promise<{ synced: number; failed: number; deferred
     await purgeOldSynced()
     await queryClient.invalidateQueries({ queryKey: queryKeys.customers.all })
     await queryClient.invalidateQueries({ queryKey: ['receivings'] })
+    if (items.some((i) => i.operation === 'DEPOT_COUNT')) await queryClient.invalidateQueries({ queryKey: ['depot'] })
   } finally {
     syncInProgress = false
     notify({ syncing: false })

@@ -1817,6 +1817,8 @@ model DepotCheck {
   expectedParcels Int              @map("expected_parcels")
   receivedParcels Int              @map("received_parcels")
   damagedParcels  Int              @default(0) @map("damaged_parcels")
+  /// The carton numbers that were ticked. Empty when only the number of cartons was typed.
+  receivedCartons Int[]            @default([]) @map("received_cartons")
   status          DepotCheckStatus
   note            String?
   checkedById     String           @map("checked_by_id") @db.Uuid

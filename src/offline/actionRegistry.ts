@@ -14,7 +14,7 @@ export const ONLINE_ONLY_OPERATIONS = new Set([
   'OPENING_BALANCE',
 ])
 
-export const QUEUEABLE_OPERATIONS: QueueOperation[] = ['CUSTOMER_CREATE', 'RECEIVING_CREATE']
+export const QUEUEABLE_OPERATIONS: QueueOperation[] = ['CUSTOMER_CREATE', 'RECEIVING_CREATE', 'DEPOT_COUNT']
 
 export function isQueueableOperation(op: QueueOperation): boolean {
   return QUEUEABLE_OPERATIONS.includes(op)
@@ -26,6 +26,8 @@ export function operationLabel(op: QueueOperation): string {
       return 'Create customer'
     case 'RECEIVING_CREATE':
       return 'Create receiving'
+    case 'DEPOT_COUNT':
+      return 'Carton count'
     default:
       return op
   }

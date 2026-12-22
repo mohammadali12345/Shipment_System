@@ -8,6 +8,7 @@ import { parsePagination } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import { AppError } from '../utils/errors.js'
 import { normalizeMoneyString } from '../utils/moneyString.js'
+import { driverMoneyHistory } from '../services/finance/driverHistory.js'
 import * as driverFinance from '../services/finance/driverFinance.js'
 
 function zMoney() {
@@ -32,6 +33,18 @@ export async function driverMoneyRoutes(app: FastifyInstance) {
     const driverId = request.authUser!.driverId
     if (!driverId) throw new AppError('FORBIDDEN', 'Your login is not linked to a driver.', 403)
     return serialize(await driverFinance.getDriverMoneyOverview(app.prisma, driverId))
+  })
+
+  /** Everything that happened to the driver's money, newest first, and the totals. */
+  const historyLimit = z.object({ limit: z.coerce.number().int().min(1).max(2000).default(100) })
+  app.get('/drivers/me/money/history', { preHandler: [app.authenticate, requirePermission('deliveries:read')] }, async (request) => {
+    const driverId = request.authUser!.driverId
+    if (!driverId) throw new AppError('FORBIDDEN', 'Your login is not linked to a driver.', 403)
+    return serialize(await driverMoneyHistory(app.prisma, driverId, historyLimit.parse(request.query).limit))
+  })
+  app.get('/drivers/:id/money/history', { preHandler: [app.authenticate, requirePermission('handovers:read')] }, async (request) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
+    return serialize(await driverMoneyHistory(app.prisma, id, historyLimit.parse(request.query).limit))
   })
 
   app.get('/drivers/:id/money', { preHandler: [app.authenticate, requirePermission('handovers:read')] }, async (request) => {

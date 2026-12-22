@@ -75,7 +75,7 @@ export function HandOverPage() {
   const [historyFrom, setHistoryFrom] = useState('')
   const [historyTo, setHistoryTo] = useState('')
   const PAGE_SIZE = 25
-  const history = useHandovers({ page: historyPage, pageSize: PAGE_SIZE, driverId: historyDriver || undefined })
+  const history = useHandovers({ page: historyPage, pageSize: PAGE_SIZE, driverId: historyDriver || undefined, from: historyFrom || undefined, to: historyTo || undefined })
 
   const [handoverFor, setHandoverFor] = useState<DriverMoneyOverviewRow | null>(null)
   const [cashLeg, setCashLeg] = useState<{ kind: CashLegKind; row: DriverMoneyOverviewRow } | null>(null)
@@ -281,12 +281,8 @@ export function HandOverPage() {
         {history.isLoading && !history.data ? (
           <TableSkeleton rows={5} cols={7} />
         ) : (() => {
-          const allRows = history.data?.data ?? []
-          const filtered = allRows.filter((h) => {
-            if (historyFrom && h.handedOverAt < historyFrom) return false
-            if (historyTo && h.handedOverAt.slice(0, 10) > historyTo) return false
-            return true
-          })
+          // The dates are filtered by the server, over the whole history (Beirut days).
+          const filtered = history.data?.data ?? []
           if (filtered.length === 0) {
             return <EmptyState icon={HandCoins} title="No hand overs" message="No hand overs match the selected filters." />
           }

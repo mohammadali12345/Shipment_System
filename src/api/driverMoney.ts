@@ -23,6 +23,33 @@ export interface DriverMoneyOverviewRow {
   lastHandover: { handedOverAt: string; handoverNumber: string } | null
 }
 
+/** One thing that happened to a driver's money. */
+export interface DriverMoneyEvent {
+  id: string
+  at: string
+  kind: 'COLLECTION' | 'HANDOVER' | 'EARNING' | 'EARNING_PAID' | 'ADVANCE_GIVEN' | 'ADVANCE_REPAID' | 'SHORTAGE' | 'SHORTAGE_CLEARED' | 'CASH_CHANGE'
+  number: string | null
+  amount: string
+  currency: string
+  /** Reversed by the office: shown, never counted. */
+  reversed: boolean
+  method?: string
+  shortage?: string
+  stillHolding?: string
+  customer?: { id: string; name: string; code: string } | null
+  shipmentNumber?: string | null
+  deliveryId?: string | null
+  by?: string | null
+}
+
+type Totals = Array<{ code: string; amount: string }>
+export interface DriverMoneyHistory {
+  /** All time, not only the rows shown. */
+  totals: { collections: number; collected: Totals; collectedToday: Totals; handedOver: Totals; earned: Totals; toCollect: Totals; leftAfterDelivery: Totals }
+  data: DriverMoneyEvent[]
+  hasMore: boolean
+}
+
 export interface HandoverRecord {
   id: string
   handoverNumber: string
@@ -84,12 +111,16 @@ export const driverMoneyApi = {
 
   mine: (signal?: AbortSignal) => apiRequest<DriverMoney>('/drivers/me/money', { signal }),
 
+  /** `driverId` left out: the signed-in driver. */
+  history: (driverId: string | undefined, limit: number, signal?: AbortSignal) =>
+    apiRequest<DriverMoneyHistory>(`/drivers/${driverId ?? 'me'}/money/history${buildQuery({ limit })}`, { signal }),
+
   forDriver: (driverId: string, signal?: AbortSignal) =>
     apiRequest<DriverMoney>(`/drivers/${driverId}/money`, { signal }),
 
-  handovers: (params: { page?: number; pageSize?: number; driverId?: string } = {}, signal?: AbortSignal) =>
+  handovers: (params: { page?: number; pageSize?: number; driverId?: string; from?: string; to?: string } = {}, signal?: AbortSignal) =>
     apiRequest<PaginatedResponse<HandoverRecord>>(
-      `/handovers${buildQuery({ page: params.page, pageSize: params.pageSize, driverId: params.driverId })}`,
+      `/handovers${buildQuery({ page: params.page, pageSize: params.pageSize, driverId: params.driverId, from: params.from, to: params.to })}`,
       { signal },
     ),
 

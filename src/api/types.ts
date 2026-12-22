@@ -523,6 +523,10 @@ export interface ApiDeliveryListItem {
   goods?: { withDriver: boolean; pickUpAtDepot: boolean; count: number; cartons: number[] } | null
   notes?: string | null
   createdAt: string
+  assignedAt?: string | null
+  outForDeliveryAt?: string | null
+  deliveredAt?: string | null
+  failedAt?: string | null
   customer?: { id: string; code: string; name: string; phone: string; secondaryPhone?: string | null; address?: string | null; locationNotes?: string | null }
   driver?: { id: string; code: string; name: string; phone?: string; status?: string } | null
   plannedDriver?: { id: string; name: string } | null
@@ -552,6 +556,10 @@ export interface ApiCollectionView {
   goodsLeft: string
   fullAmount: string
   toCollectNow: string
+  /** Goods money already taken at this door. */
+  goodsCollected?: string
+  /** All money taken on this delivery. */
+  collectedTotal?: string
   partialAllowed: boolean
   mustCollectBeforeDelivered: boolean
   reason: string | null
@@ -562,6 +570,8 @@ export interface ApiDriverCard {
   total: string
   alreadyPaid: string
   toCollect: string
+  /** All money taken from the customer on this delivery. */
+  collected: string
   partialAllowed: boolean
   mustCollect: boolean
   instruction: CollectionInstruction | null
@@ -569,7 +579,15 @@ export interface ApiDriverCard {
 }
 
 export type ApiDeliveryDetail = ApiDeliveryListItem & {
-  collections?: ApiCollectionListItem[]
+  collections?: Array<ApiCollectionListItem & {
+    createdBy?: { id?: string; name: string } | null
+    /** What the payment was for. */
+    forShipping?: string
+    forGoods?: string
+    advance?: string
+    receivedInto?: { kind: 'CASHBOX' | 'DRIVER'; name: string | null }
+  }>
+  batchLines?: Array<{ id: string; cartons: number[]; returnedAt: string | null; batch: { batchNumber: string; handedOverAt: string | null; driver: { id: string; name: string } | null } }>
 }
 
 export interface DriverListSummary {
@@ -610,6 +628,9 @@ export interface ApiDriverDetail extends ApiDriverListItem {
     completedToday: number
     collectedByCurrency: Array<{ code: string; amount: string }>
     toCollectByCurrency: Array<{ code: string; amount: string }>
+    /** Delivered goods whose money is not all collected. */
+    leftAfterDeliveryByCurrency: Array<{ code: string; amount: string }>
+    totalDeliveries: number
     accountBalance: {
       currency: ApiCurrency
       balance: string

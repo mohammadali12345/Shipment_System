@@ -124,14 +124,29 @@ async function assertArrived(tx: Tx, loadId: string) {
 /** The depot counts one shipment's cartons. Re-counting replaces the figures (every count is in the audit log). */
 export async function checkShipmentCartons(
   prisma: PrismaClient,
-  input: { shipmentId: string; receivedParcels: number; damagedParcels?: number; note?: string; actorId: string },
+  input: {
+    shipmentId: string
+    receivedParcels: number
+    damagedParcels?: number
+    /** Which carton numbers were ticked. Left out when only the number was typed. */
+    cartons?: number[]
+    /** When the cartons were counted, for a count made with no connection and sent later. */
+    countedAt?: Date
+    note?: string
+    actorId: string
+  },
 ) {
   const received = Math.floor(input.receivedParcels)
   const damagedCount = Math.floor(input.damagedParcels ?? 0)
   if (received < 0 || damagedCount < 0) throw new AppError('INVALID_COUNT', 'Counts cannot be negative.', 422)
   if (damagedCount > received) throw new AppError('INVALID_COUNT', 'Damaged cartons cannot be more than the cartons received.', 422)
+  const ticked = input.cartons ? [...new Set(input.cartons)].sort((a, b) => a - b) : []
+  if (input.cartons && ticked.length !== received) throw new AppError('INVALID_COUNT', `${ticked.length} carton number(s) ticked but ${received} counted.`, 422)
+  const now = new Date()
+  // A device clock that runs ahead never puts a count in the future.
+  const countedAt = input.countedAt && input.countedAt < now ? input.countedAt : now
   return prisma.$transaction(async (tx) => {
-    const shipment = await tx.shipment.findUnique({ where: { id: input.shipmentId }, select: { id: true, shipmentNumber: true, parcels: true, loadId: true, packageBagNumber: true } })
+    const shipment = await tx.shipment.findUnique({ where: { id: input.shipmentId }, select: { id: true, shipmentNumber: true, loadId: true, packageBagNumber: true, ...cartonSource } })
     if (!shipment) throw new AppError('SHIPMENT_NOT_FOUND', 'Shipment not found.', 404)
     if (!shipment.loadId) throw new AppError('NOT_ON_A_LOAD', 'This shipment is not on a load.', 422)
     await lockRow(tx, 'loads', shipment.loadId)
@@ -140,12 +155,19 @@ export async function checkShipmentCartons(
     if (received > shipment.parcels) {
       throw new AppError('MORE_THAN_EXPECTED', `Shipment ${shipment.shipmentNumber} expects ${shipment.parcels} carton(s). Record the extra carton(s) as an unexpected item instead.`, 422)
     }
+    const { from, to } = cartonRange(shipment)
+    if (ticked.some((c) => c < from || c > to)) throw new AppError('INVALID_COUNT', `The cartons of ${shipment.shipmentNumber} are #${from}–#${to}.`, 422)
     const status = statusOf(shipment.parcels, received, damagedCount)
     const before = await tx.depotCheck.findUnique({ where: { shipmentId: shipment.id } })
+    // Counted offline and sent later: a newer count by someone else is never overwritten by the old one.
+    if (input.countedAt && before && before.checkedAt > countedAt) {
+      throw new AppError('COUNTED_SINCE', `${shipment.shipmentNumber} was counted again after this count (${before.receivedParcels} of ${shipment.parcels}). The newer count is kept; check the cartons again if it is wrong.`, 409)
+    }
+    const figures = { expectedParcels: shipment.parcels, receivedParcels: received, damagedParcels: damagedCount, receivedCartons: ticked, status, note: input.note?.trim() || null, checkedById: input.actorId, checkedAt: countedAt }
     const row = await tx.depotCheck.upsert({
       where: { shipmentId: shipment.id },
-      create: { shipmentId: shipment.id, loadId: shipment.loadId, expectedParcels: shipment.parcels, receivedParcels: received, damagedParcels: damagedCount, status, note: input.note?.trim() || null, checkedById: input.actorId },
-      update: { expectedParcels: shipment.parcels, receivedParcels: received, damagedParcels: damagedCount, status, note: input.note?.trim() || null, checkedById: input.actorId, checkedAt: new Date() },
+      create: { shipmentId: shipment.id, loadId: shipment.loadId, ...figures },
+      update: figures,
     })
     // A missing or damaged result opens a discrepancy (once per shipment and kind) for the supervisor.
     const kinds: DepotIssueKind[] = []
@@ -160,7 +182,7 @@ export async function checkShipmentCartons(
         await tx.depotIssue.create({ data: { issueNumber, loadId: shipment.loadId, shipmentId: shipment.id, kind, parcels, reference: shipment.packageBagNumber, description: kind === 'MISSING' ? `${parcels} of ${shipment.parcels} carton(s) of ${shipment.shipmentNumber} not found` : `${parcels} carton(s) of ${shipment.shipmentNumber} damaged`, reportedById: input.actorId } })
       }
     }
-    await writeAudit(tx, { userId: input.actorId, action: 'UPDATE', entityType: 'DepotCheck', entityId: row.id, beforeJson: before ? { received: before.receivedParcels, damaged: before.damagedParcels, status: before.status } : undefined, afterJson: { shipmentId: shipment.id, expected: shipment.parcels, received, damaged: damagedCount, status, note: row.note } })
+    await writeAudit(tx, { userId: input.actorId, action: 'UPDATE', entityType: 'DepotCheck', entityId: row.id, beforeJson: before ? { received: before.receivedParcels, damaged: before.damagedParcels, status: before.status } : undefined, afterJson: { shipmentId: shipment.id, expected: shipment.parcels, received, damaged: damagedCount, ...(ticked.length ? { cartons: ticked } : {}), status, note: row.note } })
     return row
   })
 }

@@ -5,7 +5,7 @@ import { ChevronDown, Copy, MessageCircle, PackageCheck, PackageX, Printer, Truc
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
-import { opsApi, type DriverBoardDelivery, type DriverBoardRow } from '../../api/operationsFlow'
+import { opsApi, type CustomerBalance, type DriverBoardDelivery, type DriverBoardRow } from '../../api/operationsFlow'
 import { documentsApi } from '../../api/documents'
 import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
@@ -19,12 +19,13 @@ import { TableSkeleton } from '../../components/ui/Skeleton'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { apiDeliveryStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
+import { byCustomer, totalMoney, totalWeight } from '../../lib/byCustomer'
 import { formatCartons, parseCartons, rangeLabel } from '../../lib/cartons'
 import { driverListMessage, whatsAppNumber } from '../../lib/driverMessage'
 import { buildWhatsAppChatUrl } from '../../lib/whatsappShare'
-import { formatDate, formatDateTime, formatMoney } from '../../lib/formatters'
+import { formatDate, formatDateTime, formatMoney, formatWeight } from '../../lib/formatters'
 import { DeliverySteps } from './DeliverySteps'
-import { CollectAmount, CustomerContact, CustomerNames, useDepotRefresh } from './depotShared'
+import { BalanceText, CollectAmount, CustomerContact, CustomerFacts, CustomerNames, useDepotRefresh } from './depotShared'
 import { ReceiveBackModal } from './ReturnsTab'
 
 const atDepot = (d: DriverBoardDelivery) => Boolean(d.driverId) && !d.goodsHandedOverAt && ['ASSIGNED', 'DELAYED', 'RESCHEDULED'].includes(d.deliveryStatus)
@@ -35,6 +36,18 @@ const toggled = (set: Set<string>, id: string) => {
   const next = new Set(set)
   if (!next.delete(id)) next.add(id)
   return next
+}
+
+const withAll = (set: Set<string>, rows: Array<{ id: string }>, on: boolean) => {
+  const next = new Set(set)
+  for (const r of rows) if (on) next.add(r.id); else next.delete(r.id)
+  return next
+}
+
+/** A delivery going to another address or phone than the customer's first one says so. */
+function OtherAddress({ d, first }: { d: DriverBoardDelivery; first: DriverBoardDelivery }) {
+  const other = [d.deliveryAddressSnapshot !== first.deliveryAddressSnapshot ? d.deliveryAddressSnapshot : null, d.customerPhoneSnapshot !== first.customerPhoneSnapshot ? d.customerPhoneSnapshot : null].filter(Boolean)
+  return other.length ? <b className="block">To: {other.join(' · ')}</b> : null
 }
 
 /** Drivers, their customers with addresses and carton numbers, prepared batches and the handover itself. */
@@ -57,28 +70,29 @@ export function DriversTab() {
     <div className="flex flex-col gap-4">
       <SearchInput value={q} onChange={setQ} placeholder="Driver, area, customer, code or shipment…" />
       {/* The customers just given to a driver stay selected and his card opens, ready for the handover. */}
-      <WaitingForDriver rows={waiting} more={data.waitingTotal - data.waiting.length} onAssigned={(ids, driverId) => { setPicked(new Set(ids)); setOpen((p) => ({ ...p, [driverId]: true })); setQ('') }} />
+      <WaitingForDriver balances={data.balances} rows={waiting} more={data.waitingTotal - data.waiting.length} onAssigned={(ids, driverId) => { setPicked(new Set(ids)); setOpen((p) => ({ ...p, [driverId]: true })); setQ('') }} />
       {rows.length === 0 ? <EmptyState icon={Users} title={s ? 'No matches' : 'No drivers'} message={s ? `Nothing matches “${q}”.` : 'Add drivers on the Drivers page.'} /> : null}
       {rows.map((r) => (
-        <DriverCard key={r.driver.id} row={r} picked={picked} setPicked={setPicked} open={open[r.driver.id] ?? (Boolean(s) || r.assigned.length > 0)} onToggle={(v) => setOpen((p) => ({ ...p, [r.driver.id]: v }))} />
+        <DriverCard key={r.driver.id} balances={data.balances} row={r} picked={picked} setPicked={setPicked} open={open[r.driver.id] ?? (Boolean(s) || r.assigned.length > 0)} onToggle={(v) => setOpen((p) => ({ ...p, [r.driver.id]: v }))} />
       ))}
     </div>
   )
 }
 
 /** Customers whose goods are ready and have no driver yet: tick them and give them to a driver in one step. */
-function WaitingForDriver({ rows, more, onAssigned }: { rows: DriverBoardDelivery[]; more: number; onAssigned: (deliveryIds: string[], driverId: string) => void }) {
+function WaitingForDriver({ balances, rows, more, onAssigned }: { balances: Record<string, CustomerBalance[]>; rows: DriverBoardDelivery[]; more: number; onAssigned: (deliveryIds: string[], driverId: string) => void }) {
   const { can } = useAuth()
   const refresh = useDepotRefresh()
   const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [assigning, setAssigning] = useState<string[] | null>(null)
   const chosen = rows.filter((d) => ticked.has(d.id))
   const canAssign = can('deliveries:assign')
+  const customers = byCustomer(rows)
   if (!rows.length) return null
   return (
     <section className="ui-card border-l-4 border-l-[var(--color-brand-primary)] p-4" aria-label="Waiting for a driver">
       <header className="flex flex-wrap items-center gap-3">
-        <h2 className="flex-1 font-semibold">Waiting for a driver ({rows.length})</h2>
+        <h2 className="flex-1 font-semibold">Waiting for a driver ({customers.length} customer{customers.length === 1 ? '' : 's'})</h2>
         {canAssign ? (
           <>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={chosen.length === rows.length} onChange={(e) => setTicked(new Set(e.target.checked ? rows.map((d) => d.id) : []))} />Select all</label>
@@ -87,15 +101,23 @@ function WaitingForDriver({ rows, more, onAssigned }: { rows: DriverBoardDeliver
         ) : null}
       </header>
       <ul className="mt-2 flex max-h-[380px] flex-col divide-y divide-[var(--color-border)] overflow-y-auto">
-        {rows.map((d) => (
-          <li key={d.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-            {canAssign ? <input type="checkbox" aria-label={`Select ${customerLabel(d.customer)}, ${d.shipment.shipmentNumber}`} checked={ticked.has(d.id)} onChange={() => setTicked((p) => toggled(p, d.id))} /> : null}
-            <div className="min-w-[220px] flex-1">
-              <CustomerContact customer={d.customer} phone={d.customerPhoneSnapshot} address={d.deliveryAddressSnapshot} />
-              <div className="text-xs text-[var(--color-text-muted)]"><Link className="hover:underline" to={`/shipments/${d.shipment.id}`}>{d.shipment.shipmentNumber}</Link> · {d.shipment.parcels} carton(s) {rangeLabel(d.shipment.cartons)}</div>
+        {customers.map(({ customer, rows: goods }) => (
+          <li key={customer.id} className="flex flex-col gap-2 py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3">
+              {canAssign ? <input type="checkbox" aria-label={`Select ${customerLabel(customer)}`} checked={goods.every((d) => ticked.has(d.id))} onChange={(e) => setTicked((p) => withAll(p, goods, e.target.checked))} /> : null}
+              <div className="min-w-[220px] flex-1"><CustomerContact customer={customer} phone={goods[0].customerPhoneSnapshot} address={goods[0].deliveryAddressSnapshot} /></div>
+              <CustomerFacts cartons={goods.reduce((t, d) => t + d.shipment.parcels, 0)} weightKg={totalWeight(goods.map((d) => d.shipment.weightKg))} balances={balances[customer.id] ?? []} />
             </div>
-            <CollectAmount collection={d.collection} />
-            {d.notReady ? <span className="flex items-center gap-1 text-xs text-[var(--color-danger-text)]"><PackageX className="size-4" aria-hidden />{d.notReady}</span> : null}
+            <ul className="flex flex-col gap-1 pl-6">
+              {goods.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center gap-3">
+                  {canAssign && goods.length > 1 ? <input type="checkbox" aria-label={`Select ${customerLabel(customer)}, ${d.shipment.shipmentNumber}`} checked={ticked.has(d.id)} onChange={() => setTicked((p) => toggled(p, d.id))} /> : null}
+                  <span className="min-w-[200px] flex-1 text-xs text-[var(--color-text-muted)]"><Link className="hover:underline" to={`/shipments/${d.shipment.id}`}>{d.shipment.shipmentNumber}</Link> · {d.shipment.parcels} carton(s) {rangeLabel(d.shipment.cartons)} · {formatWeight(d.shipment.weightKg)}<OtherAddress d={d} first={goods[0]} /></span>
+                  <CollectAmount collection={d.collection} />
+                  {d.notReady ? <span className="flex items-center gap-1 text-xs text-[var(--color-danger-text)]"><PackageX className="size-4" aria-hidden />{d.notReady}</span> : null}
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ul>
@@ -107,7 +129,7 @@ function WaitingForDriver({ rows, more, onAssigned }: { rows: DriverBoardDeliver
 
 type AssignState = { deliveryIds: string[]; shipmentIds?: string[]; mode: 'assign' | 'plan'; plannedDriverId?: string }
 
-function DriverCard({ row: r, picked, setPicked, open, onToggle }: { row: DriverBoardRow; picked: Set<string>; setPicked: Dispatch<SetStateAction<Set<string>>>; open: boolean; onToggle: (open: boolean) => void }) {
+function DriverCard({ balances, row: r, picked, setPicked, open, onToggle }: { balances: Record<string, CustomerBalance[]>; row: DriverBoardRow; picked: Set<string>; setPicked: Dispatch<SetStateAction<Set<string>>>; open: boolean; onToggle: (open: boolean) => void }) {
   const { can } = useAuth()
   const refresh = useDepotRefresh()
   const { run, loading } = useAsyncAction()
@@ -126,6 +148,11 @@ function DriverCard({ row: r, picked, setPicked, open, onToggle }: { row: Driver
   const idle = r.assigned.length + r.planned.length + r.beforeArrival.length === 0
   const plannedReady = r.planned.filter((d) => !d.load || ['READY_FOR_DELIVERY', 'CLOSED'].includes(d.load.status))
   const jobs = r.assigned.filter((d) => ['ASSIGNED', 'DELAYED', 'RESCHEDULED', 'OUT_FOR_DELIVERY'].includes(d.deliveryStatus))
+  // Each customer once, with everything this driver has for them.
+  const customers = byCustomer([
+    ...[...r.assigned, ...r.planned].map((d) => ({ customer: d.customer, parcels: d.shipment.parcels, weightKg: d.shipment.weightKg, job: d, before: null })),
+    ...r.beforeArrival.map((b) => ({ customer: b.customer, parcels: b.parcels, weightKg: b.weightKg, job: null, before: b })),
+  ])
   const names = [...new Map([...r.assigned, ...r.planned, ...r.beforeArrival].map((d) => [d.customer.id, d.customer])).values()]
   const copyList = () => navigator.clipboard.writeText(driverListMessage(r.driver.name, jobs)).then(() => showToast('Customer list copied.', 'success'), () => showToast('The list could not be copied.', 'error'))
   const prepare = () => run(() => opsApi.prepareBatch(chosen.map((d) => d.id)), `Batch prepared for ${r.driver.name}.`).then(() => { setPicked(new Set()); refresh() }).catch(() => undefined)
@@ -191,16 +218,28 @@ function DriverCard({ row: r, picked, setPicked, open, onToggle }: { row: Driver
           ) : null}
 
           <ul className="flex flex-col divide-y divide-[var(--color-border)]">
-            {[...r.assigned, ...r.planned].map((d) => {
+            {customers.map(({ customer, rows: goods }) => {
+              const jobsHere = goods.flatMap((g) => (g.job ? [g.job] : []))
+              const pickable = jobsHere.filter((d) => selectable.includes(d))
+              const due = totalMoney(jobsHere.map((d) => d.collection))
+              return (
+              <li key={customer.id} className="flex flex-col gap-2 py-3">
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  {canWrite && pickable.length ? <input type="checkbox" aria-label={`Select ${customerLabel(customer)}`} checked={pickable.every((d) => picked.has(d.id))} onChange={(e) => setPicked((p) => withAll(p, pickable, e.target.checked))} /> : <span className="w-[13px]" />}
+                  <div className="min-w-[240px] flex-1"><CustomerContact customer={customer} phone={jobsHere[0]?.customerPhoneSnapshot} address={jobsHere[0]?.deliveryAddressSnapshot} /></div>
+                  <CustomerFacts cartons={goods.reduce((t, g) => t + g.parcels, 0)} weightKg={totalWeight(goods.map((g) => g.weightKg))} balances={balances[customer.id] ?? []} />
+                  {jobsHere.length > 1 && due.length ? <span className="text-sm font-semibold tabular-nums">Collect {due.map((m) => formatMoney(m.amount, m.currency)).join(' + ')}</span> : null}
+                </div>
+                <ul className="flex flex-col pl-6">
+            {jobsHere.map((d) => {
               const loadReady = !d.load || ['READY_FOR_DELIVERY', 'CLOSED'].includes(d.load.status)
               return (
-                <li key={d.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                  {canWrite && selectable.includes(d) ? <input type="checkbox" aria-label={`Select ${customerLabel(d.customer)}, ${d.deliveryNumber}`} checked={picked.has(d.id)} onChange={() => setPicked((p) => toggled(p, d.id))} /> : <span className="w-[13px]" />}
+                <li key={d.id} className="flex flex-wrap items-center gap-3 py-1.5 text-sm">
+                  {canWrite && jobsHere.length > 1 && selectable.includes(d) ? <input type="checkbox" aria-label={`Select ${customerLabel(d.customer)}, ${d.deliveryNumber}`} checked={picked.has(d.id)} onChange={() => setPicked((p) => toggled(p, d.id))} /> : null}
                   <div className="min-w-[240px] flex-1">
-                    <CustomerContact customer={d.customer} phone={d.customerPhoneSnapshot} address={d.deliveryAddressSnapshot} />
                     <div className="text-xs text-[var(--color-text-muted)]">
-                      {d.deliveryNumber} · <Link className="hover:underline" to={`/shipments/${d.shipment.id}`}>{d.shipment.shipmentNumber}</Link> · {d.shipment.parcels} carton(s) {d.handedOver?.cartons.length ? `#${formatCartons(d.handedOver.cartons)} handed over` : rangeLabel(d.shipment.cartons)}
-                      {d.shipment.packageBagNumber ? ` · bag ${d.shipment.packageBagNumber}` : ''}{d.plannedDeliveryDate ? ` · planned ${formatDate(d.plannedDeliveryDate)}` : ''}{d.rescheduledFor ? ` · moved to ${formatDate(d.rescheduledFor)}` : ''}
+                      {d.deliveryNumber} · <Link className="hover:underline" to={`/shipments/${d.shipment.id}`}>{d.shipment.shipmentNumber}</Link> · {d.shipment.parcels} carton(s) {d.handedOver?.cartons.length ? `#${formatCartons(d.handedOver.cartons)} handed over` : rangeLabel(d.shipment.cartons)} · {formatWeight(d.shipment.weightKg)}
+                      {d.shipment.packageBagNumber ? ` · bag ${d.shipment.packageBagNumber}` : ''}{d.plannedDeliveryDate ? ` · planned ${formatDate(d.plannedDeliveryDate)}` : ''}{d.rescheduledFor ? ` · moved to ${formatDate(d.rescheduledFor)}` : ''}<OtherAddress d={d} first={jobsHere[0]} />
                     </div>
                   </div>
                   <CollectAmount collection={d.collection} />
@@ -212,13 +251,11 @@ function DriverCard({ row: r, picked, setPicked, open, onToggle }: { row: Driver
                 </li>
               )
             })}
-            {r.beforeArrival.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                <span className="w-[13px]" />
+            {goods.flatMap((g) => (g.before ? [g.before] : [])).map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-3 py-1.5 text-sm">
                 <div className="min-w-[240px] flex-1">
-                  <CustomerContact customer={b.customer} />
                   <div className="text-xs text-[var(--color-text-muted)]">
-                    <Link className="hover:underline" to={`/shipments/${b.id}`}>{b.shipmentNumber}</Link> · {b.parcels} carton(s) {rangeLabel(b.cartons)}
+                    <Link className="hover:underline" to={`/shipments/${b.id}`}>{b.shipmentNumber}</Link> · {b.parcels} carton(s) {rangeLabel(b.cartons)} · {formatWeight(b.weightKg)}
                     {b.load ? <> · <Link className="hover:underline" to={`/loads/${b.load.id}`}>{b.load.loadNumber}</Link>{b.load.estimatedArrivalDate ? `, expected ${formatDate(b.load.estimatedArrivalDate)}` : ''}</> : null}
                   </div>
                 </div>
@@ -226,11 +263,15 @@ function DriverCard({ row: r, picked, setPicked, open, onToggle }: { row: Driver
                 {canAssign ? <Button size="sm" variant="ghost" onClick={() => setAssign({ deliveryIds: [], shipmentIds: [b.id], mode: 'plan' })}>Change plan</Button> : null}
               </li>
             ))}
+                </ul>
+              </li>
+              )
+            })}
           </ul>
         </div>
       ) : null}
 
-      {handover ? <HandoverModal driverName={r.driver.name} {...handover} onClose={() => setHandover(null)} onDone={() => { setHandover(null); setPicked(new Set()); refresh() }} /> : null}
+      {handover ? <HandoverModal balances={balances} driverName={r.driver.name} {...handover} onClose={() => setHandover(null)} onDone={() => { setHandover(null); setPicked(new Set()); refresh() }} /> : null}
       {back ? <ReceiveBackModal delivery={back} onClose={() => setBack(null)} onDone={() => { setBack(null); refresh() }} /> : null}
       {assign ? <AssignDriverModal open {...assign} onClose={() => setAssign(null)} onAssigned={() => { if (assign.mode === 'assign') setPicked(new Set(assign.deliveryIds)); refresh() }} /> : null}
     </section>
@@ -248,12 +289,13 @@ function GoodsState({ d, loadReady }: { d: DriverBoardDelivery; loadReady: boole
 }
 
 /** The depot ticks each customer's cartons as the driver takes them. What is not ticked stays at the depot. */
-function HandoverModal({ driverName, deliveries, batch, onClose, onDone }: { driverName: string; deliveries: DriverBoardDelivery[]; batch?: { id: string; batchNumber: string }; onClose: () => void; onDone: () => void }) {
+function HandoverModal({ balances, driverName, deliveries, batch, onClose, onDone }: { balances: Record<string, CustomerBalance[]>; driverName: string; deliveries: DriverBoardDelivery[]; batch?: { id: string; batchNumber: string }; onClose: () => void; onDone: () => void }) {
   const { run, loading } = useAsyncAction()
-  // All cartons here: the numbers are known. Some missing: the depot types the numbers that are really leaving.
+  // The numbers are known when all cartons are here or the depot ticked which ones are; otherwise they are typed.
   const [text, setText] = useState<Record<string, string>>(() => Object.fromEntries(deliveries.map((d) => {
     const { from, to } = d.shipment.cartons
-    return [d.id, d.cartonsAtDepot !== d.shipment.parcels ? '' : from === to ? `${from}` : `${from}-${to}`]
+    const counted = d.shipment.depotCheck?.receivedCartons ?? []
+    return [d.id, d.cartonsAtDepot !== d.shipment.parcels ? (counted.length === d.cartonsAtDepot ? formatCartons(counted) : '') : from === to ? `${from}` : `${from}-${to}`]
   })))
   const [ticked, setTicked] = useState<Set<string>>(new Set())
   const rows = deliveries.map((d) => {
@@ -273,15 +315,22 @@ function HandoverModal({ driverName, deliveries, batch, onClose, onDone }: { dri
       footer={<div className="flex items-center justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={!items.length || loading} onClick={save}>Hand over {total} carton(s)</Button></div>}>
       {can.length > 1 ? (
         <label className="flex items-center gap-2 border-b border-[var(--color-border)] pb-2 text-sm font-semibold">
-          <input type="checkbox" checked={items.length === can.length} onChange={(e) => setTicked(new Set(e.target.checked ? can.map((r) => r.d.id) : []))} />The driver has all of these ({can.length} customers' goods)
+          <input type="checkbox" checked={items.length === can.length} onChange={(e) => setTicked(new Set(e.target.checked ? can.map((r) => r.d.id) : []))} />The driver has all of these ({byCustomer(can.map((r) => r.d)).length} customers, {can.reduce((t, r) => t + r.cartons.length, 0)} cartons)
         </label>
       ) : null}
       <ul className="flex flex-col divide-y divide-[var(--color-border)]">
-        {rows.map(({ d, problem }) => (
-          <li key={d.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+        {byCustomer(rows.map((r) => ({ ...r, customer: r.d.customer }))).map(({ customer, rows: goods }) => (
+          <li key={customer.id} className="py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+              <b><CustomerText customer={customer} /></b>
+              <span className="text-xs tabular-nums">{goods.reduce((t, g) => t + g.d.cartonsAtDepot, 0)} carton(s) · {formatWeight(totalWeight(goods.map((g) => g.d.shipment.weightKg)))} · <BalanceText balances={balances[customer.id] ?? []} /></span>
+            </div>
+            <ul>
+        {goods.map(({ d, problem }) => (
+          <li key={d.id} className="flex flex-wrap items-center gap-3 py-1.5 text-sm">
             <input type="checkbox" aria-label={`Confirm cartons of ${customerLabel(d.customer)}, ${d.shipment.shipmentNumber}`} disabled={Boolean(problem)} checked={ticked.has(d.id) && !problem} onChange={() => setTicked((p) => toggled(p, d.id))} />
             <div className="min-w-[180px] flex-1">
-              <b><CustomerText customer={d.customer} /></b> <span className="text-xs text-[var(--color-text-muted)]">{d.shipment.shipmentNumber}</span>
+              <span className="text-xs text-[var(--color-text-muted)]">{d.shipment.shipmentNumber}</span>
               <CollectAmount collection={d.collection} />
             </div>
             <label className="flex w-48 flex-col gap-1 text-xs">Carton numbers ({d.cartonsAtDepot} here)
@@ -292,6 +341,9 @@ function HandoverModal({ driverName, deliveries, batch, onClose, onDone }: { dri
                 }} />
               {problem ? <span className="text-[var(--color-danger-text)]">{problem}</span> : null}
             </label>
+          </li>
+        ))}
+            </ul>
           </li>
         ))}
       </ul>

@@ -43,6 +43,22 @@ export interface DepotLoadSummary {
   customers?: Array<{ id: string; name: string; code: string; parcels: number }>
 }
 
+/** What a customer owes (positive) or has in credit (negative), per currency. Empty = settled. */
+export interface CustomerBalance { currency: string; balance: string }
+
+/** The depot's count of one shipment. */
+export interface DepotCheck {
+  status: DepotCheckStatus
+  receivedParcels: number
+  damagedParcels: number
+  /** The carton numbers that were ticked. Empty when only the number was typed. */
+  receivedCartons: number[]
+  note?: string | null
+  checkedAt: string
+  /** Saved on this device, not sent yet. */
+  unsent?: boolean
+}
+
 export interface CartonRange { from: number; to: number; customerNumbers: boolean }
 export interface DepotCustomer {
   id: string
@@ -68,7 +84,7 @@ export interface DepotShipmentRow {
   cartons: CartonRange
   plannedDriver: { id: string; name: string } | null
   customer: DepotCustomer & { areaId: string | null }
-  depotCheck: { status: DepotCheckStatus; expectedParcels: number; receivedParcels: number; damagedParcels: number; note?: string | null; checkedAt: string; checkedBy: string | null } | null
+  depotCheck: (DepotCheck & { expectedParcels: number; checkedBy: string | null }) | null
   delivery?: { id: string; deliveryNumber: string | null; deliveryStatus: string; driver: { id: string; name: string } | null; plannedDriver: { id: string; name: string } | null; goodsHandedOverAt: string | null } | null
 }
 
@@ -95,6 +111,8 @@ export interface DepotLoadDetail extends DepotLoadSummary {
   destination?: string | null
   verifiedBy: string | null
   shipments: DepotShipmentRow[]
+  /** By customer id. */
+  balances: Record<string, CustomerBalance[]>
   depotIssues: DepotIssue[]
   history: Array<{ id: string; at: string; by: string | null; text: string }>
 }
@@ -123,7 +141,7 @@ export interface DriverBoardDelivery {
   load: { id: string; loadNumber: string; status: string } | null
   driver: { id: string; name: string } | null
   customer: DepotCustomer
-  shipment: { id: string; shipmentNumber: string; parcels: number; packageBagNumber: string | null; description: string | null; cartons: CartonRange; depotCheck: { status: DepotCheckStatus; receivedParcels: number; damagedParcels: number } | null }
+  shipment: { id: string; shipmentNumber: string; parcels: number; packageBagNumber: string | null; description: string | null; weightKg: string; cartons: CartonRange; depotCheck: DepotCheck | null }
   cartonsAtDepot: number
   cartonsSent: number
   handedOver: { batchNumber: string | null; cartons: number[] } | null
@@ -136,20 +154,22 @@ export interface DriverBoardRow {
   driver: { id: string; name: string; phone: string | null; status: string; areas: string[] }
   assigned: DriverBoardDelivery[]
   planned: DriverBoardDelivery[]
-  beforeArrival: Array<{ id: string; shipmentNumber: string; parcels: number; plannedDeliveryDate: string | null; cartons: CartonRange; customer: DepotCustomer; load: { id: string; loadNumber: string; status: string; estimatedArrivalDate: string | null } | null }>
+  beforeArrival: Array<{ id: string; shipmentNumber: string; parcels: number; weightKg: string; plannedDeliveryDate: string | null; cartons: CartonRange; customer: DepotCustomer; load: { id: string; loadNumber: string; status: string; estimatedArrivalDate: string | null } | null }>
   batches: Array<{ id: string; batchNumber: string; note: string | null; preparedAt: string; preparedBy: string | null; deliveryIds: string[] }>
 }
 
 export interface DepotCustomerRow {
   customer: DepotCustomer
   parcels: number
+  weightKg: string
+  balances: CustomerBalance[]
   shipments: Array<{
     id: string; shipmentNumber: string; status: string; packageBagNumber: string | null; description: string | null; pieces: number; weightKg: string; parcels: number
     cartons: CartonRange
     goodsType: { name: string } | null
     plannedDriver: { id: string; name: string } | null
-    load: { id: string; loadNumber: string; method: string; status: string; estimatedArrivalDate: string | null } | null
-    depotCheck: { status: DepotCheckStatus; receivedParcels: number; damagedParcels: number } | null
+    load: { id: string; loadNumber: string; method: string; status: string; estimatedArrivalDate: string | null; arrivalProcessedAt: string | null; verifiedAt: string | null } | null
+    depotCheck: DepotCheck | null
     delivery: { id: string; deliveryNumber: string | null; deliveryStatus: string; goodsHandedOverAt: string | null; driver: { id: string; name: string } | null; plannedDriver: { id: string; name: string } | null; collection: DepotCollection } | null
   }>
 }
@@ -213,7 +233,7 @@ export interface GoodsCostAdjustment {
 export const opsApi = {
   depotLoads: (signal?: AbortSignal) => apiRequest<{ data: DepotLoadSummary[] }>('/depot/loads', { signal }),
   depotLoad: (loadId: string, signal?: AbortSignal) => apiRequest<DepotLoadDetail>(`/depot/loads/${loadId}`, { signal }),
-  checkShipment: (shipmentId: string, body: { receivedParcels: number; damagedParcels?: number; note?: string }) =>
+  checkShipment: (shipmentId: string, body: { receivedParcels: number; damagedParcels?: number; note?: string; cartons?: number[]; countedAt?: string }) =>
     apiRequest(`/depot/shipments/${shipmentId}/check`, { method: 'POST', body }),
   reportIssue: (loadId: string, body: { kind: DepotIssueKind; parcels?: number; reference?: string; shipmentId?: string; description: string }) =>
     apiRequest<DepotIssue>(`/depot/loads/${loadId}/issues`, { method: 'POST', body }),
@@ -221,7 +241,7 @@ export const opsApi = {
     apiRequest<DepotIssue>(`/depot/issues/${issueId}`, { method: 'POST', body }),
   completeVerification: (loadId: string) => apiRequest(`/depot/loads/${loadId}/complete`, { method: 'POST', body: {} }),
   reopenVerification: (loadId: string, reason: string) => apiRequest(`/depot/loads/${loadId}/reopen`, { method: 'POST', body: { reason } }),
-  driverBoard: (signal?: AbortSignal) => apiRequest<{ data: DriverBoardRow[]; waiting: DriverBoardDelivery[]; waitingTotal: number }>('/depot/driver-board', { signal }),
+  driverBoard: (signal?: AbortSignal) => apiRequest<{ data: DriverBoardRow[]; waiting: DriverBoardDelivery[]; waitingTotal: number; balances: Record<string, CustomerBalance[]> }>('/depot/driver-board', { signal }),
   handOver: (items: HandoverItem[]) => apiRequest<unknown[]>('/depot/handover', { method: 'POST', body: { items } }),
   returnToDepot: (deliveryId: string, body: { reason: string; condition: ReturnCondition; cartons: number }) => apiRequest(`/depot/deliveries/${deliveryId}/return`, { method: 'POST', body }),
   depotTasks: (signal?: AbortSignal) => apiRequest<{ data: DepotTask[] }>('/depot/tasks', { signal }),

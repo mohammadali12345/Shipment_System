@@ -3,6 +3,7 @@ import { collectionsApi, type RecordCollectionInput } from '../../api/collection
 import type { CollectionListParams } from '../../api/types'
 import { ONLINE_REQUIRED, assertOnlineForMutation } from '../../offline/requireOnline'
 import { queryKeys } from './keys'
+import { refreshMoney } from './refreshMoney'
 
 export function useCollections(filters: CollectionListParams = {}) {
   return useQuery({
@@ -19,14 +20,7 @@ export function useRecordCollection() {
       await assertOnlineForMutation(ONLINE_REQUIRED)
       return collectionsApi.record(input)
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['collections'] })
-      queryClient.invalidateQueries({ queryKey: ['deliveries'] })
-      queryClient.invalidateQueries({ queryKey: ['delivery'] })
-      queryClient.invalidateQueries({ queryKey: queryKeys.drivers.all })
-      queryClient.invalidateQueries({ queryKey: ['driver'] })
-      queryClient.invalidateQueries({ queryKey: ['customer'] })
-      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all })
-    },
+    // Also after an error: the payment may have been saved although the answer was lost.
+    onSettled: () => refreshMoney(queryClient),
   })
 }

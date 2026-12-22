@@ -186,14 +186,32 @@ export async function getDeliveryDetail(prisma: PrismaClient, id: string) {
       driver: true,
       area: true,
       currency: true,
-      shipment: true,
+      shipment: { include: { depotCheck: true } },
       load: true,
+      plannedDriver: { select: { id: true, name: true } },
+      batchLines: { where: { batch: { status: 'HANDED_OVER' } }, orderBy: { batch: { handedOverAt: 'desc' } }, include: { batch: { select: { batchNumber: true, handedOverAt: true, driver: { select: { id: true, name: true } } } } } },
       collections: { orderBy: { collectedAt: 'desc' }, include: { currency: true, createdBy: { select: { name: true } } } },
     },
   })
   if (!delivery) throw new AppError('DELIVERY_NOT_FOUND', 'Delivery not found.', 404)
+  // What each payment was for, and who is holding it: read from the ledger, never guessed.
+  const legs = await prisma.ledgerEntry.findMany({
+    where: { referenceType: 'COLLECTION', referenceId: { in: delivery.collections.map((c) => c.id) }, reversesEntryId: null },
+    select: { referenceId: true, type: true, appliesTo: true, credit: true, account: { select: { type: true, label: true } } },
+  })
+  const collections = delivery.collections.map((c) => {
+    const own = legs.filter((l) => l.referenceId === c.id)
+    const part = (match: (l: (typeof own)[number]) => boolean) => own.filter((l) => l.account.type === 'CUSTOMER' && match(l)).reduce((t, l) => t.plus(l.credit.toString()), d(0)).toFixed(2)
+    const cash = own.find((l) => l.account.type === 'INTERNAL')
+    return {
+      ...c,
+      forShipping: part((l) => l.type === 'COLLECTION'), forGoods: part((l) => l.type === 'PAYMENT'), advance: part((l) => l.type === 'ADVANCE'),
+      receivedInto: cash ? { kind: 'CASHBOX' as const, name: cash.account.label ?? 'Cashbox' } : { kind: 'DRIVER' as const, name: null },
+    }
+  })
   return {
     ...delivery,
+    collections,
     amountDue: money(delivery.amountDue.toString()).toFixed(2),
     amountCollected: money(delivery.amountCollected.toString()).toFixed(2),
     remaining: money(delivery.amountDue.toString()).minus(delivery.amountCollected.toString()).toFixed(2),

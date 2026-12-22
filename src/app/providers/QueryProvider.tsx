@@ -26,3 +26,10 @@ export const queryClient = new QueryClient({
     },
   },
 })
+
+// Work lists people need with no connection stay on the device for a day (normally a list is dropped five minutes
+// after its page is closed, and was then missing when the connection was lost).
+const DAY = 24 * 60 * 60 * 1000
+for (const queryKey of [['depot'], ['driver-money', 'mine'], ['deliveries', { queue: 'todo' }], ['deliveries', { queue: 'done' }]]) {
+  queryClient.setQueryDefaults(queryKey, { gcTime: DAY })
+}

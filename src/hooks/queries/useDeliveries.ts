@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   deliveriesApi,
   type AssignDriverInput,
@@ -7,6 +7,7 @@ import {
 } from '../../api/deliveries'
 import type { DeliveryListParams } from '../../api/types'
 import { queryKeys } from './keys'
+import { refreshMoney } from './refreshMoney'
 
 export function useWarehouseDistribution(params: { driverId?: string; loadId?: string; status?: string } = {}) {
   return useQuery({
@@ -16,14 +17,35 @@ export function useWarehouseDistribution(params: { driverId?: string; loadId?: s
   })
 }
 
-/** `live`: never trust the saved copy, and keep up with the depot while the page is open (a driver waiting for the handover). */
-export function useDeliveries(filters: DeliveryListParams = {}, { live = false }: { live?: boolean } = {}) {
+export function useDeliveries(filters: DeliveryListParams = {}, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.deliveries.list(filters),
     queryFn: ({ signal }) => deliveriesApi.list({ ...filters, signal }),
     placeholderData: (prev) => prev,
-    ...(live ? { staleTime: 0, refetchInterval: 20_000, refetchOnWindowFocus: 'always' as const } : {}),
+    enabled,
   })
+}
+
+const DRIVER_PAGE_SIZE = 100
+/**
+ * All of a driver's own jobs in one list: every job still to do, or the finished ones page by page (`pages`).
+ * Kept on the device, so the list also opens with no connection.
+ */
+export function useDriverJobs(queue: 'todo' | 'done', pages = Infinity) {
+  const page = (n: number) => ({
+    queryKey: queryKeys.deliveries.list({ queue, page: n, pageSize: DRIVER_PAGE_SIZE }),
+    queryFn: ({ signal }: { signal: AbortSignal }) => deliveriesApi.list({ queue, page: n, pageSize: DRIVER_PAGE_SIZE, signal }),
+    staleTime: 0,
+    refetchInterval: queue === 'todo' ? 20_000 : 60_000,
+    refetchOnWindowFocus: 'always' as const,
+  })
+  const first = useQuery(page(1))
+  const totalPages = first.data?.pagination.totalPages ?? 1
+  const more = useQueries({ queries: Array.from({ length: Math.max(0, Math.min(pages, totalPages) - 1) }, (_, i) => page(i + 2)) })
+  const seen = new Set<string>()
+  // A job can move between two pages while they load: show it once.
+  const jobs = [first, ...more].flatMap((q) => q.data?.data ?? []).filter((d) => !seen.has(d.id) && Boolean(seen.add(d.id)))
+  return { jobs, total: first.data?.pagination.total ?? 0, hasMore: totalPages > pages, first, incomplete: more.some((q) => !q.data) }
 }
 
 export function useDelivery(id: string | undefined) {
@@ -78,12 +100,7 @@ export function useSetDriverEarning() {
   return useMutation({
     mutationFn: ({ deliveryId, amount }: { deliveryId: string; amount: string }) =>
       deliveriesApi.setDriverEarning(deliveryId, amount),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['deliveries'] })
-      queryClient.invalidateQueries({ queryKey: queryKeys.deliveries.detail(variables.deliveryId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.drivers.all })
-      queryClient.invalidateQueries({ queryKey: ['driver'] })
-    },
+    onSuccess: () => refreshMoney(queryClient),
   })
 }
 
@@ -92,12 +109,7 @@ export function useUpdateDeliveryStatus() {
   return useMutation({
     mutationFn: ({ deliveryId, input }: { deliveryId: string; input: UpdateDeliveryStatusInput }) =>
       deliveriesApi.updateStatus(deliveryId, input),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['deliveries'] })
-      queryClient.invalidateQueries({ queryKey: queryKeys.deliveries.detail(variables.deliveryId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.drivers.all })
-      queryClient.invalidateQueries({ queryKey: ['driver'] })
-      queryClient.invalidateQueries({ queryKey: ['customer'] })
-    },
+    // Finishing a delivery also books the driver's earning.
+    onSuccess: () => refreshMoney(queryClient),
   })
 }

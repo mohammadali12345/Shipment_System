@@ -1,7 +1,7 @@
 import { newClientMutationId } from '../api/client'
 import type { CreateCustomerInput } from '../api/customers'
 import type { CreateReceivingInput } from '../api/receivings'
-import { enqueueItem } from './queueStore'
+import { enqueueItem, listActiveQueueItems, updateQueueItem } from './queueStore'
 import type { QueueItem, QueueOperation } from './types'
 import { isTempId, newTempId } from './types'
 import { isQueueableOperation } from './actionRegistry'
@@ -69,6 +69,36 @@ export async function enqueueReceivingCreate(
   await enqueueItem(item)
   window.dispatchEvent(new CustomEvent('ship-erp-queue-changed'))
   return { queued: true, tempId, queueId: item.id }
+}
+
+/** A carton count made with no connection: kept with the time it was made, so it never replaces a newer count. */
+export async function enqueueDepotCount(
+  input: { shipmentId: string; receivedParcels: number; damagedParcels: number; cartons?: number[]; note?: string },
+  user: { id: string; email: string },
+): Promise<void> {
+  if (!getOfflineEnabled()) {
+    throw new Error('Offline queue is disabled in Settings.')
+  }
+  const now = new Date().toISOString()
+  // Counting the same goods again replaces the count that was not sent yet.
+  for (const old of await listActiveQueueItems()) {
+    if (old.operation === 'DEPOT_COUNT' && old.userId === user.id && old.payload.shipmentId === input.shipmentId && old.status !== 'SYNCING') {
+      await updateQueueItem(old.id, { status: 'CANCELLED' })
+    }
+  }
+  const { shipmentId, receivedParcels, damagedParcels, cartons, note } = input
+  await enqueueItem({
+    id: crypto.randomUUID(),
+    operation: 'DEPOT_COUNT',
+    payload: { shipmentId, receivedParcels, damagedParcels, cartons, note, countedAt: now },
+    clientMutationId: newClientMutationId(),
+    userId: user.id,
+    userEmail: user.email,
+    createdAt: now,
+    retryCount: 0,
+    status: 'PENDING',
+  })
+  window.dispatchEvent(new CustomEvent('ship-erp-queue-changed'))
 }
 
 export function assertQueueableOperation(op: QueueOperation): void {

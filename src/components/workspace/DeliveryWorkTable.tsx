@@ -13,7 +13,8 @@ import { DeliveryExceptionModal, type DeliveryExceptionStatus } from '../../page
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { apiDeliveryStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
 import { cn } from '../../lib/cn'
-import { formatMoney } from '../../lib/formatters'
+import { collectionAmounts } from '../../lib/collectionAmounts'
+import { formatMoney, formatWeight } from '../../lib/formatters'
 import { AssignDriverModal } from '../shared/AssignDriverModal'
 import { RecordCollectionModal } from '../shared/RecordCollectionModal'
 import { BulkActionBar } from '../ui/BulkActionBar'
@@ -106,14 +107,15 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
           <thead>
             <tr>
               {canAssign ? <th className="w-10"><input type="checkbox" aria-label="Select all deliveries that can be assigned" checked={allChecked} disabled={eligible.length === 0} onChange={() => setIds(allChecked ? new Set() : new Set(eligible.map((r) => r.id)))} /></th> : null}
-              <th>Customer</th><th>Shipment</th><th>Area</th><th>Driver</th><th>Status</th><th className="text-right">Left at door</th><th className="text-right">Action</th>
+              <th>Customer</th><th>Shipment</th><th>Cartons</th><th>Area</th><th>Driver</th><th>Status</th><th className="text-right">To collect</th><th className="text-right">Action</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((d) => {
               const st = mapApiStatus(apiDeliveryStatusMap, d.deliveryStatus)
               const ok = assignable(d)
-              const atDoor = d.remainingAtDoor ?? d.remaining
+              // What the office wants collected now (goods money included when it asked for it).
+              const { toCollect: atDoor, limit } = collectionAmounts(d)
               const owes = Number(atDoor) > 0
               const code = d.currency.code
               return (
@@ -126,6 +128,7 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
                     {d.shipment ? <Link to={`/shipments/${d.shipment.id}`} className="font-semibold text-[var(--color-brand-link)] hover:underline">{d.shipment.shipmentNumber}</Link> : d.deliveryNumber}
                     {d.load ? <span className="block text-[11.5px] text-[var(--color-text-muted)]">{d.load.loadNumber}</span> : null}
                   </td>
+                  <td className="whitespace-nowrap tabular-nums">{d.shipment?.parcels ?? '—'}<span className="block text-[11.5px] text-[var(--color-text-muted)]">{formatWeight(d.shipment?.weightKg)}</span></td>
                   <td>{d.area?.name ?? '—'}</td>
                   <td>
                     {d.driver?.name ?? (d.plannedDriver ? <span>{d.plannedDriver.name} <span className="text-[var(--color-text-muted)]">(planned)</span></span> : <span className="text-[var(--color-text-muted)]">None</span>)}
@@ -143,7 +146,7 @@ export function DeliveryWorkTable({ queue, loadId, search = '', emptyText, onCha
                     <div className="ml-auto flex max-w-[330px] flex-wrap justify-end gap-1.5">
                       <DeliverySteps delivery={d} customer={customerLabel(d.customer, 'Customer')} toCollect={owes ? formatMoney(atDoor, code) : null} onChanged={() => { void query.refetch(); onChanged?.() }} />
                       {canAssign && ok && !d.driver ? <Button size="sm" variant="secondary" onClick={() => setAssignFor([d])}>{d.plannedDriver ? `Assign ${d.plannedDriver.name.split(' ')[0]}` : 'Assign'}</Button> : null}
-                      {canCollect && owes && !['CANCELLED', 'RETURNED'].includes(d.deliveryStatus) ? <Button size="sm" variant="secondary" onClick={() => setCollectFor(d)}>Collect</Button> : null}
+                      {canCollect && Number(limit) > 0 && !['CANCELLED', 'RETURNED'].includes(d.deliveryStatus) ? <Button size="sm" variant="secondary" onClick={() => setCollectFor(d)}>Collect</Button> : null}
                       {canAssign && ['FAILED', 'DELAYED', 'RESCHEDULED', 'RETURNED'].includes(d.deliveryStatus) ? (
                         <Button size="sm" variant="secondary" disabled={updateStatus.isPending} onClick={() => void setStatus(d, 'READY')}>Back to ready</Button>
                       ) : null}

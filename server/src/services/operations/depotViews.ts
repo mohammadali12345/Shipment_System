@@ -5,8 +5,10 @@ import { collectionViews, type CollectionView } from '../finance/collectionPlan.
 import { DELIVERY_QUEUES, lateDeliveries } from '../workspace/workQueues.js'
 import { cartonRange, cartonSource, cartonsHere, depotInUse, getDepotLoad } from './depotService.js'
 import { searchCustomerIds } from '../master/customerSearch.js'
+import { getAccountBalancesBatch } from '../finance/accountBalance.js'
+import { d as dec, weight } from '../../utils/decimal.js'
 
-/** Read-only depot screens: driver board, customers, returned goods, today's work, and who did what. No ledger data. */
+/** Read-only depot screens: driver board, customers, returned goods, today's work, and who did what. The only ledger figure is the customer's balance (owner request, 22 Dec 2026). */
 
 type CollectionRule = 'REQUIRED' | 'PARTIAL' | 'WAIVED_NOW' | 'NOTHING_DUE'
 
@@ -19,6 +21,21 @@ function collectionFor(view: CollectionView | undefined, currency: string) {
 
 const customerSelect = { id: true, code: true, name: true, phone: true, secondaryPhone: true, address: true, city: true, locationNotes: true, area: { select: { name: true } } } as const
 
+export type CustomerBalance = { currency: string; balance: string }
+/** What each customer owes (positive) or has in credit (negative), per currency. A settled account is left out. */
+async function customerBalances(db: PrismaClient, customerIds: string[]): Promise<Record<string, CustomerBalance[]>> {
+  const ids = [...new Set(customerIds)]
+  if (!ids.length) return {}
+  const accounts = await db.account.findMany({ where: { type: 'CUSTOMER', customerId: { in: ids } }, select: { id: true, customerId: true, currency: { select: { code: true } } }, orderBy: { createdAt: 'asc' } })
+  const rows = await getAccountBalancesBatch(db, accounts.map((a) => a.id))
+  const out: Record<string, CustomerBalance[]> = Object.fromEntries(ids.map((id) => [id, []]))
+  for (const a of accounts) {
+    const balance = rows.get(a.id)?.balance ?? '0.00'
+    if (Number(balance) !== 0) out[a.customerId!].push({ currency: a.currency.code, balance })
+  }
+  return out
+}
+
 const deliverySelect = {
   id: true, deliveryNumber: true, deliveryStatus: true, driverId: true, plannedDriverId: true, plannedDeliveryDate: true, rescheduledFor: true, goodsHandedOverAt: true, goodsHandedOverDriverId: true,
   deliveryAddressSnapshot: true, customerPhoneSnapshot: true, loadId: true, failureReason: true, exceptionReason: true,
@@ -29,8 +46,8 @@ const deliverySelect = {
   driver: { select: { id: true, name: true } },
   shipment: {
     select: {
-      id: true, shipmentNumber: true, packageBagNumber: true, description: true, ...cartonSource,
-      depotCheck: { select: { status: true, receivedParcels: true, damagedParcels: true, checkedAt: true } },
+      id: true, shipmentNumber: true, packageBagNumber: true, description: true, weightKg: true, ...cartonSource,
+      depotCheck: { select: { status: true, receivedParcels: true, receivedCartons: true, damagedParcels: true, checkedAt: true } },
     },
   },
   batchLines: {
@@ -94,7 +111,7 @@ export async function depotDriverBoard(db: PrismaClient) {
     }),
     db.shipment.findMany({
       where: { plannedDriverId: { not: null }, delivery: { is: null }, archivedAt: null },
-      select: { id: true, shipmentNumber: true, plannedDriverId: true, plannedDeliveryDate: true, ...cartonSource, customer: { select: customerSelect }, load: { select: { id: true, loadNumber: true, status: true, estimatedArrivalDate: true } } },
+      select: { id: true, shipmentNumber: true, weightKg: true, plannedDriverId: true, plannedDeliveryDate: true, ...cartonSource, customer: { select: customerSelect }, load: { select: { id: true, loadNumber: true, status: true, estimatedArrivalDate: true } } },
       orderBy: { shipmentNumber: 'asc' },
     }),
     db.depotBatch.findMany({ where: { status: 'PREPARED' }, orderBy: { preparedAt: 'asc' }, select: { id: true, batchNumber: true, driverId: true, note: true, preparedAt: true, preparedById: true, lines: { select: { deliveryId: true } } } }),
@@ -102,7 +119,10 @@ export async function depotDriverBoard(db: PrismaClient) {
     db.delivery.findMany({ where: noDriver, select: deliverySelect, orderBy: [{ createdAt: 'desc' }], take: 200 }),
     db.delivery.count({ where: noDriver }),
   ])
-  const [deliveries, waiting, names] = await Promise.all([shapeDeliveries(db, rows), shapeDeliveries(db, waitingRows), userNames(db, batches.map((b) => b.preparedById))])
+  const [deliveries, waiting, names, balances] = await Promise.all([
+    shapeDeliveries(db, rows), shapeDeliveries(db, waitingRows), userNames(db, batches.map((b) => b.preparedById)),
+    customerBalances(db, [...rows, ...waitingRows, ...plannedShipments].map((r) => r.customer.id)),
+  ])
   const data = drivers.map(({ areas, ...driver }) => ({
     driver: { ...driver, areas: areas.map((a) => a.area.name) },
     assigned: deliveries.filter((d) => (d.goodsHandedOverDriverId ?? d.driverId) === driver.id),
@@ -110,7 +130,7 @@ export async function depotDriverBoard(db: PrismaClient) {
     beforeArrival: plannedShipments.filter((s) => s.plannedDriverId === driver.id).map(({ receiving, ...s }) => ({ ...s, cartons: cartonRange({ ...s, receiving }) })),
     batches: batches.filter((b) => b.driverId === driver.id).map(({ lines, preparedById, ...b }) => ({ ...b, preparedBy: names.get(preparedById ?? '') ?? null, deliveryIds: lines.map((l) => l.deliveryId) })),
   })).filter((r) => r.driver.status === 'ACTIVE' || r.assigned.length || r.planned.length || r.beforeArrival.length)
-  return { data, waiting, waitingTotal }
+  return { data, waiting, waitingTotal, balances }
 }
 
 /** For the driver's own job list: which cartons are with him, or wait for him at the depot. */
@@ -136,24 +156,33 @@ export async function driverGoods(db: PrismaClient, deliveryIds: string[]) {
   }))
 }
 
-/** Customers with goods on the way, at the depot or with a driver; a search also finds goods already delivered. */
-export async function depotCustomers(db: PrismaClient, q: string) {
+/**
+ * Customers with goods on the way, at the depot or with a driver, each one once with all their goods, total weight and
+ * balance. A search also finds goods already delivered. With `customerId`: that one customer (the carton checklist).
+ */
+export async function depotCustomers(db: PrismaClient, q: string, customerId?: string) {
   const ci = { contains: q, mode: 'insensitive' as const }
+  const sent = { archivedAt: null, load: { is: { status: { notIn: ['PREPARING', 'LOADING'] } } } } satisfies Prisma.ShipmentWhereInput
+  const waiting = { status: { not: 'DELIVERED' } } satisfies Prisma.ShipmentWhereInput
+  const match: Prisma.ShipmentWhereInput = customerId ? { customerId, ...waiting }
+    : q ? { OR: [{ shipmentNumber: ci }, { packageBagNumber: ci }, { customerId: { in: await searchCustomerIds(db, q) } }] } : waiting
+  // First who, then all of their goods: the cartons, weight and count of a customer are never cut by the row limit.
+  const found = await db.shipment.findMany({ where: { AND: [sent, match] }, orderBy: { createdAt: 'desc' }, take: 200, select: { customerId: true } })
   const shipments = await db.shipment.findMany({
-    where: {
-      archivedAt: null, load: { is: { status: { notIn: ['PREPARING', 'LOADING'] } } },
-      ...(q ? { OR: [{ shipmentNumber: ci }, { packageBagNumber: ci }, { customerId: { in: await searchCustomerIds(db, q) } }] } : { status: { not: 'DELIVERED' } }),
-    },
-    orderBy: [{ createdAt: 'desc' }], take: 200,
+    where: { AND: [sent, { customerId: { in: [...new Set(found.map((s) => s.customerId))] } }, { OR: [waiting, match] }] },
+    orderBy: [{ createdAt: 'desc' }], take: 2000,
     select: {
       id: true, shipmentNumber: true, status: true, packageBagNumber: true, description: true, pieces: true, weightKg: true, ...cartonSource,
       goodsType: { select: { name: true } }, customer: { select: customerSelect }, plannedDriver: { select: { id: true, name: true } },
-      load: { select: { id: true, loadNumber: true, method: true, status: true, estimatedArrivalDate: true } },
-      depotCheck: { select: { status: true, receivedParcels: true, damagedParcels: true } },
+      load: { select: { id: true, loadNumber: true, method: true, status: true, estimatedArrivalDate: true, arrivalProcessedAt: true, verifiedAt: true } },
+      depotCheck: { select: { status: true, receivedParcels: true, receivedCartons: true, damagedParcels: true, note: true, checkedAt: true } },
       delivery: { select: { id: true, deliveryNumber: true, deliveryStatus: true, goodsHandedOverAt: true, currency: { select: { code: true } }, driver: { select: { id: true, name: true } }, plannedDriver: { select: { id: true, name: true } } } },
     },
   })
-  const views = await collectionViews(db, shipments.flatMap((s) => (s.delivery ? [s.delivery.id] : [])))
+  const [views, balances] = await Promise.all([
+    collectionViews(db, shipments.flatMap((s) => (s.delivery ? [s.delivery.id] : []))),
+    customerBalances(db, shipments.map((s) => s.customer.id)),
+  ])
   const shaped = shipments.map(({ customer, receiving, delivery, ...s }) => ({
     customer,
     shipment: {
@@ -161,14 +190,18 @@ export async function depotCustomers(db: PrismaClient, q: string) {
       delivery: delivery ? { ...delivery, collection: collectionFor(views.get(delivery.id), delivery.currency.code) } : null,
     },
   }))
-  const out = new Map<string, { customer: (typeof shaped)[number]['customer']; parcels: number; shipments: Array<(typeof shaped)[number]['shipment']> }>()
+  const out = new Map<string, { customer: (typeof shaped)[number]['customer']; parcels: number; kg: ReturnType<typeof dec>; shipments: Array<(typeof shaped)[number]['shipment']> }>()
   for (const { customer, shipment } of shaped) {
-    const row = out.get(customer.id) ?? { customer, parcels: 0, shipments: [] }
+    const row = out.get(customer.id) ?? { customer, parcels: 0, kg: dec(0), shipments: [] }
     row.parcels += shipment.parcels
+    row.kg = row.kg.plus(shipment.weightKg.toString())
     row.shipments.push(shipment)
     out.set(customer.id, row)
   }
-  return { data: [...out.values()].sort((a, b) => a.customer.name.localeCompare(b.customer.name)), truncated: shipments.length === 200 }
+  return {
+    data: [...out.values()].map(({ kg, ...r }) => ({ ...r, weightKg: weight(kg).toFixed(3), balances: balances[r.customer.id] ?? [] })).sort((a, b) => a.customer.name.localeCompare(b.customer.name)),
+    truncated: found.length === 200,
+  }
 }
 
 /** Goods still with the driver after the delivery ended without success, and goods back without a recorded condition. */
@@ -252,6 +285,7 @@ export async function depotLoadDetail(db: PrismaClient, loadId: string) {
   })
   return {
     ...load,
+    balances: await customerBalances(db, load.shipments.map((s) => s.customer.id)),
     verifiedBy: names.get(load.verifiedById ?? '') ?? null,
     shipments: load.shipments.map((s) => ({ ...s, depotCheck: s.depotCheck ? { ...s.depotCheck, checkedBy: names.get(s.depotCheck.checkedById) ?? null } : null })),
     depotIssues: load.depotIssues.map((i) => ({ ...i, shipmentNumber: shipmentOf.get(i.shipmentId ?? '')?.shipmentNumber ?? null, customer: shipmentOf.get(i.shipmentId ?? '')?.customer ?? null, reportedBy: names.get(i.reportedById) ?? null, resolvedBy: names.get(i.resolvedById ?? '') ?? null })),

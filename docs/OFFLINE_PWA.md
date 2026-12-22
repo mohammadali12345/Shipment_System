@@ -42,7 +42,7 @@ Allowed when previously loaded online: `customers`, `customer`, `areas`, `goods-
 
 **Blocked (never persisted):** `accounts`, `account-ledger`, `reports`, `expenses`, `settlements`, `dashboard`, `collections`, `auth`, `import-jobs`, `settings`.
 
-IndexedDB queue stores operation payloads for `CUSTOMER_CREATE` / `RECEIVING_CREATE` only (no ledger, no collections).
+IndexedDB queue stores operation payloads for `CUSTOMER_CREATE` / `RECEIVING_CREATE` / `DEPOT_COUNT` (depot carton counts, sent with the time they were made) only; offline saving is on unless switched off in Settings (no ledger, no collections).
 
 ## Troubleshooting
 

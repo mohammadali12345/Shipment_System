@@ -3,9 +3,12 @@ import type { Prisma, PrismaClient } from '@prisma/client'
 import { nextNumber } from '../numberSequence.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
-import { d, money } from '../../utils/decimal.js'
+import { money } from '../../utils/decimal.js'
 import { getAccountBalance } from '../finance/ledger.js'
 import { getDriverMoney } from '../finance/driverMoney.js'
+import { collectionViews } from '../finance/collectionPlan.js'
+import { driversToCollect, OPEN_JOBS, totalsToList } from '../finance/driverHistory.js'
+import { businessDate, startOfBusinessDay } from '../../utils/businessDay.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 
 function buildDriverWhere(input: {
@@ -54,9 +57,18 @@ export async function listDrivers(
     buildDriverListSummary(prisma, where),
   ])
 
+  // The same amounts as on the drivers' own cards (office payments, deposits, goods money and instructions count).
+  const toCollect = await driversToCollect(prisma, data.map((driver) => driver.id))
+  const both = (id: string) => {
+    const { open, delivered } = toCollect.get(id)!
+    const sum = new Map(open)
+    for (const [code, amount] of delivered) sum.set(code, money(amount.plus(sum.get(code) ?? 0)))
+    return totalsToList(sum)
+  }
+
   const enriched = await Promise.all(
     data.map(async (driver) => {
-      const [assignedCount, outForDelivery, completedToday, collectionsByCurrency, toCollectByCurrency] =
+      const [assignedCount, outForDelivery, completedToday, collectionsByCurrency] =
         await Promise.all([
           prisma.delivery.count({ where: { driverId: driver.id, deliveryStatus: 'ASSIGNED' } }),
           prisma.delivery.count({ where: { driverId: driver.id, deliveryStatus: 'OUT_FOR_DELIVERY' } }),
@@ -64,21 +76,13 @@ export async function listDrivers(
             where: {
               driverId: driver.id,
               deliveryStatus: 'DELIVERED',
-              deliveredAt: { gte: startOfToday(), lte: endOfToday() },
+              deliveredAt: { gte: startOfToday() },
             },
           }),
           prisma.collection.groupBy({
             by: ['currencyId'],
-            where: { driverId: driver.id, reversedAt: null, collectedAt: { gte: startOfToday(), lte: endOfToday() } },
+            where: { driverId: driver.id, reversedAt: null, collectedAt: { gte: startOfToday() } },
             _sum: { amount: true },
-          }),
-          prisma.delivery.findMany({
-            where: {
-              driverId: driver.id,
-              deliveryStatus: { in: ['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED'] },
-              paymentStatus: { in: ['UNPAID', 'PARTIAL'] },
-            },
-            select: { amountDue: true, amountCollected: true, currencyId: true, currency: true },
           }),
         ])
 
@@ -92,15 +96,6 @@ export async function listDrivers(
         })
       }
 
-      const remainingByCurrency = new Map<string, { code: string; amount: ReturnType<typeof d> }>()
-      for (const delivery of toCollectByCurrency) {
-        const remaining = money(delivery.amountDue.toString()).minus(delivery.amountCollected.toString())
-        if (remaining.lte(0)) continue
-        const code = delivery.currency.code
-        const current = remainingByCurrency.get(code) ?? { code, amount: d(0) }
-        remainingByCurrency.set(code, { code, amount: current.amount.plus(remaining) })
-      }
-
       return {
         ...driver,
         stats: {
@@ -108,10 +103,7 @@ export async function listDrivers(
           outForDelivery,
           completedToday,
           collectedByCurrency: [...collectedByCurrency.values()],
-          toCollectByCurrency: [...remainingByCurrency.values()].map((v) => ({
-            code: v.code,
-            amount: money(v.amount).toFixed(2),
-          })),
+          toCollectByCurrency: both(driver.id),
         },
       }
     }),
@@ -124,17 +116,8 @@ export async function listDrivers(
   }
 }
 
-function startOfToday() {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d
-}
-
-function endOfToday() {
-  const d = new Date()
-  d.setHours(23, 59, 59, 999)
-  return d
-}
+/** Today in Lebanon, wherever the server runs. */
+const startOfToday = () => startOfBusinessDay(businessDate(new Date()))
 
 export async function getDriverDetail(prisma: PrismaClient, id: string) {
   const driver = await prisma.driver.findUnique({
@@ -147,11 +130,12 @@ export async function getDriverDetail(prisma: PrismaClient, id: string) {
   if (!driver) throw new AppError('DRIVER_NOT_FOUND', 'Driver not found.', 404)
   const mainAccount = driver.accounts[0] ?? null
 
-  const [deliveries, collections, accountBalance, driverMoney] = await Promise.all([
+  const mine = { driverId: id }
+  const [rows, counts, completedToday, collections, collectedRows, due, accountBalance, driverMoney] = await Promise.all([
     prisma.delivery.findMany({
-      where: { driverId: id },
+      where: mine,
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: 1000,
       include: {
         currency: true,
         area: true,
@@ -159,54 +143,42 @@ export async function getDriverDetail(prisma: PrismaClient, id: string) {
         customer: { select: { id: true, name: true, code: true } },
       },
     }),
+    prisma.delivery.groupBy({ by: ['deliveryStatus'], where: mine, _count: true }),
+    prisma.delivery.count({ where: { ...mine, deliveryStatus: 'DELIVERED', deliveredAt: { gte: startOfToday() } } }),
     prisma.collection.findMany({
-      where: { driverId: id },
+      where: mine,
       orderBy: { collectedAt: 'desc' },
-      take: 50,
-      include: { currency: true, delivery: { select: { deliveryNumber: true } } },
+      take: 500,
+      include: { currency: true, delivery: { select: { deliveryNumber: true } }, shipment: { select: { id: true, shipmentNumber: true, status: true } }, customer: { select: { id: true, name: true, code: true, phone: true } } },
     }),
+    // Reversed payments are shown in the list but never counted.
+    prisma.collection.groupBy({ by: ['currencyId'], where: { ...mine, reversedAt: null }, _sum: { amount: true } }),
+    driversToCollect(prisma, [id]),
     mainAccount ? getAccountBalance(prisma, mainAccount.id) : null,
     getDriverMoney(prisma, id),
   ])
-
-  const collectedByCurrency = new Map<string, { code: string; amount: ReturnType<typeof d> }>()
-  for (const col of collections) {
-    const code = col.currency.code
-    const current = collectedByCurrency.get(code) ?? { code, amount: d(0) }
-    collectedByCurrency.set(code, { code, amount: current.amount.plus(col.amount.toString()) })
-  }
-
-  const toCollectByCurrency = new Map<string, { code: string; amount: ReturnType<typeof d> }>()
-  for (const delivery of deliveries.filter((d) => d.paymentStatus !== 'PAID' && d.deliveryStatus !== 'CANCELLED' && d.deliveryStatus !== 'RETURNED')) {
-    const remaining = money(delivery.amountDue.toString()).minus(delivery.amountCollected.toString())
-    if (remaining.lte(0)) continue
-    const code = delivery.currency.code
-    const current = toCollectByCurrency.get(code) ?? { code, amount: d(0) }
-    toCollectByCurrency.set(code, { code, amount: current.amount.plus(remaining) })
-  }
-
-  const activeDeliveries = deliveries.filter((d) =>
-    ['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELAYED', 'RESCHEDULED'].includes(d.deliveryStatus),
-  )
+  const views = await collectionViews(prisma, rows.map((r) => r.id))
+  const deliveries = rows.map((r) => {
+    const view = views.get(r.id)
+    return { ...r, collection: view ?? null, remaining: view?.toCollectNow ?? '0.00' }
+  })
+  const codeOf = await currencyCodeMap(prisma)
+  const count = (status: string) => counts.find((c) => c.deliveryStatus === status)?._count ?? 0
+  const { open, delivered } = due.get(id)!
+  const isOpen = (r: { deliveryStatus: string }) => (OPEN_JOBS as readonly string[]).includes(r.deliveryStatus)
 
   return {
     ...driver,
     account: mainAccount,
     driverMoney,
     summary: {
-      assignedCount: deliveries.filter((d) => d.deliveryStatus === 'ASSIGNED').length,
-      outForDelivery: deliveries.filter((d) => d.deliveryStatus === 'OUT_FOR_DELIVERY').length,
-      completedToday: deliveries.filter(
-        (d) => d.deliveryStatus === 'DELIVERED' && d.deliveredAt && d.deliveredAt >= startOfToday(),
-      ).length,
-      collectedByCurrency: [...collectedByCurrency.values()].map((v) => ({
-        code: v.code,
-        amount: money(v.amount).toFixed(2),
-      })),
-      toCollectByCurrency: [...toCollectByCurrency.values()].map((v) => ({
-        code: v.code,
-        amount: money(v.amount).toFixed(2),
-      })),
+      assignedCount: count('ASSIGNED'),
+      outForDelivery: count('OUT_FOR_DELIVERY'),
+      completedToday,
+      totalDeliveries: counts.reduce((n, c) => n + c._count, 0),
+      collectedByCurrency: collectedRows.map((c) => ({ code: codeOf.get(c.currencyId) ?? '?', amount: money(c._sum.amount?.toString() ?? '0').toFixed(2) })),
+      toCollectByCurrency: totalsToList(open),
+      leftAfterDeliveryByCurrency: totalsToList(delivered),
       accountBalance: accountBalance
         ? {
             currency: mainAccount!.currency,
@@ -216,8 +188,8 @@ export async function getDriverDetail(prisma: PrismaClient, id: string) {
           }
         : null,
     },
-    activeDeliveries,
-    deliveryHistory: deliveries,
+    activeDeliveries: deliveries.filter(isOpen),
+    deliveryHistory: deliveries.filter((r) => !isOpen(r)),
     collections,
   }
 }

@@ -1,4 +1,4 @@
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { PersistQueryClientProvider, removeOldestQuery } from '@tanstack/react-query-persist-client'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import type { ReactNode } from 'react'
 import { queryClient } from '../app/providers/QueryProvider'
@@ -7,6 +7,8 @@ const persister = createSyncStoragePersister({
   storage: window.localStorage,
   key: 'ship_erp_query_cache',
   throttleTime: 2000,
+  // When the device's storage is full, drop the oldest lists instead of saving nothing at all.
+  retry: removeOldestQuery,
 })
 
 /**
@@ -50,6 +52,9 @@ export const ALLOWED_PERSIST_ROOT_KEYS = [
   'load',
   'deliveries',
   'delivery',
+  // Depot work, and the driver's own money (read only: money is never changed offline).
+  'depot',
+  'driver-money',
 ] as const
 
 export function shouldPersistQuery(queryKey: readonly unknown[]): boolean {
@@ -57,6 +62,9 @@ export function shouldPersistQuery(queryKey: readonly unknown[]): boolean {
   if (BLOCKED_PERSIST_ROOT_KEYS.has(root)) return false
   // Detail views must not be restored from localStorage — they go stale after edits.
   if (root === 'customer' && queryKey.length >= 2) return false
+  if (root === 'driver-money' && queryKey[1] !== 'mine') return false
+  // Each search would keep another copy of the same customers.
+  if (root === 'depot' && queryKey[1] === 'customers' && queryKey[2]) return false
   return (ALLOWED_PERSIST_ROOT_KEYS as readonly string[]).includes(root)
 }
 

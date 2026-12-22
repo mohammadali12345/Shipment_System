@@ -48,28 +48,33 @@ type Row = Record<string, any>
 function forDriver(r: Row) {
   const c = r.collection as CollectionView | null
   const shippingLeft = money(c?.shippingLeft ?? r.remainingAtDoor ?? '0')
-  const alreadyPaid = money(d(String(r.amountDue)).minus(shippingLeft))
+  const closed = ['CANCELLED', 'RETURNED'].includes(r.deliveryStatus)
+  const collected = money(c?.collectedTotal ?? r.amountCollected ?? '0')
+  // Goods money taken at the door counts as paid too, so the card still adds up after the driver collected it.
+  const alreadyPaid = closed ? collected : money(d(String(r.amountDue)).minus(shippingLeft).plus(c?.goodsCollected ?? '0'))
   const withGoods = c?.instruction === 'FULL' || c?.instruction === 'PARTIAL_ALLOWED' || c?.instruction === 'SPECIAL_AMOUNT'
-  const total = money(alreadyPaid.plus(withGoods ? c!.fullAmount : shippingLeft))
+  const total = closed ? alreadyPaid : money(alreadyPaid.plus(withGoods ? c!.fullAmount : shippingLeft))
   const pick = (o: Row | null | undefined, keys: string[]) => (o ? Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]])) : null)
   return {
-    ...pick(r, ['id', 'deliveryNumber', 'deliveryStatus', 'paymentStatus', 'driverId', 'plannedDeliveryDate', 'rescheduledFor', 'failureReason', 'exceptionReason', 'notes', 'deliveryAddressSnapshot', 'customerPhoneSnapshot', 'customerNameSnapshot', 'goodsHandedOverAt', 'customerId', 'loadId', 'shipmentId', 'amountDue', 'amountCollected', 'createdAt', 'updatedAt', 'version', 'driverEarningAmount']),
+    ...pick(r, ['id', 'deliveryNumber', 'deliveryStatus', 'paymentStatus', 'driverId', 'plannedDeliveryDate', 'rescheduledFor', 'failureReason', 'exceptionReason', 'notes', 'deliveryAddressSnapshot', 'customerPhoneSnapshot', 'customerNameSnapshot', 'goodsHandedOverAt', 'customerId', 'loadId', 'shipmentId', 'amountDue', 'amountCollected', 'createdAt', 'updatedAt', 'version', 'driverEarningAmount', 'deliveredAt', 'failedAt', 'assignedAt']),
     customer: pick(r.customer, ['id', 'code', 'name', 'phone', 'secondaryPhone', 'address', 'locationNotes']),
     area: pick(r.area, ['id', 'name']),
     currency: pick(r.currency, ['id', 'code', 'symbol']),
     load: pick(r.load, ['id', 'loadNumber', 'status']),
     driver: pick(r.driver, ['id', 'name']),
     shipment: pick(r.shipment, ['id', 'shipmentNumber', 'packageBagNumber', 'parcels', 'pieces', 'weightKg', 'method', 'description', 'status']),
-    collections: Array.isArray(r.collections) ? r.collections.map((x: Row) => pick(x, ['id', 'collectionNumber', 'amount', 'collectedAt', 'reversedAt', 'currency'])) : undefined,
+    collections: Array.isArray(r.collections) ? r.collections.map((x: Row) => pick(x, ['id', 'collectionNumber', 'amount', 'paymentMethod', 'collectedAt', 'reversedAt', 'currency'])) : undefined,
     remainingAtDoor: c ? c.toCollectNow : r.remainingAtDoor,
     driverCard: {
       total: total.toFixed(2),
       alreadyPaid: alreadyPaid.toFixed(2),
       toCollect: c?.toCollectNow ?? shippingLeft.toFixed(2),
+      /** All money taken from the customer on this delivery. */
+      collected: collected.toFixed(2),
       partialAllowed: c?.partialAllowed ?? false,
       mustCollect: c?.mustCollectBeforeDelivered ?? false,
       instruction: c?.instruction ?? null,
-      note: c?.instruction === 'NONE_ON_ACCOUNT' ? 'Do not collect: the amount stays on the customer account.' : c?.instruction === 'PARTIAL_ALLOWED' ? 'The customer may pay part; collect what they give.' : c?.instruction === 'SPECIAL_AMOUNT' ? 'Collect exactly this amount (approved by the office).' : c?.instruction === 'FULL' ? 'Collect the full amount before handing over.' : null,
+      note: withGoods && money(c!.toCollectNow).isZero() ? null : c?.instruction === 'NONE_ON_ACCOUNT' ? 'Do not collect: the amount stays on the customer account.' : c?.instruction === 'PARTIAL_ALLOWED' ? 'The customer may pay part; collect what they give.' : c?.instruction === 'SPECIAL_AMOUNT' ? 'Collect exactly this amount (approved by the office).' : c?.instruction === 'FULL' ? 'Collect the full amount before handing over.' : null,
     },
   }
 }

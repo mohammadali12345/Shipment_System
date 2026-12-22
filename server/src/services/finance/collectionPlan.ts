@@ -30,6 +30,10 @@ export interface CollectionView {
   fullAmount: string
   /** The one amount the driver is asked to collect now. */
   toCollectNow: string
+  /** Goods money already taken at this door (reversed collections not counted). */
+  goodsCollected: string
+  /** All money taken on this delivery: shipping, goods and any advance (reversed collections not counted). */
+  collectedTotal: string
   /** True when the driver may take less than toCollectNow. */
   partialAllowed: boolean
   /** True when the driver must collect toCollectNow before marking the delivery delivered. */
@@ -59,11 +63,13 @@ function goodsLeftFor(credit: CustomerCredit, receivingId: string | null, custom
   return left.gt(0) ? left : money(0)
 }
 
-/** Goods money collected at each delivery's door (collections not reversed). */
-async function goodsPaidAtDoor(db: Db, deliveryIds: string[]): Promise<Map<string, Decimal>> {
+/** Money collected at each delivery's door (collections not reversed): the goods part, and everything together. */
+async function paidAtDoor(db: Db, deliveryIds: string[]): Promise<{ goods: Map<string, Decimal>; all: Map<string, Decimal> }> {
   const out = new Map<string, Decimal>()
-  const collections = await db.collection.findMany({ where: { deliveryId: { in: deliveryIds }, reversedAt: null }, select: { id: true, deliveryId: true } })
-  if (!collections.length) return out
+  const all = new Map<string, Decimal>()
+  const collections = await db.collection.findMany({ where: { deliveryId: { in: deliveryIds }, reversedAt: null }, select: { id: true, deliveryId: true, amount: true } })
+  if (!collections.length) return { goods: out, all }
+  for (const c of collections) all.set(c.deliveryId, money((all.get(c.deliveryId) ?? money(0)).plus(c.amount.toString())))
   const deliveryOf = new Map(collections.map((c) => [c.id, c.deliveryId]))
   const legs = await db.ledgerEntry.findMany({
     where: { referenceType: 'COLLECTION', referenceId: { in: collections.map((c) => c.id) }, type: 'PAYMENT', appliesTo: 'GOODS', reversalId: null, reversesEntryId: null },
@@ -73,7 +79,7 @@ async function goodsPaidAtDoor(db: Db, deliveryIds: string[]): Promise<Map<strin
     const dl = deliveryOf.get(l.referenceId!)
     if (dl) out.set(dl, money((out.get(dl) ?? money(0)).plus(l.credit.toString())))
   }
-  return out
+  return { goods: out, all }
 }
 
 /** Collection views for deliveries (any customers). Read-only; one allocation per customer. */
@@ -90,17 +96,20 @@ export async function collectionViews(db: Db, deliveryIds: string[]): Promise<Ma
   })
   const credits = await allocateCustomerCredit(db, [...new Set(rows.map((r) => r.customerId))])
   const collectedSince = await collectedAfterInstruction(db, rows)
-  const doorGoods = await goodsPaidAtDoor(db, rows.map((r) => r.id))
+  const door = await paidAtDoor(db, rows.map((r) => r.id))
   for (const r of rows) {
-    const shippingLeft = ['CANCELLED', 'RETURNED'].includes(r.deliveryStatus) ? money(0) : leftAtDoor(r, credits.byDelivery.get(r.id))
+    const closed = ['CANCELLED', 'RETURNED'].includes(r.deliveryStatus)
+    const shippingLeft = closed ? money(0) : leftAtDoor(r, credits.byDelivery.get(r.id))
     const receivingId = r.shipment?.receivingId ?? r.shipment?.receivingLine?.receivingId ?? null
-    const goodsLeft = goodsLeftFor(credits, receivingId, r.customerId, r.currencyId, doorGoods.get(r.id) ?? money(0))
+    const goodsLeft = goodsLeftFor(credits, receivingId, r.customerId, r.currencyId, door.goods.get(r.id) ?? money(0))
     const full = money(shippingLeft.plus(goodsLeft))
     const instr = r.collectionInstruction
     let toCollect = shippingLeft
     let partial = false
     let must = false
-    if (instr === 'FULL') { toCollect = full; must = true }
+    // Nothing is collected on a cancelled or returned delivery; what is owed stays on the customer's account.
+    if (closed) toCollect = money(0)
+    else if (instr === 'FULL') { toCollect = full; must = true }
     else if (instr === 'PARTIAL_ALLOWED') { toCollect = full; partial = true }
     else if (instr === 'NONE_ON_ACCOUNT') { toCollect = money(0) }
     else if (instr === 'SPECIAL_AMOUNT') {
@@ -112,6 +121,7 @@ export async function collectionViews(db: Db, deliveryIds: string[]): Promise<Ma
     out.set(r.id, {
       instruction: instr, defaultInstruction: DEFAULT_FOR_RULE[r.customer.paymentRule],
       shippingLeft: shippingLeft.toFixed(2), goodsLeft: goodsLeft.toFixed(2), fullAmount: full.toFixed(2), toCollectNow: toCollect.toFixed(2),
+      goodsCollected: (door.goods.get(r.id) ?? money(0)).toFixed(2), collectedTotal: (door.all.get(r.id) ?? money(0)).toFixed(2),
       partialAllowed: partial, mustCollectBeforeDelivered: must && toCollect.gt(0),
       reason: r.collectionReason, setAt: r.collectionSetAt?.toISOString() ?? null,
     })

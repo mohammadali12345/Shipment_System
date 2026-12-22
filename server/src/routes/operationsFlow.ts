@@ -26,7 +26,7 @@ export async function operationsFlowRoutes(app: FastifyInstance) {
   })
   app.post('/depot/shipments/:shipmentId/check', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
     const { shipmentId } = request.params as { shipmentId: string }
-    const body = z.object({ receivedParcels: z.number().int().min(0).max(100000), damagedParcels: z.number().int().min(0).max(100000).optional(), note: z.string().max(1000).optional() }).parse(request.body)
+    const body = z.object({ receivedParcels: z.number().int().min(0).max(100000), damagedParcels: z.number().int().min(0).max(100000).optional(), cartons: z.array(z.number().int().min(0)).max(5000).optional(), countedAt: z.coerce.date().optional(), note: z.string().max(1000).optional() }).parse(request.body)
     return serialize(await depot.checkShipmentCartons(app.prisma, { shipmentId, ...body, actorId: actor(request).id }))
   })
   app.post('/depot/loads/:loadId/issues', { preHandler: [app.authenticate, requirePermission('arrival:write')] }, async (request) => {
@@ -55,8 +55,8 @@ export async function operationsFlowRoutes(app: FastifyInstance) {
   })
   app.get('/depot/driver-board', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize(await views.depotDriverBoard(app.prisma)))
   app.get('/depot/customers', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async (request) => {
-    const { q } = z.object({ q: z.string().max(100).optional() }).parse(request.query)
-    return serialize(await views.depotCustomers(app.prisma, (q ?? '').trim()))
+    const { q, customerId } = z.object({ q: z.string().max(100).optional(), customerId: z.string().uuid().optional() }).parse(request.query)
+    return serialize(await views.depotCustomers(app.prisma, (q ?? '').trim(), customerId))
   })
   app.get('/depot/returns', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize(await views.depotReturns(app.prisma)))
   app.get('/depot/handovers', { preHandler: [app.authenticate, requirePermission('arrival:read')] }, async () => serialize({ data: await views.depotHandovers(app.prisma) }))

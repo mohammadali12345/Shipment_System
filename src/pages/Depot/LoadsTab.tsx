@@ -1,10 +1,11 @@
 import { customerLabel } from '../../lib/customerLabel'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Truck } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
 import { opsApi, type DepotIssue, type DepotLoadSummary, type DepotShipmentRow, type VerificationState } from '../../api/operationsFlow'
+import { useApp } from '../../app/providers/AppProvider'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { AssignDriverModal } from '../../components/shared/AssignDriverModal'
 import { Button } from '../../components/ui/Button'
@@ -15,12 +16,15 @@ import { Segmented } from '../../components/ui/Segmented'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { StatusBadge, type StatusBadgeVariant } from '../../components/ui/StatusBadge'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
+import { useDepotCount } from '../../hooks/queries/useDepotCount'
+import { byCustomer, totalWeight } from '../../lib/byCustomer'
 import { rangeLabel } from '../../lib/cartons'
-import { formatDate, formatDateTime } from '../../lib/formatters'
+import { formatDate, formatDateTime, formatWeight } from '../../lib/formatters'
 import { mapMethodLabel } from '../../lib/apiStatusMaps'
 import { ArrivalAction, StageAction } from '../LebanonArrival/ArrivalLoads'
-import { CountModal, IssueModal } from './CountModals'
-import { CHECK_LABEL, CustomerContact, CustomerNames, ISSUE_KINDS, ReasonModal, useDepotRefresh } from './depotShared'
+import { CountBadge, CustomerChecklistModal } from './CustomerChecklistModal'
+import { IssueModal } from './IssueModal'
+import { CustomerContact, CustomerFacts, CustomerNames, ISSUE_KINDS, ReasonModal, useDepotRefresh } from './depotShared'
 
 const STATE_LABEL: Record<VerificationState, { label: string; variant: StatusBadgeVariant }> = {
   NOT_ARRIVED: { label: 'Expected', variant: 'neutral' },
@@ -132,7 +136,9 @@ function LoadVerification({ loadId }: { loadId: string }) {
   const canPlan = can('deliveries:assign')
   const { data: load, isLoading, error } = useQuery({ queryKey: ['depot', 'load', loadId], queryFn: ({ signal }) => opsApi.depotLoad(loadId, signal) })
   const staff = useQuery({ queryKey: ['depot', 'staff'], queryFn: ({ signal }) => opsApi.depotStaff(signal), enabled: canVerify })
-  const [counting, setCounting] = useState<DepotShipmentRow | null>(null)
+  const [counting, setCounting] = useState<string | null>(null)
+  const count = useDepotCount()
+  const { showToast } = useApp()
   const [issueOpen, setIssueOpen] = useState(false)
   const [reopenOpen, setReopenOpen] = useState(false)
   const [resolve, setResolve] = useState<DepotIssue | null>(null)
@@ -151,6 +157,16 @@ function LoadVerification({ loadId }: { loadId: string }) {
   const assignable = ready ? ['READY', 'ASSIGNED', 'DELAYED', 'RESCHEDULED', 'FAILED'] : ['READY']
   const pickable = load.shipments.filter((s) => canPlan && (s.delivery ? !s.delivery.goodsHandedOverAt && assignable.includes(s.delivery.deliveryStatus) : !arrived))
   const chosen = pickable.filter((s) => picked.has(s.id))
+  const customers = byCustomer(load.shipments)
+  const countingGroup = customers.find((g) => g.customer.id === counting)
+  const canCount = canWrite && arrived && !load.verifiedAt
+  const allHere = (rows: DepotShipmentRow[]) => count.mutate(
+    rows.map((s) => ({ shipmentId: s.id, parcels: s.parcels, receivedParcels: s.parcels, damagedParcels: 0, cartons: Array.from({ length: s.cartons.to - s.cartons.from + 1 }, (_, i) => s.cartons.from + i) })),
+    {
+      onSuccess: ({ queued }) => showToast(queued ? 'Saved on this device. It is sent when the connection is back.' : `${customerLabel(rows[0].customer)}: all ${rows.reduce((t, s) => t + s.parcels, 0)} carton(s) are here.`, 'success'),
+      onError: (e) => showToast(apiErrorMessage(e, 'The count could not be saved.'), 'error'),
+    },
+  )
   const areas = [...new Set((planning ?? []).map((s) => s.customer.areaId))]
 
   return (
@@ -210,30 +226,46 @@ function LoadVerification({ loadId }: { loadId: string }) {
       ) : null}
       <div className="overflow-x-auto">
         <table className="ui-table w-full min-w-[660px] text-left text-[13px]">
-          <thead><tr>{pickable.length ? <th className="w-8"><span className="sr-only">Select</span></th> : null}<th>Customer</th><th>Shipment</th><th>Cartons</th><th>Received</th><th>Driver</th><th><span className="sr-only">Action</span></th></tr></thead>
+          <thead><tr>{pickable.length ? <th className="w-8"><span className="sr-only">Select</span></th> : null}<th>Shipment</th><th>Cartons</th><th>Weight</th><th>Received</th><th>Driver</th></tr></thead>
           <tbody>
-            {load.shipments.map((s) => {
-              const chk = s.depotCheck ? CHECK_LABEL[s.depotCheck.status] : null
+            {customers.map(({ customer, rows }) => {
+              const uncounted = rows.filter((s) => !s.depotCheck)
+              return (
+            <Fragment key={customer.id}>
+              <tr className="bg-[var(--color-surface-muted)]">
+                <td colSpan={pickable.length ? 6 : 5}>
+                  <div className="flex max-w-[min(500px,calc(100vw-5rem))] flex-wrap items-center gap-x-5 gap-y-2 whitespace-normal">
+                    <div className="w-full"><CustomerContact customer={customer} onOpen={() => setCounting(customer.id)} /></div>
+                    <CustomerFacts cartons={rows.reduce((t, s) => t + s.parcels, 0)} weightKg={totalWeight(rows.map((s) => s.weightKg))} balances={load.balances[customer.id] ?? []} />
+                    <span className="flex gap-1">
+                      {canCount && uncounted.length ? <Button size="sm" variant="secondary" disabled={count.isPending} title="Every carton not counted yet is here, none damaged" onClick={() => allHere(uncounted)}>All here</Button> : null}
+                      <Button size="sm" variant="ghost" onClick={() => setCounting(customer.id)}>{canCount ? 'Check cartons' : 'Cartons'}</Button>
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            {rows.map((s) => {
               const planned = s.delivery?.plannedDriver ?? s.plannedDriver
               return (
                 <tr key={s.id}>
                   {pickable.length ? (
                     <td>{pickable.includes(s) ? <input type="checkbox" aria-label={`Select ${customerLabel(s.customer)}, ${s.shipmentNumber}`} checked={picked.has(s.id)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n })} /> : null}</td>
                   ) : null}
-                  <td><CustomerContact customer={s.customer} /></td>
                   <td><Link className="font-medium hover:underline" to={`/shipments/${s.id}`}>{s.shipmentNumber}</Link><span className="block text-xs text-[var(--color-text-muted)]">{[s.goodsType?.name, s.description].filter(Boolean).join(' · ')}</span></td>
                   <td className="whitespace-nowrap tabular-nums">{s.parcels} · {rangeLabel(s.cartons)}{s.packageBagNumber ? <span className="block text-xs text-[var(--color-text-muted)]">bag {s.packageBagNumber}</span> : null}</td>
+                  <td className="whitespace-nowrap tabular-nums">{formatWeight(s.weightKg)}</td>
                   <td>
-                    {s.depotCheck && chk ? (
-                      <><StatusBadge label={`${s.depotCheck.receivedParcels}/${s.parcels} · ${chk.label}`} variant={chk.variant} /><span className="block text-xs text-[var(--color-text-muted)]">{s.depotCheck.checkedBy ?? '—'}, {formatDateTime(s.depotCheck.checkedAt)}</span></>
-                    ) : <StatusBadge label="Not counted" variant="neutral" />}
+                    <CountBadge check={s.depotCheck} parcels={s.parcels} />
+                    {s.depotCheck ? <span className="block text-xs text-[var(--color-text-muted)]">{s.depotCheck.checkedBy ?? '—'}, {formatDateTime(s.depotCheck.checkedAt)}</span> : null}
                   </td>
                   <td>
                     {s.delivery?.driver ? <Link className="hover:underline" to={`/drivers/${s.delivery.driver.id}`}>{s.delivery.driver.name}</Link> : planned ? `${planned.name} (planned)` : '—'}
                     {s.delivery?.goodsHandedOverAt ? <span className="block text-xs text-[var(--color-text-muted)]">Handed over</span> : null}
                   </td>
-                  <td className="whitespace-nowrap">{canWrite && arrived && !load.verifiedAt && !s.depotCheck ? <Button size="sm" variant="secondary" disabled={loading} title={`All ${s.parcels} carton(s) are here, none damaged`} onClick={() => act(() => opsApi.checkShipment(s.id, { receivedParcels: s.parcels }), `${customerLabel(s.customer)}: all ${s.parcels} carton(s) are here.`)}>All here</Button> : null}{canWrite && arrived && !load.verifiedAt ? <Button size="sm" variant="ghost" onClick={() => setCounting(s)}>{s.depotCheck ? 'Recount' : 'Count'}</Button> : null}</td>
                 </tr>
+              )
+            })}
+            </Fragment>
               )
             })}
           </tbody>
@@ -269,7 +301,10 @@ function LoadVerification({ loadId }: { loadId: string }) {
         </details>
       ) : null}
 
-      {counting ? <CountModal row={counting} onClose={() => setCounting(null)} onDone={() => { setCounting(null); refresh() }} /> : null}
+      {countingGroup ? (
+        <CustomerChecklistModal customer={countingGroup.customer} balances={load.balances[countingGroup.customer.id] ?? []} canCount={canWrite} onClose={() => setCounting(null)}
+          shipments={countingGroup.rows.map((s) => ({ ...s, goods: [s.goodsType?.name, s.description].filter(Boolean).join(' · '), locked: !arrived ? 'Not arrived yet. Cartons are counted after the load is checked in.' : load.verifiedAt ? 'This load is already verified. A supervisor can reopen it.' : null }))} />
+      ) : null}
       {issueOpen ? <IssueModal loadId={load.id} shipments={load.shipments} onClose={() => setIssueOpen(false)} onDone={() => { setIssueOpen(false); refresh() }} /> : null}
       {reopenOpen ? <ReasonModal title={`Reopen ${load.loadNumber}`} label="Why is the verification reopened?" min={5} onClose={() => setReopenOpen(false)} onSubmit={(reason) => run(() => opsApi.reopenVerification(load.id, reason), 'Verification reopened.').then(() => { setReopenOpen(false); refresh() }).catch(() => undefined)} /> : null}
       {resolve ? <ReasonModal title={`Resolve ${resolve.issueNumber}`} label="How was it resolved? (at least 5 characters)" min={5} onClose={() => setResolve(null)} onSubmit={(resolution) => run(() => opsApi.updateIssue(resolve.id, { action: 'RESOLVE', resolution }), 'Discrepancy resolved.').then(() => { setResolve(null); refresh() }).catch(() => undefined)} /> : null}

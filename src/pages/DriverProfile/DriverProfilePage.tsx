@@ -1,4 +1,6 @@
 import { CustomerText } from '../../components/shared/CustomerText'
+import { DriverMoneyHistory, DriverMoneyTotals } from '../../components/drivers/DriverMoneyHistory'
+import { useDriverMoneyHistory } from '../../hooks/queries/useDriverMoney'
 import { DriverShortagePanel } from './DriverShortagePanel'
 import { EntityLink } from '../../components/shared/EntityLink'
 import {
@@ -37,7 +39,8 @@ import {
   apiPaymentStatusMap,
   mapApiStatus,
 } from '../../lib/apiStatusMaps'
-import { formatDate, formatDateTime, formatMoney } from '../../lib/formatters'
+import { shownPaymentStatus } from '../../lib/collectionAmounts'
+import { formatDate, formatDateTime, formatMoney, formatWeight } from '../../lib/formatters'
 
 /**
  * `formatMoney` bakes the currency code into its output. Presentation-only
@@ -114,8 +117,9 @@ function DeliveryTable({
           <tr>
             <th className="text-left">Shipment</th>
             <th className="text-left">Customer</th>
+            <th className="text-left">Goods</th>
             <th className="text-left">Area</th>
-            <th className="col-numeric">Due</th>
+            <th className="col-numeric">To collect</th>
             <th className="col-numeric">Collected</th>
             <th className="text-left">Delivery</th>
             <th className="text-left">Payment</th>
@@ -124,7 +128,7 @@ function DeliveryTable({
         <tbody>
           {deliveries.map((d) => {
             const ds = mapApiStatus(apiDeliveryStatusMap, d.deliveryStatus)
-            const ps = mapApiStatus(apiPaymentStatusMap, d.paymentStatus)
+            const ps = mapApiStatus(apiPaymentStatusMap, shownPaymentStatus(d))
             const currencyCode = d.currency.code
             return (
               <tr key={d.id}>
@@ -140,6 +144,7 @@ function DeliveryTable({
                 <td>
                   <EntityLink kind="customer" id={d.customer?.id} className="cell-primary"><CustomerText customer={d.customer} /></EntityLink>
                 </td>
+                <td className="whitespace-nowrap tabular-nums">{d.shipment?.parcels ?? '—'} carton(s)<span className="block text-[11.5px] text-[var(--color-text-muted)]">{formatWeight(d.shipment?.weightKg)}</span></td>
                 <td className="text-[var(--color-text-secondary)]">{d.area?.name ?? '—'}</td>
                 <td className="col-numeric">
                   <Money
@@ -150,7 +155,7 @@ function DeliveryTable({
                 </td>
                 <td className="col-numeric">
                   <Money
-                    value={amountOnly(d.amountCollected, currencyCode)}
+                    value={amountOnly(d.collection?.collectedTotal ?? d.amountCollected, currencyCode)}
                     currency={currencyCode}
                     size="md"
                     polarity="positive"
@@ -168,6 +173,18 @@ function DeliveryTable({
         </tbody>
       </table>
     </DataTable>
+  )
+}
+
+/** All of the driver's money: totals over all time, and everything that happened one by one. */
+function DriverMoneyCard({ driverId }: { driverId: string }) {
+  const { data } = useDriverMoneyHistory(driverId, 50)
+  return (
+    <Card accent="finance" className="flex flex-col gap-4 p-4 sm:p-5">
+      <CardHeader title="All money" subtitle="Collected, handed over, earned and advances" icon={Wallet} accent="finance" />
+      {data ? <DriverMoneyTotals totals={data.totals} /> : null}
+      <details><summary className="cursor-pointer text-[13px] font-semibold">Everything, one by one</summary><DriverMoneyHistory driverId={driverId} /></details>
+    </Card>
   )
 }
 
@@ -333,7 +350,7 @@ export function DriverProfilePage() {
             <CardHeader
               bordered
               title="Delivery History"
-              subtitle={`${driver.deliveryHistory.length} completed record${driver.deliveryHistory.length !== 1 ? 's' : ''}`}
+              subtitle={`${driver.deliveryHistory.length} finished: delivered, returned or cancelled`}
               icon={PackageCheck}
               accent="delivery"
             />
@@ -350,6 +367,7 @@ export function DriverProfilePage() {
       <section className="flex flex-col gap-4">
         <SectionHeading label="Driver Money" accent="finance" />
         {id ? <DriverShortagePanel driverId={id} driverName={driver.name} /> : null}
+        {id && can('handovers:read') ? <DriverMoneyCard driverId={id} /> : null}
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
           <Card accent="finance" className="overflow-hidden xl:col-span-2">
             <CardHeader
@@ -381,9 +399,9 @@ export function DriverProfilePage() {
                   </thead>
                   <tbody>
                     {driver.collections.map((c) => (
-                      <tr key={c.id}>
+                      <tr key={c.id} className={c.reversedAt ? 'opacity-60' : undefined}>
                         <td>
-                          <span className="cell-primary">{c.collectionNumber}</span>
+                          <span className="cell-primary">{c.collectionNumber}</span>{c.reversedAt ? <span className="block text-[11.5px] text-[var(--color-text-muted)]">Reversed, not counted</span> : null}
                         </td>
                         <td>
                           <EntityLink kind="shipment" id={c.shipment?.id}>{c.shipment?.shipmentNumber ?? '—'}</EntityLink>

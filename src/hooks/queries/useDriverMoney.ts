@@ -4,6 +4,7 @@ import {
   type CreateHandoverInput,
   type DriverCashLegInput,
 } from '../../api/driverMoney'
+import { refreshMoney } from './refreshMoney'
 import { ONLINE_REQUIRED, assertOnlineForMutation } from '../../offline/requireOnline'
 
 const KEY = ['driver-money'] as const
@@ -33,7 +34,16 @@ export function useDriverMoney(driverId: string | undefined, enabled = true) {
   })
 }
 
-export function useHandovers(params: { page?: number; pageSize?: number; driverId?: string } = {}) {
+/** Everything that happened to a driver's money. Without a driver id: the signed-in driver's own. */
+export function useDriverMoneyHistory(driverId: string | undefined, limit: number) {
+  return useQuery({
+    queryKey: driverId ? [...KEY, 'driver', driverId, 'history', limit] : [...KEY, 'mine', 'history', limit],
+    queryFn: ({ signal }) => driverMoneyApi.history(driverId, limit, signal),
+    placeholderData: (prev) => prev,
+  })
+}
+
+export function useHandovers(params: { page?: number; pageSize?: number; driverId?: string; from?: string; to?: string } = {}) {
   return useQuery({
     queryKey: [...KEY, 'history', params],
     queryFn: ({ signal }) => driverMoneyApi.handovers(params, signal),
@@ -48,11 +58,7 @@ function useMoneyMutation<TInput>(fn: (input: TInput) => Promise<unknown>) {
       await assertOnlineForMutation(ONLINE_REQUIRED)
       return fn(input)
     },
-    onSuccess: () => {
-      for (const key of [KEY, ['cashboxes'], ['accounts'], ['account-ledger'], ['drivers'], ['driver'], ['reports'], ['dashboard']]) {
-        queryClient.invalidateQueries({ queryKey: key })
-      }
-    },
+    onSuccess: () => refreshMoney(queryClient),
   })
 }
 

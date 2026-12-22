@@ -8,6 +8,7 @@ import {
   apiPaymentStatusMap,
   mapApiStatus,
 } from '../../lib/apiStatusMaps'
+import { collectionAmounts } from '../../lib/collectionAmounts'
 import { compareDecimalStrings, formatMoney, isPositiveDecimal } from '../../lib/formatters'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
 
@@ -29,17 +30,6 @@ interface RecordCollectionModalProps {
   ) => Promise<void>
 }
 
-function addDecimalStrings(a: string, b: string): string {
-  const [aWhole, aFrac = ''] = a.replace('-', '').split('.')
-  const [bWhole, bFrac = ''] = b.replace('-', '').split('.')
-  const maxLen = Math.max(aFrac.length, bFrac.length)
-  const sum = BigInt(`${aWhole}${aFrac.padEnd(maxLen, '0')}`) + BigInt(`${bWhole}${bFrac.padEnd(maxLen, '0')}`)
-  const sumStr = sum.toString().padStart(maxLen + 1, '0')
-  const whole = sumStr.slice(0, -maxLen) || '0'
-  const frac = sumStr.slice(-maxLen).padEnd(2, '0').slice(0, 2)
-  return `${whole}.${frac}`
-}
-
 function subtractDecimalStrings(a: string, b: string): string {
   if (compareDecimalStrings(b, a) > 0) return '0.00'
   const [aWhole, aFrac = ''] = a.replace('-', '').split('.')
@@ -50,16 +40,6 @@ function subtractDecimalStrings(a: string, b: string): string {
   const whole = diffStr.slice(0, -maxLen) || '0'
   const frac = diffStr.slice(-maxLen).padEnd(2, '0').slice(0, 2)
   return `${whole}.${frac}`
-}
-
-function previewPaymentStatus(amountDue: string, amountCollected: string, collectedNow: string) {
-  const totalCollected = collectedNow
-    ? addDecimalStrings(amountCollected, collectedNow)
-    : amountCollected
-
-  if (compareDecimalStrings(totalCollected, '0') <= 0) return 'UNPAID'
-  if (compareDecimalStrings(totalCollected, amountDue) >= 0) return 'PAID'
-  return 'PARTIAL'
 }
 
 export function RecordCollectionModal({
@@ -84,7 +64,6 @@ export function RecordCollectionModal({
 
   useEffect(() => {
     if (open) {
-      setAmount('')
       setError(null)
       setKeepExtra(false)
       const currencyId = delivery?.currency.id
@@ -95,6 +74,14 @@ export function RecordCollectionModal({
     }
   }, [open, delivery?.id, delivery?.currency.id, cashboxes])
 
+  // The amount to collect is filled in; lower it when the customer pays part. Set once per opening, so a list that
+  // refreshes behind the window never changes what the person typed.
+  useEffect(() => {
+    if (!open || !delivery) return
+    const { toCollect } = collectionAmounts(delivery)
+    setAmount(isPositiveDecimal(toCollect) ? toCollect : '')
+  }, [open, delivery?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const currencyCode = delivery?.currency.code ?? 'USD'
   const earning = delivery?.driverEarningAmount ?? '0'
 
@@ -102,24 +89,22 @@ export function RecordCollectionModal({
   // Deposits / customer credit given to this delivery are not collected again either.
   const officeOnly = delivery?.officeCredit ?? '0.00'
   const depositCredit = delivery?.depositCredit ?? '0.00'
-  const officeCredit = addDecimalStrings(officeOnly, depositCredit)
-  const leftAtDoor = delivery ? (delivery.remainingAtDoor ?? delivery.remaining) : '0.00'
+  // The same figures as on the driver's card, including the goods money when the office asked for it.
+  const money = delivery ? collectionAmounts(delivery) : null
+  const limit = money?.limit ?? '0.00'
+  const paid = money?.paid ?? '0.00'
 
   const preview = useMemo(() => {
     if (!delivery) return null
     const collectedNow = amount.trim()
     const valid = Boolean(collectedNow) && isPositiveDecimal(collectedNow)
-    const remaining = valid ? subtractDecimalStrings(leftAtDoor, collectedNow) : leftAtDoor
-    const extra = valid && compareDecimalStrings(collectedNow, leftAtDoor) > 0 ? subtractDecimalStrings(collectedNow, leftAtDoor) : '0.00'
-    const status = previewPaymentStatus(
-      delivery.amountDue,
-      addDecimalStrings(delivery.amountCollected, officeCredit),
-      valid ? (compareDecimalStrings(collectedNow, leftAtDoor) > 0 ? leftAtDoor : collectedNow) : '',
-    )
+    const remaining = valid ? subtractDecimalStrings(limit, collectedNow) : limit
+    const extra = valid ? subtractDecimalStrings(collectedNow, limit) : '0.00'
+    const status = !isPositiveDecimal(remaining) ? 'PAID' : isPositiveDecimal(paid) || valid ? 'PARTIAL' : 'UNPAID'
     return { remaining, status, extra }
-  }, [delivery, amount, leftAtDoor, officeCredit])
+  }, [delivery, amount, limit, paid])
 
-  if (!delivery) return null
+  if (!delivery || !money) return null
 
   const hasExtra = Boolean(preview && compareDecimalStrings(preview.extra, '0') > 0)
 
@@ -133,8 +118,8 @@ export function RecordCollectionModal({
       return
     }
     const normalized = parseMoneyInput(trimmed)!
-    if (compareDecimalStrings(normalized, leftAtDoor) > 0 && !keepExtra) {
-      setError(`This is more than what is left to pay (${formatMoney(leftAtDoor, currencyCode)}). Tick the box below to keep the extra as the customer's advance, or lower the amount.`)
+    if (compareDecimalStrings(normalized, limit) > 0 && !keepExtra) {
+      setError(`This is more than what is left to pay (${formatMoney(limit, currencyCode)}). Tick the box below to keep the extra as the customer's advance, or lower the amount.`)
       return
     }
     const paymentMethod = String(new FormData(e.currentTarget).get('paymentMethod') ?? 'Cash')
@@ -185,12 +170,18 @@ export function RecordCollectionModal({
       <form id="record-collection-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3 rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] p-3 text-[13px]">
           <div>
-            <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Amount Due</p>
-            <p className="font-bold">{formatMoney(delivery.amountDue, currencyCode)}</p>
+            <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Total</p>
+            <p className="font-bold">{formatMoney(money.total, currencyCode)}</p>
           </div>
           <div>
             <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Already Paid</p>
-            <p className="font-bold">{formatMoney(delivery.amountCollected, currencyCode)}</p>
+            <p className="font-bold">{formatMoney(paid, currencyCode)}</p>
+          </div>
+          <div className="col-span-2">
+            <p className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">To collect now</p>
+            <p className="text-[20px] font-bold" data-testid="to-collect-now">{formatMoney(money.toCollect, currencyCode)}</p>
+            {isPositiveDecimal(money.goodsLeft) ? <p className="text-[12px] text-[var(--color-text-muted)]">Still unpaid: shipping {formatMoney(money.shippingLeft, currencyCode)}, goods {formatMoney(money.goodsLeft, currencyCode)}</p> : null}
+            {delivery.driverCard?.note ? <p className="text-[12px] font-semibold">{delivery.driverCard.note}</p> : null}
           </div>
           {compareDecimalStrings(officeOnly, '0') > 0 ? (
             <div className="col-span-2">
@@ -204,22 +195,11 @@ export function RecordCollectionModal({
               <p className="font-bold">{formatMoney(depositCredit, currencyCode)}</p>
             </div>
           ) : null}
-          {compareDecimalStrings(officeCredit, '0') > 0 ? (
-            <p className="col-span-2 text-[12px] text-[var(--color-text-muted)]">Do not collect this again. Left to collect: {formatMoney(leftAtDoor, currencyCode)}</p>
+          {isPositiveDecimal(officeOnly) || isPositiveDecimal(depositCredit) ? (
+            <p className="col-span-2 text-[12px] text-[var(--color-text-muted)]">Do not collect this again: it is already counted as paid.</p>
           ) : null}
         </div>
-        {driverMode && (
-          <div className="grid grid-cols-2 gap-2 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] p-3 text-[12px]">
-            <div>
-              <p className="text-[var(--color-text-muted)]">Payment to collect</p>
-              <p className="font-semibold">{formatMoney(leftAtDoor, currencyCode)}</p>
-            </div>
-            <div>
-              <p className="text-[var(--color-text-muted)]">Your delivery earning</p>
-              <p className="font-semibold">{formatMoney(earning, currencyCode)}</p>
-            </div>
-          </div>
-        )}
+        {driverMode && isPositiveDecimal(earning) ? <p className="text-[12px] text-[var(--color-text-muted)]">Your delivery earning: <b>{formatMoney(earning, currencyCode)}</b></p> : null}
         <FormField label={`Paying Now (${currencyCode})`} required error={error ?? undefined}>
           <input
             name="amount"

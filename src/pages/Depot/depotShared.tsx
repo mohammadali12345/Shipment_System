@@ -2,12 +2,13 @@ import { CustomerText } from '../../components/shared/CustomerText'
 import { useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { DepotCollection, DepotCustomer, DepotIssueKind } from '../../api/operationsFlow'
+import type { CustomerBalance, DepotCollection, DepotCustomer, DepotIssueKind } from '../../api/operationsFlow'
 import { Button } from '../../components/ui/Button'
 import { textareaClassName } from '../../components/ui/FormField'
 import { Modal } from '../../components/ui/Modal'
 import { StatusBadge, type StatusBadgeVariant } from '../../components/ui/StatusBadge'
-import { formatMoney } from '../../lib/formatters'
+import { cn } from '../../lib/cn'
+import { formatMoney, formatWeight } from '../../lib/formatters'
 
 export const CHECK_LABEL: Record<string, { label: string; variant: StatusBadgeVariant }> = {
   RECEIVED: { label: 'All here', variant: 'success' },
@@ -30,13 +31,34 @@ export function useDepotRefresh() {
   }
 }
 
-/** Name, code, phone and address of a customer, each one a direct link. */
-export function CustomerContact({ customer, phone, address }: { customer: DepotCustomer; phone?: string | null; address?: string | null }) {
+/** What the customer owes us, or has with us. */
+export function BalanceText({ balances }: { balances: CustomerBalance[] }) {
+  if (!balances.length) return <span className="text-[var(--color-success-text)]">Nothing owed</span>
+  return <>{balances.map((b, i) => {
+    const owes = Number(b.balance) > 0
+    return <span key={b.currency} className={cn('inline-block', owes ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-success-text)]')}>{i ? ' · ' : ''}{owes ? 'Owes' : 'In credit'} {formatMoney(b.balance.replace('-', ''), b.currency)}</span>
+  })}</>
+}
+
+/** Cartons, weight and balance of a customer, side by side. */
+export function CustomerFacts({ cartons, weightKg, balances }: { cartons: number; weightKg: string; balances: CustomerBalance[] }) {
+  return (
+    <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+      <div><dt className="text-xs text-[var(--color-text-muted)]">Cartons</dt><dd className="font-semibold">{cartons}</dd></div>
+      <div><dt className="text-xs text-[var(--color-text-muted)]">Weight</dt><dd className="font-semibold">{formatWeight(weightKg)}</dd></div>
+      <div><dt className="text-xs text-[var(--color-text-muted)]">Balance</dt><dd className="font-semibold"><BalanceText balances={balances} /></dd></div>
+    </dl>
+  )
+}
+
+/** Name, code, phone and address of a customer. The name opens the customer page, or `onOpen` (the carton checklist). */
+export function CustomerContact({ customer, phone, address, onOpen }: { customer: DepotCustomer; phone?: string | null; address?: string | null; onOpen?: () => void }) {
   const tel = phone || customer.phone
   const where = [address || customer.address, customer.city, customer.area?.name].filter(Boolean).join(', ')
   return (
     <div className="min-w-0">
-      <Link className="font-semibold hover:underline" to={`/customers/${customer.id}`}><CustomerText customer={customer} /></Link>
+      {onOpen ? <button type="button" className="text-left font-semibold hover:underline" onClick={onOpen}><CustomerText customer={customer} /></button>
+        : <Link className="font-semibold hover:underline" to={`/customers/${customer.id}`}><CustomerText customer={customer} /></Link>}
       <div className="text-xs text-[var(--color-text-muted)]">
         {tel ? <a className="hover:underline" href={`tel:${tel}`}>{tel}</a> : 'No phone'}
         {customer.secondaryPhone ? <> · <a className="hover:underline" href={`tel:${customer.secondaryPhone}`}>{customer.secondaryPhone}</a></> : null}

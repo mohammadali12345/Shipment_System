@@ -1,6 +1,6 @@
 export type QueueStatus = 'PENDING' | 'SYNCING' | 'SYNCED' | 'FAILED' | 'CONFLICT' | 'CANCELLED'
 
-export type QueueOperation = 'CUSTOMER_CREATE' | 'RECEIVING_CREATE'
+export type QueueOperation = 'CUSTOMER_CREATE' | 'RECEIVING_CREATE' | 'DEPOT_COUNT'
 
 export interface QueueItem {
   id: string

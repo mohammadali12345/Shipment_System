@@ -25,6 +25,7 @@ import { formatDateTime, formatMoney } from '../../lib/formatters'
 import { RecordPaymentModal } from '../Accounts/RecordPaymentModal'
 import { DecisionModal } from '../Cashboxes/CashboxesPage'
 import { goodsReturnsApi } from '../../api/goodsReturns'
+import { AllDeliveriesQueue } from './AllDeliveriesQueue'
 import { GoodsReturnsPanel } from '../TurkeyReceiving/GoodsReturnsPanel'
 import { EntityLink } from '../../components/shared/EntityLink'
 
@@ -89,6 +90,7 @@ export function FinanceWorkspacePage() {
               {kind === 'counts' ? <CountsQueue status={key} page={page} setPage={setPage} onChanged={refresh} />
                 : kind === 'accounts' ? <AccountsQueue type={key} search={url.q} page={page} setPage={setPage} onChanged={refresh} />
                 : kind === 'drivers' ? <DriversQueue />
+                : kind === 'deliveries' && key === 'all' ? <AllDeliveriesQueue search={url.q} page={page} setPage={setPage} />
                 : kind === 'deliveries' ? <DeliveryWorkTable queue={key} search={url.q} onChanged={refresh} />
                 : kind === 'reversals' ? <ReversalsQueue page={page} setPage={setPage} />
                 : kind === 'refunds' ? <RefundsQueue which={key === 'pending' ? 'pending' : 'open'} onChanged={refresh} />

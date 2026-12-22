@@ -19,12 +19,15 @@ describe('who is signed in, kept for working offline', () => {
     nav.onLine = true
   })
 
-  it('is only kept when offline saving is switched on', () => {
-    rememberOfflineUser(staff)
-    expect(loadOfflineUser()).toBeNull()
-    store.set('ship_erp_offline_enabled', '1')
+  it('is kept unless offline saving was switched off', () => {
     rememberOfflineUser(staff)
     expect(loadOfflineUser()?.id).toBe('u1')
+    store.set('ship_erp_offline_enabled', '0')
+    expect(loadOfflineUser()).toBeNull()
+    store.clear()
+    store.set('ship_erp_offline_enabled', '0')
+    rememberOfflineUser(staff)
+    expect(store.has('ship_erp_offline_user')).toBe(false)
   })
 
   it('is never kept for a customer login', () => {

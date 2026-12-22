@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { opsApi } from '../../api/operationsFlow'
 import { DeliveryWorkTable } from '../../components/workspace/DeliveryWorkTable'
@@ -7,7 +7,7 @@ import { Segmented } from '../../components/ui/Segmented'
 import { TableSkeleton } from '../../components/ui/Skeleton'
 import { Tabs } from '../../components/ui/Tabs'
 import { apiErrorMessage } from '../../api/client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CustomersTab } from './CustomersTab'
 import { DriversTab } from './DriversTab'
 import { LoadsTab } from './LoadsTab'
@@ -30,6 +30,14 @@ type Tab = (typeof TABS)[number]['value']
  */
 export function DepotPage() {
   const [params, setParams] = useSearchParams()
+  // Have the depot's main lists on the device before the connection is lost, whichever tab was opened.
+  const qc = useQueryClient()
+  useEffect(() => {
+    const staleTime = 5 * 60_000
+    void qc.prefetchQuery({ queryKey: ['depot', 'customers', ''], queryFn: ({ signal }) => opsApi.depotCustomers('', signal), staleTime })
+    void qc.prefetchQuery({ queryKey: ['depot', 'loads'], queryFn: ({ signal }) => opsApi.depotLoads(signal), staleTime })
+    void qc.prefetchQuery({ queryKey: ['depot', 'driver-board'], queryFn: ({ signal }) => opsApi.driverBoard(signal), staleTime })
+  }, [qc])
   const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'today'
   return (
     <div className="page-container flex flex-col gap-5">
