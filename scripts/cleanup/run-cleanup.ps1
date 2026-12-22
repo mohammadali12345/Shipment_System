@@ -32,6 +32,7 @@ param(
   [switch]$AllowRemoteHost,
   [switch]$SkipRestoreCheck
 )
+throw "Replaced by scripts/cleanup/clear-business-data.mjs (this one does not know the newer tables)."
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $sql = Join-Path $PSScriptRoot 'clear-operational-data.sql'

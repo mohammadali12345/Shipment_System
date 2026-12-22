@@ -1,5 +1,7 @@
 # SKY CARGO — Operational data clean-up plan
 
+> **22 Dec 2026:** this plan and its two old scripts are replaced by `scripts/cleanup/clear-business-data.mjs` (prints the plan first, covers all current tables, works on the hosted database) and `make-local-copy.mjs` (rehearsal).
+
 Status (11/11/2026): **prepared and rehearsed twice on disposable copies only. No real, staging or production database has been cleared, and the current local working database was not cleared either.**
 
 Goal: the client starts on a system that is fully configured (users, roles, permissions, settings, reference data, cashboxes, schema) but has **no operational records** (no customers, merchants, shipments, money, …).
