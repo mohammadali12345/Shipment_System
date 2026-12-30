@@ -3,7 +3,7 @@ import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
 import { d, money } from '../../utils/decimal.js'
 import { assertInternalCashboxAccount } from './cashbox.js'
-import { allocateSharedGoods, isSharedReceiving, planGoodsPosting, sharesByCustomer } from './goodsPlan.js'
+import { allocateSharedGoods, isSharedReceiving, planGoodsPosting, sharesByCustomer, type CustomerGoodsShare } from './goodsPlan.js'
 import { createLedgerEntry, ensureCustomerAccount, ensureMerchantAccount } from './ledger.js'
 import { financialTransaction, lockRow } from './concurrency.js'
 import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
@@ -22,6 +22,8 @@ export async function confirmGoodsPayment(
     fundedAmount?: string
     /** Commission percent on the funded part. Leave out for none. */
     commissionPercent?: string
+    /** Money-transfer fee percent on the funded part, charged to the customer. Leave out for none. */
+    transferFeePercent?: string
     /** Cash the company pays the merchant right now (company deals with the merchant only). */
     companyPaidNow?: string
     cashboxAccountId?: string
@@ -46,6 +48,7 @@ export async function confirmGoodsPayment(
       invoiceValue: money(receiving.goodsInvoiceValue.toString()),
       fundedAmount: input.fundedAmount ? money(input.fundedAmount) : null,
       commissionPercent: input.commissionPercent ? d(input.commissionPercent) : null,
+      transferFeePercent: input.transferFeePercent ? d(input.transferFeePercent) : null,
       companyPaidNow: input.companyPaidNow ? money(input.companyPaidNow) : null,
       alreadyPosted: receiving.goodsPostedAt != null,
     })
@@ -55,8 +58,8 @@ export async function confirmGoodsPayment(
     // goods on their own lines, plus the commission on that part. The parts add up exactly to the funded amount and to
     // the commission (allocateSharedGoods). A receiving of one customer is posted exactly as before.
     const shared = isSharedReceiving(receiving)
-    let customerParts: Array<{ customerId: string; funded: typeof plan.customerCharge; commission: typeof plan.commission; lineIds: string[] }> =
-      [{ customerId: receiving.customerId, funded: plan.customerCharge, commission: plan.commission, lineIds: [] }]
+    let customerParts: CustomerGoodsShare[] =
+      [{ customerId: receiving.customerId, funded: plan.customerCharge, commission: plan.commission, transferFee: plan.transferFee, lineIds: [] }]
     let lineSplit: ReturnType<typeof allocateSharedGoods> = []
     if (shared && plan.responsibility === 'COMPANY_ADVANCES') {
       const lineTotal = receiving.lines.reduce((sum, l) => sum.plus(l.noGoodsValue ? 0 : l.goodsInvoiceValue.toString()), money(0))
@@ -79,6 +82,7 @@ export async function confirmGoodsPayment(
         receiving.lines.map((l) => ({ lineId: l.id, customerId: l.customerId, value: l.noGoodsValue ? money(0) : money(l.goodsInvoiceValue.toString()), sortOrder: l.sortOrder })),
         plan.customerCharge,
         plan.commission,
+        plan.transferFee,
       )
       customerParts = sharesByCustomer(lineSplit)
     }
@@ -145,11 +149,21 @@ export async function confirmGoodsPayment(
         })
       }
 
+      // The fee for sending the money outside (percent chosen by the Admin): its own line on the account and the invoice.
+      for (const { part, accountId } of customerAccounts) {
+        if (part.transferFee.lte(0)) continue
+        await createLedgerEntry(tx, {
+          ...common, accountId, type: 'ADDITIONAL_FEE', appliesTo: 'GOODS',
+          description: `Money transfer fee ${plan.transferFeePercent.toString()}% on goods we funded — ${receiving.receivingNumber}${sharedNote}`,
+          debit: part.transferFee, credit: 0,
+        })
+      }
+
       if (plan.paidToMerchantNow.gt(0)) {
         if (!input.cashboxAccountId) {
           throw new AppError('CASHBOX_REQUIRED', 'Select the cashbox the merchant was paid from.', 422)
         }
-        await assertInternalCashboxAccount(tx, input.cashboxAccountId, receiving.goodsCurrencyId)
+        await assertInternalCashboxAccount(tx, input.cashboxAccountId, receiving.goodsCurrencyId, 'MERCHANT_PAID')
         await assertCashAvailable(tx, input.cashboxAccountId, plan.paidToMerchantNow, 'paying the merchant')
         await enforceApprovalThreshold(tx, { currencyId: receiving.goodsCurrencyId, amount: plan.paidToMerchantNow, canApprove: input.canApprove, actorId: input.createdById, what: 'A merchant payment', entityType: 'Receiving', entityId: receiving.id })
         const payment = await createLedgerEntry(tx, {
@@ -179,6 +193,8 @@ export async function confirmGoodsPayment(
               goodsFundedAmount: plan.fundedAmount.toString(),
               goodsCommissionRate: plan.commissionPercent.toString(),
               goodsCommissionAmount: plan.commission.toString(),
+              goodsTransferFeeRate: plan.transferFeePercent.toString(),
+              goodsTransferFeeAmount: plan.transferFee.toString(),
             }
           : {}),
       },
@@ -195,6 +211,8 @@ export async function confirmGoodsPayment(
         paidByCustomerDirect: plan.paidByCustomerDirect.toFixed(2),
         commissionPercent: plan.commissionPercent.toString(),
         commission: plan.commission.toFixed(2),
+        transferFeePercent: plan.transferFeePercent.toString(),
+        transferFee: plan.transferFee.toFixed(2),
         paidToMerchantNow: paid.toFixed(2),
         ...(lineSplit.length ? { sharedSplit: lineSplit.map((x) => ({ lineId: x.lineId, customerId: x.customerId, value: x.value.toFixed(2), funded: x.funded.toFixed(2), commission: x.commission.toFixed(2) })) } : {}),
       },

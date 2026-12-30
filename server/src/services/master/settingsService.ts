@@ -59,6 +59,13 @@ export async function upsertAppSetting(
     }
     value = n
   }
+  if (key === TRANSFER_FEE_KEY) {
+    const n = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '') ? Number(value) : NaN
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      throw new AppError('INVALID_TRANSFER_FEE', 'The transfer fee must be a number from 0 to 100.', 422)
+    }
+    value = n
+  }
   const row = await prisma.appSetting.upsert({
     where: { key },
     create: { key, value: value as object },
@@ -226,6 +233,32 @@ export async function getGoodsCommissionDefault(prisma: PrismaClient): Promise<n
   const row = await prisma.appSetting.findUnique({ where: { key: GOODS_COMMISSION_KEY } })
   const n = row ? Number(row.value) : NaN
   return Number.isFinite(n) && n >= 0 && n <= 100 ? n : GOODS_COMMISSION_FALLBACK
+}
+
+/** Standard fee (percent) charged to the customer for sending money outside. Set by the Admin; 0 = no fee until it is set. */
+export const TRANSFER_FEE_KEY = 'transferFeePercent'
+
+export async function getTransferFeeDefault(prisma: PrismaClient): Promise<number> {
+  const row = await prisma.appSetting.findUnique({ where: { key: TRANSFER_FEE_KEY } })
+  const n = row ? Number(row.value) : NaN
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 0
+}
+
+/**
+ * Checks a transfer fee percent typed on a screen: the standard one may be used by anyone who may record the money,
+ * another one only by a person who can change settings (Admin / Owner). Blank = no fee.
+ */
+export async function checkedTransferFee(prisma: PrismaClient, raw: string | number | undefined | null, permissions: string[]): Promise<string | undefined> {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return undefined
+  const wanted = Number(String(raw).replace(',', '.'))
+  if (!Number.isFinite(wanted) || wanted < 0 || wanted > 100) {
+    throw new AppError('INVALID_TRANSFER_FEE', 'The transfer fee must be a number from 0 to 100.', 422)
+  }
+  if (wanted === 0) return undefined
+  if (!permissions.includes('settings:write') && wanted !== await getTransferFeeDefault(prisma)) {
+    throw new AppError('FORBIDDEN', 'Only an Admin or Owner can use a transfer fee different from the standard one.', 403)
+  }
+  return String(wanted)
 }
 
 /** Expense categories: the 12 built-in ones plus any the Admin adds. Switching off hides a category from new expenses only. */

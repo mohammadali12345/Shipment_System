@@ -30,6 +30,10 @@ export interface GoodsPlan {
   commissionPercent: Decimal
   /** Customer account: debit for the commission, calculated on the funded part only. */
   commission: Decimal
+  /** Money-transfer fee percent used (e.g. 2 = 2%). */
+  transferFeePercent: Decimal
+  /** Customer account: debit for sending the money outside, calculated on the funded part only. */
+  transferFee: Decimal
   /** Merchant account: debit (company owes the merchant the funded part). */
   merchantPayable: Decimal
   /** Merchant account credit and cashbox credit: company paid the merchant now. */
@@ -43,6 +47,8 @@ export function planGoodsPosting(input: {
   fundedAmount?: Decimal | null
   /** Commission percent on the funded part. Leave out for none (the original behaviour). */
   commissionPercent?: Decimal | null
+  /** Money-transfer fee percent on the funded part. Leave out for none. */
+  transferFeePercent?: Decimal | null
   /** Amount the company is paying the merchant right now (COMPANY_ADVANCES only). */
   companyPaidNow?: Decimal | null
   alreadyPosted: boolean
@@ -71,7 +77,7 @@ export function planGoodsPosting(input: {
     }
     return {
       responsibility: 'CUSTOMER_DIRECT', fundedAmount: zero, paidByCustomerDirect: invoice,
-      customerCharge: zero, commissionPercent: d(0), commission: zero, merchantPayable: zero, paidToMerchantNow: zero,
+      customerCharge: zero, commissionPercent: d(0), commission: zero, transferFeePercent: d(0), transferFee: zero, merchantPayable: zero, paidToMerchantNow: zero,
     }
   }
 
@@ -86,6 +92,10 @@ export function planGoodsPosting(input: {
   if (percent.lt(0) || percent.gt(100)) {
     throw new AppError('INVALID_COMMISSION', 'The commission must be between 0% and 100%.', 422)
   }
+  const feePercent = d(input.transferFeePercent ?? 0)
+  if (feePercent.lt(0) || feePercent.gt(100)) {
+    throw new AppError('INVALID_TRANSFER_FEE', 'The transfer fee must be between 0% and 100%.', 422)
+  }
   if (paid.gt(funded)) {
     throw new AppError('PAYMENT_EXCEEDS_INVOICE', 'The company cannot pay the merchant more than the amount it funds.', 422)
   }
@@ -96,6 +106,8 @@ export function planGoodsPosting(input: {
     customerCharge: funded,
     commissionPercent: percent,
     commission: money(funded.mul(percent).div(100)),
+    transferFeePercent: feePercent,
+    transferFee: money(funded.mul(feePercent).div(100)),
     merchantPayable: funded,
     paidToMerchantNow: paid,
   }
@@ -118,6 +130,8 @@ export interface SharedGoodsShare {
   funded: Decimal
   /** Part of the commission that belongs to this line. */
   commission: Decimal
+  /** Part of the money-transfer fee that belongs to this line. */
+  transferFee: Decimal
 }
 
 /**
@@ -126,14 +140,14 @@ export interface SharedGoodsShare {
  *
  *  - Whole value funded (the usual case): each line is funded exactly its own value.
  *  - Part funded: each line gets the same fraction of its own value.
- *  - The commission is split the same way.
+ *  - The commission and the money-transfer fee are split the same way.
  *  - Amounts are in cents. The cents left over by rounding go one by one to the lines with the largest remainder
  *    (ties: line order). So the parts always add up exactly to the funded amount and to the commission — never a cent
  *    more, never a cent less.
  *
  * Pure function: posting (goodsService) and the invoice both use it, so they can never disagree.
  */
-export function allocateSharedGoods(lines: SharedGoodsLine[], funded: Decimal, commission: Decimal): SharedGoodsShare[] {
+export function allocateSharedGoods(lines: SharedGoodsLine[], funded: Decimal, commission: Decimal, transferFee: Decimal = d(0)): SharedGoodsShare[] {
   const ordered = [...lines].sort((a, b) => a.sortOrder - b.sortOrder || a.lineId.localeCompare(b.lineId))
   const values = ordered.map((l) => money(l.value))
   const total = values.reduce((s, v) => s.plus(v), d(0))
@@ -157,22 +171,27 @@ export function allocateSharedGoods(lines: SharedGoodsLine[], funded: Decimal, c
   const fundedParts = money(funded).equals(money(total)) ? values : split(funded, values, total)
   const fundedTotal = fundedParts.reduce((s, v) => s.plus(v), d(0))
   const commissionParts = split(commission, fundedParts, fundedTotal)
+  const feeParts = split(transferFee, fundedParts, fundedTotal)
   return ordered.map((l, i) => ({
     lineId: l.lineId,
     customerId: l.customerId,
     value: values[i],
     funded: money(fundedParts[i]),
     commission: money(commissionParts[i]),
+    transferFee: money(feeParts[i]),
   }))
 }
 
 /** Adds the line parts up per customer, in line order. */
-export function sharesByCustomer(shares: SharedGoodsShare[]): Array<{ customerId: string; funded: Decimal; commission: Decimal; lineIds: string[] }> {
-  const map = new Map<string, { customerId: string; funded: Decimal; commission: Decimal; lineIds: string[] }>()
+export interface CustomerGoodsShare { customerId: string; funded: Decimal; commission: Decimal; transferFee: Decimal; lineIds: string[] }
+
+export function sharesByCustomer(shares: SharedGoodsShare[]): CustomerGoodsShare[] {
+  const map = new Map<string, CustomerGoodsShare>()
   for (const s of shares) {
-    const row = map.get(s.customerId) ?? { customerId: s.customerId, funded: d(0), commission: d(0), lineIds: [] }
+    const row = map.get(s.customerId) ?? { customerId: s.customerId, funded: d(0), commission: d(0), transferFee: d(0), lineIds: [] }
     row.funded = money(row.funded.plus(s.funded))
     row.commission = money(row.commission.plus(s.commission))
+    row.transferFee = money(row.transferFee.plus(s.transferFee))
     row.lineIds.push(s.lineId)
     map.set(s.customerId, row)
   }
@@ -193,6 +212,7 @@ export function postedSharedShares(receiving: {
   goodsInvoiceValue: Decimal.Value
   goodsFundedAmount: Decimal.Value | null
   goodsCommissionAmount: Decimal.Value | null
+  goodsTransferFeeAmount: Decimal.Value | null
   goodsResponsibility: GoodsResponsibility | null
   goodsPostedAt: Date | null
   lines: Array<{ id: string; customerId: string; goodsInvoiceValue: Decimal.Value; noGoodsValue: boolean; sortOrder: number }>
@@ -202,5 +222,6 @@ export function postedSharedShares(receiving: {
     receiving.lines.map((l) => ({ lineId: l.id, customerId: l.customerId, value: l.noGoodsValue ? d(0) : d(l.goodsInvoiceValue), sortOrder: l.sortOrder })),
     d(receiving.goodsFundedAmount ?? receiving.goodsInvoiceValue),
     d(receiving.goodsCommissionAmount ?? 0),
+    d(receiving.goodsTransferFeeAmount ?? 0),
   )
 }

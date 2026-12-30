@@ -9,7 +9,7 @@ import { allocateCustomerCredit, leftAtDoor } from './customerCredit.js'
  * (customerCredit.ts), so it always agrees with Finance:
  *  - balance: the customer's ledger balance (positive = owes us, negative = we hold their money);
  *  - goodsPaid / shippingPaid / feesPaid: the customer's money already used for each (door, office, deposit);
- *  - goodsOwed: funded goods + commission still unpaid (after refunds, office goods payments and credit);
+ *  - goodsOwed: funded goods + commission + transfer fee still unpaid (after refunds, office goods payments and credit);
  *  - shippingAtDoor: shipping still to collect on open deliveries;
  *  - unusedCredit: money of the customer not yet used for any charge;
  *  - goodsToConfirm / shippingComing: not charged yet (goods whose payment is not confirmed; shipments not arrived);
@@ -64,7 +64,7 @@ export async function customerMoneyRows(db: Db, customerIdsIn: string[]): Promis
   const totals = () => new Map<string, ReturnType<typeof money>>()
   const [goodsOwed, goodsPaid, atDoor, shippingPaid, feesPaid, coming, toConfirm] = [totals(), totals(), totals(), totals(), totals(), totals(), totals()]
   for (const g of credit.byGoods.values()) {
-    const left = money(g.funded.plus(g.commission).minus(g.refunded).minus(g.office).minus(g.deposit))
+    const left = money(g.funded.plus(g.commission).plus(g.transferFee).minus(g.refunded).minus(g.office).minus(g.deposit))
     if (left.gt(0)) add(goodsOwed, g.customerId, g.currencyId, left)
     add(goodsPaid, g.customerId, g.currencyId, g.office.plus(g.deposit))
   }

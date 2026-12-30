@@ -1,10 +1,16 @@
 import { apiErrorMessage, newClientMutationId } from '../../api/client'
 import { useApp } from '../../app/providers/AppProvider'
-import { DrawerFooterActions, RightDrawer } from '../../components/ui/RightDrawer'
+import { RightDrawer } from '../../components/ui/RightDrawer'
 import { FormField, inputClassName, textareaClassName } from '../../components/ui/FormField'
 import { readSubmitForm, resetFormIfMounted } from '../../lib/formSubmit'
 import { useCreateCustomerOrder } from '../../hooks/queries/useCustomerOrders'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { PackagePlus } from 'lucide-react'
+import { useAuth } from '../../app/providers/AuthProvider'
+import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
+import { CustomerPreviousOrders } from '../../components/customers/CustomerPreviousOrders'
+import { Button } from '../../components/ui/Button'
 import { CustomerCombobox, type CustomerPick } from '../../components/customers/CustomerCombobox'
 
 interface Props {
@@ -21,6 +27,10 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
   // Searchable on the server (name, code or phone): before, only the first 100 customers could be chosen.
   const [pickedCustomer, setPickedCustomer] = useState<CustomerPick | null>(null)
   const [customerError, setCustomerError] = useState<string | null>(null)
+  const { can } = useAuth()
+  const navigate = useNavigate()
+  const thenGoods = useRef(false)
+  const shownCustomer = customerId || pickedCustomer?.id
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     const { form, fd } = readSubmitForm(e)
@@ -46,6 +56,11 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
       showToast(`Order ${order.orderNumber} created.`, 'success')
       resetFormIfMounted(form)
       setPickedCustomer(null)
+      if (thenGoods.current) {
+        onClose()
+        navigate('/turkey-receiving', { state: { customerId: selectedCustomerId, customerOrderId: order.id } })
+        return
+      }
       onSuccess?.(order.id)
       onClose()
     } catch (error) {
@@ -58,15 +73,16 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
       open={open}
       onClose={onClose}
       title="New Customer Order"
-      subtitle="Record an order before goods arrive from the merchant."
+      subtitle="The customer’s balance and previous orders show here while you make the order."
+      width="wide"
       footer={
-        <DrawerFooterActions
-          onCancel={onClose}
-          submitFormId="new-customer-order-form"
-          submitLabel="Create Order"
-          pendingLabel="Creating…"
-          pending={createOrder.isPending}
-        />
+        <div className="flex w-full flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={createOrder.isPending} className="mr-auto">Cancel</Button>
+          <Button type="submit" form="new-customer-order-form" variant={can('receiving:write') ? 'secondary' : 'primary'} disabled={createOrder.isPending} onClick={() => { thenGoods.current = false }}>Create order only</Button>
+          {can('receiving:write') ? (
+            <Button type="submit" form="new-customer-order-form" loading={createOrder.isPending} icon={<PackagePlus className="size-4" />} onClick={() => { thenGoods.current = true }}>Create order and receive goods</Button>
+          ) : null}
+        </div>
       }
     >
       <form id="new-customer-order-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -81,6 +97,7 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
             data-testid="order-customer"
           />
         )}
+        {open && shownCustomer ? <CustomerMoneyStrip customerId={shownCustomer} title="Balance now" /> : null}
 
         <FormField label="Description of goods" hint="Optional">
           <textarea name="description" className={textareaClassName} rows={3} placeholder="e.g. 10 boxes of clothing from supplier X" />
@@ -97,6 +114,7 @@ export function NewCustomerOrderDrawer({ open, onClose, onSuccess, customerId }:
           <input name="expectedCompletionDate" className={inputClassName} type="date" />
         </FormField>
       </form>
+      {open && shownCustomer ? <div className="mt-5"><CustomerPreviousOrders customerId={shownCustomer} /></div> : null}
     </RightDrawer>
   )
 }

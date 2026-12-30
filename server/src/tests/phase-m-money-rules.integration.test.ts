@@ -40,7 +40,9 @@ async function loadContext() {
   const cashbox = await prisma.account.findFirstOrThrow({
     where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } },
   })
-  return { owner, turkey, lebanon, usd, goodsType, cashbox }
+  // Customers pay into Lebanon (cashbox); merchants are paid from Turkey.
+  const turkeyBox = await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Turkey', mode: 'insensitive' } } })
+  return { owner, turkey, lebanon, usd, goodsType, cashbox, turkeyBox }
 }
 
 let ctx: Ctx
@@ -177,11 +179,11 @@ describe.skipIf(!runIntegration)('Money rules (isolated database)', () => {
       expect(await cashBalance(custAccount.id)).toBe('50.00')
 
       await recordCharge(prisma, { accountId: merchAccount.id, amount: '40.00', description: 'goods', type: 'GOODS_CHARGE', createdById: ctx.owner.id })
-      const mid = await cashBalance(ctx.cashbox.id)
+      const mid = await cashBalance(ctx.turkeyBox.id)
       await recordPayment(prisma, {
-        accountId: merchAccount.id, amount: '25.00', paymentMethod: 'Cash', cashboxAccountId: ctx.cashbox.id, createdById: ctx.owner.id,
+        accountId: merchAccount.id, amount: '25.00', paymentMethod: 'Cash', cashboxAccountId: ctx.turkeyBox.id, createdById: ctx.owner.id,
       })
-      expect(money(mid).minus(await cashBalance(ctx.cashbox.id)).toFixed(2)).toBe('25.00')
+      expect(money(mid).minus(await cashBalance(ctx.turkeyBox.id)).toFixed(2)).toBe('25.00')
       expect(await cashBalance(merchAccount.id)).toBe('15.00')
     })
 
@@ -315,14 +317,14 @@ describe.skipIf(!runIntegration)('Money rules (isolated database)', () => {
       const customerAccount = await prisma.account.findFirstOrThrow({ where: { customerId: customer.id } })
       const { receiving, merchantId } = await makeReceiving(customer.id, '1000.00')
       const merchantAccount = await prisma.account.findFirstOrThrow({ where: { merchantId } })
-      const cashBefore = await cashBalance(ctx.cashbox.id)
+      const cashBefore = await cashBalance(ctx.turkeyBox.id)
 
       await confirmGoodsPayment(prisma, receiving.id, {
-        responsibility: 'COMPANY_ADVANCES', companyPaidNow: '400.00', cashboxAccountId: ctx.cashbox.id, createdById: ctx.owner.id,
+        responsibility: 'COMPANY_ADVANCES', companyPaidNow: '400.00', cashboxAccountId: ctx.turkeyBox.id, createdById: ctx.owner.id,
       })
       expect(await cashBalance(customerAccount.id)).toBe('1000.00')
       expect(await cashBalance(merchantAccount.id)).toBe('600.00')
-      expect(money(cashBefore).minus(await cashBalance(ctx.cashbox.id)).toFixed(2)).toBe('400.00')
+      expect(money(cashBefore).minus(await cashBalance(ctx.turkeyBox.id)).toFixed(2)).toBe('400.00')
       expect(await prisma.ledgerEntry.count({ where: { accountId: customerAccount.id, appliesTo: 'GOODS' } })).toBe(1)
 
       await expect(
@@ -420,7 +422,7 @@ describe.skipIf(!runIntegration)('Money rules (isolated database)', () => {
 
       await recordPayment(prisma, { accountId: account.id, amount: '50.00', paymentMethod: 'Cash', cashboxAccountId: ctx.cashbox.id, appliesTo: 'SHIPPING', createdById: ctx.owner.id })
       await recordPayment(prisma, { accountId: account.id, amount: '70.00', paymentMethod: 'Cash', cashboxAccountId: ctx.cashbox.id, appliesTo: 'GOODS', createdById: ctx.owner.id })
-      await recordPayment(prisma, { accountId: account.id, amount: '20.00', paymentMethod: 'Bank Transfer', createdById: ctx.owner.id })
+      await recordPayment(prisma, { accountId: account.id, amount: '20.00', paymentMethod: 'Bank Transfer', cashboxAccountId: ctx.cashbox.id, createdById: ctx.owner.id })
 
       const after = await profitRow()
       expect(after.shippingCollected.minus(before.shippingCollected).toFixed(2)).toBe('50.00')

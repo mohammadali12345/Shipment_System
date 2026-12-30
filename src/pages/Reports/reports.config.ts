@@ -268,7 +268,7 @@ export function canViewReport(
 
 export const NUMERIC_KEYS = new Set([
   'value', 'revenue', 'shippingCharged', 'shippingCollected', 'goodsCollected',
-  'commissionEarned', 'commissionRefunded', 'otherIncome', 'unclassifiedPayments', 'expenses', 'profit',
+  'commissionEarned', 'commissionRefunded', 'transferFeesEarned', 'otherIncome', 'unclassifiedPayments', 'expenses', 'profit',
   'turkeyExpenses', 'lebanonExpenses', 'goodsValue', 'paidAmount', 'outstanding',
   'weight', 'goodsValue', 'amountDue', 'amountCollected',
 ])
@@ -284,6 +284,7 @@ export const COLUMN_LABELS: Record<string, string> = {
   goodsCollected: 'Goods (Not Income)',
   commissionEarned: 'Commission Earned (net)',
   commissionRefunded: 'Commission Refunded',
+  transferFeesEarned: 'Transfer Fees Charged',
   otherIncome: 'Other Income (cash found)',
   unclassifiedPayments: 'Old Payments',
   turkeyExpenses: 'Turkey Expenses',

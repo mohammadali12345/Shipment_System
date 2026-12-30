@@ -16,7 +16,8 @@ export const GOODS_STAGE: Record<GoodsStage, { label: string; variant: StatusBad
   SHIPPED: { label: 'Shipped', variant: 'success' },
 }
 
-export const NO_ORDER: OrderChoice = { type: 'NONE', id: '', orderNumber: '' }
+/** A new order, made by the server together with the goods. */
+export const NEW_ORDER: OrderChoice = { type: 'NEW', id: '', orderNumber: '' }
 
 export const merchantOrderChoice = (o: ReceivingContextOrder, mo: ReceivingContextMerchantOrder): OrderChoice => ({
   type: 'MERCHANT_ORDER', id: mo.id, orderNumber: o.orderNumber, merchantOrderNumber: mo.merchantOrderNumber,
@@ -46,7 +47,7 @@ export function findChoice(ctx: CustomerReceivingContext, ids: { merchantOrderId
 
 export function orderText(o: OrderChoice | null): string {
   if (!o) return 'Order not chosen'
-  if (o.type === 'NONE') return 'Goods without an order'
+  if (o.type === 'NEW') return 'New order'
   return o.type === 'MERCHANT_ORDER' ? `${o.orderNumber} · ${o.merchantOrderNumber}` : o.orderNumber
 }
 

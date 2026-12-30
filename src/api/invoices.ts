@@ -11,6 +11,8 @@ export interface ApiInvoiceGoodsLine {
   fundedByCompany: string
   commissionPercent: string
   commission: string
+  transferFeePercent?: string
+  transferFee?: string
   owed: string
   paidEstimated: string
 }
@@ -47,6 +49,7 @@ export interface ApiInvoiceDraft {
     shippingTotal: string
     goodsFunded: string
     commission: string
+    transferFees?: string
     goodsOwed: string
     grandTotal: string
     paidRecorded: string

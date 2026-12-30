@@ -57,6 +57,8 @@ export interface GoodsCredit {
   /** This customer's funded goods and commission on the receiving (their own part on a shared carton). */
   funded: Decimal
   commission: Decimal
+  /** Fee charged to the customer for sending the money outside (percent chosen by the Admin). */
+  transferFee: Decimal
   /** This customer's goods value on the receiving. */
   value: Decimal
   /** On a shared receiving: the customer's first line (their goods are shown once, there). */
@@ -164,13 +166,14 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   for (const r of receivings) {
     const shares = postedSharedShares({ ...r, goodsResponsibility: 'COMPANY_ADVANCES', goodsPostedAt: new Date(r.goodsPostedAt) })
     for (const customerId of customerIds) {
-      let part: Pick<GoodsCredit, 'funded' | 'commission' | 'value' | 'firstLineId'> | null = null
+      let part: Pick<GoodsCredit, 'funded' | 'commission' | 'transferFee' | 'value' | 'firstLineId'> | null = null
       if (shares) {
         const mine = shares.filter((x) => x.customerId === customerId)
         if (mine.length) {
           part = {
             funded: money(mine.reduce((t, x) => t.plus(x.funded), d(0))),
             commission: money(mine.reduce((t, x) => t.plus(x.commission), d(0))),
+            transferFee: money(mine.reduce((t, x) => t.plus(x.transferFee), d(0))),
             value: money(mine.reduce((t, x) => t.plus(x.value), d(0))),
             firstLineId: mine[0].lineId,
           }
@@ -179,6 +182,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
         part = {
           funded: money(r.goodsFundedAmount ?? r.goodsInvoiceValue),
           commission: money(r.goodsCommissionAmount ?? '0'),
+          transferFee: money(r.goodsTransferFeeAmount ?? '0'),
           value: money(r.goodsInvoiceValue),
           firstLineId: null,
         }
@@ -197,7 +201,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   // Goods refunds first: they settle their own goods item; the part above what it charged becomes customer credit.
   const refundExcess: Array<{ customerId: string; currencyId: string; amount: Decimal; at: Date }> = []
   for (const g of goods) {
-    let owed = money(g.funded.plus(g.commission))
+    let owed = money(g.funded.plus(g.commission).plus(g.transferFee))
     for (const x of refunds.get(`${g.receivingId}|${g.customerId}`) ?? []) {
       const take = owed.gt(0) ? min(x.amount, owed) : zero()
       g.refunded = money(g.refunded.plus(take))
@@ -214,7 +218,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   for (const g of goods) {
     const k = key(g.customerId, g.currencyId)
     const pool = officeGoodsPool.get(k) ?? zero()
-    const owed = money(g.funded.plus(g.commission).minus(g.refunded))
+    const owed = money(g.funded.plus(g.commission).plus(g.transferFee).minus(g.refunded))
     const take = min(pool, owed)
     g.office = take
     officeGoodsPool.set(k, money(pool.minus(take)))
@@ -225,7 +229,7 @@ export async function allocateCustomerCredit(db: Db, customerIdsIn: string[]): P
   // ---- charges: shipping of open deliveries (with office shipping credit taken off) ----
   const charges: Charge[] = []
   for (const g of goods) {
-    const open = money(g.funded.plus(g.commission).minus(g.refunded).minus(g.office))
+    const open = money(g.funded.plus(g.commission).plus(g.transferFee).minus(g.refunded).minus(g.office))
     if (open.lte(0)) continue
     charges.push({
       kind: 'GOODS', id: `${g.receivingId}|${g.customerId}`, customerId: g.customerId, currencyId: g.currencyId, orderId: g.orderId, open,

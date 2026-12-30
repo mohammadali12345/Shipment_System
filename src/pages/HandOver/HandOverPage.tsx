@@ -474,7 +474,7 @@ function HandOverModal({
         <FormField label={`Money received (${code})`} required hint="The driver normally hands over everything they hold.">
           <input className={inputClassName} inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} />
         </FormField>
-        <CashboxSelect currencyId={row.money.currency?.id} value={cashboxId} onChange={setCashboxId} required label="Cash goes into" />
+        <CashboxSelect currencyId={row.money.currency?.id} value={cashboxId} onChange={setCashboxId} required purpose="CUSTOMER_PAYS" label="Cash goes into" hint="Customers’ money always goes into the Lebanon cashbox." />
 
         <p className="rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] px-3 py-2 text-[13px]">
           Driver is still holding after this: <strong>{formatMoney(stillHolding, code)}</strong>

@@ -9,10 +9,11 @@ import { getAccountBalancesBatch, getOutstandingAccountIdsPaginated } from './ac
 import { businessDate, dbDateFromDay, expenseDayFilter } from '../../utils/businessDay.js'
 import { writeAudit } from '../../middleware/auth.js'
 import { AppError } from '../../utils/errors.js'
-import { money } from '../../utils/decimal.js'
+import { d, money } from '../../utils/decimal.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 import { financialTransaction, lockRow, lockRows } from './concurrency.js'
 import { assertInternalCashboxAccount } from './cashbox.js'
+import { FEE_ON_TOP_PREFIX } from '../analytics/transferFees.js'
 import { assertCashAvailable, enforceApprovalThreshold } from './limits.js'
 import { refreshDeliveryPaymentStatuses } from '../customer/paymentStatusRefresh.js'
 
@@ -330,6 +331,11 @@ export async function recordPayment(
     /** Fee taken by the money-transfer service on a customer's payment (see transferFee.ts). */
     transferFee?: string
     feeBorneBy?: FeeBorneBy
+    /**
+     * Fee percent added on top of a customer's payment for sending their money outside (chosen by the Admin). The
+     * customer pays amount + fee, all of it reaches the cashbox, and the fee is a line of its own on their account.
+     */
+    addFeePercent?: string
   },
 ) {
   return financialTransaction(prisma, async (tx) => {
@@ -355,21 +361,24 @@ export async function recordPayment(
     }
     const customerPays = account.type === 'CUSTOMER'
 
-    const amount = money(input.amount)
-    if (amount.lte(0)) throw new AppError('INVALID_AMOUNT', 'Amount must be greater than zero.', 400)
+    const baseAmount = money(input.amount)
+    if (baseAmount.lte(0)) throw new AppError('INVALID_AMOUNT', 'Amount must be greater than zero.', 400)
+    const addPercent = d(input.addFeePercent ?? 0)
+    if (addPercent.gt(0) && !customerPays) throw new AppError('FEE_NOT_SUPPORTED', 'A transfer fee applies only to money a customer pays.', 422)
+    if (addPercent.gt(0) && input.transferFee && money(input.transferFee).gt(0)) throw new AppError('TWO_TRANSFER_FEES', 'Use one transfer fee: either add a percentage on top, or enter the fee that was taken from the money sent.', 422)
+    const addedFee = money(baseAmount.times(addPercent).div(100))
+    const amount = money(baseAmount.plus(addedFee))
     const fee = customerPays ? checkFee(amount, input.transferFee, input.feeBorneBy) : money(0)
     if (!customerPays && input.transferFee && money(input.transferFee).gt(0)) throw new AppError('FEE_NOT_SUPPORTED', 'A transfer fee applies only to money a customer sends.', 422)
     if (fee.gt(0) && !input.cashboxAccountId) throw new AppError('CASHBOX_REQUIRED', 'Select the cashbox that received the money (the amount after the fee).', 422)
     // A fee the customer bears is charged too, so it counts in what the customer owes before this payment.
-    const feeOwed = fee.gt(0) && input.feeBorneBy === 'CUSTOMER' ? fee : money(0)
+    const feeOwed = fee.gt(0) && input.feeBorneBy === 'CUSTOMER' ? fee : addedFee
 
-    const isCash = input.paymentMethod.toLowerCase().includes('cash')
-    if (isCash && !input.cashboxAccountId) {
-      throw new AppError('CASHBOX_REQUIRED', 'Select the cashbox used for this cash payment.', 422)
+    // Every payment goes through its office's cashbox, whatever the method: customers into Lebanon, merchants from Turkey.
+    if (!input.cashboxAccountId) {
+      throw new AppError('CASHBOX_REQUIRED', customerPays ? 'Select the Lebanon cashbox that receives this payment.' : 'Select the Turkey cashbox this merchant is paid from.', 422)
     }
-    if (input.cashboxAccountId) {
-      await assertInternalCashboxAccount(tx, input.cashboxAccountId, account.currencyId)
-    }
+    await assertInternalCashboxAccount(tx, input.cashboxAccountId, account.currencyId, customerPays ? 'CUSTOMER_PAYS' : 'MERCHANT_PAID')
 
     // Hard limits (D-2). Money out: the cashbox must hold it and, for a merchant, it cannot exceed what we owe.
     const owedNow = (await getAccountBalance(tx, account.id)).balance
@@ -403,7 +412,8 @@ export async function recordPayment(
     const baseDescription = input.notes?.trim()
       ? `${input.paymentMethod}: ${input.notes}`
       : `Payment via ${input.paymentMethod}`
-    const description = creditPart.gt(0) ? `${baseDescription} (includes ${creditPart.toFixed(2)} kept as customer credit)` : baseDescription
+    const withFee = addedFee.gt(0) ? `${baseDescription} (${baseAmount.toFixed(2)} + ${addedFee.toFixed(2)} transfer fee ${addPercent.toString()}%)` : baseDescription
+    const description = creditPart.gt(0) ? `${withFee} (includes ${creditPart.toFixed(2)} kept as customer credit)` : withFee
 
     const occurredAt = input.occurredAt ?? new Date()
     const entries: LedgerEntryInput[] = [{
@@ -413,7 +423,8 @@ export async function recordPayment(
       referenceType: 'MANUAL',
       description,
       debit: 0,
-      credit: amount,
+      // Only what goes to the goods or the shipping; an added transfer fee is charged and paid on lines of its own.
+      credit: customerPays ? baseAmount : amount,
       currencyId: account.currencyId,
       occurredAt,
       createdById: input.createdById,
@@ -437,6 +448,34 @@ export async function recordPayment(
       })
     }
 
+    if (addedFee.gt(0)) {
+      entries.push({
+        accountId: account.id,
+        type: 'ADDITIONAL_FEE',
+        referenceType: 'MANUAL',
+        referenceId: entries[0].id,
+        description: `Money transfer fee ${addPercent.toString()}% on ${baseAmount.toFixed(2)}`,
+        debit: addedFee,
+        credit: 0,
+        currencyId: account.currencyId,
+        occurredAt,
+        createdById: input.createdById,
+        clientMutationId: `${FEE_ON_TOP_PREFIX}${entries[0].id}`,
+      }, {
+        accountId: account.id,
+        type: 'ADDITIONAL_FEE',
+        referenceType: 'MANUAL',
+        referenceId: entries[0].id,
+        description: `Money transfer fee paid (${input.paymentMethod})`,
+        debit: 0,
+        credit: addedFee,
+        currencyId: account.currencyId,
+        occurredAt,
+        createdById: input.createdById,
+        clientMutationId: `${FEE_ON_TOP_PREFIX}paid:${entries[0].id}`,
+      })
+    }
+
     const [entry] = await createLedgerEntries(tx, entries)
 
     await writeAudit(tx, {
@@ -444,7 +483,7 @@ export async function recordPayment(
       action: 'PAYMENT',
       entityType: 'LedgerEntry',
       entityId: entry.id,
-      afterJson: { ...entry, transferFee: fee.toFixed(2), feeBorneBy: fee.gt(0) ? input.feeBorneBy : null },
+      afterJson: { ...entry, ...(addedFee.gt(0) ? { addedTransferFee: addedFee.toFixed(2), addedTransferFeePercent: addPercent.toString() } : {}), transferFee: fee.toFixed(2), feeBorneBy: fee.gt(0) ? input.feeBorneBy : null },
     })
     if (fee.gt(0)) {
       await postTransferFee(tx, { customerAccountId: account.id, currencyId: account.currencyId, fee, borneBy: input.feeBorneBy!, referenceId: entry.id, occurredAt: entry.occurredAt, createdById: input.createdById, label: `payment ${entry.entryNumber}`, clientMutationId: input.clientMutationId, sourceType: 'PaymentTransferFee', sourceId: entry.id })

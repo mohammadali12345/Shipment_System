@@ -3,6 +3,9 @@ import type { ApiAccountListItem } from '../../api/types'
 import { Modal } from '../../components/ui/Modal'
 import { FormField, inputClassName, textareaClassName } from '../../components/ui/FormField'
 import { CashboxSelect } from '../../components/finance/CashboxSelect'
+import { percentOf, readPercent, TransferFeeField } from '../../components/finance/TransferFeeField'
+import { useAuth } from '../../app/providers/AuthProvider'
+import { useTransferFee } from '../../hooks/queries/useMasterData'
 import { useCashboxes } from '../../hooks/queries/useCashboxes'
 import { readSubmitForm, resetFormIfMounted } from '../../lib/formSubmit'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
@@ -22,6 +25,7 @@ interface RecordPaymentModalProps {
     allowCredit?: boolean
     transferFee?: string
     feeBorneBy?: 'CUSTOMER' | 'COMPANY'
+    addFeePercent?: number
   }) => Promise<void>
 }
 
@@ -34,9 +38,20 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
   const [keepCredit, setKeepCredit] = useState(false)
   const [fee, setFee] = useState('')
   const [feeBorneBy, setFeeBorneBy] = useState<'CUSTOMER' | 'COMPANY' | ''>('')
-  const { data: cashboxList } = useCashboxes()
-  const cashboxes = cashboxList?.data
   const customerPays = account?.type !== 'MERCHANT'
+  const { data: cashboxList } = useCashboxes({ enabled: open, purpose: customerPays ? 'CUSTOMER_PAYS' : 'MERCHANT_PAID' })
+  const cashboxes = cashboxList?.data
+  const { can } = useAuth()
+  const [amountText, setAmountText] = useState('')
+  // Fee added on top for sending the customer's money outside. Empty until someone asks for it.
+  const [addFee, setAddFee] = useState('')
+  const standardFee = useTransferFee(open && customerPays).data?.percent ?? 0
+  const canChooseFee = can('settings:write')
+  const addPercent = readPercent(addFee)
+  const typed = Number(parseMoneyInput(amountText) ?? 0)
+  const addedFee = customerPays && typed > 0 ? percentOf(typed, addPercent ?? 0) : 0
+  const chosenBox = cashboxes?.find((b) => b.id === cashboxId)
+  const boxShort = !customerPays && typed > 0 && chosenBox?.balance != null && Number(chosenBox.balance) < typed
 
   useEffect(() => {
     if (open) {
@@ -44,6 +59,8 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
       setAppliesTo('')
       setNeedCredit(false)
       setKeepCredit(false)
+      setAddFee('')
+      setAmountText('')
     }
   }, [open, account?.id])
 
@@ -96,19 +113,23 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
     try {
       const payMethod = String(fd.get('method') ?? 'Cash')
       const cashboxAccountId = String(fd.get('cashboxAccountId') ?? cashboxId)
-      const needsCashbox = payMethod.toLowerCase().includes('cash') || payMethod === 'Money Transfer'
-      if (needsCashbox && !cashboxAccountId) {
-        setError('Choose the cashbox for this payment.')
+      if (!cashboxAccountId) {
+        setError(customerPays ? 'Choose the Lebanon cashbox.' : 'Choose the Turkey cashbox.')
+        return
+      }
+      if (customerPays && !isTransfer && addPercent == null) {
+        setError('Enter a transfer fee from 0 to 100.')
         return
       }
       await onSubmit({
         amount,
         method: payMethod,
         notes: String(fd.get('notes') ?? '').trim(),
-        cashboxAccountId: needsCashbox ? cashboxAccountId : undefined,
+        cashboxAccountId: cashboxAccountId,
         appliesTo: customerPays ? (appliesTo as 'SHIPPING' | 'GOODS') : undefined,
         allowCredit: customerPays && over ? true : undefined,
         ...(feeAmount && compareDecimalStrings(feeAmount, '0') > 0 ? { transferFee: feeAmount, feeBorneBy: feeBorneBy as 'CUSTOMER' | 'COMPANY' } : {}),
+        ...(customerPays && !isTransfer && addPercent ? { addFeePercent: addPercent } : {}),
       })
       resetFormIfMounted(form)
     } catch (err) {
@@ -162,8 +183,15 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
             className={inputClassName}
             required
             disabled={submitting}
+            value={amountText}
+            onChange={(e) => setAmountText(e.target.value)}
           />
         </FormField>
+        {boxShort ? (
+          <p role="status" className="rounded-[var(--radius-md)] bg-[var(--color-warning-bg)] p-3 text-[13px] text-[var(--color-warning-text)]">
+            The Turkey cashbox has {formatMoney(chosenBox!.balance!, currencyCode)}. Move money from the Lebanon cashbox first (Money Accounts, Transfer).
+          </p>
+        ) : null}
         {customerPays ? (
           <FormField label="What is this payment for?" required hint="Shipping is the company's income. Goods money belongs to the merchant.">
             <div className="grid grid-cols-2 gap-2">
@@ -221,15 +249,34 @@ export function RecordPaymentModal({ open, onClose, account, submitting = false,
             </FormField>
           </div>
         ) : null}
-        {(method.toLowerCase().includes('cash') || method === 'Money Transfer') && (
-          <CashboxSelect
-            currencyId={account?.currency.id}
-            value={cashboxId}
-            onChange={setCashboxId}
-            required
-            label={customerPays ? 'Cash goes into' : 'Cash is paid from'}
-          />
-        )}
+        {customerPays && method !== 'Money Transfer' ? (
+          <div className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
+            {canChooseFee ? (
+              <TransferFeeField value={addFee} onChange={setAddFee} disabled={submitting} hint={`For sending this money outside, added on top. Leave empty if the fee was already charged with the goods.${standardFee ? ` Standard: ${standardFee}%.` : ''}`} />
+            ) : standardFee > 0 ? (
+              <label className="flex items-start gap-2 text-[13px]">
+                <input type="checkbox" className="mt-0.5" checked={addFee !== ''} onChange={(e) => setAddFee(e.target.checked ? String(standardFee) : '')} disabled={submitting} />
+                <span>Add the <strong>{standardFee}% money transfer fee</strong>. Not needed if it was already charged with the goods.</span>
+              </label>
+            ) : <p className="text-[12.5px] text-[var(--color-text-muted)]">No money transfer fee is set. The Admin sets it in Settings &gt; Pricing.</p>}
+            {typed > 0 ? (
+              <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px] tabular-nums" data-testid="must-pay">
+                {addedFee > 0 ? <><dt className="text-[var(--color-text-secondary)]">Payment</dt><dd className="text-right">{formatMoney(typed.toFixed(2), currencyCode)}</dd>
+                  <dt className="text-[var(--color-text-secondary)]">Money transfer fee {addPercent}%</dt><dd className="text-right">{formatMoney(addedFee.toFixed(2), currencyCode)}</dd></> : null}
+                <dt className="font-semibold">The customer must pay now</dt><dd className="text-right font-bold">{formatMoney((typed + addedFee).toFixed(2), currencyCode)}</dd>
+              </dl>
+            ) : null}
+          </div>
+        ) : null}
+        <CashboxSelect
+          currencyId={account?.currency.id}
+          value={cashboxId}
+          onChange={setCashboxId}
+          required
+          purpose={customerPays ? 'CUSTOMER_PAYS' : 'MERCHANT_PAID'}
+          label={customerPays ? 'Money goes into' : 'Money is paid from'}
+          hint={customerPays ? 'Customers always pay into the Lebanon cashbox.' : 'Merchants are always paid from the Turkey cashbox.'}
+        />
         <FormField label="Notes">
           <textarea
             name="notes"

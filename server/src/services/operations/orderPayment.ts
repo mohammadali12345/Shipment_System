@@ -9,6 +9,8 @@ export interface OrderMoneyLine {
   code: string
   goods: string
   commission: string
+  /** Fee for sending the goods money outside. */
+  transferFee: string
   shipping: string
   /** Goods funded for the customer, commission and shipping charged for this order (after reversals). */
   charged: string
@@ -69,17 +71,18 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[], known
     if (orderId) orderOf.set(a.id, orderId)
   }
 
-  type Acc = { code: string; goods: ReturnType<typeof d>; commission: ReturnType<typeof d>; shipping: ReturnType<typeof d>; charged: ReturnType<typeof d>; paid: ReturnType<typeof d> }
+  type Acc = { code: string; goods: ReturnType<typeof d>; commission: ReturnType<typeof d>; transferFee: ReturnType<typeof d>; shipping: ReturnType<typeof d>; charged: ReturnType<typeof d>; paid: ReturnType<typeof d> }
   const sums = new Map<string, Map<string, Acc>>()
   for (const e of entries) {
     const orderId = e.referenceType === 'RECEIVING' ? goodsOrder.get(`${e.referenceId}|${e.customerId}`) : orderOf.get(e.referenceId)
     if (!orderId) continue
     if (e.customerId !== orderCustomer.get(orderId)) continue // another customer's part of a shared receiving
     const perCurrency = sums.get(orderId) ?? new Map<string, Acc>()
-    const acc = perCurrency.get(e.currencyId) ?? { code: e.code, goods: d(0), commission: d(0), shipping: d(0), charged: d(0), paid: d(0) }
+    const acc = perCurrency.get(e.currencyId) ?? { code: e.code, goods: d(0), commission: d(0), transferFee: d(0), shipping: d(0), charged: d(0), paid: d(0) }
     acc.charged = acc.charged.plus(e.debit)
     if (e.type === 'GOODS_CHARGE') acc.goods = acc.goods.plus(e.debit)
     if (e.type === 'COMMISSION') acc.commission = acc.commission.plus(e.debit)
+    if (e.type === 'ADDITIONAL_FEE' && e.referenceType === 'RECEIVING') acc.transferFee = acc.transferFee.plus(e.debit)
     if (e.type === 'SHIPPING_CHARGE') acc.shipping = acc.shipping.plus(e.debit)
     acc.paid = acc.paid.plus(e.credit)
     perCurrency.set(e.currencyId, acc)
@@ -112,6 +115,7 @@ export async function computeOrderPayments(prisma: Db, orderIds: string[], known
         code: a.code,
         goods: money(a.goods).toFixed(2),
         commission: money(a.commission).toFixed(2),
+        transferFee: money(a.transferFee).toFixed(2),
         shipping: money(a.shipping).toFixed(2),
         charged: money(a.charged).toFixed(2),
         paid: money(a.paid).toFixed(2),
@@ -156,7 +160,7 @@ async function loadOrderRows(prisma: Db, orderIds: string[]) {
     c AS MATERIALIZED (SELECT id, shipment_id FROM collections WHERE shipment_id IN (SELECT id FROM sh)),
     adj AS MATERIALIZED (SELECT id, receiving_id, customer_id FROM goods_cost_adjustments WHERE receiving_id IN (SELECT id FROM r)),
     e AS (
-      SELECT * FROM ledger_entries WHERE reference_type = 'RECEIVING' AND reference_id IN (SELECT id FROM r) AND type IN ('GOODS_CHARGE', 'COMMISSION')
+      SELECT * FROM ledger_entries WHERE reference_type = 'RECEIVING' AND reference_id IN (SELECT id FROM r) AND type IN ('GOODS_CHARGE', 'COMMISSION', 'ADDITIONAL_FEE')
       UNION ALL
       SELECT * FROM ledger_entries WHERE reference_type = 'MANUAL' AND reference_id IN (SELECT id FROM adj) AND type = 'GOODS_CHARGE'
       UNION ALL

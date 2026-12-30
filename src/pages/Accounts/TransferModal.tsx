@@ -7,6 +7,7 @@ import { IconChip } from '../../components/ui/IconChip'
 import { FormField, FormSection, inputClassName, textareaClassName } from '../../components/ui/FormField'
 import { RemotePicker } from '../../components/forms/RemotePicker'
 import { useAccountSearch, useAccountSearchIn } from '../../hooks/queries/usePickerOptions'
+import { percentOf, readPercent } from '../../components/finance/TransferFeeField'
 import { cn } from '../../lib/cn'
 import { readSubmitForm, resetFormIfMounted } from '../../lib/formSubmit'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
@@ -282,6 +283,17 @@ export function TransferModal({
               disabled={submitting}
               value={feeRaw}
               onChange={(e) => setFeeRaw(e.target.value)}
+            />
+          </FormField>
+          <FormField label="Or work it out from a percentage" hint="Fills the fee above.">
+            <input
+              name="feePercentHelper"
+              type="text"
+              inputMode="decimal"
+              className={cn(inputClassName, 'tabular-nums')}
+              placeholder="e.g. 2"
+              disabled={submitting || !(amountNum > 0)}
+              onChange={(e) => { const p = readPercent(e.target.value); if (p !== null && e.target.value.trim()) setFeeRaw(percentOf(amountNum, p).toFixed(2)) }}
             />
           </FormField>
           {feeNum > 0 && amountNum > 0 && (

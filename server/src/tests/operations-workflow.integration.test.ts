@@ -98,15 +98,15 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Operations workflow (is
   it('order deposit with a transfer fee (customer / company) and the Admin reversal of each', async () => {
     const d = await w.readyDelivery()
     const order = await createCustomerOrder(prisma, { customerId: d.customer.id, description: uid('order'), goodsCurrencyId: w.usd, userId: w.turkey })
-    const cash0 = Number(await w.bal(w.cashB))
+    const cash0 = Number(await w.bal(w.cashA))
     // 50 sent, 2 kept, customer bears it: customer credit 50 − fee 2 → account −100+... start: owes 100; after: 100 − 50 + 2 = 52.
-    await recordOrderDeposit(prisma, order.id, { amount: '50.00', userId: w.turkey, cashboxAccountId: w.cashB, clientMutationId: uid('dep'), transferFee: '2.00', feeBorneBy: 'CUSTOMER' })
+    await recordOrderDeposit(prisma, order.id, { amount: '50.00', userId: w.turkey, cashboxAccountId: w.cashA, clientMutationId: uid('dep'), transferFee: '2.00', feeBorneBy: 'CUSTOMER' })
     expect(await w.bal(d.account.id)).toBe('52.00')
-    expect(Number(await w.bal(w.cashB)) - cash0).toBeCloseTo(48, 2)
+    expect(Number(await w.bal(w.cashA)) - cash0).toBeCloseTo(48, 2)
     // 30 sent, 3 kept by the company: customer 52 − 30 = 22; cashbox +27; company expense 3.
-    await recordOrderDeposit(prisma, order.id, { amount: '30.00', userId: w.turkey, cashboxAccountId: w.cashB, clientMutationId: uid('dep'), transferFee: '3.00', feeBorneBy: 'COMPANY' })
+    await recordOrderDeposit(prisma, order.id, { amount: '30.00', userId: w.turkey, cashboxAccountId: w.cashA, clientMutationId: uid('dep'), transferFee: '3.00', feeBorneBy: 'COMPANY' })
     expect(await w.bal(d.account.id)).toBe('22.00')
-    expect(Number(await w.bal(w.cashB)) - cash0).toBeCloseTo(75, 2)
+    expect(Number(await w.bal(w.cashA)) - cash0).toBeCloseTo(75, 2)
     const legs = await prisma.ledgerEntry.findMany({ where: { referenceType: 'MANUAL', referenceId: order.id, type: 'ADVANCE' }, orderBy: { entryNumber: 'asc' } })
     expect(legs.map((l) => l.credit.toFixed(2))).toEqual(['50.00', '30.00'])
     const companyExp = await expenseFor('DepositTransferFee', legs[1].id)
@@ -118,7 +118,7 @@ describe.skipIf(process.env.RUN_DB_INTEGRATION !== '1')('Operations workflow (is
     const cashLeg = await prisma.ledgerEntry.findFirstOrThrow({ where: { referenceType: 'MANUAL', referenceId: order.id, type: 'COLLECTION', debit: '48.00' } })
     await reverseEvent(prisma, { kind: 'ORDER_DEPOSIT', id: cashLeg.id, reason: 'Transfer was cancelled', actorId: w.admin, actorRole: 'ADMIN' })
     expect(await w.bal(d.account.id)).toBe('100.00')
-    expect(Number(await w.bal(w.cashB)) - cash0).toBeCloseTo(0, 2)
+    expect(Number(await w.bal(w.cashA)) - cash0).toBeCloseTo(0, 2)
     expect((await prisma.customerOrder.findUniqueOrThrow({ where: { id: order.id } })).depositCollected.toFixed(2)).toBe('0.00')
   }, 60_000)
 

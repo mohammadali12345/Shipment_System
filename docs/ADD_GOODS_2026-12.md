@@ -1,8 +1,10 @@
 # Add Goods and customer search (10 December 2026)
 
 ## Add Goods
-- Five steps in one wide drawer: Customer, Order, Goods, Weight, Review. A summary with the payment status stays visible.
-- An order must be chosen. "Goods without an order" is a deliberate choice.
+- Since 30 December 2026 goods start with the customer order. Four steps in one wide drawer: Customer order, Goods, Weight, Review. A summary with the payment status stays visible.
+- "New order" makes the order together with the goods (`createMissingOrders`); there are no goods without an order any more. The next carton uses the same order.
+- Several kinds in one carton (10 jackets, 5 trousers) are counted one by one and weighed together: one weight, saved as "10 Jackets, 5 Trousers", 15 pieces.
+- The first step shows the live balance and every order of the customer with its total, paid and left.
 - What was typed is kept when the drawer is closed or a record is opened over it.
 - The order step lists the customer's orders, received goods and shipments, with filters. Each record opens.
 

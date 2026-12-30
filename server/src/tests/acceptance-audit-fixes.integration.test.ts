@@ -45,7 +45,7 @@ describe.skipIf(!runIntegration)('Acceptance audit fixes (isolated database)', (
     usd = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     lbp = (await prisma.currency.findUniqueOrThrow({ where: { code: 'LBP' } })).id
     goodsType = (await prisma.goodsType.findFirstOrThrow({ where: { active: true } })).id
-    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd }, orderBy: { createdAt: 'asc' } })).id
+    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd, label: { contains: 'Lebanon', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
     c1 = (await ok('turkey', 'POST', '/customers', { name: uid('c1'), phone: '+96170111222', seaShippingRatePerKg: '5.00' })).id
     c2 = (await ok('turkey', 'POST', '/customers', { name: uid('c2'), phone: '+96170111333', seaShippingRatePerKg: '5.00' })).id
     m1 = (await prisma.merchant.create({ data: { code: uid('M').slice(-20), name: uid('m1') } })).id

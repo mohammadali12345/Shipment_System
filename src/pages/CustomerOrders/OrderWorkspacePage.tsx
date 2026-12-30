@@ -435,6 +435,7 @@ function MoneyTab({ ws }: { ws: OrderWorkspace }) {
                   <th className="py-1.5 pr-3 font-semibold">Currency</th>
                   <th className="py-1.5 pr-3 text-right font-semibold">Goods</th>
                   <th className="py-1.5 pr-3 text-right font-semibold">Commission</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">Transfer fee</th>
                   <th className="py-1.5 pr-3 text-right font-semibold">Shipping</th>
                   <th className="py-1.5 pr-3 text-right font-semibold">Paid</th>
                   <th className="py-1.5 text-right font-semibold">Remaining</th>
@@ -446,6 +447,7 @@ function MoneyTab({ ws }: { ws: OrderWorkspace }) {
                     <td className="py-2 pr-3 font-semibold">{l.code}</td>
                     <td className="py-2 pr-3 text-right">{l.goods}</td>
                     <td className="py-2 pr-3 text-right">{l.commission}</td>
+                    <td className="py-2 pr-3 text-right">{l.transferFee ?? '0.00'}</td>
                     <td className="py-2 pr-3 text-right">{l.shipping}</td>
                     <td className="py-2 pr-3 text-right">{l.paid}</td>
                     <td className="py-2 text-right font-semibold">{l.remaining}</td>

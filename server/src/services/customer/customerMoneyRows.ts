@@ -26,7 +26,7 @@ export interface CustomerMoneyRows {
   /** Receivings whose goods the company paid for and posted. */
   receivings: Array<{
     id: string; customerId: string; merchantId: string; receivedAt: string; goodsPostedAt: string; goodsCurrencyId: string
-    goodsInvoiceValue: string; goodsFundedAmount: string | null; goodsCommissionAmount: string | null; customerOrderId: string | null
+    goodsInvoiceValue: string; goodsFundedAmount: string | null; goodsCommissionAmount: string | null; goodsTransferFeeAmount: string | null; customerOrderId: string | null
     lines: Array<{ id: string; customerId: string; merchantId: string | null; goodsInvoiceValue: string; noGoodsValue: boolean; sortOrder: number; customerOrderId: string | null }>
   }>
   orders: Array<{ id: string; customerId: string; paymentStatus: string }>
@@ -36,7 +36,7 @@ export interface CustomerMoneyRows {
   creditNotes: Array<{ shipmentId: string; amount: string; at: string }>
   /** Goods refunds in force, oldest first. */
   refunds: Array<{ receivingId: string; customerId: string; amount: string; at: string }>
-  /** Shipping charges on shipments and fees charged by hand, in force, oldest first (additional goods costs left out). */
+  /** Shipping charges on shipments and fees charged by hand, in force, oldest first (additional goods costs left out, and transfer fees paid at once with a payment). */
   debits: Array<{ id: string; accountId: string; type: string; referenceType: string; referenceId: string | null; amount: string; at: string; entryNumber: string; shipmentOrderId: string | null }>
   /** Deposits and overpayments in force, oldest first. */
   advances: Array<{ accountId: string; amount: string; referenceType: string; referenceId: string | null; at: string }>
@@ -90,7 +90,7 @@ export async function loadCustomerMoneyRows(db: Db, customerIds: string[]): Prom
         SELECT COALESCE(json_agg(json_build_object(
           'id', r.id, 'customerId', r.customer_id, 'merchantId', r.merchant_id, 'receivedAt', r.received_at, 'goodsPostedAt', r.goods_posted_at,
           'goodsCurrencyId', r.goods_currency_id, 'goodsInvoiceValue', r.goods_invoice_value::text, 'goodsFundedAmount', r.goods_funded_amount::text,
-          'goodsCommissionAmount', r.goods_commission_amount::text, 'customerOrderId', r.customer_order_id,
+          'goodsCommissionAmount', r.goods_commission_amount::text, 'goodsTransferFeeAmount', r.goods_transfer_fee_amount::text, 'customerOrderId', r.customer_order_id,
           'lines', (
             SELECT COALESCE(json_agg(json_build_object(
               'id', l.id, 'customerId', l.customer_id, 'merchantId', l.merchant_id, 'goodsInvoiceValue', l.goods_invoice_value::text,
@@ -139,10 +139,11 @@ export async function loadCustomerMoneyRows(db: Db, customerIds: string[]): Prom
         LEFT JOIN receiving_lines l ON l.id = s.receiving_line_id
         LEFT JOIN receivings lr ON lr.id = l.receiving_id
         WHERE e.account_id IN (SELECT id FROM acc) AND e.reversal_id IS NULL AND e.reverses_entry_id IS NULL AND e.debit > 0
-          AND (e.type = 'ADDITIONAL_FEE'
+          -- A transfer fee on funded goods is part of what those goods cost (see 'receivings'), not a charge of its own.
+          AND ((e.type = 'ADDITIONAL_FEE' AND e.reference_type <> 'RECEIVING')
             OR (e.type IN ('SHIPPING_CHARGE', 'GOODS_CHARGE') AND e.reference_type = 'MANUAL')
             OR (e.type = 'SHIPPING_CHARGE' AND e.reference_type = 'SHIPMENT'))
-          AND (e.client_mutation_id IS NULL OR NOT starts_with(e.client_mutation_id, 'gca:'))
+          AND (e.client_mutation_id IS NULL OR NOT (starts_with(e.client_mutation_id, 'gca:') OR starts_with(e.client_mutation_id, 'tfc:')))
       ),
       'advances', (
         SELECT COALESCE(json_agg(json_build_object('accountId', e.account_id, 'amount', e.credit::text, 'referenceType', e.reference_type,

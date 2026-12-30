@@ -1,5 +1,5 @@
 import { listExpenseCategories } from '../services/master/settingsService.js'
-import { getGoodsCommissionDefault } from '../services/master/settingsService.js'
+import { getGoodsCommissionDefault, getTransferFeeDefault } from '../services/master/settingsService.js'
 import type { FastifyInstance } from 'fastify'
 import { requirePermission } from '../middleware/auth.js'
 import { parsePagination, parseSearch } from '../utils/pagination.js'
@@ -23,6 +23,11 @@ export async function masterDataRoutes(app: FastifyInstance) {
   // The standard commission on goods the company funds, so the receiving screen can pre-fill it.
   app.get('/goods-commission', { preHandler: [app.authenticate] }, async () => {
     return { percent: await getGoodsCommissionDefault(app.prisma) }
+  })
+
+  // The standard money-transfer fee charged to customers, so the goods and payment screens can pre-fill it.
+  app.get('/transfer-fee', { preHandler: [app.authenticate] }, async () => {
+    return { percent: await getTransferFeeDefault(app.prisma) }
   })
 
   // Every form that records an expense needs the category list, so any signed-in user may read it.

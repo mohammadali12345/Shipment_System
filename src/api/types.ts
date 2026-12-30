@@ -288,8 +288,11 @@ export interface ApiReceivingListItem {
   goodsFundedAmount?: string | null
   goodsCommissionRate?: string | null
   goodsCommissionAmount?: string | null
+  /** Money-transfer fee charged to the customer. Empty on older records = none. */
+  goodsTransferFeeRate?: string | null
+  goodsTransferFeeAmount?: string | null
   /** Funded shared receiving only: what each customer was charged (goods part + commission part). */
-  goodsSplit?: Array<{ lineId: string; customerId: string; customerCode: string | null; customerName: string | null; value: string; funded: string; commission: string }> | null
+  goodsSplit?: Array<{ lineId: string; customerId: string; customerCode: string | null; customerName: string | null; value: string; funded: string; commission: string; transferFee?: string }> | null
   receivedAt: string
   status: string
   notes?: string | null

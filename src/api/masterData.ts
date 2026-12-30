@@ -62,6 +62,7 @@ export const masterDataApi = {
   goodsTypes: () => apiRequest<ApiGoodsType[]>('/goods-types'),
   expenseCategories: () => apiRequest<ApiExpenseCategory[]>('/expense-categories'),
   goodsCommission: () => apiRequest<{ percent: number }>('/goods-commission'),
+  transferFee: () => apiRequest<{ percent: number }>('/transfer-fee'),
   currencies: () => apiRequest<ApiCurrency[]>('/currencies'),
   airportsPorts: () => apiRequest<ApiAirportPort[]>('/airports-ports'),
   pricingRules: () => apiRequest<ApiPricingRule[]>('/pricing-rules'),

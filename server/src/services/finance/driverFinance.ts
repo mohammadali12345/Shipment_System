@@ -62,7 +62,8 @@ export async function recordHandover(
 
     const { main } = await driverMainAccount(tx, input.driverId)
     await lockAccount(tx, main.id)
-    await assertInternalCashboxAccount(tx, input.cashboxAccountId, main.currencyId)
+    // What a driver hands over is customers' money, so it goes into the Lebanon cashbox.
+    await assertInternalCashboxAccount(tx, input.cashboxAccountId, main.currencyId, 'CUSTOMER_PAYS')
 
     const accounts = await tx.account.findMany({ where: { driverId: input.driverId } })
     // Finance review 8 Dec 2026: lock every account of the driver (after MAIN, in id order) before reading balances,

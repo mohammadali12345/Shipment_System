@@ -20,8 +20,9 @@ export async function makeWorld(prisma: PrismaClient, uid: (label: string) => st
   const usd = usdRow.id
   const goodsType = (await prisma.goodsType.findFirstOrThrow()).id
   const boxes = await prisma.account.findMany({ where: { type: 'INTERNAL', currencyId: usd }, orderBy: { createdAt: 'asc' } })
-  const cashA = boxes[0].id
-  const cashB = boxes[1].id
+  // cashA takes customers' money (Lebanon), cashB pays merchants (Turkey).
+  const cashA = boxes.find((b) => /lebanon/i.test(b.label ?? ''))!.id
+  const cashB = boxes.find((b) => /turkey/i.test(b.label ?? ''))!.id
 
   const bal = async (id: string) => (await getAccountBalance(prisma, id)).balance.toFixed(2)
 

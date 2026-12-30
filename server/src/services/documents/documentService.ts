@@ -5,6 +5,8 @@ import { allocateCustomerCredit } from '../customer/customerCredit.js'
 import { listCreditNotes } from '../finance/creditNoteService.js'
 import { getReport, type ReportFilters } from '../analytics/reportService.js'
 import type { UserRole } from '@prisma/client'
+import { getAccountBalance } from '../finance/ledger.js'
+import { FEE_ON_TOP_PREFIX } from '../analytics/transferFees.js'
 import { buildLedgerWithRunningBalance } from '../finance/accountLedger.js'
 import { AppError } from '../../utils/errors.js'
 import { money, weight } from '../../utils/decimal.js'
@@ -184,7 +186,7 @@ export async function generateAccountStatementPdf(
 }
 
 export async function generateCollectionReceiptPdf(prisma: PrismaClient, collectionId: string) {
-  const { collection, remaining } = await getCollectionReceiptData(prisma, collectionId)
+  const { collection, remaining, shippingPart, goodsPart, transferFee } = await getCollectionReceiptData(prisma, collectionId)
   const company = await getCompanyInfo(prisma)
   const doc = createPdfDocument()
 
@@ -204,6 +206,9 @@ export async function generateCollectionReceiptPdf(prisma: PrismaClient, collect
     ['Delivery', collection.delivery.deliveryNumber ?? '—'],
     ['Driver', collection.driver?.name ?? '—'],
     ['Amount', `${money(collection.amount.toString()).toFixed(2)} ${collection.currency.code}`],
+    // When goods money was taken with the shipping, both parts are shown, and the transfer fee in the goods money.
+    ...(goodsPart.gt(0) ? [['For shipping', `${shippingPart.toFixed(2)} ${collection.currency.code}`], ['For goods', `${goodsPart.toFixed(2)} ${collection.currency.code}`]] : []),
+    ...(transferFee.gt(0) ? [['Money transfer fee (part of the goods money)', `${transferFee.toFixed(2)} ${collection.currency.code}`]] : []),
     ['Payment Method', collection.paymentMethod],
     ['Reference', collection.reference ?? '—'],
     ['Notes', collection.notes ?? '—'],
@@ -219,6 +224,45 @@ export async function generateCollectionReceiptPdf(prisma: PrismaClient, collect
   const body = await pdfToBuffer(doc)
   const filename = `Collection-${sanitizeFilename(collection.collectionNumber)}.pdf`
   return { body, filename }
+}
+
+/** Receipt for money a customer paid at the office: what it was for, the money-transfer fee and what is left. */
+export async function generatePaymentReceiptPdf(prisma: PrismaClient, entryId: string) {
+  const entry = await prisma.ledgerEntry.findUnique({ where: { id: entryId }, include: { currency: true, account: { include: { customer: true } } } })
+  const customer = entry?.account.customer
+  if (!entry || !customer || entry.type !== 'PAYMENT' || entry.referenceType !== 'MANUAL' || money(entry.credit.toString()).lte(0)) {
+    throw new AppError('PAYMENT_NOT_FOUND', 'Customer payment not found.', 404)
+  }
+  if (entry.reversalId) throw new AppError('PAYMENT_REVERSED', 'This payment was cancelled, so it has no receipt.', 409)
+  const [legs, balance, company] = await Promise.all([
+    prisma.ledgerEntry.findMany({ where: { referenceType: 'MANUAL', referenceId: entry.id }, include: { account: { select: { type: true } } } }),
+    getAccountBalance(prisma, entry.accountId),
+    getCompanyInfo(prisma),
+  ])
+  const feeLeg = legs.find((l) => l.type === 'ADDITIONAL_FEE' && l.debit.gt(0) && l.account.type === 'CUSTOMER')
+  const onTop = feeLeg?.clientMutationId?.startsWith(FEE_ON_TOP_PREFIX) ?? false
+  const fee = money(feeLeg?.debit.toString() ?? 0)
+  const paid = money(money(entry.credit.toString()).plus(onTop ? fee : 0))
+  const code = entry.currency.code
+  const doc = createPdfDocument()
+  drawDocumentHeader(doc, company, {
+    title: 'Payment Receipt',
+    reference: entry.entryNumber,
+    dateLabel: formatDateTime(entry.occurredAt),
+    partyLines: [`${customer.name} (${customer.code})`, customer.phone],
+  })
+  const percent = onTop ? feeLeg!.description.match(/([\d.]+)%/)?.[1] : undefined
+  const rows = [
+    [entry.appliesTo === 'GOODS' ? 'Payment for goods' : entry.appliesTo === 'SHIPPING' ? 'Payment for shipping' : 'Payment', `${(onTop ? paid.minus(fee) : paid).toFixed(2)} ${code}`],
+    ...(fee.gt(0) ? [[`Money transfer fee${percent ? ` (${percent}%)` : ''}${onTop ? '' : ' (taken from the money sent)'}`, `${fee.toFixed(2)} ${code}`]] : []),
+    ['Total paid', `${paid.toFixed(2)} ${code}`],
+    [balance.balance.lt(0) ? 'Credit left on your account' : 'Left to pay on your account', `${money(balance.balance.abs()).toFixed(2)} ${code}`],
+  ]
+  drawTable(doc, [{ header: 'Description', width: 340 }, { header: 'Amount', width: 150, align: 'right' }], rows)
+  doc.moveDown(2)
+  doc.fontSize(10).font('Helvetica').text('Signature: _____________________________', doc.page.margins.left)
+  drawDocumentFooter(doc)
+  return { body: await pdfToBuffer(doc), filename: `Receipt-${sanitizeFilename(entry.entryNumber)}.pdf` }
 }
 
 export async function generatePackingListPdf(prisma: PrismaClient, receivingId: string) {

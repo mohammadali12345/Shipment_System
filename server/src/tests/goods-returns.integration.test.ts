@@ -35,7 +35,7 @@ describe.skipIf(!runIntegration)('Merchant goods returns and refunds (isolated d
     return r.body
   }
 
-  let usd = ''; let goodsType = ''; let cashbox = ''
+  let usd = ''; let goodsType = ''; let cashbox = ''; let turkeyBox = ''
   let M1 = ''; let M2 = ''; let M3 = ''; let A = ''; let B = ''; let order = ''; let mo = ''
   const bal = async (where: { customerId?: string; merchantId?: string; id?: string }) =>
     f2((await prisma.ledgerEntry.findMany({ where: { account: where } })).reduce((t, e) => t + Number(e.debit) - Number(e.credit), 0))
@@ -83,7 +83,9 @@ describe.skipIf(!runIntegration)('Merchant goods returns and refunds (isolated d
     }
     usd = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     goodsType = (await prisma.goodsType.findFirstOrThrow({ where: { active: true } })).id
-    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd }, orderBy: { createdAt: 'asc' } })).id
+    turkeyBox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currency: { code: 'USD' }, label: { contains: 'Turkey', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
+    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd, label: { contains: 'Lebanon', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
+    await ok('admin', 'POST', '/cash/movements', { kind: 'COMPANY_INJECTION', accountId: turkeyBox, amount: '1000.00', reason: 'Goods returns test float (Turkey)', clientMutationId: uid('floatT') })
     await ok('admin', 'POST', '/cash/movements', { kind: 'COMPANY_INJECTION', accountId: cashbox, amount: '1000.00', reason: 'Goods returns test float', clientMutationId: uid('float') })
     M1 = (await prisma.merchant.create({ data: { code: uid('M1').slice(-20), name: uid('m1') } })).id
     M2 = (await prisma.merchant.create({ data: { code: uid('M2').slice(-20), name: uid('m2') } })).id
@@ -173,7 +175,7 @@ describe.skipIf(!runIntegration)('Merchant goods returns and refunds (isolated d
   it('4. merchant refuses: deduction limited to what we owe; Owner decides the customer bears it', async () => {
     // We pay M1 everything we owe (170) → nothing left to deduct from.
     const m1 = await prisma.account.findFirstOrThrow({ where: { merchantId: M1 } })
-    await ok('finance', 'POST', '/payments', { accountId: m1.id, amount: '170.00', paymentMethod: 'Cash', cashboxAccountId: cashbox, clientMutationId: uid('mp') })
+    await ok('finance', 'POST', '/payments', { accountId: m1.id, amount: '170.00', paymentMethod: 'Cash', cashboxAccountId: turkeyBox, clientMutationId: uid('mp') })
     expect(await bal({ merchantId: M1 })).toBe('0.00')
     // GR2: 150 returned (what is left), 100 approved → refund 100, commission 10.
     const gr2 = (await newReturn('turkey', R1, '150.00')).body.id

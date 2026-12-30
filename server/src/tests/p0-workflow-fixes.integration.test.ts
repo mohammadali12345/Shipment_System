@@ -335,8 +335,8 @@ describe.skipIf(!runIntegration)('P0 workflow fixes (isolated database)', () => 
   it('P0-6: an order deposit is reversed by the Owner with a reason; Finance cannot; audited; once only', async () => {
     const d = await w.readyDelivery()
     const order = await createCustomerOrder(prisma, { customerId: d.customer.id, description: uid('order'), goodsCurrencyId: w.usd, userId: w.turkey })
-    await recordOrderDeposit(prisma, order.id, { amount: '50.00', userId: w.turkey, cashboxAccountId: w.cashB, clientMutationId: uid('dep') })
-    const cashBefore = await w.bal(w.cashB)
+    await recordOrderDeposit(prisma, order.id, { amount: '50.00', userId: w.turkey, cashboxAccountId: w.cashA, clientMutationId: uid('dep') })
+    const cashBefore = await w.bal(w.cashA)
     const custBefore = await w.bal(d.account.id)
     const depositEntry = await prisma.ledgerEntry.findFirstOrThrow({ where: { referenceType: 'MANUAL', referenceId: order.id, type: 'ADVANCE' } })
     const cashLeg = await prisma.ledgerEntry.findFirstOrThrow({ where: { referenceType: 'MANUAL', referenceId: order.id, type: 'COLLECTION' } })
@@ -352,7 +352,7 @@ describe.skipIf(!runIntegration)('P0 workflow fixes (isolated database)', () => 
     const result = await reverseEvent(prisma, { kind: 'ORDER_DEPOSIT', id: cashLeg.id, reason: 'customer cancelled the order', actorId: w.owner, actorRole: 'OWNER' })
     expect(result.entries).toHaveLength(2)
     expect((await prisma.customerOrder.findUniqueOrThrow({ where: { id: order.id } })).depositCollected.toString()).toBe('0')
-    expect(Number(await w.bal(w.cashB))).toBe(Number(cashBefore) - 50)
+    expect(Number(await w.bal(w.cashA))).toBe(Number(cashBefore) - 50)
     expect(Number(await w.bal(d.account.id))).toBe(Number(custBefore) + 50)
     const originals = await prisma.ledgerEntry.findMany({ where: { id: { in: [depositEntry.id, cashLeg.id] } } })
     expect(originals.every((e) => e.reversalId === result.id)).toBe(true) // originals kept, linked to the reversal
@@ -369,7 +369,7 @@ describe.skipIf(!runIntegration)('P0 workflow fixes (isolated database)', () => 
   it('P0-6: over HTTP the Finance role is refused and the Admin can reverse from the order', async () => {
     const d = await w.readyDelivery()
     const order = await createCustomerOrder(prisma, { customerId: d.customer.id, description: uid('order'), goodsCurrencyId: w.usd, userId: w.turkey })
-    await recordOrderDeposit(prisma, order.id, { amount: '20.00', userId: w.turkey, cashboxAccountId: w.cashB, clientMutationId: uid('dep') })
+    await recordOrderDeposit(prisma, order.id, { amount: '20.00', userId: w.turkey, cashboxAccountId: w.cashA, clientMutationId: uid('dep') })
     const entry = await prisma.ledgerEntry.findFirstOrThrow({ where: { referenceType: 'MANUAL', referenceId: order.id, type: 'ADVANCE' } })
     const tokenOf = async (email: string) => {
       const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: TEST_PASSWORD } })

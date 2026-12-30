@@ -7,13 +7,14 @@ import {
   type ReceivingLineInput,
 } from '../../api/receivings'
 import type { ReceivingListParams } from '../../api/types'
+import type { ReceivingOrderRef } from '../../api/receivings'
 import { useAuth } from '../../app/providers/AuthProvider'
 import { enqueueReceivingCreate } from '../../offline/offlineMutations'
 import { getOfflineEnabled } from '../../offline/preferences'
 import { queryKeys } from './keys'
 
 export type CreateReceivingResult =
-  | { mode: 'online'; id: string; customerId: string; receivingNumber: string; customerParcelSeq: number; parcels: number }
+  | { mode: 'online'; id: string; customerId: string; receivingNumber: string; customerParcelSeq: number; parcels: number; orders?: ReceivingOrderRef[] }
   | { mode: 'queued'; tempId: string }
 
 export function useReceivings(filters: ReceivingListParams = {}, options: { enabled?: boolean } = {}) {
@@ -56,7 +57,7 @@ export function useCreateReceiving() {
         throw new Error('Creating a receiving requires a connection to the server.')
       }
       const created = await receivingsApi.create(input)
-      return { mode: 'online', id: created.id, customerId: created.customerId, receivingNumber: created.receivingNumber, customerParcelSeq: created.customerParcelSeq, parcels: created.parcels }
+      return { mode: 'online', id: created.id, customerId: created.customerId, receivingNumber: created.receivingNumber, customerParcelSeq: created.customerParcelSeq, parcels: created.parcels, orders: created.orders }
     },
     onSuccess: (result) => {
       if (result.mode === 'online') {
@@ -104,9 +105,9 @@ export function useBulkConfirmReceivings() {
     onSettled: refresh,
   })
   const goods = useMutation({
-    mutationFn: async (input: { ids: string[]; responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES'; commissionPercent?: number | string }) => {
+    mutationFn: async (input: { ids: string[]; responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES'; commissionPercent?: number | string; transferFeePercent?: number }) => {
       await online()
-      return receivingsApi.bulkConfirmGoods(input.ids, input.responsibility, input.commissionPercent)
+      return receivingsApi.bulkConfirmGoods(input.ids, input.responsibility, input.commissionPercent, input.transferFeePercent)
     },
     onSettled: refresh,
   })

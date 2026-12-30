@@ -103,3 +103,13 @@ Each needs a reviewed list and your approval before anything is changed.
 **Goods value (D-7).** Above zero, or exactly zero only with "No goods value" chosen on purpose; never negative. Same rule on the screens, the API and the database. See docs/BILLING_FORMULA.md.
 
 **Weights (D-9).** 0.01 kg and up, 3 decimals kept exactly, more decimals refused, no floating-point arithmetic. The billing formula is unchanged and documented in docs/BILLING_FORMULA.md, with one difference waiting for your decision (rates with more than 2 decimals).
+
+## Money transfer fee and fixed cashboxes (added 30/12/2026, owner request)
+
+* **Customers always pay into the Lebanon cashbox.** Payments, order deposits, collections taken at the office and driver hand overs refuse a Turkey cashbox (`LEBANON_CASHBOX_ONLY`). Every payment names its cashbox, whatever the method.
+* **Merchants are always paid from the Turkey cashbox** (`TURKEY_CASHBOX_ONLY`). When it is short, move money from Lebanon with a transfer first.
+* **Money transfer fee:** a percentage the customer pays for having their money sent outside. The Admin sets the standard (Settings > Pricing, `transferFeePercent`, 0 until set). Only an Admin or Owner can use another percentage.
+  * With the goods: on the part we fund, posted together with the goods and the commission. The merchant gets no part of it. On a shared carton it is split like the commission. Reversing the goods confirmation takes it back. A goods return does not (the money was already sent).
+  * With a payment: added on top. The customer pays amount + fee; the debt falls by the amount only; the fee is charged and paid on lines of its own, so it is never counted as goods or shipping money.
+  * It is company income ("Transfer fees earned" in the profit report). What the transfer costs the company is recorded as an expense.
+* It is a separate line on the order, the invoice and the receipt.

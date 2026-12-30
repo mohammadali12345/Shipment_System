@@ -176,20 +176,28 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
 
   // ---- goods bought in Turkey
   const goodsLines = snapshot.shipments.filter((s) => s.goods)
+  const hasTransferFee = money(snapshot.totals.transferFees ?? 0).gt(0)
   if (goodsLines.length > 0) {
-    sectionTitle('Goods Purchased in Turkey', 'The amount paid on your behalf is not a fee — it is money returned to us. Only the commission is our charge.')
+    sectionTitle('Goods Purchased in Turkey', hasTransferFee
+      ? 'The amount paid on your behalf is money returned to us. Our charges are the commission and the fee for transferring the money outside.'
+      : 'The amount paid on your behalf is not a fee — it is money returned to us. Only the commission is our charge.')
     table(
-      [
+      hasTransferFee ? [
+        { header: 'Shipment', width: 78 }, { header: 'Goods value', width: 74, align: 'right' },
+        { header: 'You paid', width: 60, align: 'right' }, { header: 'Paid on your behalf', width: 82, align: 'right' },
+        { header: 'Commission', width: 70, align: 'right' }, { header: 'Transfer fee', width: 70, align: 'right' }, { header: 'Balance due', width: 81, align: 'right' },
+      ] : [
         { header: 'Shipment', width: 80 }, { header: 'Goods value', width: 80, align: 'right' },
         { header: 'You paid', width: 80, align: 'right' }, { header: 'Paid on your behalf', width: 88, align: 'right' },
         { header: 'Commission', width: 80, align: 'right' }, { header: 'Balance due', width: 107, align: 'right' },
       ],
       goodsLines.map((s) => {
         const g = s.goods!
-        if (g.state === 'NOT_CONFIRMED') return [s.shipmentNumber, `${g.currency} ${amount(g.value)}`, '—', '—', '—', 'Not confirmed yet']
+        if (g.state === 'NOT_CONFIRMED') return [s.shipmentNumber, `${g.currency} ${amount(g.value)}`, '—', '—', '—', ...(hasTransferFee ? ['—'] : []), 'Not confirmed yet']
         return [
           s.shipmentNumber, `${g.currency} ${amount(g.value)}`, amount(g.paidByCustomer), amount(g.fundedByCompany),
           g.state === 'COMPANY_FUNDED' && money(g.commission).gt(0) ? `${amount(g.commission)} (${g.commissionPercent}%)` : '0.00',
+          ...(hasTransferFee ? [g.transferFee ? `${amount(g.transferFee)} (${g.transferFeePercent}%)` : '0.00'] : []),
           amount(g.owed),
         ]
       }),
@@ -211,6 +219,7 @@ export async function renderInvoicePdf(snapshot: InvoiceSnapshot, mode: InvoiceM
       ? [
           { label: 'Goods Purchased in Turkey (paid on your behalf)', value: amount(t.goodsFunded) },
           ...(money(t.commission).gt(0) ? [{ label: 'Commission', value: amount(t.commission) }] : []),
+          ...(hasTransferFee ? [{ label: 'Money transfer fee', value: amount(t.transferFees!) }] : []),
           { label: 'Goods total', value: amount(t.goodsOwed), bold: true },
         ]
       : []),

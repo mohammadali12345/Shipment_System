@@ -24,6 +24,8 @@ export interface RecordPaymentInput {
   transferFee?: string
   /** Who bore the fee: the customer (charged as a separate fee) or the company (an expense). */
   feeBorneBy?: 'CUSTOMER' | 'COMPANY'
+  /** Fee percent added on top of what the customer pays, for sending their money outside. */
+  addFeePercent?: number
 }
 
 export interface CreateTransferInput {

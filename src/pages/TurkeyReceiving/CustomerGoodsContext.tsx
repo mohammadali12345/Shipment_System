@@ -5,12 +5,16 @@ import { AlertTriangle, ArrowUpRight, Boxes, Check, ChevronDown, PackageCheck, P
 import { apiErrorMessage } from '../../api/client'
 import type { GoodsStage, MerchantOrderStage, ReceivingContextGoods, ReceivingContextMerchantOrder, ReceivingContextOrder, ReceivingContextShipment } from '../../api/customers'
 import { receivingsApi } from '../../api/receivings'
+import type { ApiCustomerOrderListItem } from '../../api/customerOrders'
 import { useApp } from '../../app/providers/AppProvider'
+import { useAuth } from '../../app/providers/AuthProvider'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { queryKeys } from '../../hooks/queries/keys'
 import { useCustomerReceivingContext } from '../../hooks/queries/useCustomers'
+import { useCustomerOrdersList } from '../../hooks/queries/useCustomerOrders'
 import { cn } from '../../lib/cn'
-import { formatDate } from '../../lib/formatters'
+import { formatDate, formatMoney } from '../../lib/formatters'
+import { goodsToConfirm, orderMoneyRows } from '../../lib/orderMoney'
 import { parseWeightInput, weightInputError } from '../../lib/weightInput'
 import { fmtKg, GOODS_STAGE, merchantOrderChoice, MO_STAGE, orderChoice } from './orderChoices'
 import type { OrderChoice } from './receivingForm'
@@ -20,7 +24,7 @@ type OrderFilter = 'OPEN' | MerchantOrderStage | 'COMPLETED' | 'ALL'
 type ShipmentFilter = 'ALL' | 'PREPARING' | 'ON_THE_WAY' | 'ARRIVED' | 'DELIVERED'
 
 const PAGE = 8
-const ORDER_FILTERS: Array<[OrderFilter, string]> = [['OPEN', 'Open'], ['PENDING', 'Pending'], ['PARTIALLY_RECEIVED', 'Partly received'], ['RECEIVED', 'Received'], ['SHIPPED', 'Shipped'], ['COMPLETED', 'Completed'], ['ALL', 'All']]
+const ORDER_FILTERS: Array<[OrderFilter, string]> = [['ALL', 'All'], ['OPEN', 'Open'], ['PENDING', 'Pending'], ['PARTIALLY_RECEIVED', 'Partly received'], ['RECEIVED', 'Received'], ['SHIPPED', 'Shipped'], ['COMPLETED', 'Completed']]
 const GOODS_FILTERS: Array<['ALL' | GoodsStage, string]> = [['ALL', 'All'], ['INCOMPLETE', 'Weight missing'], ['WAITING', 'Waiting for shipment'], ['IN_SHIPMENT', 'In shipment'], ['SHIPPED', 'Shipped']]
 const SHIPMENT_FILTERS: Array<[ShipmentFilter, string]> = [['ALL', 'All'], ['PREPARING', 'Preparing'], ['ON_THE_WAY', 'On the way'], ['ARRIVED', 'Arrived'], ['DELIVERED', 'Completed']]
 const METHOD_ICON = { AIR: Plane, SEA: Ship, LAND: Truck } as const
@@ -43,16 +47,20 @@ interface Props {
 /**
  * Everything already recorded for the chosen customer, inside the Add Goods form: orders and what each has received,
  * the goods in Turkey and their shipments. The employee chooses the exact order here, and can open any record.
- * No money is shown, so Turkey staff can use it.
+ * All the customer's orders are listed, open ones first, with what each one cost, what was paid and what is left.
  */
 export function CustomerGoodsContext({ customerId, chosen, onChoose, onOpenReceiving, canConfirmWeight }: Props) {
   const ctx = useCustomerReceivingContext(customerId)
   const [tab, setTab] = useState<Tab>('orders')
   const [search, setSearch] = useState('')
-  const [orderFilter, setOrderFilter] = useState<OrderFilter>('OPEN')
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>('ALL')
   const [goodsFilter, setGoodsFilter] = useState<'ALL' | GoodsStage>('ALL')
   const [shipmentFilter, setShipmentFilter] = useState<ShipmentFilter>('ALL')
   const [limit, setLimit] = useState(PAGE)
+
+  const { can } = useAuth()
+  const money = useCustomerOrdersList({ customerId, pageSize: 100 }, { enabled: can('orders:read') })
+  const moneyOf = useMemo(() => new Map((money.data?.data ?? []).map((o) => [o.id, o])), [money.data])
 
   const q = search.trim().toLowerCase()
   const data = ctx.data
@@ -70,6 +78,7 @@ export function CustomerGoodsContext({ customerId, chosen, onChoose, onOpenRecei
           && (!q || has(q, o.orderNumber, o.description, mo.merchantOrderNumber, mo.description, mo.merchant.name, mo.merchant.code, ...mo.receivingNumbers))),
       }))
       .filter(({ order: o, rows }) => rows.length > 0 || (whole(o) && (!q || has(q, o.orderNumber, o.description, ...o.direct.receivingNumbers))))
+      .sort((a, b) => Number(a.order.closed) - Number(b.order.closed))
   }, [data, orderFilter, q])
 
   const goods = useMemo(() => (data?.goods ?? []).filter((g) =>
@@ -99,9 +108,9 @@ export function CustomerGoodsContext({ customerId, chosen, onChoose, onOpenRecei
     )
   }
 
-  const tabs: Array<[Tab, string, number]> = [['orders', 'Orders', data.summary.openOrders], ['goods', 'Goods received', data.goods.length], ['shipments', 'Shipments', data.shipments.length]]
+  const tabs: Array<[Tab, string, number]> = [['orders', 'Orders', data.orders.length], ['goods', 'Goods received', data.goods.length], ['shipments', 'Shipments', data.shipments.length]]
   const total = tab === 'orders' ? orders.length : tab === 'goods' ? goods.length : shipments.length
-  const filtered = Boolean(q) || (tab === 'orders' ? orderFilter !== 'OPEN' : tab === 'goods' ? goodsFilter !== 'ALL' : shipmentFilter !== 'ALL')
+  const filtered = Boolean(q) || (tab === 'orders' ? orderFilter !== 'ALL' : tab === 'goods' ? goodsFilter !== 'ALL' : shipmentFilter !== 'ALL')
 
   return (
     <section className="cgc-shell flex flex-col" aria-label={`${data.customer.name}: orders and goods`}>
@@ -146,11 +155,11 @@ export function CustomerGoodsContext({ customerId, chosen, onChoose, onOpenRecei
       <div className="flex max-h-[460px] flex-col gap-2 overflow-y-auto overscroll-contain p-3">
         {total === 0 ? (
           filtered ? <Empty icon={<Search className="size-5" />} title="Nothing matches" text="Clear the search or choose another filter." />
-            : tab === 'orders' ? <Empty icon={<Boxes className="size-5" />} title="No open orders" text="Create an order, or record the goods without one." />
+            : tab === 'orders' ? <Empty icon={<Boxes className="size-5" />} title="No orders yet" text="Choose “New order” above: it is made together with these goods." />
               : tab === 'goods' ? <Empty icon={<PackageCheck className="size-5" />} title="No goods received yet" text="Goods you save appear here." />
                 : <Empty icon={<Ship className="size-5" />} title="No shipments yet" text="Shipments made from this customer’s goods appear here." />
         ) : tab === 'orders' ? orders.slice(0, limit).map(({ order, rows }) => (
-          <OrderCard key={order.id} order={order} rows={rows} goods={data.goods} chosen={chosen} onChoose={onChoose} onOpenReceiving={onOpenReceiving} />
+          <OrderCard key={order.id} order={order} money={moneyOf.get(order.id)} rows={rows} goods={data.goods} chosen={chosen} onChoose={onChoose} onOpenReceiving={onOpenReceiving} />
         )) : tab === 'goods' ? goods.slice(0, limit).map((g) => (
           <GoodsRow key={g.id} g={g} customerId={customerId} canConfirmWeight={canConfirmWeight} onOpen={() => onOpenReceiving(g.id)} />
         )) : shipments.slice(0, limit).map((s) => <ShipmentRow key={s.id} s={s} />)}
@@ -184,8 +193,9 @@ function Empty({ icon, title, text }: { icon: ReactNode; title: string; text: st
   )
 }
 
-function OrderCard({ order, rows, goods, chosen, onChoose, onOpenReceiving }: {
+function OrderCard({ order, money, rows, goods, chosen, onChoose, onOpenReceiving }: {
   order: ReceivingContextOrder
+  money?: ApiCustomerOrderListItem
   rows: ReceivingContextMerchantOrder[]
   goods: ReceivingContextGoods[]
   chosen: OrderChoice | null
@@ -205,6 +215,7 @@ function OrderCard({ order, rows, goods, chosen, onChoose, onOpenReceiving }: {
         <span dir="auto" className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--color-text-secondary)]">{order.description}</span>
         {order.expectedCompletionDate ? <span className="shrink-0 text-[12px] text-[var(--color-text-muted)]">Due {formatDate(order.expectedCompletionDate)}</span> : null}
       </button>
+      {money ? <OrderMoneyLine order={money} /> : null}
       {open ? (
         <div className="rg-step-body flex flex-col gap-1.5 border-t border-[var(--color-border)] px-3 py-2.5 text-[12.5px]">
           {own.length === 0 ? <span className="text-[var(--color-text-muted)]">No goods received for this order yet.</span> : own.map((g) => (
@@ -255,6 +266,23 @@ function OrderCard({ order, rows, goods, chosen, onChoose, onOpenReceiving }: {
         )}
       </ul>
     </article>
+  )
+}
+
+function OrderMoneyLine({ order }: { order: ApiCustomerOrderListItem }) {
+  const rows = orderMoneyRows(order)
+  const waiting = goodsToConfirm(order)
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-0.5 border-t border-[var(--color-border)] px-3 py-1.5 text-[12.5px] tabular-nums" data-testid="order-money">
+      {rows.map((m) => (
+        <span key={m.code} className="flex flex-wrap gap-x-4">
+          <span>Total <b>{formatMoney(m.total, m.code)}</b></span>
+          <span>Paid <b>{formatMoney(m.paid, m.code)}</b></span>
+          <span className={Number(m.left) > 0 ? 'text-[var(--color-danger-text)]' : 'text-[var(--color-success-text)]'}>Left <b>{formatMoney(m.left, m.code)}</b></span>
+        </span>
+      ))}
+      {waiting ? <span className="text-[var(--color-warning-text)]">Goods {waiting} not confirmed yet</span> : rows.length === 0 ? <span className="text-[var(--color-text-muted)]">Nothing charged yet</span> : null}
+    </div>
   )
 }
 

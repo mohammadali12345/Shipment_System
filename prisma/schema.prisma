@@ -759,6 +759,10 @@ model Receiving {
   goodsCommissionRate     Decimal?                 @map("goods_commission_rate") @db.Decimal(7, 3)
   /// Commission amount posted to the customer (earned when the funding is posted).
   goodsCommissionAmount   Decimal?                 @map("goods_commission_amount") @db.Decimal(18, 2)
+  /// Money-transfer fee percent charged to the customer on the funded part. Null = no fee (all older records).
+  goodsTransferFeeRate    Decimal?                 @map("goods_transfer_fee_rate") @db.Decimal(7, 3)
+  /// Money-transfer fee posted to the customer.
+  goodsTransferFeeAmount  Decimal?                 @map("goods_transfer_fee_amount") @db.Decimal(18, 2)
   externalDocumentNumber  String?                  @map("external_document_number")
   receivedAt              DateTime                 @map("received_at") @db.Timestamptz
   /// Set when Turkey staff confirms WhatsApp notification was sent to the customer.

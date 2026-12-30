@@ -267,7 +267,7 @@ describe.skipIf(!runIntegration)('Admin, permissions and record management (isol
 
       const withAdvance = await mk()
       const usd = await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })
-      const cashbox = await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })
+      const cashbox = await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })
       await fundCashbox(prisma, cashbox.id)
       const empAccount = await prisma.account.findFirstOrThrow({ where: { employeeId: withAdvance } })
       const advance = await call('finance', 'POST', '/api/advances', { employeeAccountId: empAccount.id, amount: '25.00', description: 'test advance', cashboxAccountId: cashbox.id })

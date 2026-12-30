@@ -36,8 +36,8 @@ describe('Phase 1: simultaneous money requests (isolated database)', () => {
     usd = c.id
     goodsType = (await prisma.goodsType.findFirstOrThrow()).id
     const boxes = await prisma.account.findMany({ where: { type: 'INTERNAL', currencyId: c.id }, orderBy: { createdAt: 'asc' } })
-    cashA = boxes[0].id
-    cashB = boxes[1].id
+    cashA = boxes.find((b) => /lebanon/i.test(b.label ?? ''))!.id
+    cashB = boxes.find((b) => /turkey/i.test(b.label ?? ''))!.id
   })
   afterAll(async () => { await prisma.$disconnect() })
 
@@ -279,7 +279,7 @@ describe('Phase 1: the database refuses impossible or duplicate postings by itse
     owner = (await prisma.user.findUniqueOrThrow({ where: { email: 'owner@dev.shiperp.local' } })).id
     const c = await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })
     usd = c.id
-    account = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: c.id } })).id
+    account = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: c.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id
   })
 
   const insertEntry = (over: Record<string, unknown>) =>

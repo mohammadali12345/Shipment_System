@@ -13,6 +13,7 @@ import { assertCustomerCanBeChargedIn } from '../finance/ledger.js'
 import { parseMoneyInput } from '../../utils/moneyString.js'
 import { postedSharedShares } from '../finance/goodsPlan.js'
 import { resolveGoodsOrder } from './goodsOrder.js'
+import { createCustomerOrder } from './customerOrderService.js'
 
 function buildReceivingWhere(
   input: PaginationParams & {
@@ -176,7 +177,7 @@ export async function getReceivingDetail(prisma: PrismaClient, id: string) {
   const goodsSplit = shares
     ? shares.map((x) => {
       const line = receiving.lines.find((l) => l.id === x.lineId)
-      return { lineId: x.lineId, customerId: x.customerId, customerCode: line?.customer.code ?? null, customerName: line?.customer.name ?? null, value: x.value.toFixed(2), funded: x.funded.toFixed(2), commission: x.commission.toFixed(2) }
+      return { lineId: x.lineId, customerId: x.customerId, customerCode: line?.customer.code ?? null, customerName: line?.customer.name ?? null, value: x.value.toFixed(2), funded: x.funded.toFixed(2), commission: x.commission.toFixed(2), transferFee: x.transferFee.toFixed(2) }
     })
     : null
   return { ...receiving, goodsSplit }
@@ -235,6 +236,8 @@ export async function createReceiving(
     merchantOrderId?: string | null
     /** The customer order these goods belong to, when there is no merchant order (owner request 9 Dec 2026). */
     customerOrderId?: string | null
+    /** Everything belongs to a customer order (owner request 30 Dec 2026): goods with no order chosen get a new one, saved with them. */
+    createMissingOrders?: boolean
     /** Multi-customer lines. When provided the header fields still apply to the overall batch,
      *  but each customer's portion is captured here. The first line's customerId is the header customer. */
     lines?: ReceivingLineInput[]
@@ -301,7 +304,7 @@ export async function createReceiving(
     }
 
     // The order the goods belong to: one for the whole carton, or one per customer on a shared carton (on the lines).
-    const customerOrderId = await resolveGoodsOrder(tx, {
+    let customerOrderId = await resolveGoodsOrder(tx, {
       merchantOrderId: input.merchantOrderId, customerOrderId: input.customerOrderId,
       merchantId: input.merchantId, customerIds: input.merchantOrderId ? linesToCreate.map((l) => l.customerId) : [headerCustomerId],
     })
@@ -353,6 +356,25 @@ export async function createReceiving(
           409,
           { receivingId: same.id, receivingNumber: same.receivingNumber },
         )
+      }
+    }
+
+    if (input.createMissingOrders && !customerOrderId) {
+      const newOrder = async (customerId: string, own: ReceivingLineInput[]) => {
+        const value = own.reduce((sum, l) => sum.plus(resolveGoodsValue({ value: l.goodsInvoiceValue, noGoodsValue: l.noGoodsValue === true })), money(0))
+        const order = await createCustomerOrder(tx, {
+          customerId, userId: input.createdById,
+          description: (own.map((l) => l.description?.trim()).filter(Boolean).join(', ') || input.description).slice(0, 500),
+          estimatedGoodsValue: value.gt(0) ? value.toFixed(2) : null,
+        })
+        return order.id
+      }
+      if (!multiLine) customerOrderId = await newOrder(headerCustomerId, linesToCreate)
+      else {
+        for (const [customerId, orderId] of orderOfCustomer) {
+          if (!orderId) orderOfCustomer.set(customerId, await newOrder(customerId, linesToCreate.filter((l) => l.customerId === customerId)))
+        }
+        lineOrders.splice(0, lineOrders.length, ...linesToCreate.map((l) => orderOfCustomer.get(l.customerId) ?? null))
       }
     }
 

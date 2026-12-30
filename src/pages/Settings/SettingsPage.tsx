@@ -16,7 +16,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../../api/client'
-import { useExpenseCategories, useGoodsCommission } from '../../hooks/queries/useMasterData'
+import { useExpenseCategories, useGoodsCommission, useTransferFee } from '../../hooks/queries/useMasterData'
 import { useApp } from '../../app/providers/AppProvider'
 import { useSettings } from '../../app/providers/SettingsProvider'
 import { Button } from '../../components/ui/Button'
@@ -169,6 +169,8 @@ export function SettingsPage() {
   const updateGoodsType = useUpdateGoodsType()
   const createExpenseCategory = useCreateExpenseCategory()
   const commissionQuery = useGoodsCommission()
+  const transferFeeQuery = useTransferFee()
+  const [transferFeeInput, setTransferFeeInput] = useState<string | null>(null)
   const [commissionInput, setCommissionInput] = useState<string | null>(null)
   const updateExpenseCategory = useUpdateExpenseCategory()
   const { data: expenseCategories = [] } = useExpenseCategories()
@@ -498,6 +500,43 @@ export function SettingsPage() {
               }}
             >
               Save Commission
+            </Button>
+          </div>
+          <div className="mt-8 border-t border-[var(--color-border)] pt-5">
+            <h4 className="text-[13px] font-bold text-[var(--color-text-primary)]">Money Transfer Fee</h4>
+            <p className="mb-3 mt-1 text-[12px] text-[var(--color-text-muted)]">
+              When the company sends a customer’s money outside, the customer pays this percentage. It is added when goods are confirmed, on the amount we fund, and is its own line on the invoice and the receipt. 0 = no fee. What was already posted does not change.
+            </p>
+            <FormField label="Standard transfer fee (%)">
+              <input
+                name="transferFeePercent"
+                value={transferFeeInput ?? String(transferFeeQuery.data?.percent ?? 0)}
+                onChange={(e) => setTransferFeeInput(e.target.value)}
+                inputMode="decimal"
+                className={inputClassName}
+              />
+            </FormField>
+            <Button
+              className="mt-3"
+              variant="secondary"
+              disabled={updateGeneral.isPending || transferFeeInput === null}
+              onClick={async () => {
+                const n = (transferFeeInput ?? '').trim() === '' ? NaN : Number((transferFeeInput ?? '').replace(',', '.'))
+                if (!Number.isFinite(n) || n < 0 || n > 100) {
+                  showToast('Enter a percentage from 0 to 100.', 'error')
+                  return
+                }
+                try {
+                  await updateGeneral.mutateAsync({ key: 'transferFeePercent', value: n })
+                  await transferFeeQuery.refetch()
+                  setTransferFeeInput(null)
+                  showToast('Transfer fee saved.', 'success')
+                } catch (error) {
+                  showToast(apiErrorMessage(error, 'Could not save the transfer fee.'), 'error')
+                }
+              }}
+            >
+              Save Transfer Fee
             </Button>
           </div>
         </div>

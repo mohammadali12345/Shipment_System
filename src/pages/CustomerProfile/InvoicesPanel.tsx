@@ -52,7 +52,7 @@ function DraftSummary({ draft }: { draft: ApiInvoiceDraft }) {
             {s.goods ? (
               <p className="mt-1 text-[12px]">
                 {s.goods.state === 'COMPANY_FUNDED'
-                  ? `Goods Purchased in Turkey — ${s.goods.currency} ${s.goods.value}: customer paid ${s.goods.paidByCustomer}, paid on your behalf ${s.goods.fundedByCompany}, commission ${s.goods.commission} (${s.goods.commissionPercent}%). Balance due for goods: ${formatMoney(s.goods.owed, c)}.`
+                  ? `Goods Purchased in Turkey — ${s.goods.currency} ${s.goods.value}: customer paid ${s.goods.paidByCustomer}, paid on your behalf ${s.goods.fundedByCompany}, commission ${s.goods.commission} (${s.goods.commissionPercent}%)${s.goods.transferFee ? `, money transfer fee ${s.goods.transferFee} (${s.goods.transferFeePercent}%)` : ''}. Balance due for goods: ${formatMoney(s.goods.owed, c)}.`
                   : s.goods.state === 'CUSTOMER_PAID_DIRECT'
                     ? `Goods Purchased in Turkey — ${s.goods.currency} ${s.goods.value}: paid directly by customer. Nothing owed.`
                     : `Goods Purchased in Turkey — ${s.goods.currency} ${s.goods.value}: payment not yet confirmed, not included in totals.`}

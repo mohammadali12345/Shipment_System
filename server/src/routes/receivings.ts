@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { getGoodsCommissionDefault } from '../services/master/settingsService.js'
+import { checkedTransferFee, getGoodsCommissionDefault } from '../services/master/settingsService.js'
 import { requirePermission } from '../middleware/auth.js'
 import { parsePagination, parseSearch } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
@@ -186,11 +186,16 @@ export async function receivingRoutes(app: FastifyInstance) {
       merchantOrderId: body.merchantOrderId ?? null,
       customerOrderId: body.customerOrderId ?? null,
       receivedAt: body.receivedAt ? new Date(body.receivedAt) : undefined,
+      createMissingOrders: true,
       createdById: request.authUser!.id,
     })
     // After creating, cascade status up through the merchant order hierarchy
     await syncOrdersOfReceiving(app.prisma, receiving)
-    return serialize(receiving)
+    // The order each customer's goods went into, so the screen can name it and use it for the next carton.
+    const lines = await app.prisma.receivingLine.findMany({ where: { receivingId: receiving.id, customerOrderId: { not: null } }, select: { customerOrderId: true } })
+    const orderIds = [...new Set([receiving.customerOrderId, ...lines.map((l) => l.customerOrderId)].filter((x): x is string => Boolean(x)))]
+    const orders = await app.prisma.customerOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, orderNumber: true, customerId: true, description: true } })
+    return serialize({ ...receiving, orders })
   })
 
   app.post('/:id/create-shipment', { preHandler: [app.authenticate, requirePermission('shipments:write')] }, async (request) => {
@@ -307,13 +312,16 @@ export async function receivingRoutes(app: FastifyInstance) {
       ids: z.array(z.string().uuid()).min(1).max(100),
       responsibility: z.enum(['CUSTOMER_DIRECT', 'COMPANY_ADVANCES']),
       commissionPercent: z.union([z.string(), z.number()]).optional(),
+      transferFeePercent: z.union([z.string(), z.number()]).optional(),
     }).parse(request.body)
     const ids = [...new Set(body.ids)]
     if (ids.length !== body.ids.length) throw new AppError('DUPLICATE_ENTRIES', 'The same goods entry was selected twice.', 422)
     const commissionPercent = await checkedCommission(body.commissionPercent, request.authUser!.permissions)
+    const transferFeePercent = body.responsibility === 'COMPANY_ADVANCES' ? await checkedTransferFee(app.prisma, body.transferFeePercent, request.authUser!.permissions) : undefined
     return perEntry(ids, (id) => confirmGoodsPayment(app.prisma, id, {
       responsibility: body.responsibility,
       commissionPercent,
+      transferFeePercent,
       canApprove: request.authUser!.permissions.includes('finance:approve'),
       createdById: request.authUser!.id,
     }))
@@ -326,6 +334,7 @@ export async function receivingRoutes(app: FastifyInstance) {
       responsibility: z.enum(['CUSTOMER_DIRECT', 'COMPANY_ADVANCES']),
       fundedAmount: z.string().optional(),
       commissionPercent: z.union([z.string(), z.number()]).optional(),
+      transferFeePercent: z.union([z.string(), z.number()]).optional(),
       companyPaidNow: z.string().optional(),
       cashboxAccountId: z.string().uuid().optional(),
     }).parse(request.body)
@@ -334,11 +343,13 @@ export async function receivingRoutes(app: FastifyInstance) {
       throw new AppError('FORBIDDEN', 'Only finance can record cash paid to a merchant.', 403)
     }
     const commissionPercent = await checkedCommission(body.commissionPercent, request.authUser!.permissions)
+    const transferFeePercent = body.responsibility === 'COMPANY_ADVANCES' ? await checkedTransferFee(app.prisma, body.transferFeePercent, request.authUser!.permissions) : undefined
     return serialize(await confirmGoodsPayment(app.prisma, id, {
       canApprove: request.authUser!.permissions.includes('finance:approve'),
       ...body,
       fundedAmount: body.fundedAmount ? normalizeMoneyString(body.fundedAmount) : undefined,
       commissionPercent,
+      transferFeePercent,
       companyPaidNow: paid,
       createdById: request.authUser!.id,
     }))

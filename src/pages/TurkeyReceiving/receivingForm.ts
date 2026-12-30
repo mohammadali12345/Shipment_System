@@ -4,10 +4,10 @@ import type { MerchantOrderStage } from '../../api/customers'
 import { todayIsoDateLocal } from '../../lib/businessDates'
 import { goodsValueInput, parseWeightInput, weightInputError } from '../../lib/weightInput'
 
-/** The order (or the merchant's goods inside an order) that received goods belong to. `NONE` is chosen on purpose. */
+/** The order (or the merchant's goods inside an order) that received goods belong to. `NEW`: made together with the goods. */
 export interface OrderChoice {
-  type: 'MERCHANT_ORDER' | 'ORDER' | 'NONE'
-  /** Merchant order id or customer order id ('' for NONE). */
+  type: 'MERCHANT_ORDER' | 'ORDER' | 'NEW'
+  /** Merchant order id or customer order id ('' for NEW). */
   id: string
   orderNumber: string
   merchantOrderNumber?: string
@@ -17,6 +17,9 @@ export interface OrderChoice {
   /** What was already received for it when it was chosen. */
   received?: { receivings: number; pieces: number; weightKg: string | null }
 }
+
+/** One more kind of goods in the same carton, counted on its own but weighed together with the rest. */
+export interface GoodsKind { key: string; name: string; pieces: string }
 
 /** One customer's goods. A normal receiving has one line; a shared carton has one per customer. */
 export interface ReceivingLineDraft {
@@ -29,6 +32,8 @@ export interface ReceivingLineDraft {
   goodsTypeId: string
   description: string
   pieces: string
+  /** Other kinds in the same carton (for example 5 trousers beside 10 jackets). All kinds share one weight. */
+  more: GoodsKind[]
   weightKg: string
   /** The weight is left out on purpose: the goods are saved as "Weight missing". */
   weighLater: boolean
@@ -52,18 +57,32 @@ export interface ReceivingDraft {
   attempt: { id: string; content: string } | null
 }
 
-export const STEPS = ['customer', 'order', 'goods', 'weight', 'review'] as const
+export const STEPS = ['order', 'goods', 'weight', 'review'] as const
 export type Step = (typeof STEPS)[number]
 export type Errors = Record<string, string>
 
 export const emptyLine = (): ReceivingLineDraft => ({
   key: crypto.randomUUID(), customer: null, order: null, merchantId: '', merchantName: '', goodsTypeId: '', description: '',
-  pieces: '', weightKg: '', weighLater: false, value: '', noValue: false,
+  pieces: '', more: [], weightKg: '', weighLater: false, value: '', noValue: false,
 })
 
 export const emptyDraft = (): ReceivingDraft => ({
   shared: false, lines: [emptyLine()], merchantId: '', merchantName: '', parcels: '', packageBagNumber: '', externalDocumentNumber: '',
   receivedAt: todayIsoDateLocal(), notes: '', arrangement: 'FULL_PAYMENT', amountPaid: '', attempt: null,
+})
+
+export const emptyKind = (): GoodsKind => ({ key: crypto.randomUUID(), name: '', pieces: '' })
+
+/** All pieces of one customer in the carton, whatever the kind. */
+export const linePieces = (l: ReceivingLineDraft) => [l.pieces, ...l.more.map((k) => k.pieces)].reduce((t, p) => t + (Number(p) || 0), 0)
+
+/** "10 Jackets, 5 Trousers" when there are several kinds; what was typed otherwise. */
+export const lineDescription = (l: ReceivingLineDraft) =>
+  (l.more.length ? [{ name: l.description, pieces: l.pieces }, ...l.more].map((k) => `${k.pieces.trim()} ${k.name.trim()}`.trim()).join(', ') : l.description.trim()).slice(0, 500)
+
+/** A form kept on the device by an earlier version: goods "without an order" now get a new order. */
+export const upgradeDraft = (d: ReceivingDraft): ReceivingDraft => ({
+  ...d, lines: d.lines.map((l) => ({ ...l, more: l.more ?? [], order: l.order && (l.order.type as string) === 'NONE' ? { type: 'NEW', id: '', orderNumber: '' } : l.order })),
 })
 
 /** The lines that count: switching a shared carton back to one customer keeps the others, but does not save them. */
@@ -72,7 +91,7 @@ export const activeLines = (d: ReceivingDraft) => (d.shared ? d.lines : d.lines.
 /** Nothing typed yet: such a form is not kept as a draft. */
 export const isBlank = (d: ReceivingDraft) =>
   !d.merchantId && !d.parcels && !d.packageBagNumber && !d.externalDocumentNumber && !d.notes
-  && d.lines.every((l) => !l.customer && !l.goodsTypeId && !l.description && !l.pieces && !l.weightKg && !l.value)
+  && d.lines.every((l) => !l.customer && !l.goodsTypeId && !l.description && !l.pieces && !l.more.length && !l.weightKg && !l.value)
 
 /** Same customer, order and merchant, new goods: for the next carton of the same delivery. */
 export const nextCarton = (d: ReceivingDraft): ReceivingDraft => ({
@@ -87,17 +106,15 @@ const wholeNumber = (text: string) => /^\d+$/.test(text.trim()) && Number(text) 
 export function stepErrors(d: ReceivingDraft, step: Step): Errors {
   const e: Errors = {}
   const lines = activeLines(d)
-  if (step === 'customer') {
-    for (const l of lines) if (!l.customer) e[`${l.key}.customer`] = 'Choose the customer.'
-    if (d.shared && lines.length < 2) e.lines = 'A shared carton needs at least two lines.'
-  }
   if (step === 'order') {
+    if (d.shared && lines.length < 2) e.lines = 'A shared carton needs at least two lines.'
     const orderOf = new Map<string, string>()
     for (const l of lines) {
-      if (!l.order) { e[`${l.key}.order`] = 'Choose the order, or “Goods without an order”.'; continue }
-      const before = l.customer ? orderOf.get(l.customer.id) : undefined
+      if (!l.customer) { e[`${l.key}.customer`] = 'Choose the customer.'; continue }
+      if (!l.order) { e[`${l.key}.order`] = 'Choose one of the orders, or “New order”.'; continue }
+      const before = orderOf.get(l.customer.id)
       if (before !== undefined && before !== l.order.orderNumber) e[`${l.key}.order`] = 'Both lines of this customer must use the same order. Record the other order’s goods separately.'
-      if (l.customer && before === undefined) orderOf.set(l.customer.id, l.order.orderNumber)
+      if (before === undefined) orderOf.set(l.customer.id, l.order.orderNumber)
     }
   }
   if (step === 'goods') {
@@ -107,6 +124,11 @@ export function stepErrors(d: ReceivingDraft, step: Step): Errors {
     for (const l of lines) {
       if (!l.goodsTypeId) e[`${l.key}.goodsTypeId`] = 'Choose the goods type.'
       if (!wholeNumber(l.pieces)) e[`${l.key}.pieces`] = 'Enter how many pieces (1 or more).'
+      if (l.more.length && !l.description.trim()) e[`${l.key}.description`] = 'Say what these are.'
+      for (const k of l.more) {
+        if (!k.name.trim()) e[`${l.key}.more.${k.key}.name`] = 'Say what these are.'
+        if (!wholeNumber(k.pieces)) e[`${l.key}.more.${k.key}.pieces`] = 'Enter how many.'
+      }
     }
   }
   if (step === 'weight') {
@@ -148,9 +170,9 @@ export function buildReceivingInput(d: ReceivingDraft, currencyId: string): Crea
     customerId: first.customer!.id,
     merchantId: d.merchantId,
     goodsTypeId: first.goodsTypeId,
-    description: [...new Set(lines.map((l) => l.description.trim()).filter(Boolean))].join(' · ') || 'Goods received',
+    description: [...new Set(lines.map(lineDescription).filter(Boolean))].join(' · ') || 'Goods received',
     parcels: Number(d.parcels),
-    pieces: lines.reduce((t, l) => t + Number(l.pieces), 0),
+    pieces: lines.reduce((t, l) => t + linePieces(l), 0),
     weightKg: totalWeight(d) ?? undefined,
     goodsInvoiceValue: d.shared ? undefined : value(first),
     noGoodsValue: lines.every((l) => l.noValue) || undefined,
@@ -165,8 +187,8 @@ export function buildReceivingInput(d: ReceivingDraft, currencyId: string): Crea
     ...(d.shared ? { merchantOrderId: null, customerOrderId: null } : orderIds(first.order)),
     lines: d.shared
       ? lines.map((l) => ({
-          customerId: l.customer!.id, merchantId: l.merchantId || null, goodsTypeId: l.goodsTypeId, description: l.description.trim() || undefined,
-          pieces: Number(l.pieces), weightKg: l.weighLater ? undefined : parseWeightInput(l.weightKg) ?? undefined,
+          customerId: l.customer!.id, merchantId: l.merchantId || null, goodsTypeId: l.goodsTypeId, description: lineDescription(l) || undefined,
+          pieces: linePieces(l), weightKg: l.weighLater ? undefined : parseWeightInput(l.weightKg) ?? undefined,
           goodsInvoiceValue: value(l), noGoodsValue: l.noValue || undefined, goodsCurrencyId: currencyId, ...orderIds(l.order),
         }))
       : undefined,

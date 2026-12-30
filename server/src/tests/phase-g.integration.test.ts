@@ -97,6 +97,7 @@ describe.skipIf(!runIntegration)('phase G API enhancements (PostgreSQL)', () => 
       accountId: account.id,
       amount: '10.00',
       paymentMethod: 'Bank Transfer',
+      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currency: { code: 'USD' }, label: { contains: 'Lebanon', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id,
       createdById: userId,
     })
 

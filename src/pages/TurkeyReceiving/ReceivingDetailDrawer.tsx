@@ -17,7 +17,8 @@ import { Modal } from '../../components/ui/Modal'
 import { RightDrawer } from '../../components/ui/RightDrawer'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useConfirmGoods, useConfirmReceivingWhatsapp, useCreateShipmentFromReceiving, useReceiving } from '../../hooks/queries/useReceivings'
-import { useGoodsCommission } from '../../hooks/queries/useMasterData'
+import { useGoodsCommission, useTransferFee } from '../../hooks/queries/useMasterData'
+import { percentOf, readPercent, TransferFeeField } from '../../components/finance/TransferFeeField'
 import { moneyInputError, parseMoneyInput } from '../../lib/moneyInput'
 import { apiReceivingStatusMap, mapApiStatus } from '../../lib/apiStatusMaps'
 import { compareDecimalStrings, formatDate, formatWeight, formatWeightKg } from '../../lib/formatters'
@@ -77,6 +78,12 @@ function GoodsPaymentModal({
   const percentNum = Number(percentText.replace(',', '.'))
   const invoiceNum = Number(invoiceValue)
   const commissionNum = Number.isFinite(fundedNum) && Number.isFinite(percentNum) ? Math.round(fundedNum * percentNum) / 100 : 0
+  // Fee for sending the money outside: the Admin's standard percent, or another one chosen here by the Admin.
+  const feeQuery = useTransferFee()
+  const [feeInput, setFeeInput] = useState<string | null>(null)
+  const feeText = canChangeCommission ? (feeInput ?? String(feeQuery.data?.percent ?? 0)) : String(feeQuery.data?.percent ?? 0)
+  const feePercent = readPercent(feeText)
+  const feeNum = Number.isFinite(fundedNum) ? percentOf(fundedNum, feePercent ?? 0) : 0
   const customerPaysDirect = Math.max(0, invoiceNum - (Number.isFinite(fundedNum) ? fundedNum : 0))
   const [cashboxId, setCashboxId] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -97,6 +104,8 @@ function GoodsPaymentModal({
       if (fundedNum > invoiceNum) return setError('We cannot fund more than the goods value.')
       if (!Number.isFinite(percentNum) || percentNum < 0 || percentNum > 100) return setError('Enter a commission from 0 to 100.')
       commissionPercent = percentNum
+      if (feeQuery.data == null) return setError('The transfer fee is still loading. Try again in a moment.')
+      if (feePercent == null) return setError('Enter a transfer fee from 0 to 100.')
     }
     if (responsibility === 'COMPANY_ADVANCES' && paidNow.trim()) {
       const err = moneyInputError(paidNow)
@@ -110,6 +119,7 @@ function GoodsPaymentModal({
         responsibility,
         fundedAmount,
         commissionPercent,
+        transferFeePercent: responsibility === 'COMPANY_ADVANCES' && feePercent ? feePercent : undefined,
         companyPaidNow,
         cashboxAccountId: companyPaidNow ? cashboxId : undefined,
       })
@@ -152,7 +162,7 @@ function GoodsPaymentModal({
     >
       <form id="goods-payment-form" onSubmit={submit} className="flex flex-col gap-3">
         {choice('CUSTOMER_DIRECT', 'The customer deals with the merchant', 'The customer pays the merchant themselves. We record nothing for the goods.')}
-        {choice('COMPANY_ADVANCES', 'We pay the merchant (all or part)', `We fund some or all of the goods. The customer owes us what we fund, plus a commission on that part only.`)}
+        {choice('COMPANY_ADVANCES', 'We pay the merchant (all or part)', `We fund some or all of the goods. The customer owes us what we fund, plus a commission and the money transfer fee on that part only.`)}
         {responsibility === 'COMPANY_ADVANCES' ? (
           <div className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-surface-muted)] p-3">
             <FormField label={`Amount we fund (${currencyCode})`} hint={`Goods value is ${currencyCode} ${invoiceValue}. The rest is paid by the customer to the merchant.`}>
@@ -167,6 +177,7 @@ function GoodsPaymentModal({
                 onChange={(e) => setPercentInput(e.target.value)}
               />
             </FormField>
+            <TransferFeeField value={feeText} onChange={setFeeInput} readOnly={!canChangeCommission} hint={canChangeCommission ? 'For sending the money outside. Charged to the customer on the amount we fund. The standard is set in Settings > Pricing.' : 'For sending the money outside. Standard fee, set by the Admin.'} />
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[12.5px]">
               <dt className="text-[var(--color-text-secondary)]">Customer pays the merchant directly</dt>
               <dd className="text-right font-semibold tabular-nums">{currencyCode} {customerPaysDirect.toFixed(2)}</dd>
@@ -174,8 +185,10 @@ function GoodsPaymentModal({
               <dd className="text-right font-semibold tabular-nums">{currencyCode} {Number.isFinite(fundedNum) ? fundedNum.toFixed(2) : '0.00'}</dd>
               <dt className="text-[var(--color-text-secondary)]">Commission (our income)</dt>
               <dd className="text-right font-semibold tabular-nums">{currencyCode} {commissionNum.toFixed(2)}</dd>
+              <dt className="text-[var(--color-text-secondary)]">Money transfer fee</dt>
+              <dd className="text-right font-semibold tabular-nums">{currencyCode} {feeNum.toFixed(2)}</dd>
               <dt className="border-t border-[var(--color-border)] pt-1 font-semibold">Customer will owe us for goods</dt>
-              <dd className="border-t border-[var(--color-border)] pt-1 text-right font-bold tabular-nums">{currencyCode} {((Number.isFinite(fundedNum) ? fundedNum : 0) + commissionNum).toFixed(2)}</dd>
+              <dd className="border-t border-[var(--color-border)] pt-1 text-right font-bold tabular-nums">{currencyCode} {((Number.isFinite(fundedNum) ? fundedNum : 0) + commissionNum + feeNum).toFixed(2)}</dd>
               <dt className="text-[var(--color-text-secondary)]">We owe the merchant</dt>
               <dd className="text-right font-semibold tabular-nums">{currencyCode} {Number.isFinite(fundedNum) ? fundedNum.toFixed(2) : '0.00'}</dd>
             </dl>
@@ -187,7 +200,7 @@ function GoodsPaymentModal({
               <input className={inputClassName} inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} />
             </FormField>
             {paidNow.trim() ? (
-              <CashboxSelect currencyId={currencyId} value={cashboxId} onChange={setCashboxId} required label="Cash is paid from" />
+              <CashboxSelect currencyId={currencyId} value={cashboxId} onChange={setCashboxId} required purpose="MERCHANT_PAID" label="Cash is paid from" hint="Merchants are always paid from the Turkey cashbox." />
             ) : null}
           </div>
         ) : null}
@@ -378,7 +391,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
                     (compareDecimalStrings(receiving.goodsInvoiceValue, receiving.goodsFundedAmount) > 0
                       ? `; the customer paid the merchant ${subtractAmounts(receiving.goodsInvoiceValue, receiving.goodsFundedAmount)} directly`
                       : '') +
-                    `. Commission ${receiving.goodsCommissionRate ? Number(receiving.goodsCommissionRate) : 0}% = ${receiving.goodsCommissionAmount ?? '0.00'}. ${receiving.goodsSplit?.length ? 'The customers owe us' : 'The customer owes us'} ${addAmounts(receiving.goodsFundedAmount, receiving.goodsCommissionAmount ?? '0')}.`
+                    `. Commission ${receiving.goodsCommissionRate ? Number(receiving.goodsCommissionRate) : 0}% = ${receiving.goodsCommissionAmount ?? '0.00'}.${Number(receiving.goodsTransferFeeAmount ?? 0) > 0 ? ` Money transfer fee ${Number(receiving.goodsTransferFeeRate)}% = ${receiving.goodsTransferFeeAmount}.` : ''} ${receiving.goodsSplit?.length ? 'The customers owe us' : 'The customer owes us'} ${addAmounts(addAmounts(receiving.goodsFundedAmount, receiving.goodsCommissionAmount ?? '0'), receiving.goodsTransferFeeAmount ?? '0')}.`
                   : `We deal with the merchant. The customer owes us ${receiving.goodsCurrency?.code ?? ''} ${receiving.goodsInvoiceValue}.`
                   : 'The customer deals with the merchant. Nothing recorded by us.'
                 : 'Not confirmed yet. Nothing is recorded for the goods.'}
@@ -389,7 +402,7 @@ export function ReceivingDetailDrawer({ receivingId, onClose }: ReceivingDetailD
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {receiving.goodsSplit.map((x) => (
                     <li key={x.lineId} className="tabular-nums">
-                      {x.customerCode ?? ''} {x.customerName ?? ''}: goods {x.funded}{Number(x.commission) > 0 ? ` + commission ${x.commission}` : ''} = {addAmounts(x.funded, x.commission)}
+                      {x.customerCode ?? ''} {x.customerName ?? ''}: goods {x.funded}{Number(x.commission) > 0 ? ` + commission ${x.commission}` : ''}{Number(x.transferFee ?? 0) > 0 ? ` + transfer fee ${x.transferFee}` : ''} = {addAmounts(addAmounts(x.funded, x.commission), x.transferFee ?? '0')}
                     </li>
                   ))}
                 </ul>

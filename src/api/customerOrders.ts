@@ -15,6 +15,8 @@ export interface OrderPaymentLine {
   code: string
   goods: string
   commission: string
+  /** Fee for sending the goods money outside. */
+  transferFee?: string
   shipping: string
   charged: string
   paid: string
@@ -70,6 +72,7 @@ export interface ApiReceivingFinancial {
   goodsFundedAmount: string | null
   goodsCommissionAmount: string | null
   goodsCommissionRate: string | null
+  goodsTransferFeeAmount?: string | null
   goodsResponsibility: GoodsResponsibility | null
   goodsPaymentStatus: GoodsPaymentStatus
   goodsPostedAt: string | null

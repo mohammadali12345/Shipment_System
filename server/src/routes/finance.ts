@@ -8,6 +8,8 @@ import { parsePagination } from '../utils/pagination.js'
 import { serialize } from '../utils/serialize.js'
 import * as financeService from '../services/finance/financeService.js'
 import { getAccountBalance } from '../services/finance/ledger.js'
+import { cashboxAllowed } from '../services/finance/cashbox.js'
+import { checkedTransferFee } from '../services/master/settingsService.js'
 import { AppError } from '../utils/errors.js'
 import { normalizeMoneyString } from '../utils/moneyString.js'
 import { money } from '../utils/decimal.js'
@@ -64,6 +66,8 @@ export async function financeRoutes(app: FastifyInstance) {
       throw new AppError('FORBIDDEN', 'You do not have permission to see cashboxes.', 403)
     }
     const office = role === 'TURKEY_OPERATIONS' ? 'Turkey' : role === 'LEBANON_OPERATIONS' ? 'Lebanon' : null
+    // Customers always pay into the Lebanon cashbox and merchants are always paid from Turkey (owner, 30 Dec 2026).
+    const rule = z.enum(['CUSTOMER_PAYS', 'MERCHANT_PAID']).optional().parse((request.query as Record<string, string | undefined>).for || undefined)
     const everyCashbox = await app.prisma.account.findMany({
       where: { type: 'INTERNAL', status: 'ACTIVE' },
       include: { currency: true },
@@ -74,13 +78,17 @@ export async function financeRoutes(app: FastifyInstance) {
     const ownOffice = office
       ? everyCashbox.filter((a) => a.label?.toLowerCase().includes(office.toLowerCase()))
       : everyCashbox
-    const accounts = ownOffice.length > 0 ? ownOffice : everyCashbox
+    const accounts = rule
+      ? everyCashbox.filter((a) => cashboxAllowed(a.label, rule))
+      : ownOffice.length > 0 ? ownOffice : everyCashbox
+    const mine = new Set((ownOffice.length > 0 ? ownOffice : everyCashbox).map((a) => a.id))
     const rows = await Promise.all(
       accounts.map(async (a) => ({
         id: a.id,
         name: a.label?.trim() || 'Cashbox',
         currency: { id: a.currency.id, code: a.currency.code, name: a.currency.name },
-        balance: (await getAccountBalance(app.prisma, a.id)).balance.toFixed(2),
+        // Staff of one office choose the other office's cashbox by name only: how much is in it stays hidden.
+        balance: mine.has(a.id) ? (await getAccountBalance(app.prisma, a.id)).balance.toFixed(2) : null,
       })),
     )
     return serialize({ data: rows })
@@ -173,13 +181,17 @@ export async function financeRoutes(app: FastifyInstance) {
       allowCredit: z.boolean().optional(),
       transferFee: z.string().regex(/^\d+(\.\d{1,2})?$/, 'The transfer fee must be a positive number').optional(),
       feeBorneBy: z.enum(['CUSTOMER', 'COMPANY']).optional(),
+      /** Transfer fee percent added on top of what a customer pays (the standard one, or any for an Admin). */
+      addFeePercent: z.union([z.string(), z.number()]).optional(),
     }).parse(request.body)
+    const addFeePercent = await checkedTransferFee(app.prisma, body.addFeePercent, request.authUser!.permissions)
     const target = await app.prisma.account.findUnique({ where: { id: body.accountId }, select: { type: true } })
     if (target?.type === 'CUSTOMER' && !body.appliesTo) {
       throw new AppError('APPLIES_TO_REQUIRED', 'Say whether this payment is for Shipping or for Goods.', 422)
     }
     return serialize(await financeService.recordPayment(app.prisma, {
       ...body,
+      addFeePercent,
       canApprove: request.authUser!.permissions.includes('finance:approve'),
       createdById: request.authUser!.id,
     }))

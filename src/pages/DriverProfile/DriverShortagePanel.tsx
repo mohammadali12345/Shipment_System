@@ -33,7 +33,7 @@ export function DriverShortagePanel({ driverId, driverName }: { driverId: string
   const [ack, setAck] = useState(false)
   const [ackName, setAckName] = useState('')
   const [reverse, setReverse] = useState<ReverseTarget | null>(null)
-  const cashboxes = useQuery({ queryKey: ['cashboxes'], queryFn: ({ signal }) => cashboxesApi.list(signal), enabled: kind === 'REPAYMENT' })
+  const cashboxes = useQuery({ queryKey: ['cashboxes', 'all'], queryFn: ({ signal }) => cashboxesApi.list(undefined, signal), enabled: kind === 'REPAYMENT' })
   const reset = () => { setKind(null); setAmount(''); setReason(''); setCashbox(''); setAck(false); setAckName('') }
   const save = useMutation({
     mutationFn: () => driverMoneyApi.shortageAction(driverId, { kind: kind!, amount, reason, cashboxAccountId: kind === 'REPAYMENT' ? cashbox : undefined, driverAcknowledged: kind === 'EARNINGS_DEDUCTION' ? ack : undefined, acknowledgedName: kind === 'EARNINGS_DEDUCTION' ? ackName : undefined }),

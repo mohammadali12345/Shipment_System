@@ -221,10 +221,11 @@ export function AccountsPage() {
     allowCredit?: boolean
     transferFee?: string
     feeBorneBy?: 'CUSTOMER' | 'COMPANY'
+    addFeePercent?: number
   }) => {
     if (!actionTarget) return
     try {
-      await recordPayment.mutateAsync({
+      const saved = await recordPayment.mutateAsync({
         accountId: actionTarget.id,
         amount: data.amount,
         paymentMethod: data.method,
@@ -234,10 +235,12 @@ export function AccountsPage() {
         allowCredit: data.allowCredit,
         transferFee: data.transferFee,
         feeBorneBy: data.feeBorneBy,
+        addFeePercent: data.addFeePercent,
       })
       showToast(
         `Payment of ${formatMoney(data.amount, actionTarget.currency.code)} recorded.`,
         'success',
+        actionTarget.type === 'CUSTOMER' ? [{ label: 'Receipt', onClick: () => { void documentsApi.paymentReceiptPdf(saved.id, true).catch((e) => showToast(apiErrorMessage(e, 'The receipt could not be opened.'), 'error')) } }] : undefined,
       )
       setPaymentOpen(false)
       setActionTarget(null)

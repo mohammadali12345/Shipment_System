@@ -230,7 +230,7 @@ export async function recordCollection(
     }
     const useCashbox = !driverHolds
     if (useCashbox) {
-      await assertInternalCashboxAccount(tx, input.cashboxAccountId!, delivery.currencyId)
+      await assertInternalCashboxAccount(tx, input.cashboxAccountId!, delivery.currencyId, 'CUSTOMER_PAYS')
     }
 
     const amount = money(input.amount)

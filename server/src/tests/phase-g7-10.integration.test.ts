@@ -164,7 +164,7 @@ describe.skipIf(!runIntegration)('phase G7-G10 (PostgreSQL)', () => {
       paymentMethod: 'Cash',
       createdById: lebanon.id,
       clientMutationId: `col-partial-${suffix}`,
-      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })).id,
+      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id,
     })
 
     const afterPartial = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
@@ -177,7 +177,7 @@ describe.skipIf(!runIntegration)('phase G7-G10 (PostgreSQL)', () => {
       paymentMethod: 'Cash',
       createdById: lebanon.id,
       clientMutationId: `col-full-${suffix}`,
-      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })).id,
+      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id,
     })
 
     const afterFull = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } })
@@ -189,7 +189,7 @@ describe.skipIf(!runIntegration)('phase G7-G10 (PostgreSQL)', () => {
 
     // A $1 collection on a fully-paid delivery is refused unless confirmed (owner decision 25 Nov 2026); confirmed, the
     // full $1 becomes an ADVANCE credit on the customer account
-    const cashbox = await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })
+    const cashbox = await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })
     await expect(recordCollection(prisma, { deliveryId: delivery.id, amount: '1.00', paymentMethod: 'Cash', createdById: lebanon.id, cashboxAccountId: cashbox.id }))
       .rejects.toMatchObject({ code: 'DELIVERY_ALREADY_PAID' })
     await recordCollection(prisma, {

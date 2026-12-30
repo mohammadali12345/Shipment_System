@@ -50,7 +50,7 @@ describe.skipIf(!runIntegration)('Money overview (isolated database)', () => {
     }
     ownerId = (await prisma.user.findUniqueOrThrow({ where: { email: 'owner@dev.shiperp.local' } })).id
     const usdCur = await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })
-    cashboxId = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usdCur.id } })).id
+    cashboxId = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usdCur.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id
   })
 
   afterAll(async () => {
@@ -105,7 +105,7 @@ describe.skipIf(!runIntegration)('Money overview (isolated database)', () => {
     const before = (await get('owner', '/api/money/overview')).json() as Overview
     const customer = await createCustomer(prisma, { name: uid('credit'), phone: '+96170000011', userId: ownerId, clientMutationId: uid('c') })
     const account = await prisma.account.findFirstOrThrow({ where: { customerId: customer.id } })
-    await recordPayment(prisma, { accountId: account.id, amount: '70.00', paymentMethod: 'Bank Transfer', appliesTo: 'SHIPPING', allowCredit: true, createdById: ownerId })
+    await recordPayment(prisma, { accountId: account.id, amount: '70.00', paymentMethod: 'Bank Transfer', cashboxAccountId: cashboxId, appliesTo: 'SHIPPING', allowCredit: true, createdById: ownerId })
     const after = (await get('owner', '/api/money/overview')).json() as Overview
     expect(usd(after.customerCredit.totals) - usd(before.customerCredit.totals)).toBe(70)
     expect(after.customerCredit.count - before.customerCredit.count).toBe(1)

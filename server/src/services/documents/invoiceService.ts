@@ -36,7 +36,10 @@ export interface InvoiceGoodsLine {
   fundedByCompany: string
   commissionPercent: string
   commission: string
-  /** Funded part + commission: what the customer owes us for goods on this receiving. */
+  /** Fee for sending the money outside. Older invoices have none. */
+  transferFeePercent?: string
+  transferFee?: string
+  /** Funded part + commission + transfer fee: what the customer owes us for goods on this receiving. */
   owed: string
   paidEstimated: string
   /** Deposit / customer credit applied to these goods. */
@@ -86,6 +89,8 @@ export interface InvoiceSnapshot {
     shippingTotal: string
     goodsFunded: string
     commission: string
+    /** Fees for sending the goods money outside. Older invoices have none. */
+    transferFees?: string
     goodsOwed: string
     grandTotal: string
     paidRecorded: string
@@ -162,7 +167,7 @@ export async function buildInvoiceDraft(
   const credit = await allocateCustomerCredit(prisma, [customer.id])
 
   let shipping = money(0), deliveryFees = money(0), additional = money(0), discounts = money(0), shippingTotal = money(0)
-  let goodsFunded = money(0), commission = money(0), goodsOwed = money(0)
+  let goodsFunded = money(0), commission = money(0), transferFees = money(0), goodsOwed = money(0)
   let paidRecorded = money(0), paidEstShipping = money(0), paidEstGoods = money(0), paidDeposit = money(0), creditNotes = money(0), goodsRefunds = money(0)
 
   const out: InvoiceShipmentLine[] = lines.map((s) => {
@@ -204,12 +209,13 @@ export async function buildInvoiceDraft(
         if (r.goodsCurrency.code !== currency) {
           throw new AppError('MIXED_CURRENCIES', 'Goods and shipping are in different currencies on this customer. Make a separate invoice.', 422)
         }
-        const owed = money(part.funded.plus(part.commission))
+        const owed = money(part.funded.plus(part.commission).plus(part.transferFee))
         const est = part.office
         paidDeposit = paidDeposit.plus(part.deposit)
         goodsRefunds = goodsRefunds.plus(part.refunded)
         goodsFunded = goodsFunded.plus(part.funded)
         commission = commission.plus(part.commission)
+        transferFees = transferFees.plus(part.transferFee)
         goodsOwed = goodsOwed.plus(owed)
         paidEstGoods = paidEstGoods.plus(est)
         goods = {
@@ -219,6 +225,7 @@ export async function buildInvoiceDraft(
           fundedByCompany: s2(part.funded),
           commissionPercent: r.goodsCommissionRate ? d(r.goodsCommissionRate.toString()).toString() : '0',
           commission: s2(part.commission),
+          ...(part.transferFee.gt(0) ? { transferFeePercent: d(r.goodsTransferFeeRate?.toString() ?? 0).toString(), transferFee: s2(part.transferFee) } : {}),
           owed: s2(owed),
           paidEstimated: s2(est),
           paidDeposit: s2(part.deposit),
@@ -282,7 +289,7 @@ export async function buildInvoiceDraft(
     shipments: out,
     totals: {
       shipping: s2(shipping), deliveryFees: s2(deliveryFees), additionalFees: s2(additional), discounts: s2(discounts),
-      shippingTotal: s2(shippingTotal), goodsFunded: s2(goodsFunded), commission: s2(commission), goodsOwed: s2(goodsOwed),
+      shippingTotal: s2(shippingTotal), goodsFunded: s2(goodsFunded), commission: s2(commission), ...(transferFees.gt(0) ? { transferFees: s2(transferFees) } : {}), goodsOwed: s2(goodsOwed),
       grandTotal: s2(grand), paidRecorded: s2(paidRecorded), paidEstimatedShipping: s2(paidEstShipping),
       paidEstimatedGoods: s2(paidEstGoods), paidDeposit: s2(paidDeposit), creditNotes: s2(creditNotes), goodsRefunds: s2(goodsRefunds), paidTotal: s2(paidTotal), remaining: s2(remaining),
     },

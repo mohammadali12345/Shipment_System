@@ -49,6 +49,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {
   'GET /api/cashboxes': 'checked inside: only roles that record money and never drivers',
   'GET /api/currencies': 'every form needs the currency codes',
   'GET /api/goods-commission': 'the standard commission shown on the receiving form',
+  'GET /api/transfer-fee': 'the standard money-transfer fee shown on the receiving and payment forms',
   'GET /api/expense-categories': 'the category list for expense forms',
   'GET /api/search': "search results are filtered by the caller's permissions",
   'GET /api/search/scan': "a scanned code opens only a record the caller's permissions allow (drivers: their own deliveries)",

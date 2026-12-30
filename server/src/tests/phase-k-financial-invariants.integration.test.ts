@@ -129,6 +129,7 @@ describe.skipIf(!runIntegration)('phase K18 financial invariants (PostgreSQL)', 
       accountId: account.id,
       amount: '1.00',
       paymentMethod: 'Bank Transfer',
+      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: account.currencyId, label: { contains: account.type === 'MERCHANT' ? 'Turkey' : 'Lebanon' } } })).id,
       notes: `K18 correction payment ${suffix}`,
       createdById: finance.id,
       clientMutationId: `k18-pay-${suffix}`,
@@ -191,7 +192,7 @@ describe.skipIf(!runIntegration)('phase K18 financial invariants (PostgreSQL)', 
       paymentMethod: 'Bank Transfer',
       createdById: lebanon.id,
       clientMutationId: mutationId,
-      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })).id,
+      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id,
     })
     const second = await recordCollection(prisma, {
       deliveryId: delivery.id,
@@ -199,7 +200,7 @@ describe.skipIf(!runIntegration)('phase K18 financial invariants (PostgreSQL)', 
       paymentMethod: 'Bank Transfer',
       createdById: lebanon.id,
       clientMutationId: mutationId,
-      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })).id,
+      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id,
     })
     expect(second.id).toBe(first.id)
     expect(await prisma.collection.count({ where: { clientMutationId: mutationId } })).toBe(1)
@@ -374,7 +375,7 @@ describe.skipIf(!runIntegration)('phase K18 financial invariants (PostgreSQL)', 
       paymentMethod: 'Bank Transfer',
       createdById: lebanon.id,
       clientMutationId: `k18-ship-col-${suffix}`,
-      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id } })).id,
+      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id,
     })
 
     const goodsAfter = await getAccountBalance(prisma, goodsAccount.id)

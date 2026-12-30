@@ -19,14 +19,13 @@ import { useCreateReceiving } from '../../hooks/queries/useReceivings'
 import { cn } from '../../lib/cn'
 import { formatDateTime } from '../../lib/formatters'
 import { clearFormDraft, loadFormDraft, saveFormDraft } from '../../offline/formDrafts'
-import { NewCustomerOrderDrawer } from '../CustomerOrders/NewCustomerOrderDrawer'
 import { AddMerchantDrawer } from '../Merchants/AddMerchantDrawer'
 import { CustomerGoodsContext } from './CustomerGoodsContext'
-import { findChoice, NO_ORDER } from './orderChoices'
+import { findChoice, NEW_ORDER } from './orderChoices'
 import { AlreadyReceived, Block, FieldError, LineName, LineOrderPicker, OrderOption, ReviewStep, StepBar, StepTitle, SummaryPanel } from './ReceiveGoodsParts'
 import {
-  activeLines, buildReceivingInput, emptyDraft, emptyLine, firstOpenStep, isBlank, nextCarton, stepErrors, STEPS,
-  type Errors, type OrderChoice, type ReceivingDraft, type ReceivingLineDraft, type Step,
+  activeLines, buildReceivingInput, emptyDraft, emptyKind, emptyLine, firstOpenStep, isBlank, lineDescription, linePieces, nextCarton, stepErrors, STEPS, upgradeDraft,
+  type Errors, type GoodsKind, type OrderChoice, type ReceivingDraft, type ReceivingLineDraft, type Step,
 } from './receivingForm'
 import { ReceivingDetailDrawer } from './ReceivingDetailDrawer'
 
@@ -60,7 +59,7 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
   // Opened for one customer, the form keeps its own draft, so it never mixes with another customer's unfinished one.
   const draftKey = initialCustomerId ? (`receiving:${initialCustomerId}` as const) : 'receiving'
   const [restored] = useState(() => loadFormDraft<ReceivingDraft>(draftKey))
-  const [draft, setDraft] = useState<ReceivingDraft>(() => restored?.data ?? { ...emptyDraft(), merchantId: initialMerchantId ?? '', merchantName: initialMerchantName ?? '' })
+  const [draft, setDraft] = useState<ReceivingDraft>(() => restored ? upgradeDraft(restored.data) : { ...emptyDraft(), merchantId: initialMerchantId ?? '', merchantName: initialMerchantName ?? '' })
   const [showRestored, setShowRestored] = useState(Boolean(restored))
   const [step, setStep] = useState<Step>(() => firstOpenStep(draft))
   const [errors, setErrors] = useState<Errors>({})
@@ -68,7 +67,6 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
   const [duplicate, setDuplicate] = useState<{ text: string; another: boolean } | null>(null)
   const [openReceivingId, setOpenReceivingId] = useState<string | null>(null)
   const [addMerchant, setAddMerchant] = useState(false)
-  const [newOrder, setNewOrder] = useState(false)
   // "Save goods" appears where "Continue" was: a double click must never save before the review was read.
   const [settling, setSettling] = useState(false)
   const saving = useRef(false)
@@ -79,7 +77,7 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
   const first = lines[0]
   const context = useCustomerReceivingContext(first.customer?.id ?? initialCustomerId)
   const index = STEPS.indexOf(step)
-  const overlay = Boolean(openReceivingId) || addMerchant || newOrder
+  const overlay = Boolean(openReceivingId) || addMerchant
   const pending = createReceiving.isPending
 
   // Everything typed is kept on this device until it is saved, also when the drawer is closed by mistake.
@@ -103,6 +101,11 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
     const fields = Object.keys(patch).map((f) => (f === 'weighLater' ? 'weightKg' : f === 'noValue' ? 'value' : f))
     changed(fields.map((f) => `${key}.${f}`))
   }, [changed])
+
+  const changeKind = (l: ReceivingLineDraft, key: string, patch: Partial<GoodsKind>) => {
+    changeLine(l.key, { more: l.more.map((k) => (k.key === key ? { ...k, ...patch } : k)) })
+    changed(Object.keys(patch).map((f) => `${l.key}.more.${key}.${f}`))
+  }
 
   const go = useCallback((to: Step) => {
     if (to === 'review') {
@@ -144,13 +147,12 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
     const choice = findChoice(context.data, { merchantOrderId: initialMerchantOrderId, customerOrderId: initialCustomerOrderId })
     if (!first.customer) changeLine(first.key, { customer: { id: c.id, name: c.name, code: c.code, phone: c.phone, area: c.area, address: c.address, status: c.status } })
     if (choice && !draft.shared) chooseOrder(first.key, choice)
-    if (step === 'customer' || (step === 'order' && choice)) go(choice ? 'goods' : 'order')
+    if (step === 'order' && choice) go('goods')
   }, [context.data, initialCustomerId, initialMerchantOrderId, initialCustomerOrderId, first, draft.shared, step, changeLine, chooseOrder, go])
 
   const chooseCustomer = (line: ReceivingLineDraft, customer: CustomerPick | null) => {
     // An order of the previous customer must not stay linked to another customer's goods.
     changeLine(line.key, customer?.id === line.customer?.id ? { customer } : { customer, order: null })
-    if (customer && !draft.shared) go('order')
   }
 
   const showErrors = (found: Errors, at: Step) => {
@@ -186,13 +188,20 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
         // The real numbers, now that the goods exist.
         const n = result.customerParcelSeq
         const cartons = draft.shared || !n ? '' : `, carton${result.parcels > 1 ? 's' : ''} #${n}${result.parcels > 1 ? `–#${n + result.parcels - 1}` : ''}`
-        const saved = `Goods saved: ${result.receivingNumber}${cartons}.`
+        const orders = result.orders?.map((o) => o.orderNumber).join(', ')
+        const saved = `Goods saved: ${result.receivingNumber}${cartons}${orders ? `, order ${orders}` : ''}.`
         showToast(another ? `${saved} Enter the next carton.` : saved, 'success', can('shipments:write') && !another && !draft.shared && !first.weighLater
           ? [{ label: 'Create Shipment', onClick: () => navigate('/shipments/new', { state: { receivingId: result.id, customerId: result.customerId } }) }]
           : undefined)
       }
       if (another) {
-        setDraft(nextCarton(draft))
+        // A new order made with this carton is the order of the next cartons too, not one more new order each time.
+        const made = result.mode === 'online' ? result.orders ?? [] : []
+        const following = nextCarton(draft)
+        setDraft({ ...following, lines: following.lines.map((l) => {
+          const o = l.order?.type === 'NEW' ? made.find((x) => x.customerId === l.customer?.id) : undefined
+          return o ? { ...l, order: { type: 'ORDER' as const, id: o.id, orderNumber: o.orderNumber, description: o.description } } : l
+        }) })
         setShowRestored(false)
         go('goods')
       } else {
@@ -214,7 +223,7 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
     prefilled.current = false
     setDraft({ ...emptyDraft(), merchantId: initialMerchantId ?? '', merchantName: initialMerchantName ?? '' })
     setShowRestored(false)
-    go('customer')
+    go('order')
   }
 
   const parcels = Number(draft.parcels)
@@ -227,8 +236,8 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
       <RightDrawer
         open
         onClose={() => { if (!overlay && !pending) onClose() }}
-        title="Add Goods"
-        subtitle="Receive goods at the Turkey warehouse"
+        title="Customer Order and Goods"
+        subtitle="The order and the goods received for it, in one place"
         width="xl"
         footer={
           <div className="flex w-full flex-wrap items-center gap-2">
@@ -261,7 +270,7 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
               <div key={step} className="rg-step-body">
                 <StepTitle step={step} />
 
-                {step === 'customer' ? (
+                {step === 'order' ? (
                   <div className="flex flex-col gap-4">
                     <Segmented
                       label="Who the goods are for"
@@ -289,22 +298,20 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
                           data-testid={draft.shared ? `receiving-line-${i}-customer` : 'receiving-customer'}
                           onChange={(c) => chooseCustomer(l, c)}
                         />
+                        {draft.shared && l.customer ? (
+                          <div className="mt-4 flex flex-col gap-4">
+                            <CustomerMoneyStrip customerId={l.customer.id} />
+                            <LineOrderPicker line={l} error={errors[`${l.key}.order`]} onChoose={(o) => chooseOrder(l.key, o)} />
+                          </div>
+                        ) : null}
                       </Block>
                     ))}
                     {draft.shared ? <Button variant="tertiary" className="w-fit" icon={<Plus className="size-4" />} onClick={() => change({ lines: [...draft.lines, emptyLine()] })}>Add another customer</Button> : null}
-                  </div>
-                ) : null}
-
-                {step === 'order' ? (
-                  <div className="flex flex-col gap-4">
-                    {draft.shared ? lines.map((l, i) => (
-                      <Block key={l.key} title={<LineName line={l} n={i + 1} />}>
-                        <LineOrderPicker line={l} error={errors[`${l.key}.order`]} onChoose={(o) => chooseOrder(l.key, o)} />
-                      </Block>
-                    )) : first.customer ? (
+                    {!draft.shared && first.customer ? (
                       <>
-                        <div className="lg:hidden"><CustomerMoneyStrip customerId={first.customer.id} compact /></div>
+                        <CustomerMoneyStrip customerId={first.customer.id} title="Balance now" />
                         {errors[`${first.key}.order`] ? <FieldError text={errors[`${first.key}.order`]} /> : null}
+                        <OrderOption choice={NEW_ORDER} chosen={first.order?.type === 'NEW'} onChoose={() => { chooseOrder(first.key, NEW_ORDER); go('goods') }} />
                         <CustomerGoodsContext
                           key={first.customer.id}
                           customerId={first.customer.id}
@@ -313,18 +320,6 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
                           onOpenReceiving={setOpenReceivingId}
                           canConfirmWeight={can('receiving:write')}
                         />
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <OrderOption choice={NO_ORDER} chosen={first.order?.type === 'NONE'} onChoose={() => { chooseOrder(first.key, NO_ORDER); go('goods') }} />
-                          {can('orders:write') ? (
-                            <button type="button" className="rg-option" onClick={() => setNewOrder(true)}>
-                              <Plus className="size-4 shrink-0 text-[var(--color-brand-link)]" aria-hidden />
-                              <span className="min-w-0">
-                                <span className="block text-[13.5px] font-semibold">Create an order</span>
-                                <span className="block text-[12px] text-[var(--color-text-muted)]">Opens here. Your entries stay.</span>
-                              </span>
-                            </button>
-                          ) : null}
-                        </div>
                       </>
                     ) : null}
                   </div>
@@ -368,12 +363,34 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
                               {goodsTypes.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                             </select>
                           </FormField>
-                          <FormField label="Pieces" required error={errors[`${l.key}.pieces`]}>
-                            <input name="pieces" inputMode="numeric" autoComplete="off" className={inputClassName} value={l.pieces} onChange={(e) => changeLine(l.key, { pieces: e.target.value })} />
-                          </FormField>
-                          <FormField label="Description" className="sm:col-span-2">
-                            <input name="description" dir="auto" maxLength={500} className={inputClassName} placeholder="For example: winter jackets, black" value={l.description} onChange={(e) => changeLine(l.key, { description: e.target.value })} />
-                          </FormField>
+                          <div className="flex flex-col gap-3 sm:col-span-2" data-testid="kinds">
+                            <div className="grid grid-cols-[minmax(0,1fr)_96px_32px] items-start gap-2">
+                              <FormField label="What is it?" required={l.more.length > 0} error={errors[`${l.key}.description`]}>
+                                <input name="description" dir="auto" maxLength={200} className={inputClassName} placeholder="For example: jackets" value={l.description} onChange={(e) => changeLine(l.key, { description: e.target.value })} />
+                              </FormField>
+                              <FormField label="Pieces" required error={errors[`${l.key}.pieces`]}>
+                                <input name="pieces" inputMode="numeric" autoComplete="off" className={inputClassName} value={l.pieces} onChange={(e) => changeLine(l.key, { pieces: e.target.value })} />
+                              </FormField>
+                              <span />
+                            </div>
+                            {l.more.map((k, n) => (
+                              <div key={k.key} className="grid grid-cols-[minmax(0,1fr)_96px_32px] items-start gap-2">
+                                <FormField label={`Kind ${n + 2}`} error={errors[`${l.key}.more.${k.key}.name`]}>
+                                  <input name="kindName" dir="auto" maxLength={200} className={inputClassName} placeholder="For example: trousers" value={k.name} onChange={(e) => changeKind(l, k.key, { name: e.target.value })} />
+                                </FormField>
+                                <FormField label="Pieces" error={errors[`${l.key}.more.${k.key}.pieces`]}>
+                                  <input name="kindPieces" inputMode="numeric" autoComplete="off" className={inputClassName} value={k.pieces} onChange={(e) => changeKind(l, k.key, { pieces: e.target.value })} />
+                                </FormField>
+                                <button type="button" aria-label={`Remove kind ${n + 2}`} onClick={() => changeLine(l.key, { more: l.more.filter((x) => x.key !== k.key) })} className="mt-7 rounded-[var(--radius-sm)] p-1.5 text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-danger-bg)] hover:text-[var(--color-danger-text)]">
+                                  <Trash2 className="size-4" aria-hidden />
+                                </button>
+                              </div>
+                            ))}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                              {l.more.length < 20 ? <button type="button" onClick={() => changeLine(l.key, { more: [...l.more, emptyKind()] })} className="text-[12.5px] font-semibold text-[var(--color-brand-link)] hover:underline">+ Add another kind (weighed together)</button> : null}
+                              {l.more.length ? <span className="text-[12.5px] text-[var(--color-text-secondary)]" data-testid="kinds-total">Total: <b>{linePieces(l)} pieces</b>, one weight for all.</span> : null}
+                            </div>
+                          </div>
                           {draft.shared ? (
                             <div className="sm:col-span-2">
                               {l.order?.type === 'MERCHANT_ORDER'
@@ -395,6 +412,7 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
                     {lines.map((l, i) => (
                       <Block key={l.key} title={draft.shared ? <LineName line={l} n={i + 1} /> : undefined} hint={draft.shared ? 'Only this customer’s part. Each customer pays for their own goods and weight.' : undefined}>
                         <div className="mb-4 empty:hidden"><AlreadyReceived line={l} /></div>
+                        {l.more.length ? <p className="mb-4 text-[13px]" data-testid="weighed-together">Put everything on the scale together: <b>{linePieces(l)} pieces</b> ({lineDescription(l)}).</p> : null}
                         <div className="grid gap-5 sm:grid-cols-2">
                           <div>
                             <FormField label="Weight (kg)" required={!l.weighLater} error={errors[`${l.key}.weightKg`]}>
@@ -454,19 +472,6 @@ function ReceiveGoodsForm({ onClose, onSaved, initialCustomerId, initialMerchant
         </div>
       </RightDrawer>
       <AddMerchantDrawer open={addMerchant} onClose={() => setAddMerchant(false)} onSuccess={(m) => change({ merchantId: m.id, merchantName: `${m.code} · ${m.name}` })} />
-      {newOrder && first.customer ? (
-        <NewCustomerOrderDrawer
-          open
-          customerId={first.customer.id}
-          onClose={() => setNewOrder(false)}
-          onSuccess={(id) => {
-            void context.refetch().then((fresh) => {
-              const choice = fresh.data ? findChoice(fresh.data, { customerOrderId: id }) : null
-              if (choice) { chooseOrder(first.key, choice); go('goods') }
-            })
-          }}
-        />
-      ) : null}
       <ReceivingDetailDrawer receivingId={openReceivingId} onClose={() => { setOpenReceivingId(null); void context.refetch() }} />
     </>
   )

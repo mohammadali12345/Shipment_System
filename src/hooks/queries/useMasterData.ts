@@ -35,6 +35,16 @@ export function useGoodsCommission() {
   })
 }
 
+/** Standard money-transfer fee (percent) charged to customers. 0 until the Admin sets it. */
+export function useTransferFee(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.master.transferFee,
+    queryFn: () => masterDataApi.transferFee(),
+    staleTime: 60_000,
+    enabled,
+  })
+}
+
 export function useCurrencies() {
   return useQuery({
     queryKey: queryKeys.master.currencies,

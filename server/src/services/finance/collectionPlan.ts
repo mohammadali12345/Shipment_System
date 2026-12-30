@@ -54,7 +54,7 @@ function goodsLeftFor(credit: CustomerCredit, receivingId: string | null, custom
   const g = credit.byGoods.get(`${receivingId}|${customerId}`)
   // Goods in another currency than the delivery are never collected with it (they stay on the account).
   if (!g || g.currencyId !== currencyId) return money(0)
-  const own = money(g.funded.plus(g.commission).minus(g.refunded ?? 0))
+  const own = money(g.funded.plus(g.commission).plus(g.transferFee).minus(g.refunded ?? 0))
   let left = money(own.minus(g.office).minus(g.deposit))
   // Goods money already taken at this delivery's door is never asked again, even when the account gave it to older
   // goods first (finance review 8 Dec 2026): the customer paid these goods' amount to the driver.

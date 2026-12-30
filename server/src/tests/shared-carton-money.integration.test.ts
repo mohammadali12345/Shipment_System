@@ -37,7 +37,7 @@ describe.skipIf(!runIntegration)('Shared carton money (isolated database)', () =
   const entriesOn = (receivingId: string, customerId: string, type: 'GOODS_CHARGE' | 'COMMISSION') =>
     prisma.ledgerEntry.findMany({ where: { referenceType: 'RECEIVING', referenceId: receivingId, type, account: { customerId }, reversalId: null } })
 
-  let usd = ''; let goodsType = ''; let cashbox = ''; let merchant = ''
+  let usd = ''; let goodsType = ''; let cashbox = ''; let turkeyBox = ''; let merchant = ''
   let A = ''; let B = ''; let C = ''; let order = ''; let mo = ''
   const std = '1' // the standard commission in the test database
 
@@ -49,9 +49,10 @@ describe.skipIf(!runIntegration)('Shared carton money (isolated database)', () =
     }
     usd = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     goodsType = (await prisma.goodsType.findFirstOrThrow({ where: { active: true } })).id
-    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd }, orderBy: { createdAt: 'asc' } })).id
+    turkeyBox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currency: { code: 'USD' }, label: { contains: 'Turkey', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
+    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd, label: { contains: 'Lebanon', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
     // Make sure the cashbox can pay the merchant in the partial-payment case.
-    await ok('admin', 'POST', '/cash/movements', { kind: 'COMPANY_INJECTION', accountId: cashbox, amount: '500.00', reason: 'Shared carton test float', clientMutationId: uid('float') })
+    await ok('admin', 'POST', '/cash/movements', { kind: 'COMPANY_INJECTION', accountId: turkeyBox, amount: '500.00', reason: 'Shared carton test float', clientMutationId: uid('float') })
     expect((await ok('turkey', 'GET', '/goods-commission')).percent).toBe(Number(std))
     merchant = (await prisma.merchant.create({ data: { code: uid('M').slice(-20), name: uid('merchant') } })).id
     A = (await ok('turkey', 'POST', '/customers', { name: uid('A'), phone: '+96170200001', seaShippingRatePerKg: '5.00' })).id
@@ -137,7 +138,7 @@ describe.skipIf(!runIntegration)('Shared carton money (isolated database)', () =
   it('three customers, part funded, odd cents, part paid to the merchant: every cent accounted for', async () => {
     const r = (await ok('turkey', 'POST', '/receivings', carton([ln(A, '33.33', '1'), ln(B, '33.33', '1'), ln(C, '33.34', '1')]))).id
     const before = { A: await balance(A), B: await balance(B), C: await balance(C) }
-    await ok('owner', 'POST', `/receivings/${r}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', fundedAmount: '50.01', commissionPercent: '7', companyPaidNow: '20.00', cashboxAccountId: cashbox })
+    await ok('owner', 'POST', `/receivings/${r}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', fundedAmount: '50.01', commissionPercent: '7', companyPaidNow: '20.00', cashboxAccountId: turkeyBox })
     // By hand: 50.01 split 16.67 / 16.67 / 16.67; commission 7% of 50.01 = 3.5007 → 3.50, split 1.17 / 1.17 / 1.16.
     const delta = async (id: string, k: 'A' | 'B' | 'C') => (Number(await balance(id)) - Number(before[k])).toFixed(2)
     expect([await delta(A, 'A'), await delta(B, 'B'), await delta(C, 'C')]).toEqual(['17.84', '17.84', '17.83'])
@@ -175,7 +176,7 @@ describe.skipIf(!runIntegration)('Shared carton money (isolated database)', () =
     const lines = await prisma.receivingLine.findMany({ where: { receivingId: r }, orderBy: { sortOrder: 'asc' } })
     expect(lines.map((l) => l.merchantId)).toEqual([null, m2])
     // Paying "now" names one merchant: refused when the carton has two.
-    expect((await call('owner', 'POST', `/receivings/${r}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', commissionPercent: std, companyPaidNow: '10.00', cashboxAccountId: cashbox })).code).toBe('MULTIPLE_MERCHANTS')
+    expect((await call('owner', 'POST', `/receivings/${r}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', commissionPercent: std, companyPaidNow: '10.00', cashboxAccountId: turkeyBox })).code).toBe('MULTIPLE_MERCHANTS')
     await ok('turkey', 'POST', `/receivings/${r}/confirm-goods`, { responsibility: 'COMPANY_ADVANCES', commissionPercent: std })
     const owed = async (merchantId: string) => (await prisma.ledgerEntry.findMany({ where: { referenceId: r, account: { merchantId } } })).reduce((t, e) => t + Number(e.debit) - Number(e.credit), 0).toFixed(2)
     expect([await owed(merchant), await owed(m2)]).toEqual(['70.00', '30.00'])

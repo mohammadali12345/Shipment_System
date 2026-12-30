@@ -45,6 +45,13 @@ export const documentsApi = {
       : downloadFromApi({ path, defaultFilename: 'Collection-Receipt.pdf' })
   },
 
+  paymentReceiptPdf: (entryId: string, print = false) => {
+    const path = `/documents/payments/${entryId}/receipt`
+    return print
+      ? openDocumentFromApi({ path, defaultFilename: 'Payment-Receipt.pdf' })
+      : downloadFromApi({ path, defaultFilename: 'Payment-Receipt.pdf' })
+  },
+
   packingListPdf: (receivingId: string, print = false) => {
     const path = `/documents/receivings/${receivingId}/packing-list`
     return print

@@ -1,7 +1,7 @@
 import type { PrismaClient, UserRole } from '@prisma/client'
 import { d, money } from '../../utils/decimal.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
-import { customerTransferFees } from './transferFees.js'
+import { customerTransferFees, transferFeeIncome } from './transferFees.js'
 
 function toCurrencyArray(rows: Array<{ code: string; amount: string }>) {
   return rows.sort((a, b) => a.code.localeCompare(b.code))
@@ -66,6 +66,16 @@ async function commissionEarnedByCurrency(prisma: PrismaClient) {
   const currencies = await prisma.currency.findMany({ where: { id: { in: rows.map((r) => r.currencyId) } } })
   const code = new Map(currencies.map((c) => [c.id, c.code]))
   return toCurrencyArray(rows.map((r) => ({ code: code.get(r.currencyId) ?? '?', amount: money(r._sum.debit?.toString() ?? '0').minus(r._sum.credit?.toString() ?? '0').minus(refundedBy.get(r.currencyId) ?? 0).toFixed(2) })))
+}
+
+/** Fees charged to customers for sending their money outside. */
+async function transferFeesByCurrency(prisma: PrismaClient) {
+  const rows = await transferFeeIncome(prisma)
+  const sums = new Map<string, ReturnType<typeof money>>()
+  for (const r of rows) sums.set(r.currencyId, (sums.get(r.currencyId) ?? money(0)).plus(r.amount))
+  if (!sums.size) return []
+  const currencies = await prisma.currency.findMany({ where: { id: { in: [...sums.keys()] } } })
+  return toCurrencyArray(currencies.map((c) => ({ code: c.code, amount: sums.get(c.id)!.toFixed(2) })))
 }
 
 async function sumCollectionsByCurrency(prisma: PrismaClient, driverId?: string) {
@@ -218,7 +228,7 @@ export async function getDashboard(
 
   let finance = null
   if (canFinance) {
-    const [shippingChargedByCurrency, shippingRevenueByCurrency, collectionsByCurrency, expensesByCurrency, outstandingByCurrency, commissionByCurrency] =
+    const [shippingChargedByCurrency, shippingRevenueByCurrency, collectionsByCurrency, expensesByCurrency, outstandingByCurrency, commissionByCurrency, feesByCurrency] =
       await Promise.all([
         sumByCurrencyFromShipments(prisma),
         shippingCollectedByCurrency(prisma),
@@ -226,6 +236,7 @@ export async function getDashboard(
         sumExpensesByCurrency(prisma),
         customerOutstandingByCurrency(prisma),
         commissionEarnedByCurrency(prisma),
+        transferFeesByCurrency(prisma),
       ])
     finance = {
       // Income is shipping money received, not shipping charged. Charged is kept as its own figure.
@@ -235,7 +246,8 @@ export async function getDashboard(
       expensesByCurrency,
       outstandingByCurrency,
       commissionEarnedByCurrency: commissionByCurrency,
-      netProfitByCurrency: netProfitByCurrency([...shippingRevenueByCurrency, ...commissionByCurrency], expensesByCurrency),
+      transferFeesEarnedByCurrency: feesByCurrency,
+      netProfitByCurrency: netProfitByCurrency([...shippingRevenueByCurrency, ...commissionByCurrency, ...feesByCurrency], expensesByCurrency),
     }
   }
 

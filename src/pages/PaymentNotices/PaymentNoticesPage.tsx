@@ -55,10 +55,11 @@ export function PaymentNoticesPage() {
 function ConfirmNotice({ notice: n, onClose }: { notice: PaymentNotice; onClose: () => void }) {
   const { showToast } = useApp()
   const qc = useQueryClient()
-  const boxes = (useCashboxes().data?.data ?? []).filter((b) => b.currency.code === n.currency)
+  const boxes = (useCashboxes({ purpose: 'CUSTOMER_PAYS' }).data?.data ?? []).filter((b) => b.currency.code === n.currency)
   const [form, setForm] = useState({ amount: n.amount, appliesTo: 'SHIPPING' as 'SHIPPING' | 'GOODS', cashboxAccountId: '', note: '' })
+  const boxId = form.cashboxAccountId || boxes[0]?.id
   const save = useMutation({
-    mutationFn: () => portalAdminApi.confirm(n.id, { appliesTo: form.appliesTo, amount: form.amount, cashboxAccountId: form.cashboxAccountId || undefined, note: form.note || undefined }),
+    mutationFn: () => portalAdminApi.confirm(n.id, { appliesTo: form.appliesTo, amount: form.amount, cashboxAccountId: boxId, note: form.note || undefined }),
     onSuccess: () => { showToast('Payment recorded on the customer account.', 'success'); void qc.invalidateQueries({ queryKey: ['payment-notices'] }); void qc.invalidateQueries({ queryKey: ['customers'] }); onClose() },
     onError: (e) => showToast(apiErrorMessage(e, 'The payment could not be recorded.'), 'error'),
   })
@@ -68,7 +69,7 @@ function ConfirmNotice({ notice: n, onClose }: { notice: PaymentNotice; onClose:
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label={`Amount received (${n.currency})`} required hint={`The customer said ${formatMoney(n.amount, n.currency)}`}><input className={inputClassName} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} inputMode="decimal" /></FormField>
         <FormField label="For" required><select className={inputClassName} value={form.appliesTo} onChange={(e) => setForm({ ...form, appliesTo: e.target.value as 'SHIPPING' | 'GOODS' })}><option value="SHIPPING">Shipping</option><option value="GOODS">Goods</option></select></FormField>
-        <FormField label="Into cashbox" hint="Required for cash" className="sm:col-span-2"><select className={inputClassName} value={form.cashboxAccountId} onChange={(e) => setForm({ ...form, cashboxAccountId: e.target.value })}><option value="">Bank / not a cashbox</option>{boxes.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></FormField>
+        <FormField label="Into cashbox" hint="Customers always pay into the Lebanon cashbox." className="sm:col-span-2"><select className={inputClassName} value={boxId ?? ''} onChange={(e) => setForm({ ...form, cashboxAccountId: e.target.value })}>{boxes.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></FormField>
         <FormField label="Note" className="sm:col-span-2"><input className={inputClassName} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} maxLength={300} /></FormField>
       </div>
     </Modal>

@@ -125,6 +125,7 @@ export async function getMoneyTrend(prisma: PrismaClient) {
         JOIN ledger_entries p ON p.id = fee.reference_id AND p.type = 'PAYMENT' AND p.applies_to = 'SHIPPING'
         JOIN currencies c ON c.id = fee.currency_id
         WHERE fee.occurred_at >= now() - interval '8 days' AND fee.type = 'ADDITIONAL_FEE' AND fee.reference_type = 'MANUAL'
+          AND (fee.client_mutation_id IS NULL OR NOT starts_with(fee.client_mutation_id, 'tfc:'))
           AND fee.reversal_id IS NULL AND fee.reverses_entry_id IS NULL
       ) x GROUP BY 1, 2`,
     prisma.$queryRaw<Array<{ day: string; code: string; amount: string }>>`

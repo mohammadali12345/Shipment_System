@@ -7,7 +7,7 @@ import { useApp } from '../../app/providers/AppProvider'
 import { FormField, inputClassName } from '../../components/ui/FormField'
 import { Modal } from '../../components/ui/Modal'
 import { ModalFooter } from '../../components/ui/ModalFooter'
-import { useGoodsCommission } from '../../hooks/queries/useMasterData'
+import { useGoodsCommission, useTransferFee } from '../../hooks/queries/useMasterData'
 import { useBulkConfirmReceivings } from '../../hooks/queries/useReceivings'
 import { parseWeightInput, weightInputError } from '../../lib/weightInput'
 
@@ -37,6 +37,7 @@ export function BulkConfirmModal({
   const { showToast } = useApp()
   const { weight, goods } = useBulkConfirmReceivings()
   const commission = useGoodsCommission()
+  const fee = useTransferFee()
   const [weights, setWeights] = useState<Record<string, string>>({})
   const [weightErrors, setWeightErrors] = useState<Record<string, string>>({})
   const [responsibility, setResponsibility] = useState<'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES' | ''>('')
@@ -88,10 +89,10 @@ export function BulkConfirmModal({
         finish(await weight.mutateAsync(entries.map((r) => ({ id: r.id, weightKg: parseWeightInput(weights[r.id])! }))))
       } else {
         if (!responsibility) return setError('Choose who deals with the merchant.')
-        if (responsibility === 'COMPANY_ADVANCES' && commission.data?.percent == null) return setError('The standard commission is still loading. Try again in a moment.')
+        if (responsibility === 'COMPANY_ADVANCES' && (commission.data?.percent == null || fee.data?.percent == null)) return setError('The standard commission and transfer fee are still loading. Try again in a moment.')
         // Acceptance audit D8: send the standard commission the screen announces; the API treats a missing percent
         // as 0%, so bulk "We pay the merchant" used to charge no commission at all.
-        finish(await goods.mutateAsync({ ids: entries.map((r) => r.id), responsibility, ...(responsibility === 'COMPANY_ADVANCES' ? { commissionPercent: commission.data?.percent } : {}) }))
+        finish(await goods.mutateAsync({ ids: entries.map((r) => r.id), responsibility, ...(responsibility === 'COMPANY_ADVANCES' ? { commissionPercent: commission.data?.percent, transferFeePercent: fee.data?.percent } : {}) }))
       }
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not confirm the selected entries.'))
@@ -153,7 +154,7 @@ export function BulkConfirmModal({
         <div className="flex flex-col gap-3">
           <div className="grid gap-2 sm:grid-cols-2">
             {choice('CUSTOMER_DIRECT', 'Customer pays the merchant', 'Nothing is charged to the customer for the goods.')}
-            {choice('COMPANY_ADVANCES', 'We pay the merchant', `We fund the full goods value of each entry and charge the standard ${commission.data?.percent ?? '…'}% commission.`)}
+            {choice('COMPANY_ADVANCES', 'We pay the merchant', `We fund the full goods value of each entry and charge the standard ${commission.data?.percent ?? '…'}% commission${fee.data?.percent ? ` and ${fee.data.percent}% money transfer fee` : ''}.`)}
           </div>
           <p className="text-[12px] text-[var(--color-text-secondary)]">
             To fund only part of the value, use another commission, or record cash paid to the merchant, confirm that entry on its own.

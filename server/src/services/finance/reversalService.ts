@@ -199,6 +199,8 @@ async function resolveOriginal(tx: Tx, kind: ReversalKind, id: string): Promise<
               goodsFundedAmount: null,
               goodsCommissionRate: null,
               goodsCommissionAmount: null,
+              goodsTransferFeeRate: null,
+              goodsTransferFeeAmount: null,
             },
           })
           // Additional goods costs were posted on the receiving and are reversed with it.

@@ -30,7 +30,7 @@ describe.skipIf(!runIntegration)('Connected workflow end to end (isolated databa
     return r.body as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   }
 
-  let usd = ''; let goodsType = ''; let cashbox = ''; let driverId = ''
+  let usd = ''; let goodsType = ''; let cashbox = ''; let turkeyBox = ''; let driverId = ''
   let customerId = ''; let orderId = ''; let mo1 = ''; let mo2 = ''; let m1 = ''; let m2 = ''
   let r1 = ''; let r2 = ''; let r3 = ''; let shipmentId = ''; let loadId = ''; let deliveryId = ''
 
@@ -42,7 +42,8 @@ describe.skipIf(!runIntegration)('Connected workflow end to end (isolated databa
     }
     usd = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     goodsType = (await prisma.goodsType.findFirstOrThrow({ where: { active: true } })).id
-    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd }, orderBy: { createdAt: 'asc' } })).id
+    turkeyBox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currency: { code: 'USD' }, label: { contains: 'Turkey', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
+    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd, label: { contains: 'Lebanon', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
     driverId = (await prisma.driver.create({ data: { code: uid('D').slice(-20), name: uid('driver'), phone: '+96171111111' } })).id
   }, 120_000)
   afterAll(async () => { await app?.close(); await prisma.$disconnect() })
@@ -174,7 +175,7 @@ describe.skipIf(!runIntegration)('Connected workflow end to end (isolated databa
     const owed = (await ok('finance', 'GET', `/accounts?type=MERCHANT&outstanding=true&search=${encodeURIComponent((await prisma.merchant.findUniqueOrThrow({ where: { id: m2 } })).name)}&pageSize=5`)).data as Array<{ id: string; balance: string }>
     const row = owed.find((a) => a.id === merchantAccount.id)!
     expect(Math.abs(Number(row.balance))).toBeGreaterThan(0)
-    await ok('finance', 'POST', '/payments', { accountId: merchantAccount.id, amount: Math.abs(Number(row.balance)).toFixed(2), paymentMethod: 'Cash', cashboxAccountId: cashbox, clientMutationId: uid('mp') })
+    await ok('finance', 'POST', '/payments', { accountId: merchantAccount.id, amount: Math.abs(Number(row.balance)).toFixed(2), paymentMethod: 'Cash', cashboxAccountId: turkeyBox, clientMutationId: uid('mp') })
     const left = (await ok('finance', 'GET', `/accounts?type=MERCHANT&outstanding=true&search=${encodeURIComponent((await prisma.merchant.findUniqueOrThrow({ where: { id: m2 } })).name)}&pageSize=5`)).data as Array<{ id: string }>
     expect(left.some((a) => a.id === merchantAccount.id)).toBe(false)
   }, 120_000)

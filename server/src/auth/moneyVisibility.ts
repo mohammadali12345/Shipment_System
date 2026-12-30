@@ -8,7 +8,7 @@ import type { Permission } from './permissions.js'
 export const goodsMoneyHidden = (permissions: readonly Permission[]) =>
   !permissions.includes('finance:sensitive') && !permissions.includes('receiving:read')
 
-const HIDDEN_VALUES = new Set(['goodsValue', 'goodsInvoiceValue', 'goodsAmountPaid', 'goodsFundedAmount', 'goodsCommissionRate', 'goodsCommissionAmount', 'creditLimit'])
+const HIDDEN_VALUES = new Set(['goodsValue', 'goodsInvoiceValue', 'goodsAmountPaid', 'goodsFundedAmount', 'goodsCommissionRate', 'goodsCommissionAmount', 'goodsTransferFeeRate', 'goodsTransferFeeAmount', 'creditLimit'])
 const HIDDEN_LISTS = new Set(['revenueByCurrency', 'profitByCurrency'])
 
 /** Removes the hidden figures anywhere in an answer, so a new screen or endpoint cannot leak them by accident. */

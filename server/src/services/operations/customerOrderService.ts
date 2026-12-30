@@ -110,6 +110,8 @@ export async function getCustomerOrderDetail(prisma: Tx, id: string) {
               goodsFundedAmount: true,
               goodsCommissionAmount: true,
               goodsCommissionRate: true,
+              goodsTransferFeeAmount: true,
+              goodsTransferFeeRate: true,
               goodsResponsibility: true,
               goodsPaymentStatus: true,
               goodsPostedAt: true,
@@ -141,7 +143,7 @@ export async function getCustomerOrderDetail(prisma: Tx, id: string) {
         select: {
           id: true, receivingNumber: true, receivedAt: true, status: true, description: true, pieces: true, customerParcelSeq: true,
           merchant: { select: { id: true, name: true } },
-          goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true, goodsCommissionRate: true,
+          goodsInvoiceValue: true, goodsFundedAmount: true, goodsCommissionAmount: true, goodsCommissionRate: true, goodsTransferFeeAmount: true, goodsTransferFeeRate: true,
           goodsResponsibility: true, goodsPaymentStatus: true, goodsPostedAt: true, noGoodsValue: true, parcels: true, weightKg: true,
           goodsCurrencyId: true, goodsCurrency: { select: { id: true, code: true, symbol: true } },
           shipment: { select: { id: true, shipmentNumber: true, status: true, finalShippingCharge: true, deliveryFee: true, shippingCurrencyId: true, shippingCurrency: { select: { id: true, code: true, symbol: true } } } },
@@ -173,6 +175,7 @@ export async function getCustomerOrderDetail(prisma: Tx, id: string) {
         goodsInvoiceValue: l.goodsInvoiceValue, noGoodsValue: l.noGoodsValue,
         goodsFundedAmount: share ? new Prisma.Decimal(share.funded.toFixed(2)) : null,
         goodsCommissionAmount: share ? new Prisma.Decimal(share.commission.toFixed(2)) : null,
+        goodsTransferFeeAmount: share ? new Prisma.Decimal(share.transferFee.toFixed(2)) : null, goodsTransferFeeRate: r.goodsTransferFeeRate,
         goodsCommissionRate: r.goodsCommissionRate, goodsResponsibility: r.goodsResponsibility, goodsPaymentStatus: r.goodsPaymentStatus, goodsPostedAt: r.goodsPostedAt,
         parcels: r.parcels, weightKg: l.weightKg, goodsCurrencyId: l.goodsCurrencyId, goodsCurrency: l.goodsCurrency, shipment: l.shipment,
       },
@@ -567,7 +570,7 @@ export async function recordOrderDeposit(
 
     // Post the deposit to the ledger so it appears in the customer's account balance and statement.
     {
-      await assertInternalCashboxAccount(tx, input.cashboxAccountId, currencyId)
+      await assertInternalCashboxAccount(tx, input.cashboxAccountId, currencyId, 'CUSTOMER_PAYS')
       const customerAccount = await ensureCustomerAccount(tx, order.customerId, currencyId)
 
       const now = new Date()

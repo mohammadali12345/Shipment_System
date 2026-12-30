@@ -64,7 +64,7 @@ export function RecordCollectionModal({
   // '' = nothing chosen yet, 'DRIVER' = the assigned driver is holding the cash, otherwise a cashbox id.
   const [cashWentTo, setCashWentTo] = useState('')
   // A driver holds the cash until the hand over, so no cashbox list is needed for them.
-  const { data: cashboxList } = useCashboxes({ enabled: !driverMode })
+  const { data: cashboxList } = useCashboxes({ enabled: !driverMode, purpose: 'CUSTOMER_PAYS' })
   const cashboxes = cashboxList?.data
 
   useEffect(() => {

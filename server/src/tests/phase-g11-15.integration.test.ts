@@ -172,6 +172,7 @@ describe.skipIf(!runIntegration)('phase G11-G15 (PostgreSQL)', () => {
       accountId: account.id,
       amount: '5.00',
       paymentMethod: 'Bank Transfer',
+      cashboxAccountId: (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: account.currencyId, label: { contains: account.type === 'MERCHANT' ? 'Turkey' : 'Lebanon' } } })).id,
       notes: `Test payment ${suffix}`,
       createdById: finance.id,
       clientMutationId: `payment-${suffix}`,

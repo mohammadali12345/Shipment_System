@@ -1,11 +1,13 @@
 import { dayBound } from '../utils/businessDay.js'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { driverScope } from '../utils/driverScope.js'
 import { requirePermission } from '../middleware/auth.js'
 import { logExport } from '../services/export/exportAudit.js'
 import {
   generateAccountStatementPdf,
   generateCollectionReceiptPdf,
+  generatePaymentReceiptPdf,
   generateCollectionReportPdf,
   generateCustomerStatementPdf,
   generateCreditNotePdf,
@@ -77,6 +79,13 @@ export async function documentRoutes(app: FastifyInstance) {
       entityId: id,
       format: 'pdf',
     })
+    return sendPdf(reply, result)
+  })
+
+  app.get('/payments/:id/receipt', { preHandler: [app.authenticate, requirePermission('accounts:read')] }, async (request, reply) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
+    const result = await generatePaymentReceiptPdf(app.prisma, id)
+    await logExport(app.prisma, { userId: request.authUser!.id, documentType: 'payment-receipt-pdf', entityType: 'LedgerEntry', entityId: id, format: 'pdf' })
     return sendPdf(reply, result)
   })
 

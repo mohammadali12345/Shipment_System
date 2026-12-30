@@ -8,6 +8,8 @@ import type {
   ReceivingListParams,
 } from './types'
 
+export interface ReceivingOrderRef { id: string; orderNumber: string; customerId: string; description: string }
+
 export interface ReceivingLineInput {
   customerId: string
   merchantId?: string | null
@@ -103,8 +105,9 @@ export const receivingsApi = {
   get: (id: string, signal?: AbortSignal) =>
     apiRequest<ApiReceivingDetail>(`/receivings/${id}`, { signal }),
 
+  /** `orders`: the order each customer's goods went into (a new one when none was chosen). */
   create: (input: CreateReceivingInput) =>
-    apiRequest<ApiReceivingDetail>('/receivings', {
+    apiRequest<ApiReceivingDetail & { orders?: ReceivingOrderRef[] }>('/receivings', {
       method: 'POST',
       body: { ...input, clientMutationId: input.clientMutationId ?? newClientMutationId() },
     }),
@@ -117,6 +120,8 @@ export const receivingsApi = {
       fundedAmount?: string
       /** Commission percent on the funded part. */
       commissionPercent?: number
+      /** Money-transfer fee percent on the funded part, charged to the customer. */
+      transferFeePercent?: number
       companyPaidNow?: string
       cashboxAccountId?: string
     },
@@ -141,8 +146,8 @@ export const receivingsApi = {
     apiRequest<BulkConfirmResult>('/receivings/bulk/confirm-weight', { method: 'POST', body: { items } }),
 
   /** Says who pays the merchant for several entries; each posts its goods money once, on its own. */
-  bulkConfirmGoods: (ids: string[], responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES', commissionPercent?: number | string) =>
-    apiRequest<BulkConfirmResult>('/receivings/bulk/confirm-goods', { method: 'POST', body: { ids, responsibility, ...(commissionPercent != null ? { commissionPercent } : {}) } }),
+  bulkConfirmGoods: (ids: string[], responsibility: 'CUSTOMER_DIRECT' | 'COMPANY_ADVANCES', commissionPercent?: number | string, transferFeePercent?: number) =>
+    apiRequest<BulkConfirmResult>('/receivings/bulk/confirm-goods', { method: 'POST', body: { ids, responsibility, ...(commissionPercent != null ? { commissionPercent } : {}), ...(transferFeePercent ? { transferFeePercent } : {}) } }),
 
   confirmWhatsapp: (id: string) =>
     apiRequest<{ id: string; whatsappNotifiedAt: string }>(`/receivings/${id}/confirm-whatsapp`, {

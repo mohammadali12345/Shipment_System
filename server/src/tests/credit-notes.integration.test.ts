@@ -80,7 +80,7 @@ describe.skipIf(!runIntegration)('Shipping credit notes (isolated database)', ()
     }
     usd = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     goodsType = (await prisma.goodsType.findFirstOrThrow({ where: { active: true } })).id
-    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd }, orderBy: { createdAt: 'asc' } })).id
+    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd, label: { contains: 'Lebanon', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
     merchant = (await prisma.merchant.create({ data: { code: uid('M').slice(-20), name: uid('merchant') } })).id
     driver = (await prisma.driver.create({ data: { code: uid('D').slice(-20), name: uid('driver'), phone: '+96171000003', defaultDeliveryEarning: '3.00' } })).id
     customer = (await ok('turkey', 'POST', '/customers', { name: uid('cust'), phone: '+96170400001', seaShippingRatePerKg: '5.00' })).id

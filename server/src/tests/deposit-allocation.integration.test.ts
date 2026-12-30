@@ -90,7 +90,7 @@ describe.skipIf(!runIntegration)('Deposit allocation (isolated database)', () =>
     }
     usd = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     goodsType = (await prisma.goodsType.findFirstOrThrow({ where: { active: true } })).id
-    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd }, orderBy: { createdAt: 'asc' } })).id
+    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd, label: { contains: 'Lebanon', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
     merchant = (await prisma.merchant.create({ data: { code: uid('M').slice(-20), name: uid('merchant') } })).id
     customer = (await ok('turkey', 'POST', '/customers', { name: uid('cust'), phone: '+96170300001', seaShippingRatePerKg: '5.00' })).id
     await ok('owner', 'PATCH', `/customers/${customer}`, { paymentRule: 'PAY_BEFORE_RELEASE' })

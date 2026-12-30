@@ -165,6 +165,7 @@ Auth = needs a signed-in user. Open = no sign-in needed.
 | GET | `/api/gate/status` | Open |  |
 | POST | `/api/gate/unlock` | Open |  |
 | GET | `/api/goods-commission` | Auth | any signed-in user |
+| GET | `/api/transfer-fee` | Auth | any signed-in user |
 | GET | `/api/goods-types` | Auth | `receiving:read` |
 | GET | `/api/handovers/overview` | Auth | `handovers:read` |
 | GET | `/api/handovers` | Auth | `handovers:read` |

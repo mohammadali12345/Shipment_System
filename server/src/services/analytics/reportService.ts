@@ -3,7 +3,7 @@ import type { Permission } from '../../auth/permissions.js'
 import { AppError } from '../../utils/errors.js'
 import { money } from '../../utils/decimal.js'
 import { businessDate, expenseDayFilter } from '../../utils/businessDay.js'
-import { customerTransferFees } from './transferFees.js'
+import { customerTransferFees, transferFeeIncome } from './transferFees.js'
 import { getAccountBalancesBatch } from '../finance/accountBalance.js'
 import { paginationMeta, type PaginationParams } from '../../utils/pagination.js'
 
@@ -18,6 +18,7 @@ const businessMonth = (at: Date) => businessDate(at).slice(0, 7)
 
 async function profitAdjustments(prisma: PrismaClient, occurredAt: Prisma.DateTimeFilter | undefined, currencyId: string | undefined) {
   const customerFees = (await customerTransferFees(prisma, occurredAt)).filter((f) => !currencyId || f.currencyId === currencyId)
+  const feeIncome = await transferFeeIncome(prisma, occurredAt, currencyId)
   const [refunds, overages] = await Promise.all([
     prisma.goodsReturnSettlement.findMany({
       where: { reversedAt: null, commissionAmount: { gt: 0 }, ...(occurredAt ? { occurredAt } : {}), ...(currencyId ? { goodsReturn: { currencyId } } : {}) },
@@ -32,6 +33,7 @@ async function profitAdjustments(prisma: PrismaClient, occurredAt: Prisma.DateTi
     commissionRefunds: refunds.map((r) => ({ at: r.occurredAt, currencyId: r.goodsReturn.currencyId, amount: money(r.commissionAmount.toString()) })),
     otherIncome: overages.map((o) => ({ at: o.occurredAt, currencyId: o.currencyId, amount: money(o.debit.toString()) })),
     customerTransferFees: customerFees,
+    transferFeeIncome: feeIncome,
   }
 }
 
@@ -241,6 +243,8 @@ export async function getReport(
       //  Goods collected    = money for merchants. Pass-through, never revenue.
       //  Commission earned  = commission on goods the company funded, counted when the funding was posted
       //                       (earned), not when the customer pays it. Kept as its own line.
+      //  Transfer fees      = fee charged to customers for sending their money outside, counted when charged.
+      //                       What the transfer costs the company is an expense of its own.
       //  Unclassified       = older customer payments with no purpose recorded. Shown, not counted.
       //  Expenses           = operating expenses only. Advances, driver cash, merchant payments
       //                       and transfers are balances, not expenses.
@@ -301,6 +305,8 @@ export async function getReport(
       const otherIncome = new Map<string, ReturnType<typeof money>>()
       for (const r of adj.commissionRefunds) add(commissionRefunds, r.currencyId, r.amount.toString())
       for (const o of adj.otherIncome) add(otherIncome, o.currencyId, o.amount.toString())
+      const transferFeesEarned = new Map<string, ReturnType<typeof money>>()
+      for (const f of adj.transferFeeIncome) add(transferFeesEarned, f.currencyId, f.amount.toString())
       for (const f of adj.customerTransferFees) add(shippingCollected, f.currencyId, f.amount.negated().toString())
 
       const turkeyByCurrency = new Map<string, ReturnType<typeof money>>()
@@ -318,6 +324,7 @@ export async function getReport(
         ...shippingCollected.keys(),
         ...goodsCollected.keys(),
         ...commissionEarned.keys(),
+        ...transferFeesEarned.keys(),
         ...unclassified.keys(),
         ...totalExpByCurrency.keys(),
         ...commissionRefunds.keys(),
@@ -330,6 +337,7 @@ export async function getReport(
         const revenue = shippingCollected.get(currencyId) ?? zero
         const refunded = commissionRefunds.get(currencyId) ?? zero
         const commission = money((commissionEarned.get(currencyId) ?? zero).minus(refunded))
+        const transferFees = transferFeesEarned.get(currencyId) ?? zero
         const other = otherIncome.get(currencyId) ?? zero
         const totalExpenses = totalExpByCurrency.get(currencyId) ?? zero
         return {
@@ -340,12 +348,13 @@ export async function getReport(
           goodsCollected: (goodsCollected.get(currencyId) ?? zero).toFixed(2),
           commissionEarned: commission.toFixed(2),
           commissionRefunded: refunded.toFixed(2),
+          transferFeesEarned: transferFees.toFixed(2),
           otherIncome: other.toFixed(2),
           unclassifiedPayments: (unclassified.get(currencyId) ?? zero).toFixed(2),
           turkeyExpenses: (turkeyByCurrency.get(currencyId) ?? zero).toFixed(2),
           lebanonExpenses: (lebanonByCurrency.get(currencyId) ?? zero).toFixed(2),
           expenses: totalExpenses.toFixed(2),
-          profit: revenue.plus(commission).plus(other).minus(totalExpenses).toFixed(2),
+          profit: revenue.plus(commission).plus(transferFees).plus(other).minus(totalExpenses).toFixed(2),
         }
       })
 
@@ -433,6 +442,7 @@ export async function getReport(
       const otherMap = new Map<string, ReturnType<typeof money>>()
       for (const r of adj.commissionRefunds) add(refundMap, key(businessMonth(r.at), r.currencyId), r.amount.toString())
       for (const o of adj.otherIncome) add(otherMap, key(businessMonth(o.at), o.currencyId), o.amount.toString())
+      for (const f of adj.transferFeeIncome) add(shippingMap, key(businessMonth(f.at), f.currencyId), f.amount.toString())
       for (const f of adj.customerTransferFees) add(shippingMap, key(businessMonth(f.at), f.currencyId), f.amount.negated().toString())
 
       for (const row of expenseRows) {

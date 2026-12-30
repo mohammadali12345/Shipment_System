@@ -1,19 +1,18 @@
 import type { ReactNode } from 'react'
-import { AlertTriangle, Check, ClipboardList, PackageOpen, Scale, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Check, ClipboardList, PackageOpen, Scale, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { CodeChip, CustomerAvatar } from '../../components/customers/CustomerCombobox'
 import { CustomerMoneyStrip } from '../../components/customers/CustomerMoneyStrip'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useCustomerReceivingContext } from '../../hooks/queries/useCustomers'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/formatters'
-import { findChoice, fmtKg, MO_STAGE, NO_ORDER, orderChoices, orderText } from './orderChoices'
-import { activeLines, STEPS, totalWeight, type OrderChoice, type ReceivingDraft, type ReceivingLineDraft, type Step } from './receivingForm'
+import { findChoice, fmtKg, MO_STAGE, NEW_ORDER, orderChoices, orderText } from './orderChoices'
+import { activeLines, lineDescription, linePieces, STEPS, totalWeight, type OrderChoice, type ReceivingDraft, type ReceivingLineDraft, type Step } from './receivingForm'
 
 const STEP_INFO: Record<Step, { label: string; title: string; text: string; icon: LucideIcon }> = {
-  customer: { label: 'Customer', title: 'Whose goods are these?', text: 'Search by name, code or phone.', icon: UserRound },
-  order: { label: 'Order', title: 'Which order are they for?', text: 'Choose the exact order, so nothing is counted on the wrong one.', icon: ClipboardList },
-  goods: { label: 'Goods', title: 'What arrived?', text: 'Merchant, goods type, cartons and pieces.', icon: PackageOpen },
-  weight: { label: 'Weight', title: 'Weight and goods value', text: 'The shipping charge is worked out from this weight.', icon: Scale },
+  order: { label: 'Customer order', title: 'Whose order is it?', text: 'Choose the customer. Their balance and all their orders appear. Then start a new order or use one of theirs.', icon: ClipboardList },
+  goods: { label: 'Goods', title: 'What arrived?', text: 'Merchant, cartons, and how many pieces of each kind.', icon: PackageOpen },
+  weight: { label: 'Weight', title: 'Weight and goods value', text: 'All the pieces are weighed together: one weight for everything. Shipping is worked out from it.', icon: Scale },
   review: { label: 'Review', title: 'Check and save', text: 'Nothing is recorded until you save.', icon: ShieldCheck },
 }
 
@@ -26,7 +25,7 @@ export function StepTitle({ step }: { step: Step }) {
   )
 }
 
-/** Customer → Order → Goods → Weight → Review. A step opens once the steps before it are complete. */
+/** Customer order → Goods → Weight → Review. A step opens once the steps before it are complete. */
 export function StepBar({ step, reachable, onStep }: { step: Step; reachable: Step; onStep: (s: Step) => void }) {
   const at = STEPS.indexOf(step)
   const max = STEPS.indexOf(reachable)
@@ -79,8 +78,8 @@ export function LineName({ line, n }: { line: ReceivingLineDraft; n: number }) {
 /** What the order already received, shown before new quantities and weights are typed. */
 export function AlreadyReceived({ line }: { line: ReceivingLineDraft }) {
   const o = line.order
-  const ctx = useCustomerReceivingContext(o && o.type !== 'NONE' ? line.customer?.id : undefined)
-  if (!o || o.type === 'NONE') return null
+  const ctx = useCustomerReceivingContext(o && o.type !== 'NEW' ? line.customer?.id : undefined)
+  if (!o || o.type === 'NEW') return null
   const live = ctx.data ? findChoice(ctx.data, o.type === 'MERCHANT_ORDER' ? { merchantOrderId: o.id } : { customerOrderId: o.id }) : null
   const r = live?.received ?? o.received
   return (
@@ -97,9 +96,9 @@ export function AlreadyReceived({ line }: { line: ReceivingLineDraft }) {
 }
 
 export function OrderOption({ choice, chosen, onChoose }: { choice: OrderChoice; chosen: boolean; onChoose: () => void }) {
-  const none = choice.type === 'NONE'
+  const isNew = choice.type === 'NEW'
   return (
-    <button type="button" aria-pressed={chosen} onClick={onChoose} className={cn('rg-option', chosen && 'is-chosen')} data-testid={none ? 'no-order' : `choose-${choice.merchantOrderNumber ?? choice.orderNumber}`}>
+    <button type="button" aria-pressed={chosen} onClick={onChoose} className={cn('rg-option', chosen && 'is-chosen')} data-testid={isNew ? 'new-order' : `choose-${choice.merchantOrderNumber ?? choice.orderNumber}`}>
       <span className="rg-radio" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] font-semibold">
@@ -107,8 +106,8 @@ export function OrderOption({ choice, chosen, onChoose }: { choice: OrderChoice;
           {choice.stage ? <StatusBadge label={MO_STAGE[choice.stage].label} variant={MO_STAGE[choice.stage].variant} /> : null}
         </span>
         <span className="block truncate text-[12px] text-[var(--color-text-muted)]">
-          {none
-            ? 'Only when the customer has no order for these goods.'
+          {isNew
+            ? 'Made together with these goods. It gets its number when you save.'
             : [choice.merchant?.name, choice.description, choice.received?.receivings ? `${choice.received.pieces} pieces already received` : 'Nothing received yet'].filter(Boolean).join(' · ')}
         </span>
       </span>
@@ -124,10 +123,10 @@ export function LineOrderPicker({ line, error, onChoose }: { line: ReceivingLine
       {error ? <FieldError text={error} /> : null}
       {ctx.isPending ? <span className="skeleton-pulse h-14 rounded-[var(--radius-md)]" /> : null}
       {ctx.isError ? <button type="button" onClick={() => void ctx.refetch()} className="text-left text-[13px] font-semibold text-[var(--color-danger-text)] hover:underline">The orders could not be loaded. Try again</button> : null}
+      <OrderOption choice={NEW_ORDER} chosen={line.order?.type === 'NEW'} onChoose={() => onChoose(NEW_ORDER)} />
       {(ctx.data ? orderChoices(ctx.data) : []).map((o) => (
         <OrderOption key={`${o.type}${o.id}`} choice={o} chosen={line.order?.type === o.type && line.order.id === o.id} onChoose={() => onChoose(o)} />
       ))}
-      <OrderOption choice={NO_ORDER} chosen={line.order?.type === 'NONE'} onChoose={() => onChoose(NO_ORDER)} />
     </div>
   )
 }
@@ -166,7 +165,7 @@ export function SummaryPanel({ draft }: { draft: ReceivingDraft }) {
       <dl>
         <Fact label="Merchant">{draft.merchantName}</Fact>
         <Fact label="Cartons">{draft.parcels}</Fact>
-        <Fact label="Pieces">{lines.some((l) => l.pieces) ? String(lines.reduce((t, l) => t + (Number(l.pieces) || 0), 0)) : ''}</Fact>
+        <Fact label="Pieces">{lines.some((l) => l.pieces) ? String(lines.reduce((t, l) => t + linePieces(l), 0)) : ''}</Fact>
         <Fact label="Weight">{weight ? fmtKg(weight) : lines.some((l) => l.weighLater) ? 'Weigh later' : ''}</Fact>
       </dl>
     </aside>
@@ -190,8 +189,8 @@ export function ReviewStep({ draft, goodsTypeName, parcelNumbers, onStep }: {
         <Block key={l.key} title={<LineName line={l} n={i + 1} />} aside={edit('weight')}>
           <dl className="divide-y divide-[var(--color-border)]">
             <Fact label="Order">{orderText(l.order)}</Fact>
-            <Fact label="Goods">{[goodsTypeName(l.goodsTypeId), l.description].filter(Boolean).join(' · ')}</Fact>
-            <Fact label="Pieces">{l.pieces}</Fact>
+            <Fact label="Goods">{[goodsTypeName(l.goodsTypeId), lineDescription(l)].filter(Boolean).join(' · ')}</Fact>
+            <Fact label="Pieces">{l.more.length ? `${linePieces(l)}, weighed together` : l.pieces}</Fact>
             <Fact label="Weight">{l.weighLater ? <span className="text-[var(--color-warning-text)]">Weigh later</span> : fmtKg(l.weightKg.replace(/,/g, ''))}</Fact>
             <Fact label="Goods value">{l.noValue ? 'No goods value' : `$${l.value.trim()}`}</Fact>
             {!draft.shared && !l.noValue ? <Fact label="Agreed payment">{ARRANGEMENT[draft.arrangement]}</Fact> : null}

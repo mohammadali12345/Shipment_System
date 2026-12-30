@@ -36,7 +36,7 @@ describe.skipIf(!runIntegration)('Customer 360 (isolated database)', () => {
     }
     usd = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     goodsType = (await prisma.goodsType.findFirstOrThrow({ where: { active: true } })).id
-    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd }, orderBy: { createdAt: 'asc' } })).id
+    cashbox = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd, label: { contains: 'Lebanon', mode: 'insensitive' } }, orderBy: { createdAt: 'asc' } })).id
     merchant = (await prisma.merchant.create({ data: { code: uid('M').slice(-20), name: uid('merchant') } })).id
     A = (await ok('turkey', 'POST', '/customers', { name: uid('A'), phone: '+96170600001', seaShippingRatePerKg: '5.00' })).id
     B = (await ok('turkey', 'POST', '/customers', { name: uid('B'), phone: '+96170600002', seaShippingRatePerKg: '5.00' })).id

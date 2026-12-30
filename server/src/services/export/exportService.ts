@@ -907,7 +907,15 @@ export async function getCollectionReceiptData(prisma: PrismaClient, collectionI
     .minus(collection.delivery.amountCollected.toString())
     .toFixed(2)
 
-  return { collection, remaining }
+  // What the money paid, and the fee for sending the goods money outside that is part of this shipment's goods.
+  const legs = await prisma.ledgerEntry.findMany({ where: { referenceType: 'COLLECTION', referenceId: collection.id, account: { type: 'CUSTOMER' }, reversesEntryId: null }, select: { type: true, appliesTo: true, credit: true } })
+  const sum = (rows: typeof legs) => rows.reduce((t, l) => t.plus(l.credit.toString()), money(0))
+  const goodsPart = money(sum(legs.filter((l) => l.type === 'PAYMENT' && l.appliesTo === 'GOODS')))
+  const shippingPart = money(sum(legs.filter((l) => l.type === 'COLLECTION')))
+  const shipment = goodsPart.gt(0) ? await prisma.shipment.findUnique({ where: { id: collection.shipmentId }, select: { receivingId: true, receivingLine: { select: { receivingId: true } } } }) : null
+  const receivingId = shipment?.receivingId ?? shipment?.receivingLine?.receivingId
+  const feeRow = receivingId ? await prisma.ledgerEntry.aggregate({ where: { referenceType: 'RECEIVING', referenceId: receivingId, type: 'ADDITIONAL_FEE', reversalId: null, reversesEntryId: null, account: { customerId: collection.customerId } }, _sum: { debit: true } }) : null
+  return { collection, remaining, shippingPart, goodsPart, transferFee: money(feeRow?._sum.debit?.toString() ?? 0) }
 }
 
 export async function getPackingListData(prisma: PrismaClient, receivingId: string) {

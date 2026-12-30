@@ -81,6 +81,11 @@ function ReceivingRow({ rx }: { rx: ApiReceivingFinancial }) {
                 +{fmt(rx.goodsCommissionAmount)} {currency} commission
               </span>
             )}
+            {Number(rx.goodsTransferFeeAmount ?? 0) > 0 && (
+              <span className="text-[var(--color-text-muted)]">
+                +{fmt(rx.goodsTransferFeeAmount)} {currency} transfer fee
+              </span>
+            )}
             {!isPosted && (
               <span className="text-[10px] text-[var(--color-warning,#d97706)]">Not yet posted</span>
             )}
@@ -513,6 +518,7 @@ export function CustomerOrderDetailPage() {
                     <th className="text-left pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Currency</th>
                     <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Goods Financed</th>
                     <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Commission</th>
+                    <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Transfer fee</th>
                     <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Shipping</th>
                     <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Total Charged</th>
                     <th className="text-right pb-2 text-[11px] uppercase tracking-wide text-[var(--color-text-muted)] font-semibold">Paid</th>
@@ -525,6 +531,7 @@ export function CustomerOrderDetailPage() {
                       <td className="py-2 font-mono font-semibold text-[var(--color-text)]">{line.code}</td>
                       <td className="py-2 text-right tabular-nums">{amt(line.goods)}</td>
                       <td className="py-2 text-right tabular-nums">{amt(line.commission)}</td>
+                      <td className="py-2 text-right tabular-nums">{amt(line.transferFee ?? '0')}</td>
                       <td className="py-2 text-right tabular-nums">{amt(line.shipping)}</td>
                       <td className="py-2 text-right tabular-nums font-semibold text-[var(--color-text)]">{amt(line.charged)}</td>
                       <td className="py-2 text-right tabular-nums">{amt(line.paid)}</td>
@@ -640,6 +647,7 @@ export function CustomerOrderDetailPage() {
               <div className="min-w-[180px]">
                 <CashboxSelect
                   label="Paid into"
+                  purpose="CUSTOMER_PAYS"
                   currencyId={order.goodsCurrencyId ?? undefined}
                   value={depositCashbox}
                   onChange={setDepositCashbox}

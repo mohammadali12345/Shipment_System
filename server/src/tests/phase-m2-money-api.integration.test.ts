@@ -62,7 +62,7 @@ describe.skipIf(!runIntegration)('Money rules through the API (isolated database
     }
     usdId = (await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })).id
     goodsTypeId = (await prisma.goodsType.findFirstOrThrow()).id
-    cashboxId = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usdId } })).id
+    cashboxId = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usdId, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id
     ownerId = (await prisma.user.findUniqueOrThrow({ where: { email: EMAILS.owner } })).id
     turkeyId = (await prisma.user.findUniqueOrThrow({ where: { email: EMAILS.turkey } })).id
     lebanonId = (await prisma.user.findUniqueOrThrow({ where: { email: EMAILS.lebanon } })).id

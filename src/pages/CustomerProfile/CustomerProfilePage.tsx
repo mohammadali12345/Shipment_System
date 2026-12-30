@@ -336,6 +336,7 @@ export function CustomerProfilePage() {
     allowCredit?: boolean
     transferFee?: string
     feeBorneBy?: 'CUSTOMER' | 'COMPANY'
+    addFeePercent?: number
   }) => {
     if (!customer.account?.id) {
       showToast('This customer has no money account yet.', 'error')
@@ -347,7 +348,7 @@ export function CustomerProfilePage() {
       return
     }
     try {
-      await recordPayment.mutateAsync({
+      const saved = await recordPayment.mutateAsync({
         accountId: customer.account.id,
         amount: data.amount,
         paymentMethod: data.method,
@@ -357,8 +358,9 @@ export function CustomerProfilePage() {
         allowCredit: data.allowCredit,
         transferFee: data.transferFee,
         feeBorneBy: data.feeBorneBy,
+        addFeePercent: data.addFeePercent,
       })
-      showToast(`Payment of ${formatMoney(data.amount, primaryCurrencyCode)} recorded.`, 'success')
+      showToast(`Payment of ${formatMoney(data.amount, primaryCurrencyCode)} recorded.`, 'success', [{ label: 'Receipt', onClick: () => { void documentsApi.paymentReceiptPdf(saved.id, true).catch((e) => showToast(apiErrorMessage(e, 'The receipt could not be opened.'), 'error')) } }])
       setPaymentOpen(false)
     } catch (error) {
       showToast(apiErrorMessage(error, 'Failed to record payment.'), 'error')

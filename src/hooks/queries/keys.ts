@@ -19,6 +19,7 @@ export const queryKeys = {
     goodsTypes: ['goods-types'] as const,
     expenseCategories: ['expense-categories'] as const,
     goodsCommission: ['goods-commission'] as const,
+    transferFee: ['transfer-fee'] as const,
     currencies: ['currencies'] as const,
     airportsPorts: ['airports-ports'] as const,
     pricingRules: ['pricing-rules'] as const,

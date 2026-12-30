@@ -31,6 +31,7 @@ describe.skipIf(!runIntegration)('Goods funding and commission (isolated databas
   let usdId = ''
   let goodsTypeId = ''
   let cashboxId = ''
+  let turkeyBoxId = ''
   let originalDefault: unknown = undefined
 
   const bal = async (id: string) => (await getAccountBalance(prisma, id)).balance.toFixed(2)
@@ -77,6 +78,7 @@ describe.skipIf(!runIntegration)('Goods funding and commission (isolated databas
     const usd = await prisma.currency.findUniqueOrThrow({ where: { code: 'USD' } })
     usdId = usd.id
     goodsTypeId = (await prisma.goodsType.findFirstOrThrow()).id
+    turkeyBoxId = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Turkey', mode: 'insensitive' } } })).id
     cashboxId = (await prisma.account.findFirstOrThrow({ where: { type: 'INTERNAL', currencyId: usd.id, label: { contains: 'Lebanon', mode: 'insensitive' } } })).id
     originalDefault = (await prisma.appSetting.findUnique({ where: { key: 'goodsCommissionPercent' } }))?.value
   })
@@ -113,12 +115,12 @@ describe.skipIf(!runIntegration)('Goods funding and commission (isolated databas
 
   it('paying the merchant moves cash and reduces what we owe; the customer paying us later does not count as income or change the commission', async () => {
     const { receiving, customerAccount, merchantAccount } = await setup('2000.00')
-    const cashBefore = await bal(cashboxId)
+    const cashBefore = await bal(turkeyBoxId)
     await confirmGoodsPayment(prisma, receiving.id, {
-      responsibility: 'COMPANY_ADVANCES', fundedAmount: '1000.00', commissionPercent: '1', companyPaidNow: '300.00', cashboxAccountId: cashboxId, createdById: ownerId,
+      responsibility: 'COMPANY_ADVANCES', fundedAmount: '1000.00', commissionPercent: '1', companyPaidNow: '300.00', cashboxAccountId: turkeyBoxId, createdById: ownerId,
     })
     expect(await bal(merchantAccount.id)).toBe('700.00')
-    expect(money(cashBefore).minus(await bal(cashboxId)).toFixed(2)).toBe('300.00')
+    expect(money(cashBefore).minus(await bal(turkeyBoxId)).toFixed(2)).toBe('300.00')
     expect((await prisma.receiving.findUniqueOrThrow({ where: { id: receiving.id } })).goodsPaymentStatus).toBe('PARTIAL')
 
     const before = await profit()
